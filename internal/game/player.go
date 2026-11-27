@@ -359,6 +359,7 @@ func (g *Game) fallPitch() {
 // start just above the feet and rise a pixel every 6 frames for 10 steps,
 // hiding the lines they cover. Then they're parked over the status panel.
 func (g *Game) playerAppears() {
+	g.at(sym.PlayerAppears)
 	g.findNearTiles()
 	g.findContact()
 	g.Contact |= atLadderColumn

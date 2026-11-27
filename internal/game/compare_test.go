@@ -207,6 +207,7 @@ func biosDump(t *testing.T) []byte {
 type original struct {
 	snaps   []snapshot
 	input   func(frame int) os7.Controller
+	pokes   []script.Poke
 	stopped string // why it stopped before the end, if it did
 }
 
@@ -219,14 +220,15 @@ var sizer = func() *Game {
 
 // runOriginal runs the original for frames frames, with input giving the
 // controller for each frame, or until it reaches one of stops (an
-// address, and what it means).
-func runOriginal(t *testing.T, input func(frame int) coleco.Joystick, frames int, stops map[int]string) original {
+// address, and what it means). pokes are applied when it reaches their
+// addresses.
+func runOriginal(t *testing.T, input func(frame int) coleco.Joystick, pokes []script.Poke, frames int, stops map[int]string) original {
 	t.Helper()
 	m, err := coleco.New(rom.Image(), biosDump(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	o := original{input: func(f int) os7.Controller { return controller(input(f)) }}
+	o := original{input: func(f int) os7.Controller { return controller(input(f)) }, pokes: pokes}
 	frame := 0
 	m.Trap = func(pc uint16) bool {
 		if why, ok := stops[int(pc)]; ok {
@@ -251,6 +253,7 @@ func runOriginal(t *testing.T, input func(frame int) coleco.Joystick, frames int
 		}
 		return false
 	}
+	script.Script{Pokes: pokes}.Attach(m)
 	for ; frame < frames && o.stopped == ""; frame++ {
 		m.Input = input(frame)
 		if err := m.RunFrame(); err != nil {
@@ -258,6 +261,26 @@ func runOriginal(t *testing.T, input func(frame int) coleco.Joystick, frames int
 		}
 	}
 	return o
+}
+
+// pokePort writes value to the original's RAM address addr in the port:
+// the variables the sessions poke.
+func pokePort(g *Game, addr int, value byte) {
+	switch addr {
+	case sym.Level:
+		g.Level = value
+	case sym.BombsLeft:
+		g.BombsLeft = value
+	case sym.PlayerX:
+		g.PlayerX = value
+	case sym.PlayerY:
+		g.PlayerY = value
+	case sym.PlayerScores + 1: // player 1's hundreds and thousands
+		s := g.PlayerScores[0]
+		g.PlayerScores[0] = s/10000*10000 + bcd(int(value))*100 + s%100
+	default:
+		panic(fmt.Sprintf("pokePort: $%04X isn't a variable the port can poke", addr))
+	}
 }
 
 // controller converts the reference emulator's input to the port's.
@@ -304,6 +327,13 @@ func comparePort(t *testing.T, o original) {
 	bios.Input[0] = o.input(0)
 	r = Start(bios)
 	r.AfterWait = check
+	r.At = func(addr int) {
+		for _, p := range o.pokes {
+			if int(p.PC) == addr {
+				pokePort(r.Game, int(p.Addr), p.Value)
+			}
+		}
+	}
 	for waits < len(want) && failed == "" {
 		sinceWait++
 		if waits > 0 {
@@ -350,7 +380,7 @@ func noInput(int) coleco.Joystick { return coleco.Joystick{Key: -1} }
 // TestTitle: the title screen, the tune and the player's four walks,
 // until the game goes to the selection menu.
 func TestTitle(t *testing.T) {
-	o := runOriginal(t, noInput, 3000, map[int]string{sym.Menu: "menu"})
+	o := runOriginal(t, noInput, nil, 3000, map[int]string{sym.Menu: "menu"})
 	if o.stopped != "menu" {
 		t.Fatal("the original didn't reach the menu")
 	}
@@ -361,11 +391,21 @@ func TestTitle(t *testing.T) {
 // have yet: the comparison stops there.
 var notPortedYet = map[int]string{
 	sym.L2Init:          "level 2",
+	sym.L3Init:          "level 3",
+	sym.L4Init:          "level 4",
+	sym.L6Init:          "level 6",
+	sym.WeaveBullets:    "level 7",
+	sym.L8Init:          "level 8",
+	sym.L9Init:          "level 9",
+	sym.L10Init:         "level 10",
+	sym.L11Init:         "level 11",
+	sym.L12Init:         "level 12",
 	sym.Congratulations: "the ending",
 }
 
-// TestSessions replays the recorded sessions in testdata/sessions (those
-// without pokes) through both, up to the parts not ported yet. They were
+// TestSessions replays the recorded sessions in testdata/sessions through
+// both, up to the parts not ported yet. Their pokes (writes to RAM when
+// the game reaches an address) are applied to both. They were
 // recorded with coleco-reveng: each is the controller input by frame.
 func TestSessions(t *testing.T) {
 	files, _ := filepath.Glob("testdata/sessions/*.txt")
@@ -378,10 +418,7 @@ func TestSessions(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(s.Pokes) > 0 {
-				t.Skip("uses pokes")
-			}
-			o := runOriginal(t, s.At, s.End()+600, notPortedYet)
+			o := runOriginal(t, s.At, s.Pokes, s.End()+600, notPortedYet)
 			if o.stopped != "" {
 				t.Logf("stopped at %s", o.stopped)
 			}

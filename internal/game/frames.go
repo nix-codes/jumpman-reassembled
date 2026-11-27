@@ -26,6 +26,10 @@ type Runner struct {
 	// ends, before it goes on: the points where the tests compare it with
 	// the original.
 	AfterWait func()
+
+	// At, if set, is called when the game reaches some of the original's
+	// addresses (see Game.at): where the tests' sessions poke RAM.
+	At func(addr int)
 }
 
 // Start starts the game and runs it to its first wait.
@@ -65,6 +69,14 @@ func (r *Runner) Frame() error {
 	r.resume <- struct{}{}
 	<-r.parked
 	return r.err
+}
+
+// at marks that the game has reached the original's address addr, for
+// Runner.At.
+func (g *Game) at(addr int) {
+	if g.runner.At != nil {
+		g.runner.At(addr)
+	}
 }
 
 // park hands over to the Runner until the next frame has ended.
