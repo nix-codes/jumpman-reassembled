@@ -32,7 +32,7 @@ var levels = [12]levelRoutines{
 	{init: l3Init, bombTouched: l3Reverse, special: l3MoveLadders},
 	{init: l4Init, special: l4MoveDrops},
 	{},
-	{init: notPorted, bombTouched: notPorted, special: notPorted},
+	{init: l6Init, bombTouched: l6BombTouched, special: l6MoveBars},
 	{special: notPorted},
 	{init: notPorted, bombTaken: notPortedBomb},
 	{init: notPorted, bombTouched: notPorted},
