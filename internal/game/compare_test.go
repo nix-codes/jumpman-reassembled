@@ -198,9 +198,6 @@ func biosDump(t *testing.T) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os7.UseBIOSFont(dump); err != nil {
-		t.Fatal(err)
-	}
 	return dump
 }
 

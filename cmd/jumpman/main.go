@@ -4,13 +4,13 @@
 // numpad * = *, equals or numpad / = #. Jumping is a direction plus Z.
 // On the title screen * starts a game and # opens the selection menu.
 //
-//	jumpman [-bios coleco-bios.rom] [-scale 3] [-play session.txt] [-debug]
+//	jumpman [-scale 3] [-play session.txt] [-debug]
 //	jumpman -headless -frames 600 [-screenshot out.png] [-wav out.wav]
 //
-// -bios takes the font from a BIOS dump instead of our own. -play
-// replays a session recorded with coleco-reveng (its input by frame),
-// then hands over to the keyboard. -debug adds a level picker at the end
-// of the selection menu: left and right pick the level, fire starts.
+// -play replays a session recorded with coleco-reveng (its input by
+// frame), then hands over to the keyboard. -debug adds a level picker at
+// the end of the selection menu: left and right pick the level, fire
+// starts.
 package main
 
 import (
@@ -35,7 +35,6 @@ import (
 )
 
 func main() {
-	biosPath := flag.String("bios", "", "BIOS dump to take the font from")
 	scale := flag.Int("scale", 3, "window scale")
 	headless := flag.Bool("headless", false, "run without a window")
 	frames := flag.Int("frames", 600, "frames to run with -headless")
@@ -44,16 +43,6 @@ func main() {
 	wav := flag.String("wav", "", "with -headless, save the sound as a WAV file")
 	debug := flag.Bool("debug", false, "add a level picker to the selection menu (#)")
 	flag.Parse()
-
-	if *biosPath != "" {
-		dump, err := os.ReadFile(*biosPath)
-		if err != nil {
-			log.Fatal(err)
-		}
-		if err := os7.UseBIOSFont(dump); err != nil {
-			log.Fatal(err)
-		}
-	}
 
 	m := newMachine()
 	m.game.Game.Debug = *debug

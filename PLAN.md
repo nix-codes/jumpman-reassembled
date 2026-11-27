@@ -50,8 +50,8 @@ The BIOS routines the game calls are rewritten in Go, as in Montezuma (see
 the BIOS dump at all.
 
 - **Already written in coleco-reveng:** `FILL_VRAM`, `MODE_1`, `PUT_VRAM`,
-  `WR_SPR_NM_TBL`, `WRITE_REGISTER`, `READ_REGISTER`, `LOAD_ASCII` (with
-  its stand-in font). Most become methods on the video model.
+  `WR_SPR_NM_TBL`, `WRITE_REGISTER`, `READ_REGISTER`, `LOAD_ASCII` (here
+  with the BIOS's own font, embedded). Most become methods on the video model.
 - **New, small:** `INIT_TABLE`, `READ_VRAM`, `WRITE_VRAM`, `DECODER`
   (controllers), `RAND_GEN`. `RAND_GEN` is copied exactly from the BIOS
   disassembly, so the random levels after level 12 match the original's.
@@ -133,10 +133,10 @@ the frame and the variable.
   `internal/rom`, and turns the symbol table into Go constants in
   `internal/sym` (`TITLE_STRINGS.logo_1` is `sym.TitleStringsLogo1`), so
   the Go code names data by its labels, never by bare addresses.
-- **Font.** The BIOS font is Coleco's, so by default `LOAD_ASCII` uses a
-  font of our own, drawn by hand in `internal/os7/font.go` (5x7 letters
-  in 8x8 cells). `jumpman -bios coleco-bios.rom` uses the real one, and so
-  do the tests.
+- **Font.** `LOAD_ASCII` uses the BIOS's own font (Coleco's), embedded
+  as pixel rows in `internal/os7/font_coleco.go`, generated once from the
+  dump. `TestFontMatchesBIOS` checks it against the dump when there is
+  one. It's the one part of the BIOS in git (see the repo rules).
 - **Comparison tests.** `internal/reference` is an unchanged copy of
   coleco-reveng's emulator. `internal/game/compare_test.go` runs the
   original on it with the real BIOS, and checks the port's RAM variables,
@@ -162,13 +162,13 @@ Put these in the project's root; git ignores them:
   holds the whole cartridge. `make rom` assembles it into
   `internal/rom/jumpman-junior.rom`, which the build embeds.
 - `coleco-bios.rom`: the 8 KB ColecoVision BIOS dump, for the comparison
-  tests and `jumpman -bios` (the real font).
+  tests.
 
 ## Usage
 
 ```bash
 make rom      # after changing jumpman-junior.asm
-make run      # play (go run ./cmd/jumpman -bios ... for the real font)
+make run      # play
 go run ./cmd/jumpman -play session.txt  # replay a recorded session
 go run ./cmd/jumpman -debug  # the menu (#) ends with a level picker
 go run ./cmd/jumpman -headless -frames 780 -wav title.wav  # record the sound
@@ -182,7 +182,8 @@ make windows  # build/jumpman.exe
 - **Cycles.** Work in short cycles, one level at a time. Verify each one,
   then commit it at once (no need to ask).
 - **Repo rules.** Never commit `jumpman-junior.asm`, the ROM or
-  `coleco-bios.rom` (all in `.gitignore`). Never refer to directories
+  `coleco-bios.rom` (all in `.gitignore`). The one exception, by the
+  user's choice: the BIOS font, embedded in `internal/os7/font_coleco.go`. Never refer to directories
   outside the project; copy files in instead.
 - **Porting a level:**
   1. Read its routines in `jumpman-junior.asm`: its entries in
