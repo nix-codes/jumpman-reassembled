@@ -34,7 +34,7 @@ var levels = [12]levelRoutines{
 	{},
 	{init: l6Init, bombTouched: l6BombTouched, special: l6MoveBars},
 	{special: weaveBullets},
-	{init: notPorted, bombTaken: notPortedBomb},
+	{init: l8Init, bombTaken: l8AddLetter},
 	{init: notPorted, bombTouched: notPorted},
 	{init: notPorted, timer: notPorted, bombTouched: notPorted},
 	{init: notPorted, timer: notPorted, bombTaken: notPortedBomb, special: notPorted},
@@ -161,9 +161,6 @@ func (g *Game) addLevelSprites() {
 
 // CONGRATULATIONS: the ending, after level 12 (stage 5).
 func (g *Game) congratulations() { panic("the ending isn't ported yet") }
-
-// L8_LETTER_BONUS: level 8's letter bonus (stage 4).
-func (g *Game) l8LetterBonus() { notPorted(g) }
 
 // L11_INIT: level 11's start, also run after a death (stage 4).
 func (g *Game) l11Init() { notPorted(g) }

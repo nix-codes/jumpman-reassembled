@@ -1,0 +1,11 @@
+; Scripted: start at level 8 with one bomb left (BOMBS_LEFT poked when the
+; player appears), the player placed on the last bomb in the list (bottom
+; left, letter N). Taking it ends the level, and N lands in its place at
+; the bottom of the panel, so L8_LETTER_BONUS pays 250 for it.
+poke 7051=08 at 839D
+poke 7069=01 at 8EC9
+poke 706A=18 at 8EC9
+poke 706B=9C at 8EC9
+907-917:key1
+998-1004:key3
+3200:none
