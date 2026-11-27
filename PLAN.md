@@ -170,7 +170,7 @@ Put these in the project's root; git ignores them:
 make rom      # after changing jumpman-junior.asm
 make run      # play
 go run ./cmd/jumpman -play session.txt  # replay a recorded session
-go run ./cmd/jumpman -debug  # the menu (#) ends with a level picker
+go run ./cmd/jumpman -debug  # a level picker in the menu (#), and a debug menu on F10
 go run ./cmd/jumpman -headless -frames 780 -wav title.wav  # record the sound
 make test     # comparison tests: need coleco-bios.rom in the project root
 make linux    # build/jumpman

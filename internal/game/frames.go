@@ -30,6 +30,10 @@ type Runner struct {
 	// At, if set, is called when the game reaches some of the original's
 	// addresses (see Game.at): where the tests' sessions poke RAM.
 	At func(addr int)
+
+	// jumpTo, if set, is where the game jumps at its next frame wait: a
+	// restart asked for from outside (GoToLevel).
+	jumpTo func()
 }
 
 // Start starts the game and runs it to its first wait.
@@ -94,6 +98,10 @@ func (r *Runner) spin() { r.park() }
 func (g *Game) waitForInterrupt() {
 	for !g.FrameFlag {
 		g.runner.park()
+		if to := g.runner.jumpTo; to != nil {
+			g.runner.jumpTo = nil
+			g.jump(to)
+		}
 	}
 	g.FrameFlag = false
 	g.runner.waits++
@@ -204,3 +212,11 @@ func (g *Game) screenSaver() {
 
 // IDLE_RESET: called on input.
 func (g *Game) idleReset() { g.IdleCount = 0 }
+
+// GoToLevel starts a new game at level (1-12), keeping the players and
+// speeds, as * does: a debug tool (debug.go). Call it between frames.
+func (r *Runner) GoToLevel(level byte) {
+	r.Game.Debug = true
+	r.Game.DebugLevel = level
+	r.jumpTo = r.Game.playAgain
+}

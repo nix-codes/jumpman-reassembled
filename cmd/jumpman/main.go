@@ -9,8 +9,10 @@
 //
 // -play replays a session recorded with coleco-reveng (its input by
 // frame), then hands over to the keyboard. -debug adds a level picker at
-// the end of the selection menu: left and right pick the level, fire
-// starts.
+// the end of the selection menu (left and right pick the level, fire
+// starts), and a debug menu on F10 at any time, which pauses the game:
+// up and down pick an item, left and right the level, Enter (or Z, X)
+// chooses, F10 or Escape closes it.
 package main
 
 import (
@@ -21,10 +23,12 @@ import (
 	"image/png"
 	"log"
 	"os"
+	"sync/atomic"
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/audio"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
 	"jumpman/internal/game"
 	"jumpman/internal/os7"
@@ -41,11 +45,12 @@ func main() {
 	screenshot := flag.String("screenshot", "", "with -headless, save the last frame as a PNG")
 	play := flag.String("play", "", "session script to replay")
 	wav := flag.String("wav", "", "with -headless, save the sound as a WAV file")
-	debug := flag.Bool("debug", false, "add a level picker to the selection menu (#)")
+	debug := flag.Bool("debug", false, "add a level picker to the selection menu (#), and a debug menu on F10")
 	flag.Parse()
 
 	m := newMachine()
 	m.game.Game.Debug = *debug
+	m.debug = *debug
 	if *play != "" {
 		s, err := script.Load(*play)
 		if err != nil {
@@ -98,6 +103,10 @@ type machine struct {
 	pixels []byte
 	script *script.Script // input to replay, if any
 	frames int
+
+	debug bool        // -debug: F10 opens the debug menu
+	menu  overlay     // the debug menu
+	muted atomic.Bool // the sound is off (while the menu is open)
 }
 
 func newMachine() *machine {
@@ -137,10 +146,44 @@ func fromScript(j coleco.Joystick) os7.Controller {
 	return c
 }
 
-func (m *machine) Update() error { return m.frame(keyboard) }
+// Update runs a frame of the game, unless the debug menu is open: then
+// the game waits, silent, and the keys go to the menu.
+func (m *machine) Update() error {
+	if m.debug && inpututil.IsKeyJustPressed(ebiten.KeyF10) && !m.menu.open {
+		m.menu.show(m.game.Game.Level)
+		m.muted.Store(true)
+		return nil
+	}
+	if m.menu.open {
+		for key, k := range menuKeys {
+			if inpututil.IsKeyJustPressed(key) {
+				if level := m.menu.press(k); level != 0 {
+					m.game.GoToLevel(level)
+				}
+			}
+		}
+		if !m.menu.open {
+			m.muted.Store(false)
+		}
+		return nil
+	}
+	return m.frame(keyboard)
+}
+
+// menuKeys are the keys the debug menu answers.
+var menuKeys = map[ebiten.Key]menuKey{
+	ebiten.KeyArrowUp: keyUp, ebiten.KeyArrowDown: keyDown,
+	ebiten.KeyArrowLeft: keyLeft, ebiten.KeyArrowRight: keyRight,
+	ebiten.KeyEnter: keyOK, ebiten.KeyNumpadEnter: keyOK,
+	ebiten.KeyZ: keyOK, ebiten.KeyX: keyOK,
+	ebiten.KeyF10: keyClose, ebiten.KeyEscape: keyClose,
+}
 
 func (m *machine) Draw(screen *ebiten.Image) {
 	m.vdp.Render(m.pixels)
+	if m.menu.open {
+		m.menu.draw(m.pixels)
+	}
 	screen.WritePixels(m.pixels)
 }
 
@@ -180,13 +223,30 @@ const sampleRate = 48000
 
 // playSound plays the sound chip's output until the program ends.
 func (m *machine) playSound() error {
-	p, err := audio.NewContext(sampleRate).NewPlayer(psg.Stream{PSG: m.psg, Rate: sampleRate})
+	stream := mutable{psg.Stream{PSG: m.psg, Rate: sampleRate}, &m.muted}
+	p, err := audio.NewContext(sampleRate).NewPlayer(stream)
 	if err != nil {
 		return err
 	}
 	p.SetBufferSize(50 * time.Millisecond)
 	p.Play()
 	return nil
+}
+
+// mutable is the sound stream, silent while muted. Muted, it leaves the
+// sound chip alone, so the sound goes on where it was when unmuted.
+type mutable struct {
+	psg.Stream
+	muted *atomic.Bool
+}
+
+func (s mutable) Read(buf []byte) (int, error) {
+	if s.muted.Load() {
+		n := len(buf) &^ 3
+		clear(buf[:n])
+		return n, nil
+	}
+	return s.Stream.Read(buf)
 }
 
 func (m *machine) savePNG(path string) error {
