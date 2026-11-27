@@ -134,8 +134,9 @@ the frame and the variable.
   `internal/sym` (`TITLE_STRINGS.logo_1` is `sym.TitleStringsLogo1`), so
   the Go code names data by its labels, never by bare addresses.
 - **Font.** The BIOS font is Coleco's, so by default `LOAD_ASCII` uses a
-  stand-in. `jumpman -bios coleco-bios.rom` uses the real one, and so do
-  the tests.
+  font of our own, drawn by hand in `internal/os7/font.go` (5x7 letters
+  in 8x8 cells). `jumpman -bios coleco-bios.rom` uses the real one, and so
+  do the tests.
 - **Comparison tests.** `internal/reference` is an unchanged copy of
   coleco-reveng's emulator. `internal/game/compare_test.go` runs the
   original on it with the real BIOS, and checks the port's RAM variables,

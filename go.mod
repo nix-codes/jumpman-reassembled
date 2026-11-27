@@ -4,6 +4,7 @@ go 1.27.2
 
 require (
 	github.com/hajimehoshi/ebiten/v2 v2.10.6
+	github.com/koron-go/z80 v0.10.2
 	golang.org/x/image v0.48.0
 )
 
@@ -13,7 +14,6 @@ require (
 	github.com/ebitengine/oto/v3 v3.5.0 // indirect
 	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/jfreymuth/pulse v0.1.3 // indirect
-	github.com/koron-go/z80 v0.10.2 // indirect
 	golang.org/x/sync v0.22.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 )

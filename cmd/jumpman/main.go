@@ -7,7 +7,7 @@
 //	jumpman [-bios coleco-bios.rom] [-scale 3] [-play session.txt] [-debug]
 //	jumpman -headless -frames 600 [-screenshot out.png] [-wav out.wav]
 //
-// -bios takes the font from a BIOS dump instead of the stand-in. -play
+// -bios takes the font from a BIOS dump instead of our own. -play
 // replays a session recorded with coleco-reveng (its input by frame),
 // then hands over to the keyboard. -debug adds a level picker at the end
 // of the selection menu: left and right pick the level, fire starts.
