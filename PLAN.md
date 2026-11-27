@@ -106,8 +106,8 @@ Each stage ends with something that runs.
 3. **Done.** The OS7 sound driver (`internal/os7/sound.go`): music and
    effects, checked against the original's sound areas and sound chip
    registers at every wait.
-4. **In progress.** Levels 2-12. Done: 2-6 (5 has no routines of
-   its own). Next: 7-12. Routines not ported yet stop
+4. **In progress.** Levels 2-12. Done: 2-7 (5 has no routines of
+   its own). Next: 8-12. Routines not ported yet stop
    the game with "not ported yet" (`internal/game/levels.go`).
 5. The ending after level 12, and the random levels after it.
 
