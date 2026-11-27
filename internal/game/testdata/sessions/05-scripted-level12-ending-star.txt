@@ -1,0 +1,9 @@
+; Scripted: as 05-scripted-level12-ending, but * is pressed in the middle
+; of the CONGRATULATIONS scene (frames 1947-2507), which restarts the game
+; (PLAY_AGAIN); the level poke starts it at level 12 again.
+poke 7051=0C at 839D
+poke 7069=01 at 8EC9
+907-917:key1
+998-1004:key3
+2200-2210:keystar
+3000:none
