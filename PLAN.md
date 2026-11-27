@@ -202,5 +202,9 @@ make windows  # build/jumpman.exe
 - **Sessions that reach each level.** `20261126-230226` (long play, levels
   1-4), `01-scripted-levelNN` (starts at level NN), `06-scripted-levelNN-bomb`
   (touches a bomb there), `05-scripted-level12-ending`.
+  A session's pokes apply again each time the game reaches their
+  address, so one poked at `PLAYER_APPEARS` carries into the next level
+  (`06-scripted-level08-letter-bonus` runs on through level 9). Poking
+  `BOMBS_LEFT` to 1 there is the quick way to reach a level's end.
 - **Not yet in the comparison:** `NEAR_TILES`, `SCRATCH`, `MASK_ROWS`,
   `CONTACT_BITS` (see `ramVars` for why).
