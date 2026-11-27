@@ -4,12 +4,13 @@
 // numpad * = *, equals or numpad / = #. Jumping is a direction plus Z.
 // On the title screen * starts a game and # opens the selection menu.
 //
-//	jumpman [-bios coleco-bios.rom] [-scale 3] [-play session.txt]
+//	jumpman [-bios coleco-bios.rom] [-scale 3] [-play session.txt] [-debug]
 //	jumpman -headless -frames 600 [-screenshot out.png] [-wav out.wav]
 //
 // -bios takes the font from a BIOS dump instead of the stand-in. -play
 // replays a session recorded with coleco-reveng (its input by frame),
-// then hands over to the keyboard.
+// then hands over to the keyboard. -debug adds a level picker at the end
+// of the selection menu: left and right pick the level, fire starts.
 package main
 
 import (
@@ -41,6 +42,7 @@ func main() {
 	screenshot := flag.String("screenshot", "", "with -headless, save the last frame as a PNG")
 	play := flag.String("play", "", "session script to replay")
 	wav := flag.String("wav", "", "with -headless, save the sound as a WAV file")
+	debug := flag.Bool("debug", false, "add a level picker to the selection menu (#)")
 	flag.Parse()
 
 	if *biosPath != "" {
@@ -54,6 +56,7 @@ func main() {
 	}
 
 	m := newMachine()
+	m.game.Game.Debug = *debug
 	if *play != "" {
 		s, err := script.Load(*play)
 		if err != nil {

@@ -43,6 +43,9 @@ const newGameLevelSet = sym.NewGame + 0x0F
 func (g *Game) newGame() {
 	g.PlayerLives = [4]byte{4, 4, 4, 4}
 	g.Level = 1
+	if g.Debug && g.DebugLevel != 0 {
+		g.Level = g.DebugLevel
+	}
 	g.at(newGameLevelSet)
 	g.SpeedCountdown = 1
 	g.PlayerScores = [4]int{}

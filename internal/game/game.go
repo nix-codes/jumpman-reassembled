@@ -21,6 +21,11 @@ type Game struct {
 	bios *os7.BIOS
 	vdp  *vdp.VDP
 
+	// Debug turns on the debug tools (debug.go), and DebugLevel is the
+	// level they start games at. Neither is in the original.
+	Debug      bool
+	DebugLevel byte
+
 	NumPlayers   byte    // NUM_PLAYERS: 1-4
 	Level        byte    // LEVEL: 1-12
 	CurPlayer    byte    // CUR_PLAYER: 0-3
