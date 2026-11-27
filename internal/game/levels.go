@@ -37,7 +37,7 @@ var levels = [12]levelRoutines{
 	{init: l8Init, bombTaken: l8AddLetter},
 	{init: l9Init, bombTouched: l9BombTouched},
 	{init: l10Init, timer: l10MoveMarker, bombTouched: l10Teleport},
-	{init: notPorted, timer: notPorted, bombTaken: notPortedBomb, special: notPorted},
+	{init: (*Game).l11Init, timer: l11Hatch, bombTaken: l11HatchAtBomb, special: l11Chase},
 	{init: notPorted, special: notPorted},
 }
 
@@ -161,9 +161,6 @@ func (g *Game) addLevelSprites() {
 
 // CONGRATULATIONS: the ending, after level 12 (stage 5).
 func (g *Game) congratulations() { panic("the ending isn't ported yet") }
-
-// L11_INIT: level 11's start, also run after a death (stage 4).
-func (g *Game) l11Init() { notPorted(g) }
 
 // L12_PLACE_BIRDS: level 12's birds, put back after a death (stage 4).
 func (g *Game) l12PlaceBirds() { notPorted(g) }
