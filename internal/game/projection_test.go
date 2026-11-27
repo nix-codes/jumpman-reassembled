@@ -1,0 +1,231 @@
+package game
+
+import (
+	"fmt"
+
+	"jumpman/internal/psg"
+	"jumpman/internal/sym"
+)
+
+// The projection: the original machine's state (its RAM variables, VDP
+// registers, VRAM and sound chip) as the port's state shows it. The
+// comparison tests reach the port's state only through this file
+// (project, and pokePort for the sessions' pokes), so the game can change
+// shape while they stay as strict: when it does, only this file follows.
+
+// machineState is what the comparison tests compare: the same for the
+// original (read from the emulator) and the port (projected).
+type machineState struct {
+	ram  map[int]byte // the RAM variables in ramVars, by address
+	regs [8]byte      // the VDP's registers
+	vram []byte       // all 16 KB of VRAM
+	psg  psg.Registers
+}
+
+// project returns the port's state as the original's machine would hold
+// it.
+func project(g *Game) machineState {
+	s := machineState{
+		ram:  map[int]byte{},
+		regs: g.vdp.Reg,
+		vram: g.vdp.VRAM[:],
+		psg:  g.bios.PSG.(*psg.PSG).Registers(),
+	}
+	for _, v := range ramVars {
+		b := v.get(g)
+		if len(b) != v.size {
+			panic(fmt.Sprintf("project: %s is %d bytes, want %d", v.name, len(b), v.size))
+		}
+		for i, x := range b {
+			s.ram[v.addr+i] = x
+		}
+	}
+	return s
+}
+
+// diff describes the first difference between got and want, or returns
+// "".
+func diff(got, want machineState) string {
+	for _, v := range ramVars {
+		for i := range v.size {
+			a := v.addr + i
+			if b, w := got.ram[a], want.ram[a]; b != w {
+				return fmt.Sprintf("%s+%d ($%04X) is $%02X, want $%02X", v.name, i, a, b, w)
+			}
+		}
+	}
+	if got.regs != want.regs {
+		return fmt.Sprintf("VDP registers are % X, want % X", got.regs, want.regs)
+	}
+	for a, b := range got.vram {
+		if w := want.vram[a]; b != w {
+			return fmt.Sprintf("VRAM $%04X is $%02X, want $%02X", a, b, w)
+		}
+	}
+	if got.psg != want.psg {
+		return fmt.Sprintf("sound chip is %+v, want %+v", got.psg, want.psg)
+	}
+	return ""
+}
+
+// ramVar is a RAM variable of the original, and how to read it from the
+// port, laid out as the original has it.
+type ramVar struct {
+	name string
+	addr int
+	size int
+	get  func(g *Game) []byte
+}
+
+func one(b byte) []byte    { return []byte{b} }
+func word(w uint16) []byte { return []byte{byte(w), byte(w >> 8)} }
+
+// bcdBytes is n as BCD, lowest two digits first.
+func bcdBytes(n, size int) []byte {
+	b := make([]byte, size)
+	for i := range b {
+		b[i] = byte(n%10 | n/10%10<<4)
+		n /= 100
+	}
+	return b
+}
+
+func flagsByte(f flags) byte {
+	var b byte
+	for i, on := range []bool{f.FrameTicked, f.SpeedTick, f.BonusTick, f.OddFrame,
+		f.DrawLevel, f.RandomLevels, f.SteppedOffEdge, f.Falling} {
+		if on {
+			b |= 1 << i
+		}
+	}
+	return b
+}
+
+// ramVars lists the original's RAM variables the port has. Left out:
+// NEAR_TILES (the original also uses it as a buffer when drawing a level,
+// and the port reads it only after rebuilding it), and the bytes the
+// original borrows for a moment (SCRATCH, MASK_ROWS, CONTACT_BITS).
+var ramVars = []ramVar{
+	{"NUM_PLAYERS", sym.NumPlayers, 1, func(g *Game) []byte { return one(g.NumPlayers) }},
+	{"LEVEL", sym.Level, 1, func(g *Game) []byte { return one(g.Level) }},
+	{"CUR_PLAYER", sym.CurPlayer, 1, func(g *Game) []byte { return one(g.CurPlayer) }},
+	{"PLAYER_SPEEDS", sym.PlayerSpeeds, 4, func(g *Game) []byte { return g.PlayerSpeeds[:] }},
+	{"PLAYER_LIVES", sym.PlayerLives, 4, func(g *Game) []byte { return g.PlayerLives[:] }},
+	{"PLAYER_SCORES", sym.PlayerScores, 12, func(g *Game) []byte {
+		var b []byte
+		for _, s := range g.PlayerScores {
+			b = append(b, bcdBytes(s, 3)...)
+		}
+		return b
+	}},
+	{"BONUS", sym.Bonus, 2, func(g *Game) []byte { return bcdBytes(g.Bonus, 2) }},
+	{"BOMBS_LEFT", sym.BombsLeft, 1, func(g *Game) []byte { return one(g.BombsLeft) }},
+	{"PLAYER_X", sym.PlayerX, 1, func(g *Game) []byte { return one(g.PlayerX) }},
+	{"PLAYER_Y", sym.PlayerY, 1, func(g *Game) []byte { return one(g.PlayerY) }},
+	{"PLAYER_CONTACT", sym.PlayerContact, 1, func(g *Game) []byte { return one(byte(g.Contact)) }},
+	{"nudge side", sym.PlayerContact + 1, 1, func(g *Game) []byte { return one(byte(g.NudgeSide)) }},
+	{"JUMP_DIR", sym.JumpDir, 1, func(g *Game) []byte { return one(g.JumpDir) }},
+	{"JUMP_POS", sym.JumpPos, 1, func(g *Game) []byte { return one(g.JumpPos) }},
+	{"BOUNCE_DIR", sym.BounceDir, 1, func(g *Game) []byte { return one(g.BounceDir) }},
+	{"ARC_STEP", sym.ArcStep, 1, func(g *Game) []byte { return one(g.ArcStep) }},
+	{"STEP_COUNT", sym.StepCount, 1, func(g *Game) []byte { return one(g.StepCount) }},
+	{"FALL_FRAME", sym.FallFrame, 1, func(g *Game) []byte { return one(g.FallFrame) }},
+	{"BULLET_STATE", sym.BulletState, 3, func(g *Game) []byte { return g.BulletState[:] }},
+	{"SPECIAL_STATE", sym.SpecialState, 12, func(g *Game) []byte { return g.SpecialState[:] }},
+	{"SCRATCH2", sym.Scratch2, 1, func(g *Game) []byte { return one(g.Scratch2) }},
+	{"TEXT_POS", sym.TextPos, 2, func(g *Game) []byte { return word(uint16(g.TextPos)) }},
+	{"FALL_NOTE", sym.FallNote, 5, func(g *Game) []byte { return g.FallNote[:] }},
+	{"SPRITE_COUNT", sym.SpriteCount, 1, func(g *Game) []byte { return one(byte(g.SpriteCount)) }},
+	{"SPRITE_ORDER", sym.SpriteOrder, 16, func(g *Game) []byte { return g.SpriteOrder[:] }},
+	{"SPRITE_ATTRS", sym.SpriteAttrs, 128, func(g *Game) []byte {
+		var b []byte
+		for _, s := range g.SpriteAttrs {
+			b = append(b, s.Y, s.X, s.Pattern, s.Colour)
+		}
+		return b
+	}},
+	{"FRAME_COUNT", sym.FrameCount, 2, func(g *Game) []byte { return word(g.FrameCount) }},
+	{"SPEED_COUNTDOWN", sym.SpeedCountdown, 1, func(g *Game) []byte { return one(g.SpeedCountdown) }},
+	{"TIMER_PERIOD", sym.TimerPeriod, 1, func(g *Game) []byte { return one(g.TimerPeriod) }},
+	{"TIMER_COUNT", sym.TimerCount, 1, func(g *Game) []byte { return one(g.TimerCount) }},
+	{"GAME_FLAGS", sym.GameFlags, 1, func(g *Game) []byte { return one(flagsByte(g.Flags)) }},
+	{"BACKDROP", sym.Backdrop, 1, func(g *Game) []byte { return one(g.Backdrop) }},
+	{"VDP_STATUS", sym.VdpStatus, 1, func(g *Game) []byte { return one(g.VDPStatus) }},
+	{"IDLE_COUNT", sym.IdleCount, 2, func(g *Game) []byte { return word(g.IdleCount) }},
+	{"PLAYER_INITIALS", sym.PlayerInitials, 12, func(g *Game) []byte {
+		var b []byte
+		for _, p := range g.PlayerInitials {
+			b = append(b, p[:]...)
+		}
+		return b
+	}},
+	{"HIGH_SCORE_TABLE", sym.HighScoreTable, 120, func(g *Game) []byte {
+		var b []byte
+		for _, e := range g.HighScores {
+			b = append(b, e.Initials[:]...)
+			if e.Score < 0 {
+				b = append(b, 0xFF, 0xFF, 0xFF)
+			} else {
+				b = append(b, bcdBytes(e.Score, 3)...)
+			}
+		}
+		return b
+	}},
+	// The BIOS's variables.
+	{"RAND_NUM", sym.RandNum, 2, func(g *Game) []byte { return word(g.bios.Rand) }},
+	{"VDP_REG1", sym.VdpReg1, 1, func(g *Game) []byte { return one(g.bios.Reg1) }},
+	{"MUX_SPRITES", sym.MuxSprites, 1, func(g *Game) []byte {
+		if g.bios.MuxSprites {
+			return one(1)
+		}
+		return one(0)
+	}},
+	{"sound areas", sym.SoundArea1, 71, func(g *Game) []byte {
+		var b []byte
+		areas := g.bios.Sound.Areas
+		for _, a := range areas[:len(areas)-1] {
+			b = append(b, a.Bytes()...)
+		}
+		return append(b, areas[len(areas)-1].Song) // the end marker
+	}},
+	{"sound table", 0x7020, 2, func(g *Game) []byte { return word(sym.SoundTable) }},
+	{"sound channels", 0x7022, 8, func(g *Game) []byte {
+		var b []byte
+		for _, i := range g.bios.Sound.Channels() {
+			addr := uint16(0x024C) // the BIOS's silent area
+			if i >= 0 {
+				addr = uint16(sym.SoundArea1 + i*10)
+			}
+			b = append(b, word(addr)...)
+		}
+		return b
+	}},
+	{"last noise", 0x702A, 1, func(g *Game) []byte { return one(g.bios.Sound.LastNoise()) }},
+	{"table addresses", 0x73F2, 10, func(g *Game) []byte {
+		var b []byte
+		for _, a := range g.bios.TableAddr {
+			b = append(b, word(uint16(a))...)
+		}
+		return b
+	}},
+}
+
+// pokePort writes value to the original's RAM address addr in the port:
+// the variables the sessions poke.
+func pokePort(g *Game, addr int, value byte) {
+	switch addr {
+	case sym.Level:
+		g.Level = value
+	case sym.BombsLeft:
+		g.BombsLeft = value
+	case sym.PlayerX:
+		g.PlayerX = value
+	case sym.PlayerY:
+		g.PlayerY = value
+	case sym.PlayerScores + 1: // player 1's hundreds and thousands
+		s := g.PlayerScores[0]
+		g.PlayerScores[0] = s/10000*10000 + bcd(int(value))*100 + s%100
+	default:
+		panic(fmt.Sprintf("pokePort: $%04X isn't a variable the port can poke", addr))
+	}
+}

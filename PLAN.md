@@ -151,7 +151,7 @@ its comment names the original label. Quirks that affect play stay.
 **Steps.** (The user is fine with either order; data comes first because
 it's mechanical and makes the rest easier to read.)
 
-1. **Projection layer.** Every comparison goes through "port state → RAM
+1. **Done. Projection layer.** Every comparison goes through "port state → RAM
    bytes" and "port state → VRAM image" functions. No game code changes.
 2. **Data out of the ROM, one kind at a time:** text, bonuses, backdrops,
    starts, names; tile shapes, colours, sprite patterns; level layouts
@@ -211,7 +211,10 @@ the frame and the variable.
   drawing screens that the port does instantly. The port gets the input
   the original had at the same wait. `TestSessions` replays every session
   in `coleco-reveng/games/jumpman-junior/sessions` that has no pokes, up
-  to parts not ported yet.
+  to parts not ported yet. The tests reach the port's state only through
+  `projection_test.go`: `project` rebuilds the original's RAM variables,
+  VRAM, VDP registers and sound chip from it, and `pokePort` applies the
+  sessions' pokes. A change to the game's shape changes only that file.
 - **The `*` spin.** Holding `*` makes the original restart `PLAY_AGAIN`
   over and over without waiting for a frame, until the key is let go. The
   port lets a frame pass for each restart that comes with no wait since
