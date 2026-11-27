@@ -108,8 +108,8 @@ Each stage ends with something that runs.
    registers at every wait.
 4. **Done.** Levels 2-12 (5 has no routines of its own).
 5. **Done.** The ending after level 12, and the random levels after it.
-6. **Next, not started.** The architecture cleanup (see "Later" above):
-   plan it with the user before writing any code.
+6. **In progress.** The architecture cleanup (see "Later" above and
+   "Stage 6" below).
 
 Debug tools, outside the original (`-debug`): a level picker at the end
 of the selection menu (`internal/game/debug.go`), and a menu on F10 that
@@ -117,6 +117,65 @@ pauses the game and can start a new game at any level
 (`cmd/jumpman/overlay.go`, `Runner.GoToLevel`).
 
 Estimated size: 3,000-4,000 lines of Go.
+
+## Stage 6: the architecture cleanup
+
+Agreed with the user on 2026-11-28.
+
+**Why.** The faithful port is hard to read where it copies the machine:
+about 60 `rom.Byte/Word/Bytes` reads with pointer arithmetic, a `Game`
+struct that mirrors RAM (`SpecialState [12]byte`, indexed in 67 places),
+about 130 direct calls to the BIOS and VDP, the level map kept in VRAM,
+and the sprite table used as the hazards' storage.
+
+**The rule.** The comparison tests stay as strict as they are (RAM, VRAM,
+VDP registers and sound chip at every wait). They reach the port only
+through a projection layer that rebuilds the original's RAM and VRAM from
+the port's state, so the game can change shape freely. Each step is short
+cycles, committed once green. Where a function still matches a routine,
+its comment names the original label. Quirks that affect play stay.
+
+**Decisions.**
+
+- **Data as Go source**: typed literals, with graphics as pixel-art
+  strings like `font_coleco.go`, and level maps as text art. A one-off
+  extractor (`cmd/extract`) writes it from the ROM, and a test checks it
+  against the ROM, as `TestFontMatchesBIOS` does.
+- **The renderer is exact to the TMS9918**: the 4-sprites-per-line limit
+  (the masks, the flicker) and the collision flag stay, as explicit,
+  documented rules of the sprite model, so VRAM and register comparisons
+  stay meaningful.
+- **Kept:** the goroutine and frame waits, and the panic/recover for `*`
+  and `#`. They keep the code sequential like the original.
+
+**Steps.** (The user is fine with either order; data comes first because
+it's mechanical and makes the rest easier to read.)
+
+1. **Projection layer.** Every comparison goes through "port state → RAM
+   bytes" and "port state → VRAM image" functions. No game code changes.
+2. **Data out of the ROM, one kind at a time:** text, bonuses, backdrops,
+   starts, names; tile shapes, colours, sprite patterns; level layouts
+   (draw commands → a 32×22 tile map) and bomb lists (bomb events → lists
+   of tile changes); sound data last (the driver follows pointers in it).
+   Quirky reads become explicit values (sprite 31 from the code after
+   `INITIAL_SPRITES`, tile rows running on into the next tile). Then
+   `game` no longer imports `rom`, and only the tests use `sym`.
+3. **Level model.** A `Level` type (map, bombs, start, bonus, backdrop,
+   name, sprites); the map in Go memory, not VRAM. Each level's routines
+   a type with typed state (level 4: `[4]drop{dir, step, length}`), packed
+   back into `SPECIAL_STATE` by the projection.
+4. **Entities.** `Game` splits into `Player`, `Bullets`, hazards that own
+   their positions, `Players` (count, lives, scores, speeds, initials)
+   and `Clock` (frame count, speed tick, timer, flags). The sprite table
+   is built from them each frame.
+5. **Screen model.** The game draws into a `Screen` (mode, tiles,
+   patterns, colours, sprites, backdrop); a renderer draws it; the tests
+   project it into VRAM. `game` stops calling the BIOS's video routines,
+   and `internal/vdp` goes.
+6. **Sound over typed songs.** The OS7 driver's logic, reading typed
+   songs instead of addresses; the PSG stays. `os7` splits into `sound`,
+   `input` and `rand`.
+7. **Tidy up,** and bring this file up to date.
 
 ## Testing
 
