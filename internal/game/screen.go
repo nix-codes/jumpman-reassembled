@@ -1,6 +1,7 @@
 package game
 
 import (
+	"jumpman/internal/data"
 	"jumpman/internal/os7"
 	"jumpman/internal/rom"
 	"jumpman/internal/sym"
@@ -56,7 +57,7 @@ func (g *Game) loadGameTiles() {
 		g.bios.FillVRAM(colours+third*0x800, 8, 0x11) // tile 0: black
 	}
 	for p := range 4 {
-		g.bios.FillVRAM(textColours+p*0x40, 0x40, rom.Byte(sym.GetReadyColours+p))
+		g.bios.FillVRAM(textColours+p*0x40, 0x40, data.GetReadyColours[p])
 	}
 	g.clearNames()
 }
@@ -79,10 +80,10 @@ func (g *Game) clearNames() { g.bios.FillVRAM(g.nameTable(), 24*32, 0) }
 func (g *Game) getReady() {
 	g.bios.Mode1()
 	g.bios.InitTable(os7.NameTable, textNames)
-	g.bios.WriteRegister(7, rom.Byte(sym.GetReadyColours+int(g.CurPlayer)))
+	g.bios.WriteRegister(7, data.GetReadyColours[g.CurPlayer])
 	g.bios.InitTable(os7.ColourTable, textColours+int(g.CurPlayer)*0x40)
 	g.clearNames()
-	g.bios.WriteVRAM(textNames+11*32+6, rom.Bytes(sym.GetReadyText, 21), 21)
+	g.bios.WriteVRAM(textNames+11*32+6, []byte(data.GetReadyText), len(data.GetReadyText))
 	g.vdp.Write(textNames+11*32+14, '1'+g.CurPlayer)
 	g.displayOn()
 	g.delayFrames(180)
@@ -96,7 +97,11 @@ func (g *Game) levelScreen() {
 	g.bios.WriteRegister(0, 0x02) // Graphics II
 	g.bios.InitTable(os7.PatternTable, g.bios.TableAddr[os7.PatternTable])
 	g.bios.InitTable(os7.ColourTable, g.bios.TableAddr[os7.ColourTable])
-	g.setBackdrop(rom.Byte(sym.LevelBackdrops + int(g.Level) - 1))
+	if g.Level == 0 {
+		g.setBackdrop(data.NoLevelBackdrop)
+	} else {
+		g.setBackdrop(g.level().Backdrop)
+	}
 }
 
 // DISPLAY_ON: display on, frame interrupt on, 16x16 sprites.
@@ -104,14 +109,14 @@ func (g *Game) displayOn() { g.bios.WriteRegister(1, 0xE2) }
 
 // SHOW_LEVEL_NAME: prints the level's name at the bottom of the screen.
 func (g *Game) showLevelName() {
-	g.printStrings(sym.LevelNameStrings+(int(g.Level)-1)*5, 1)
+	g.printTexts([]data.Text{g.level().Name})
 }
 
 // DRAW_STATUS: draws the status panel (rows 22-23): labels, player
 // number, speed, score, bonus, level and lives.
 func (g *Game) drawStatus() {
 	g.bios.FillVRAM(g.nameTable()+22*32, 2*32, ' ')
-	g.printStrings(sym.StatusLabels, 5)
+	g.printTexts(data.StatusLabels)
 	g.drawPlayerNum()
 	g.drawSpeed()
 	g.drawScore()
@@ -216,6 +221,9 @@ func (g *Game) placeBombs() {
 		g.putTile(rom.Word(list+1+i*2), bombTile)
 	}
 }
+
+// level is the current level's data.
+func (g *Game) level() *data.Level { return &data.Levels[g.Level-1] }
 
 // LEVEL_ENTRY: the current level's word in the table at table.
 func (g *Game) levelEntry(table int) int {

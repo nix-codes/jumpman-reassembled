@@ -1,6 +1,7 @@
 package game
 
 import (
+	"jumpman/internal/data"
 	"jumpman/internal/os7"
 	"jumpman/internal/rom"
 	"jumpman/internal/sym"
@@ -52,7 +53,7 @@ func (g *Game) congratulations() {
 	g.bios.InitTable(os7.ColourTable, textColours)
 	g.clearNames()
 	g.displayOn()
-	g.printStrings(sym.EndingText, 1)
+	g.printTexts(data.EndingText)
 	g.drawCommands(sym.EndingScene)
 	g.bios.PlayIt(soundEnding1)
 	g.bios.PlayIt(soundEnding2)

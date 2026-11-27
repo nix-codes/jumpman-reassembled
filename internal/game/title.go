@@ -1,6 +1,7 @@
 package game
 
 import (
+	"jumpman/internal/data"
 	"jumpman/internal/os7"
 	"jumpman/internal/rom"
 	"jumpman/internal/sym"
@@ -76,17 +77,13 @@ func (g *Game) soundReset() { g.bios.SoundInit(7, sym.SoundTable) }
 func (g *Game) titleScreen() {
 	g.textScreen()
 	g.bios.PutVRAM(os7.PatternTable, 0x80, 0x40, rom.Bytes(sym.TitleTiles, 0x40*8))
-	g.printStrings(sym.TitleStrings, 15)
+	g.printTexts(data.TitleStrings)
 }
 
-// PRINT_STRINGS: writes n strings to the name table from the list at
-// list, whose entries are: the text's address (2 bytes), its name table
-// position (2) and its length (1).
-func (g *Game) printStrings(list int, n int) {
-	for i := range n {
-		e := list + i*5
-		text, pos, length := rom.Word(e), rom.Word(e+2), int(rom.Byte(e+4))
-		g.bios.PutVRAM(os7.NameTable, pos, length, rom.Bytes(text, length))
+// PRINT_STRINGS: writes texts to the name table.
+func (g *Game) printTexts(texts []data.Text) {
+	for _, t := range texts {
+		g.bios.PutVRAM(os7.NameTable, t.Pos(), len(t.Chars), []byte(t.Chars))
 	}
 }
 

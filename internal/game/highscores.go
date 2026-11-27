@@ -1,9 +1,8 @@
 package game
 
 import (
+	"jumpman/internal/data"
 	"jumpman/internal/os7"
-	"jumpman/internal/rom"
-	"jumpman/internal/sym"
 )
 
 const (
@@ -35,7 +34,7 @@ func (g *Game) highScores() {
 	g.bios.InitTable(os7.ColourTable, textColours+0x40)
 	g.clearNames()
 	g.displayOn()
-	g.printStrings(sym.TotalScoreText, 1)
+	g.printTexts(data.TotalScoreText)
 	g.drawScoreAt(11*32 + 20)
 	g.bios.PlayIt(soundHighScores1)
 	g.bios.PlayIt(soundHighScores2)
@@ -44,7 +43,7 @@ func (g *Game) highScores() {
 	g.setBackdrop(0x0D)
 	g.bios.InitTable(os7.ColourTable, textColours+0xC0)
 	g.clearNames()
-	g.printStrings(sym.HighScoresText, 3)
+	g.printTexts(data.HighScoresText)
 
 	// Find the score's place: before the first entry that is unused or
 	// lower. An equal score goes after.
@@ -140,6 +139,6 @@ func (g *Game) enterInitials(place int) {
 // PUT_INITIAL: the letter INITIAL_CHARS[n] (of 32), into the entry at c
 // and on the screen at pos.
 func (g *Game) putInitial(c *byte, pos int, n byte) {
-	*c = rom.Byte(sym.InitialChars + int(n&0x1F))
+	*c = data.InitialChars[n&0x1F]
 	g.putTile(pos, *c)
 }

@@ -32,7 +32,7 @@ const (
 // BULLET_COUNT: how many bullets the current level has. (The table has
 // 10 entries; levels 11 and 12 read the 0s that follow.)
 func (g *Game) bulletCount() int {
-	return int(rom.Byte(sym.BulletCounts + int(g.Level) - 1))
+	return g.level().Bullets
 }
 
 // ADD_BULLETS: adds the level's bullets to the display list.

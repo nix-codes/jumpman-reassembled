@@ -130,8 +130,7 @@ func (g *Game) collectBomb() (last bool) {
 // on a line, the chip then drops a different one each frame, so they
 // flicker instead of vanishing.
 func (g *Game) addLevelSprites() {
-	entry := sym.LevelSpriteList + (int(g.Level)-1)*2
-	first, n := rom.Byte(entry), rom.Byte(entry+1)
+	first, n := g.level().Sprites.First, g.level().Sprites.Count
 	if first == 0 && n == 0 {
 		return
 	}

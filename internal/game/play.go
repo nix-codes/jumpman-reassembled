@@ -1,7 +1,7 @@
 package game
 
 import (
-	"jumpman/internal/rom"
+	"jumpman/internal/data"
 	"jumpman/internal/sym"
 )
 
@@ -151,7 +151,7 @@ func (g *Game) outOfLives() {
 			return // NEXT_PLAYER
 		}
 	}
-	g.printStrings(sym.KeysHelp, 2)
+	g.printTexts(data.KeysHelp)
 	for {
 		g.waitKey()
 	}
@@ -212,7 +212,7 @@ func (g *Game) nextPlayer() {
 // it, shows its name and walks the player in along the bottom. With more
 // than one player, the GET READY screen comes first.
 func (g *Game) levelSetup() {
-	g.Bonus = bcd(int(rom.Byte(sym.LevelBonuses+int(g.Level)-1))) * 100
+	g.Bonus = g.level().Bonus
 	g.FrameCount = 0
 	g.Flags.BonusTick = false
 	draw := g.Flags.DrawLevel
@@ -240,8 +240,7 @@ func (g *Game) levelSetup() {
 // appears at the level's start, not jumping or falling, with the bullets
 // parked.
 func (g *Game) playerStart() {
-	start := sym.PlayerStarts + (int(g.Level)-1)*2
-	g.PlayerX, g.PlayerY = rom.Byte(start), rom.Byte(start+1)
+	g.PlayerX, g.PlayerY = g.level().StartX, g.level().StartY
 	g.JumpDir = 0
 	g.BounceDir = 0
 	g.Flags.Falling = false
@@ -262,7 +261,7 @@ func (g *Game) buildSpriteList() {
 // of 1-9 resumes (* and # still work). Returns the key.
 func (g *Game) pause() byte {
 	g.soundReset()
-	g.printStrings(sym.PauseText, 1)
+	g.printTexts(data.PauseText)
 	var key byte
 	for key == 0 {
 		key = g.waitNewKey()
@@ -271,6 +270,3 @@ func (g *Game) pause() byte {
 	g.drawStatus()
 	return key
 }
-
-// bcd returns the value of a BCD byte.
-func bcd(b int) int { return b>>4*10 + b&0x0F }

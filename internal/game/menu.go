@@ -1,9 +1,8 @@
 package game
 
 import (
+	"jumpman/internal/data"
 	"jumpman/internal/os7"
-	"jumpman/internal/rom"
-	"jumpman/internal/sym"
 )
 
 const soundKeyClick = 25
@@ -14,9 +13,10 @@ const soundKeyClick = 25
 func (g *Game) menu() {
 	g.textScreen()
 	g.bios.FillVRAM(g.nameTable()+17*32, 32, '_')
-	g.printStrings(sym.MenuHelp, 4)
+	g.printTexts(data.MenuHelp)
+	g.printTexts(data.KeysHelp) // MENU_HELP runs on into KEYS_HELP
 	g.TextPos = 3*32 + 4
-	g.putText(sym.PlayersText, 25)
+	g.putText(data.PlayersText)
 
 	var players byte
 	for players == 0 || players >= 5 {
@@ -30,7 +30,7 @@ func (g *Game) menu() {
 
 	g.CurPlayer = 0
 	for range players {
-		g.putText(sym.SpeedText, 23)
+		g.putText(data.SpeedText)
 		g.putDigit(g.TextPos-15, g.CurPlayer+1) // after "PLAYER #"
 		var speed byte
 		for speed == 0 || speed >= 9 {
@@ -54,11 +54,11 @@ func (g *Game) keyClick() {
 	g.delayFrames(15)
 }
 
-// PUT_TEXT: writes the n characters at text to the name table at
-// TextPos, and moves TextPos past them.
-func (g *Game) putText(text, n int) {
-	g.bios.PutVRAM(os7.NameTable, g.TextPos, n, rom.Bytes(text, n))
-	g.TextPos += n
+// PUT_TEXT: writes text to the name table at TextPos, and moves TextPos
+// past it.
+func (g *Game) putText(text string) {
+	g.bios.PutVRAM(os7.NameTable, g.TextPos, len(text), []byte(text))
+	g.TextPos += len(text)
 }
 
 // MOVE_TEXT_POS: TextPos += n.

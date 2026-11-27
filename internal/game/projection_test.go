@@ -229,3 +229,6 @@ func pokePort(g *Game, addr int, value byte) {
 		panic(fmt.Sprintf("pokePort: $%04X isn't a variable the port can poke", addr))
 	}
 }
+
+// bcd is the value of a BCD byte.
+func bcd(b int) int { return b>>4*10 + b&0x0F }

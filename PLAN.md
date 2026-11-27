@@ -153,7 +153,11 @@ it's mechanical and makes the rest easier to read.)
 
 1. **Done. Projection layer.** Every comparison goes through "port state → RAM
    bytes" and "port state → VRAM image" functions. No game code changes.
-2. **Data out of the ROM, one kind at a time:** text, bonuses, backdrops,
+2. **In progress. Data out of the ROM, one kind at a time** (`internal/data`:
+   typed values; `internal/data/romdata` reads them from the ROM;
+   `cmd/extract` writes `internal/data`'s source; `TestMatchesROM` checks
+   it against the ROM). Done: text, and the per-level tables (name, bonus,
+   backdrop, start, bullets, sprites). To do: text, bonuses, backdrops,
    starts, names; tile shapes, colours, sprite patterns; level layouts
    (draw commands → a 32×22 tile map) and bomb lists (bomb events → lists
    of tile changes); sound data last (the driver follows pointers in it).

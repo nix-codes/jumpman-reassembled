@@ -1,6 +1,7 @@
 package game
 
 import (
+	"jumpman/internal/data"
 	"jumpman/internal/rom"
 	"jumpman/internal/sym"
 )
@@ -43,7 +44,7 @@ func l8AddLetter(g *Game, bomb byte) {
 // letter in its place in EPYX JUMPMAN marks it while it adds 250 points.
 func (g *Game) l8LetterBonus() {
 	g.clearBonus()
-	g.printStrings(sym.LetterBonusText, 1)
+	g.printTexts(data.LetterBonusText)
 	g.delay30()
 	for i := range l8Letters {
 		pos := screenNames + l8PanelTop + i*32

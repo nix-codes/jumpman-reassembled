@@ -1,0 +1,90 @@
+package data
+
+// Levels are levels 1-12.
+var Levels = [12]Level{
+	{ // 1
+		Name:     Text{Row: 22, Col: 9, Chars: "\x75NOTHING TO IT"},
+		Bonus:    1000,
+		Backdrop: 0x0D,
+		StartX:   123, StartY: 125,
+		Bullets: 1,
+	},
+	{ // 2
+		Name:     Text{Row: 22, Col: 10, Chars: "\x75FIRE! FIRE!"},
+		Bonus:    2000,
+		Backdrop: 0x09,
+		StartX:   123, StartY: 5,
+		Bullets: 1,
+		Sprites: SpriteRange{First: 18, Count: 2},
+	},
+	{ // 3
+		Name:     Text{Row: 22, Col: 12, Chars: "\x75SREDDAL"},
+		Bonus:    2500,
+		Backdrop: 0x0E,
+		StartX:   195, StartY: 29,
+		Sprites: SpriteRange{First: 12, Count: 6},
+	},
+	{ // 4
+		Name:     Text{Row: 22, Col: 10, Chars: "\x75HELLSTONES"},
+		Bonus:    2000,
+		Backdrop: 0x08,
+		StartX:   123, StartY: 157,
+		Sprites: SpriteRange{First: 4, Count: 4},
+	},
+	{ // 5
+		Name:     Text{Row: 22, Col: 7, Chars: "\x75FIGURITS REVENGE"},
+		Bonus:    2000,
+		Backdrop: 0x0A,
+		StartX:   23, StartY: 157,
+		Bullets: 2,
+	},
+	{ // 6
+		Name:     Text{Row: 22, Col: 13, Chars: "\x75WALLS"},
+		Bonus:    1500,
+		Backdrop: 0x0C,
+		StartX:   23, StartY: 109,
+		Sprites: SpriteRange{First: 20, Count: 6},
+	},
+	{ // 7
+		Name:     Text{Row: 22, Col: 12, Chars: "\x75ZIG-ZAG"},
+		Bonus:    2000,
+		Backdrop: 0x05,
+		StartX:   123, StartY: 157,
+		Bullets: 3,
+	},
+	{ // 8
+		Name:     Text{Row: 22, Col: 10, Chars: "\x75SPELLBOUND"},
+		Bonus:    1500,
+		Backdrop: 0x02,
+		StartX:   123, StartY: 5,
+		Bullets: 2,
+	},
+	{ // 9
+		Name:     Text{Row: 22, Col: 11, Chars: "\x75BLACKOUT"},
+		Bonus:    2000,
+		Backdrop: 0x06,
+		StartX:   155, StartY: 157,
+	},
+	{ // 10
+		Name:     Text{Row: 22, Col: 5, Chars: "\x75HERE THERE EVERYWHERE"},
+		Bonus:    1500,
+		Backdrop: 0x07,
+		StartX:   35, StartY: 157,
+		Bullets: 2,
+		Sprites: SpriteRange{First: 18, Count: 1},
+	},
+	{ // 11
+		Name:     Text{Row: 22, Col: 10, Chars: "\x75HATCHLINGS"},
+		Bonus:    1500,
+		Backdrop: 0x0B,
+		StartX:   223, StartY: 147,
+		Sprites: SpriteRange{First: 26, Count: 2},
+	},
+	{ // 12
+		Name:     Text{Row: 22, Col: 11, Chars: "\x75HURRICANE"},
+		Bonus:    2000,
+		Backdrop: 0x03,
+		StartX:   123, StartY: 157,
+		Sprites: SpriteRange{First: 28, Count: 3},
+	},
+}

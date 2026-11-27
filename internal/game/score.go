@@ -1,6 +1,6 @@
 package game
 
-import "jumpman/internal/sym"
+import "jumpman/internal/data"
 
 // Scores and bonuses are BCD in the original: 6 digits for a score, 4 for
 // the bonus, each adding up past its last digit lost. Here they are ints
@@ -148,7 +148,7 @@ func (g *Game) lifeBonus() {
 		g.l8LetterBonus()
 	}
 	g.clearBonus()
-	g.printStrings(sym.LifeBonusText, 1)
+	g.printTexts(data.LifeBonusText)
 	for range g.Level {
 		g.addBonus(25)
 	}
