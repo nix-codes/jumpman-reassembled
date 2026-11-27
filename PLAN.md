@@ -108,6 +108,13 @@ Each stage ends with something that runs.
    registers at every wait.
 4. **Done.** Levels 2-12 (5 has no routines of its own).
 5. **Done.** The ending after level 12, and the random levels after it.
+6. **Next, not started.** The architecture cleanup (see "Later" above):
+   plan it with the user before writing any code.
+
+Debug tools, outside the original (`-debug`): a level picker at the end
+of the selection menu (`internal/game/debug.go`), and a menu on F10 that
+pauses the game and can start a new game at any level
+(`cmd/jumpman/overlay.go`, `Runner.GoToLevel`).
 
 Estimated size: 3,000-4,000 lines of Go.
 
