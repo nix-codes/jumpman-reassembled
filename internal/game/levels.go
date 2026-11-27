@@ -36,7 +36,7 @@ var levels = [12]levelRoutines{
 	{special: weaveBullets},
 	{init: l8Init, bombTaken: l8AddLetter},
 	{init: l9Init, bombTouched: l9BombTouched},
-	{init: notPorted, timer: notPorted, bombTouched: notPorted},
+	{init: l10Init, timer: l10MoveMarker, bombTouched: l10Teleport},
 	{init: notPorted, timer: notPorted, bombTaken: notPortedBomb, special: notPorted},
 	{init: notPorted, special: notPorted},
 }
