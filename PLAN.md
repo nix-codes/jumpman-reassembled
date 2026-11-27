@@ -106,8 +106,9 @@ Each stage ends with something that runs.
 3. **Done.** The OS7 sound driver (`internal/os7/sound.go`): music and
    effects, checked against the original's sound areas and sound chip
    registers at every wait.
-4. Levels 2-12 (their routines in `internal/game/levels.go` stop the game
-   with "not ported yet" until then).
+4. **In progress.** Levels 2-12. Done: 2, 3 (and 5, which has no
+   routines of its own). Next: 4, then 6-12. Routines not ported yet stop
+   the game with "not ported yet" (`internal/game/levels.go`).
 5. The ending after level 12, and the random levels after it.
 
 Estimated size: 3,000-4,000 lines of Go.
@@ -175,3 +176,31 @@ make test     # comparison tests: need coleco-bios.rom in the project root
 make linux    # build/jumpman
 make windows  # build/jumpman.exe
 ```
+
+## Working on it (handoff)
+
+- **Cycles.** Work in short cycles, one level at a time. Verify each one,
+  then commit it at once (no need to ask).
+- **Repo rules.** Never commit `jumpman-junior.asm`, the ROM or
+  `coleco-bios.rom` (all in `.gitignore`). Never refer to directories
+  outside the project; copy files in instead.
+- **Porting a level:**
+  1. Read its routines in `jumpman-junior.asm`: its entries in
+     `LEVEL_INITS`, `LEVEL_TIMERS`, `BOMB_TOUCH_HOOKS`, `BOMB_TAKEN_HOOKS`
+     and `LEVEL_SPECIALS`, plus anything `PLAY_LEVEL.player_died` calls
+     for it (levels 11 and 12).
+  2. Write `internal/game/levelN.go`, one function per routine, named
+     after it, and its state in `SpecialState`. Shared helpers are in
+     `anim.go`.
+  3. Replace its `notPorted` entries in `levels` (`levels.go`), and the
+     stubs at the end of that file if it has any.
+  4. Remove its entry from `notPortedYet` in `compare_test.go`.
+  5. `make test`. Then break the new code on purpose a couple of ways to
+     check the sessions exercise it, and say in the commit message what
+     isn't covered.
+  6. Commit.
+- **Sessions that reach each level.** `20261126-230226` (long play, levels
+  1-3), `01-scripted-levelNN` (starts at level NN), `06-scripted-levelNN-bomb`
+  (touches a bomb there), `05-scripted-level12-ending`.
+- **Not yet in the comparison:** `NEAR_TILES`, `SCRATCH`, `MASK_ROWS`,
+  `CONTACT_BITS` (see `ramVars` for why).
