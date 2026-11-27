@@ -391,7 +391,6 @@ func TestTitle(t *testing.T) {
 // notPortedYet are where the original goes into parts the port doesn't
 // have yet: the comparison stops there.
 var notPortedYet = map[int]string{
-	sym.L3Init:          "level 3",
 	sym.L4Init:          "level 4",
 	sym.L6Init:          "level 6",
 	sym.WeaveBullets:    "level 7",

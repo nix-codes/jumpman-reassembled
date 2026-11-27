@@ -29,7 +29,7 @@ type levelRoutines struct {
 var levels = [12]levelRoutines{
 	{},
 	{init: l2Init, timer: l2Animate, bombTaken: l2MoveHazards},
-	{init: notPorted, bombTouched: notPorted, special: notPorted},
+	{init: l3Init, bombTouched: l3Reverse, special: l3MoveLadders},
 	{init: notPorted, special: notPorted},
 	{},
 	{init: notPorted, bombTouched: notPorted, special: notPorted},
