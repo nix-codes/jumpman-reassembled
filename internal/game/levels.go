@@ -24,11 +24,11 @@ type levelRoutines struct {
 	special     func(g *Game)            // LEVEL_SPECIALS: each game-speed tick
 }
 
-// levels are the routines of levels 1-12. Level 1 has none; the others'
-// come in stage 4 of the port, and stop the game until then.
+// levels are the routines of levels 1-12, in the levels' own files.
+// Levels 1 and 5 have none. Those not ported yet stop the game.
 var levels = [12]levelRoutines{
 	{},
-	{init: notPorted, timer: notPorted, bombTaken: notPortedBomb},
+	{init: l2Init, timer: l2Animate, bombTaken: l2MoveHazards},
 	{init: notPorted, bombTouched: notPorted, special: notPorted},
 	{init: notPorted, special: notPorted},
 	{},

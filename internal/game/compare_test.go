@@ -104,6 +104,7 @@ var ramVars = []ramVar{
 	{"STEP_COUNT", sym.StepCount, func(g *Game) []byte { return one(g.StepCount) }},
 	{"FALL_FRAME", sym.FallFrame, func(g *Game) []byte { return one(g.FallFrame) }},
 	{"BULLET_STATE", sym.BulletState, func(g *Game) []byte { return g.BulletState[:] }},
+	{"SPECIAL_STATE", sym.SpecialState, func(g *Game) []byte { return g.SpecialState[:] }},
 	{"SCRATCH2", sym.Scratch2, func(g *Game) []byte { return one(g.Scratch2) }},
 	{"TEXT_POS", sym.TextPos, func(g *Game) []byte { return word(uint16(g.TextPos)) }},
 	{"FALL_NOTE", sym.FallNote, func(g *Game) []byte { return g.FallNote[:] }},
@@ -390,7 +391,6 @@ func TestTitle(t *testing.T) {
 // notPortedYet are where the original goes into parts the port doesn't
 // have yet: the comparison stops there.
 var notPortedYet = map[int]string{
-	sym.L2Init:          "level 2",
 	sym.L3Init:          "level 3",
 	sym.L4Init:          "level 4",
 	sym.L6Init:          "level 6",

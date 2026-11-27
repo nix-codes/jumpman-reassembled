@@ -45,6 +45,10 @@ type Game struct {
 	FallFrame   byte    // FALL_FRAME: the fall's steps, for TumbleFrame
 	BulletState [3]byte // BULLET_STATE: per bullet, direction (bits 0-1) and fired (bit 7)
 
+	// SpecialState is SPECIAL_STATE: the state of the levels' own
+	// routines, each level using it its own way (see their files).
+	SpecialState [12]byte
+
 	// Scratch2 is SCRATCH2, a byte several routines borrow: FindContact
 	// leaves a row's Y offset in it, and DrawBCDA the number it draws.
 	// It's kept because FindContact can read what an earlier frame left.
