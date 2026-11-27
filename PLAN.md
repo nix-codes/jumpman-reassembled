@@ -107,7 +107,7 @@ Each stage ends with something that runs.
    effects, checked against the original's sound areas and sound chip
    registers at every wait.
 4. **Done.** Levels 2-12 (5 has no routines of its own).
-5. **Next.** The ending after level 12, and the random levels after it.
+5. **Done.** The ending after level 12, and the random levels after it.
 
 Estimated size: 3,000-4,000 lines of Go.
 

@@ -390,9 +390,7 @@ func TestTitle(t *testing.T) {
 
 // notPortedYet are where the original goes into parts the port doesn't
 // have yet: the comparison stops there.
-var notPortedYet = map[int]string{
-	sym.Congratulations: "the ending",
-}
+var notPortedYet = map[int]string{}
 
 // TestSessions replays the recorded sessions in testdata/sessions through
 // both, up to the parts not ported yet. Their pokes (writes to RAM when

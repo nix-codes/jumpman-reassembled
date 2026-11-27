@@ -94,3 +94,10 @@ func (g *Game) walkRight(x *byte) {
 	*x += 2
 	g.stepFrame(sym.WalkRightFrames, 0) // WALK_FRAME: silently
 }
+
+// WALK_LEFT: steps the figure whose X is *x 2 pixels left, with the
+// walking frames.
+func (g *Game) walkLeft(x *byte) {
+	*x -= 2
+	g.stepFrame(sym.WalkLeftFrames, 0) // WALK_FRAME: silently
+}

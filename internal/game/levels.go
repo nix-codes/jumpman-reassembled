@@ -148,8 +148,3 @@ func (g *Game) addLevelSprites() {
 		g.addSprites(int(half), first)
 	}
 }
-
-// Routines of later stages.
-
-// CONGRATULATIONS: the ending, after level 12 (stage 5).
-func (g *Game) congratulations() { panic("the ending isn't ported yet") }
