@@ -1,8 +1,6 @@
 package game
 
 import (
-	"fmt"
-
 	"jumpman/internal/rom"
 	"jumpman/internal/sym"
 )
@@ -25,7 +23,7 @@ type levelRoutines struct {
 }
 
 // levels are the routines of levels 1-12, in the levels' own files.
-// Levels 1 and 5 have none. Those not ported yet stop the game.
+// Levels 1 and 5 have none.
 var levels = [12]levelRoutines{
 	{},
 	{init: l2Init, timer: l2Animate, bombTaken: l2MoveHazards},
@@ -38,14 +36,8 @@ var levels = [12]levelRoutines{
 	{init: l9Init, bombTouched: l9BombTouched},
 	{init: l10Init, timer: l10MoveMarker, bombTouched: l10Teleport},
 	{init: (*Game).l11Init, timer: l11Hatch, bombTaken: l11HatchAtBomb, special: l11Chase},
-	{init: notPorted, special: notPorted},
+	{init: l12Init, special: l12Wind},
 }
-
-func notPorted(g *Game) {
-	panic(fmt.Sprintf("level %d isn't ported yet", g.Level))
-}
-
-func notPortedBomb(g *Game, _ byte) { notPorted(g) }
 
 func (g *Game) routines() levelRoutines { return levels[g.Level-1] }
 
@@ -161,6 +153,3 @@ func (g *Game) addLevelSprites() {
 
 // CONGRATULATIONS: the ending, after level 12 (stage 5).
 func (g *Game) congratulations() { panic("the ending isn't ported yet") }
-
-// L12_PLACE_BIRDS: level 12's birds, put back after a death (stage 4).
-func (g *Game) l12PlaceBirds() { notPorted(g) }
