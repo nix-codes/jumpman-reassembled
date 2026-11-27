@@ -3,7 +3,6 @@ package game
 import (
 	"jumpman/internal/data"
 	"jumpman/internal/os7"
-	"jumpman/internal/rom"
 	"jumpman/internal/sym"
 )
 
@@ -76,7 +75,7 @@ func (g *Game) soundReset() { g.bios.SoundInit(7, sym.SoundTable) }
 // and its 15 strings.
 func (g *Game) titleScreen() {
 	g.textScreen()
-	g.bios.PutVRAM(os7.PatternTable, 0x80, 0x40, rom.Bytes(sym.TitleTiles, 0x40*8))
+	g.bios.PutVRAM(os7.PatternTable, 0x80, 0x40, data.TitleTileBytes())
 	g.printTexts(data.TitleStrings)
 }
 

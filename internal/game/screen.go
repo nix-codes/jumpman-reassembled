@@ -51,8 +51,8 @@ func (g *Game) loadGameTiles() {
 		// Characters $20-$5F: white on dark blue.
 		g.bios.FillVRAM(colours+third*0x800+0x100, 0x200, 0xF4)
 	}
-	g.putTiles3(os7.PatternTable, sym.TileShapes)
-	g.putTiles3(os7.ColourTable, sym.TileColours)
+	g.putTiles3(os7.PatternTable, data.TilePatterns())
+	g.putTiles3(os7.ColourTable, data.TileColours())
 	for third := range 3 {
 		g.bios.FillVRAM(colours+third*0x800, 8, 0x11) // tile 0: black
 	}
@@ -64,10 +64,9 @@ func (g *Game) loadGameTiles() {
 
 // PUT_TILES_3: writes 32 entries of table (patterns or colours) from src
 // to tiles $60-$7F in each third of the screen.
-func (g *Game) putTiles3(table int, src int) {
-	size := 8
+func (g *Game) putTiles3(table int, src []byte) {
 	for third := range 3 {
-		g.bios.PutVRAM(table, 0x60+third*0x100, 0x20, rom.Bytes(src, 0x20*size))
+		g.bios.PutVRAM(table, data.FirstTile+third*0x100, 0x20, src)
 	}
 }
 

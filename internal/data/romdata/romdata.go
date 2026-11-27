@@ -94,3 +94,79 @@ func NoLevelBackdrop() byte { return rom.Byte(sym.LevelBackdrops - 1) }
 
 // bcd is the value of a BCD byte.
 func bcd(b byte) int { return int(b>>4)*10 + int(b&0x0F) }
+
+// Tiles reads TILE_SHAPES and TILE_COLOURS: the game's 32 tiles.
+func Tiles() [32]data.Tile {
+	var tiles [32]data.Tile
+	for t := range tiles {
+		for r := range 8 {
+			c := rom.Byte(sym.TileColours + t*8 + r)
+			tiles[t][r] = data.TileRow{
+				Pixels: pixels(rom.Byte(sym.TileShapes + t*8 + r)),
+				Fg:     data.Colour(c >> 4),
+				Bg:     data.Colour(c & 0x0F),
+			}
+		}
+	}
+	return tiles
+}
+
+// TileOverrun reads the 2 rows FIND_CONTACT reads past the last tile's.
+// It reads a row's pattern at TILE_SHAPES+i and its colours 256 bytes on,
+// so past the tiles it reads TILE_COLOURS' first bytes as the patterns,
+// and the bytes after TILE_COLOURS (SPRITE_LADDERS's code) as the colours.
+func TileOverrun() [2]data.RawRow {
+	var rows [2]data.RawRow
+	for i := range rows {
+		at := sym.TileShapes + 32*8 + i
+		rows[i] = data.RawRow{Pattern: rom.Byte(at), Colour: rom.Byte(at + 0x100)}
+	}
+	return rows
+}
+
+// SpritePatterns reads SPRITE_PATTERNS: 64 16×16 sprites, each four 8×8
+// blocks (top left, bottom left, top right, bottom right).
+func SpritePatterns() [64]data.Sprite {
+	var sprites [64]data.Sprite
+	for s := range sprites {
+		at := sym.SpritePatterns + s*32
+		for r := range 16 {
+			sprites[s][r] = pixels(rom.Byte(at+r)) + pixels(rom.Byte(at+16+r))
+		}
+	}
+	return sprites
+}
+
+// TitleTiles reads TITLE_TILES: the title screen's 64 tiles.
+func TitleTiles() [64]data.Pattern {
+	var tiles [64]data.Pattern
+	for t := range tiles {
+		for r := range 8 {
+			tiles[t][r] = pixels(rom.Byte(sym.TitleTiles + t*8 + r))
+		}
+	}
+	return tiles
+}
+
+// InitialSprites reads INITIAL_SPRITES: the starting attributes of
+// sprites 1-31. The table has only 30 entries: INIT_SPRITES gives sprite
+// 31 the 4 bytes after it, the start of LOAD_SPRITE_PATTERNS's code.
+func InitialSprites() [31]data.SpriteAttr {
+	var sprites [31]data.SpriteAttr
+	for i := range sprites {
+		a := rom.Bytes(sym.InitialSprites+i*4, 4)
+		sprites[i] = data.SpriteAttr{Y: a[0], X: a[1], Pattern: a[2], Colour: a[3]}
+	}
+	return sprites
+}
+
+// pixels is a byte as 8 pixels of pixel art.
+func pixels(b byte) string {
+	s := []byte("........")
+	for i := range 8 {
+		if b&(0x80>>i) != 0 {
+			s[i] = '#'
+		}
+	}
+	return string(s)
+}

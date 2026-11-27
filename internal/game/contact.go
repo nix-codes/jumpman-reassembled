@@ -1,8 +1,7 @@
 package game
 
 import (
-	"jumpman/internal/rom"
-	"jumpman/internal/sym"
+	"jumpman/internal/data"
 )
 
 // How the game knows what the player touches. Each frame FindNearTiles
@@ -115,7 +114,7 @@ func (g *Game) contactRow(i int, feet *contact) {
 		}
 		// Which of the tile's pixel rows the player covers, and after how
 		// many the outline changes shape (maskRows).
-		shape := sym.TileShapes + int(t.Tile-0x60)*8
+		row := tileRow(int(t.Tile-data.FirstTile) * 8)
 		var rows, maskRows byte
 		switch {
 		case t.DY&0x80 != 0: // the player's top is above this tile
@@ -123,7 +122,7 @@ func (g *Game) contactRow(i int, feet *contact) {
 		case t.DY == 8:
 			rows, maskRows = 0, 1
 		default:
-			shape += int(t.DY)
+			row += tileRow(t.DY)
 			rows, maskRows = 8-t.DY, 9
 		}
 		// The player's outline across the tile: 6 pixels wide.
@@ -133,7 +132,6 @@ func (g *Game) contactRow(i int, feet *contact) {
 		} else {
 			mask = 0xFC >> t.DX
 		}
-		row := tileRow{shape: shape, colour: shape + 0x100} // TILE_COLOURS follows TILE_SHAPES
 		for range rows {
 			g.Contact |= g.contactPixels(&row, &mask, &maskRows)
 		}
@@ -141,10 +139,9 @@ func (g *Game) contactRow(i int, feet *contact) {
 	}
 }
 
-// tileRow points at a pixel row of a tile: its pattern byte in
-// TILE_SHAPES and its colour byte in TILE_COLOURS. Rows past a tile's
-// last run on into the next tile's.
-type tileRow struct{ shape, colour int }
+// tileRow is a pixel row of the tiles, taken as one run of rows
+// (data.TileRowAt): rows past a tile's last run on into the next tile's.
+type tileRow int
 
 // CONTACT_PIXELS: tests one pixel row (TestRowPixels), first reshaping
 // the outline when maskRows runs out, and moves to the next row.
@@ -173,9 +170,9 @@ func (g *Game) reshapeMask(mask byte) byte {
 // the foreground colour's where it covers drawn pixels, the background
 // colour's (unless black) where it covers blank ones. Moves row on.
 func testRowPixels(row *tileRow, mask byte) contact {
-	pattern, colour := rom.Byte(row.shape), rom.Byte(row.colour)
-	row.shape++
-	row.colour++
+	r := data.TileRowAt(int(*row))
+	pattern, colour := r.Pattern, r.Colour
+	*row++
 	var c contact
 	if colour&0x0F != 1 && ^pattern&mask != 0 {
 		c |= colourContact(colour & 0x0F)

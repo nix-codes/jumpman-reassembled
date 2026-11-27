@@ -7,6 +7,8 @@ import (
 
 	"jumpman/internal/data"
 	"jumpman/internal/data/romdata"
+	"jumpman/internal/rom"
+	"jumpman/internal/sym"
 )
 
 // TestMatchesROM checks package data against the original cartridge,
@@ -48,6 +50,22 @@ func TestMatchesROM(t *testing.T) {
 
 	check(t, "NoLevelBackdrop", byte(data.NoLevelBackdrop), romdata.NoLevelBackdrop())
 	check(t, "GetReadyColours", data.GetReadyColours, romdata.GetReadyColours())
+	check(t, "Tiles", data.Tiles, romdata.Tiles())
+	check(t, "TileOverrun", data.TileOverrun, romdata.TileOverrun())
+	check(t, "SpritePatterns", data.SpritePatterns, romdata.SpritePatterns())
+	check(t, "TitleTiles", data.TitleTiles, romdata.TitleTiles())
+	check(t, "InitialSprites", data.InitialSprites, romdata.InitialSprites())
+
+	// The graphics as the video chip takes them.
+	check(t, "TilePatterns()", data.TilePatterns(), rom.Bytes(sym.TileShapes, 32*8))
+	check(t, "TileColours()", data.TileColours(), rom.Bytes(sym.TileColours, 32*8))
+	check(t, "SpritePatternBytes()", data.SpritePatternBytes(), rom.Bytes(sym.SpritePatterns, 64*32))
+	check(t, "TitleTileBytes()", data.TitleTileBytes(), rom.Bytes(sym.TitleTiles, 64*8))
+	for i := range 32*8 + 2 {
+		want := data.RawRow{Pattern: rom.Byte(sym.TileShapes + i), Colour: rom.Byte(sym.TileShapes + 0x100 + i)}
+		check(t, fmt.Sprintf("TileRowAt(%d)", i), data.TileRowAt(i), want)
+	}
+
 	levels := romdata.Levels()
 	for i := range levels {
 		check(t, fmt.Sprintf("Levels[%d]", i), data.Levels[i], levels[i])

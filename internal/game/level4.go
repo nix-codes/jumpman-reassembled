@@ -1,6 +1,7 @@
 package game
 
 import (
+	"jumpman/internal/data"
 	"jumpman/internal/rom"
 	"jumpman/internal/sym"
 )
@@ -103,12 +104,11 @@ func (g *Game) l4Landed(i int) bool {
 	spr := g.SpriteAttrs[l4Drop+i]
 	pos, dx, dy := pixelToTile(spr.X+4, spr.Y+6)
 	tile := g.readMapTile(int(pos))
-	if tile < 0x60 {
+	if tile < data.FirstTile {
 		return false // not one of the game's tiles
 	}
-	// The offset into TILE_SHAPES is a byte, as in the original, so it
-	// would wrap round for tiles past the game's 32.
-	off := int((tile-0x60)*8 + dy)
-	row := tileRow{shape: sym.TileShapes + off, colour: sym.TileShapes + 0x100 + off}
+	// The row's offset is a byte, as in the original, so it would wrap
+	// round for tiles past the game's 32.
+	row := tileRow((tile-data.FirstTile)*8 + dy)
 	return testRowPixels(&row, 0xC0>>dx)&(touchDotted|touchLadder) != 0
 }

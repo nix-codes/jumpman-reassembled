@@ -1,6 +1,7 @@
 package game
 
 import (
+	"jumpman/internal/data"
 	"jumpman/internal/os7"
 	"jumpman/internal/rom"
 	"jumpman/internal/sym"
@@ -43,20 +44,16 @@ func (g *Game) addSprite(n byte) {
 // UPDATE_SPRITES: sends the display list's sprites to VRAM.
 func (g *Game) updateSprites() { g.bios.WriteSpriteTable(g.SpriteCount) }
 
-// INIT_SPRITES: sets sprites 1-31 from INITIAL_SPRITES. The table has
-// only 30 entries: sprite 31 gets the 4 bytes after it, the start of
-// LOAD_SPRITE_PATTERNS's code.
+// INIT_SPRITES: sets sprites 1-31 to their starting attributes.
 func (g *Game) initSprites() {
-	b := rom.Bytes(sym.InitialSprites, 31*4)
-	for i := range 31 {
-		a := b[i*4:]
-		g.SpriteAttrs[1+i] = os7.SpriteAttr{Y: a[0], X: a[1], Pattern: a[2], Colour: a[3]}
+	for i, a := range data.InitialSprites {
+		g.SpriteAttrs[1+i] = os7.SpriteAttr(a)
 	}
 }
 
 // LOAD_SPRITE_PATTERNS: loads the 256 sprite patterns into VRAM.
 func (g *Game) loadSpritePatterns() {
-	g.bios.PutVRAM(os7.SpritePatternTable, 0, 256, rom.Bytes(sym.SpritePatterns, 256*8))
+	g.bios.PutVRAM(os7.SpritePatternTable, 0, 256, data.SpritePatternBytes())
 }
 
 // SET_PLAYER_FRAME: shows the player with patterns p (top) and p+4.
