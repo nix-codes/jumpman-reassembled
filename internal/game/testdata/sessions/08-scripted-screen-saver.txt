@@ -1,0 +1,7 @@
+; Scripted: start a game and leave it. The player loses every life, and on the
+; high-score entry screen the inactivity counter reaches $5300 at frame 24093:
+; the screen goes blank (IDLE_TICK.screen_saver) until right is pressed.
+907-917:key1
+998-1004:key3
+24300-24306:right
+24600:none

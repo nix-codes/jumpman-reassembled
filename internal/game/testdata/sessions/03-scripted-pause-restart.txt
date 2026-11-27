@@ -1,0 +1,11 @@
+; Scripted: 1 player, speed 3; pause (0), resume (1), play again (*), selection menu (#).
+907-917:key1
+998-1004:key3
+1500-1600:right
+1700-1706:key0
+1900-1906:key1
+2000-2100:left
+2300-2306:keystar
+3000-3100:right
+3300-3306:keyhash
+4199:none

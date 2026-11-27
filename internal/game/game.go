@@ -1,0 +1,191 @@
+// Package game is Jumpman Junior, rewritten in Go from the annotated
+// disassembly. Each function is a routine of the original, named after
+// it (the original's label is given in capitals in its comment), and
+// Game's fields are its RAM variables.
+//
+// The original is one sequential program that waits for each frame's
+// interrupt in a busy loop. The port keeps that shape: the game runs on
+// its own goroutine, and each wait hands control back to the Runner until
+// the next frame ends (frames.go).
+package game
+
+import (
+	"jumpman/internal/os7"
+	"jumpman/internal/vdp"
+)
+
+// Game is the game's state: the original's RAM variables ($7050-$73B9),
+// with its names.
+type Game struct {
+	bios *os7.BIOS
+	vdp  *vdp.VDP
+
+	NumPlayers   byte    // NUM_PLAYERS: 1-4
+	Level        byte    // LEVEL: 1-12
+	CurPlayer    byte    // CUR_PLAYER: 0-3
+	PlayerSpeeds [4]byte // PLAYER_SPEEDS: each player's speed, 1-8
+	PlayerLives  [4]byte // PLAYER_LIVES
+	PlayerScores [4]int  // PLAYER_SCORES (3 BCD bytes each in the original)
+	Bonus        int     // BONUS: the level's bonus (2 BCD bytes)
+	BombsLeft    byte    // BOMBS_LEFT
+
+	PlayerX, PlayerY byte    // PLAYER_X, PLAYER_Y: the player's sprite position
+	Contact          contact // PLAYER_CONTACT: what the player touches
+	// NudgeSide is the byte after PLAYER_CONTACT: bit 0 is the side
+	// SpriteLadders found a ladder 2 pixels off on (1 left of the
+	// player, 0 right).
+	NudgeSide contact
+
+	JumpDir     byte    // JUMP_DIR: the jump's direction bits, 0 when not jumping
+	JumpPos     byte    // JUMP_POS: position in JUMP_ARC
+	BounceDir   byte    // BOUNCE_DIR: 1 right, 2 left, 3 down, 0 between bounces
+	ArcStep     byte    // ARC_STEP: position in FALL_ARC
+	StepCount   byte    // STEP_COUNT: the player's steps, for StepFrame
+	FallFrame   byte    // FALL_FRAME: the fall's steps, for TumbleFrame
+	BulletState [3]byte // BULLET_STATE: per bullet, direction (bits 0-1) and fired (bit 7)
+
+	// Scratch2 is SCRATCH2, a byte several routines borrow: FindContact
+	// leaves a row's Y offset in it, and DrawBCDA the number it draws.
+	// It's kept because FindContact can read what an earlier frame left.
+	Scratch2 byte
+
+	NearTiles [6]nearTile // NEAR_TILES: the tiles around the player
+	TextPos   int         // TEXT_POS: where PutText writes next
+	FallNote  [5]byte     // FALL_NOTE: sound 32, built in RAM
+
+	SpriteCount int                // SPRITE_COUNT: sprites UpdateSprites sends
+	SpriteOrder [16]byte           // SPRITE_ORDER: the display list
+	SpriteAttrs [32]os7.SpriteAttr // SPRITE_ATTRS: the RAM copy of the sprite table
+
+	FrameCount     uint16 // FRAME_COUNT
+	SpeedCountdown byte   // SPEED_COUNTDOWN: frames to the next game-speed tick
+	TimerPeriod    byte   // TIMER_PERIOD: frames between the level timer's runs
+	TimerCount     byte   // TIMER_COUNT: frames to its next run
+	Flags          flags  // GAME_FLAGS
+	Backdrop       byte   // BACKDROP: copy of VDP register 7
+	FrameFlag      bool   // FRAME_FLAG bit 7: set by the frame interrupt
+	VDPStatus      byte   // VDP_STATUS: the VDP status read at the last frame
+	IdleCount      uint16 // IDLE_COUNT: frames since the last input
+
+	PlayerInitials [4][3]byte    // PLAYER_INITIALS: indexes into INITIAL_CHARS
+	HighScores     [20]highScore // HIGH_SCORE_TABLE
+
+	runner *Runner
+}
+
+// flags is GAME_FLAGS, one field per bit.
+type flags struct {
+	FrameTicked    bool // bit 0: a frame ticked
+	SpeedTick      bool // bit 1: a game-speed tick is due
+	BonusTick      bool // bit 2: 256 frames have passed (BonusTick)
+	OddFrame       bool // bit 3: set every other frame (the fall moves on it)
+	DrawLevel      bool // bit 4: the level must be drawn
+	RandomLevels   bool // bit 5: levels come at random (after level 12)
+	SteppedOffEdge bool // bit 6: the player stepped off an edge once
+	Falling        bool // bit 7: the player is falling
+}
+
+// contact is PLAYER_CONTACT: what the player touches, rebuilt each frame
+// by FindContact from the colours of the tiles under the player, and
+// added to by SpriteLadders.
+type contact byte
+
+const (
+	touchDotted      contact = 1 << 0 // a dotted vertical line (green); underfoot, standing
+	touchLadder      contact = 1 << 1 // a ladder (dark blue)
+	touchWavy        contact = 1 << 2 // a wavy vertical line (dark red)
+	touchBomb        contact = 1 << 3 // a bomb (red)
+	atLadderColumn   contact = 1 << 4 // on, or 2 pixels off, a ladder's column
+	atWavyColumn     contact = 1 << 5 // on a wavy line's column
+	nearLadderColumn contact = 1 << 6 // 2 pixels off a ladder's column: nudged onto it
+	standing         contact = 1 << 7 // standing on something
+	nudgeLeft        contact = 1 << 0 // in NudgeSide: the ladder is to the left
+	onLadder                 = touchLadder | atLadderColumn
+	onWavyLine               = touchWavy | atWavyColumn
+)
+
+func (c contact) has(bits contact) bool { return c&bits == bits }
+
+// nearTile is a NEAR_TILES entry: a tile near the player, its name table
+// position (0 for none), the player's pixel offset in it, and the tile.
+type nearTile struct {
+	Pos    uint16
+	DX, DY byte // signed in the original
+	Tile   byte
+}
+
+// highScore is a HIGH_SCORE_TABLE entry. In the original: 3 letters
+// (ASCII) and a 3-byte BCD score; an entry of $FFs is unused.
+type highScore struct {
+	Initials [3]byte
+	Score    int // -1 when unused
+}
+
+// New returns the game, about to start, on the machine's BIOS.
+func New(bios *os7.BIOS) *Game {
+	g := &Game{bios: bios, vdp: bios.VDP}
+	// The cartridge header points the BIOS at the game's sprite tables.
+	bios.LocalSprites = &g.SpriteAttrs
+	bios.SpriteOrder = g.SpriteOrder[:]
+	bios.SoundRAM = g.soundRAM
+	return g
+}
+
+// soundRAM gives the BIOS sound driver the sound data the game builds in
+// RAM: FALL_NOTE.
+func (g *Game) soundRAM(addr int) (byte, bool) {
+	if i := addr - fallNoteAddr; i >= 0 && i < len(g.FallNote) {
+		return g.FallNote[i], true
+	}
+	return 0, false
+}
+
+// main is the game from power on: START, which runs on into the
+// selection menu and the game. Pressing * or # jumps back to PLAY_AGAIN
+// or SELECTION_MENU from wherever the game is (StarHash); the original
+// resets its stack and jumps there, the port unwinds to here.
+func (g *Game) main() {
+	entry := g.start
+	for {
+		entry = g.runUntilRestart(entry)
+	}
+}
+
+// restart is what jump panics with to go back to an entry point.
+type restart struct{ to func() }
+
+// runUntilRestart runs f, which never returns, until it restarts the
+// game, and returns where to restart.
+//
+// A restart that comes before the game has waited for a frame since the
+// last one is the original spinning: * held in PLAY_AGAIN restarts it
+// again at once, until the key is let go. The port lets a frame pass for
+// each such restart, as the original's busy loop would see frames go by.
+func (g *Game) runUntilRestart(f func()) (next func()) {
+	defer func() {
+		r := recover()
+		jump, ok := r.(restart)
+		if !ok {
+			panic(r)
+		}
+		if g.runner.waits == g.runner.waitsAtRestart {
+			g.runner.spin()
+		}
+		g.runner.waitsAtRestart = g.runner.waits
+		next = jump.to
+	}()
+	f()
+	panic("game: an entry point returned")
+}
+
+// jump abandons what the game is doing and goes on at entry, as the
+// original's JPs to PLAY_AGAIN and SELECTION_MENU, which reset the
+// stack, do.
+func (g *Game) jump(entry func()) { panic(restart{entry}) }
+
+// reset is the original's JP $0000, which restarts the console. The game
+// does it if a bomb it collects isn't where it should be, which never
+// happens.
+func (g *Game) reset() {
+	panic("game: jumped to $0000 (a collected bomb wasn't found)")
+}

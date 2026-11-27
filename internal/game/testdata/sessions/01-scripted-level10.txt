@@ -1,0 +1,17 @@
+; Scripted: 1 player, speed 3, start at level 10, walk/climb/jump.
+poke 7051=0A at 839D
+907-917:key1
+998-1004:key3
+1500-1600:right
+1650-1850:left
+1900-2000:up
+2050-2060:up
+2050-2060:fireleft
+2100-2160:right
+2100-2110:fireleft
+2200-2300:down
+2350-2600:left
+2650-2700:up
+2650-2660:fireleft
+2700-2900:right
+3599:none

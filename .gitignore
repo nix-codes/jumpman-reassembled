@@ -1,0 +1,12 @@
+# Built binaries and sjasmplus output.
+/build/
+
+# The cartridge, assembled from jumpman-junior.asm by make rom. Not
+# committed: the goal is a game that doesn't need it (see PLAN.md).
+/internal/rom/jumpman-junior.rom
+
+# The disassembly and the BIOS dump: put them in the project's root (see
+# PLAN.md). The disassembly holds the whole cartridge; the BIOS is
+# Coleco's.
+/jumpman-junior.asm
+/coleco-bios.rom

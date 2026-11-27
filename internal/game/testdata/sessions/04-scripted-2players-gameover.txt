@@ -1,0 +1,27 @@
+; Scripted: 2 players at speed 5. Each walks left off the start platform until
+; out of lives, enters initials on the high-score screen (player 1 three
+; blanks, player 2 up up fire, down fire, fire: "B*"), then * plays again.
+907-917:key2
+998-1004:key5
+1060-1066:key5
+1650-4200:left
+4300-4304:fireleft
+4340-4344:fireleft
+4380-4384:fireleft
+4420-4424:fireleft
+4460-4464:fireleft
+4500-4504:fireleft
+4540-4544:fireleft
+4580-4584:fireleft
+4620-4624:fireleft
+4660-4664:fireleft
+4700-4704:fireleft
+4800-7300:left
+7620-7623:up
+7640-7643:up
+7700-7704:fireleft
+7740-7744:down
+7780-7784:fireleft
+7820-7824:fireleft
+8300-8306:keystar
+9000:none

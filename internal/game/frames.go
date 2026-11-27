@@ -1,0 +1,194 @@
+package game
+
+import (
+	"fmt"
+	"runtime/debug"
+
+	"jumpman/internal/os7"
+)
+
+// Runner runs the game on its own goroutine, a frame at a time. The game
+// runs until it waits for the next frame; Frame ends the frame (as the
+// video chip does, raising the interrupt) and lets it run on to its next
+// wait. Only one of the two runs at a time, so whoever calls Frame can
+// read the video chip between frames.
+type Runner struct {
+	Game *Game
+
+	resume chan struct{} // the frame is over: run on
+	parked chan struct{} // the game is waiting for the next frame
+	err    error         // why the game stopped, if it did
+
+	waits          int // frame waits so far
+	waitsAtRestart int // waits at the last restart (* or #)
+
+	// AfterWait, if set, is called each time the game's wait for a frame
+	// ends, before it goes on: the points where the tests compare it with
+	// the original.
+	AfterWait func()
+}
+
+// Start starts the game and runs it to its first wait.
+func Start(bios *os7.BIOS) *Runner {
+	r := &Runner{
+		Game:   New(bios),
+		resume: make(chan struct{}),
+		parked: make(chan struct{}),
+	}
+	r.Game.runner = r
+	go func() {
+		defer func() {
+			if p := recover(); p != nil {
+				r.err = fmt.Errorf("the game stopped: %v\n%s", p, debug.Stack())
+				close(r.parked)
+			}
+		}()
+		<-r.resume
+		r.Game.main()
+	}()
+	r.resume <- struct{}{}
+	<-r.parked
+	return r
+}
+
+// Frame ends the frame: the video chip sets its frame flag and, if its
+// interrupt is on, the interrupt handler (NMI_HANDLER) sets FRAME_FLAG.
+// Then the game runs until it next waits. It returns an error if the game
+// has stopped (a bug, or a part not ported yet).
+func (r *Runner) Frame() error {
+	if r.err != nil {
+		return r.err
+	}
+	if r.Game.vdp.EndFrame() {
+		r.Game.FrameFlag = true
+	}
+	r.resume <- struct{}{}
+	<-r.parked
+	return r.err
+}
+
+// park hands over to the Runner until the next frame has ended.
+func (r *Runner) park() {
+	r.parked <- struct{}{}
+	<-r.resume
+}
+
+// spin lets a frame pass while the game loops without waiting (see
+// runUntilRestart).
+func (r *Runner) spin() { r.park() }
+
+// waitForInterrupt is the busy loop on FRAME_FLAG: it hands over to the
+// Runner until the frame interrupt has set the flag, then clears it.
+func (g *Game) waitForInterrupt() {
+	for !g.FrameFlag {
+		g.runner.park()
+	}
+	g.FrameFlag = false
+	g.runner.waits++
+	if g.runner.AfterWait != nil {
+		g.runner.AfterWait()
+	}
+}
+
+// WAIT_FRAME: waits for the frame interrupt, and keeps the VDP status in
+// VDPStatus. If the interrupt has already come (the game overran a
+// frame), it ticks the missed frame first and waits for the next.
+func (g *Game) waitFrame() {
+	if g.FrameFlag {
+		g.frameTick()
+		g.FrameFlag = false
+		g.bios.ReadRegister()
+	}
+	g.waitForInterrupt()
+	g.VDPStatus = g.bios.ReadRegister()
+}
+
+// FRAME_SERVICE: once a frame in play: the frame counters, the sound,
+// and the sprites.
+func (g *Game) frameService() {
+	g.frameTick()
+	g.bios.PlaySongs()
+	g.bios.SoundMan()
+	g.updateSprites()
+}
+
+// FRAME_TICK: counts the frame. Every 256 frames the bonus ticks, every
+// other frame a fall moves, and every PLAYER_SPEEDS frames (counted down
+// in SpeedCountdown) comes a game-speed tick.
+func (g *Game) frameTick() {
+	g.FrameCount++
+	g.Flags.FrameTicked = true
+	if g.FrameCount&0xFF == 0 {
+		g.Flags.BonusTick = true
+	}
+	if g.FrameCount&1 == 0 {
+		g.Flags.OddFrame = true
+	}
+	g.SpeedCountdown--
+	if g.SpeedCountdown == 0 {
+		g.Flags.SpeedTick = true
+		g.SpeedCountdown = g.PlayerSpeeds[g.CurPlayer]
+	}
+}
+
+// DELAY_FRAMES: waits b frames (256 for 0), keeping the sound running.
+func (g *Game) delayFrames(b byte) {
+	for {
+		g.bios.PlaySongs()
+		g.bios.SoundMan()
+		g.waitForInterrupt()
+		g.bios.ReadRegister()
+		if b--; b == 0 {
+			return
+		}
+	}
+}
+
+// DELAY_1: waits one frame, keeping the sound running.
+func (g *Game) delay1() { g.delayFrames(1) }
+
+// DELAY_6: waits 6 frames, keeping the sound running.
+func (g *Game) delay6() { g.delayFrames(6) }
+
+// DELAY_30: waits 30 frames, keeping the sound running.
+func (g *Game) delay30() { g.delayFrames(30) }
+
+// WAIT_FRAMES: waits n frames (65536 for 0), still answering * and #.
+func (g *Game) waitFrames(n uint16) {
+	for {
+		g.delay1()
+		g.keypadCommands()
+		if n--; n == 0 {
+			return
+		}
+	}
+}
+
+// IDLE_TICK: counts IdleCount up. When it reaches $5300 (about 6 minutes
+// of play, or 35 of waiting screens), the screen saver comes on.
+func (g *Game) idleTick() {
+	g.IdleCount++
+	if g.IdleCount>>8 == 0x53 {
+		g.screenSaver()
+	}
+}
+
+// IDLE_TICK.screen_saver: blanks the screen and silences the sound until
+// a joystick direction is pressed.
+func (g *Game) screenSaver() {
+	g.bios.WriteRegister(1, g.bios.Reg1&^0x40)
+	g.bios.WriteRegister(7, 0x01)
+	g.soundReset()
+	for {
+		g.delay1()
+		if stick, _ := g.bios.Decoder(0, false); stick&0x0F != 0 {
+			break
+		}
+	}
+	g.bios.WriteRegister(1, g.bios.Reg1|0x40)
+	g.setBackdrop(g.Backdrop)
+	g.idleReset()
+}
+
+// IDLE_RESET: called on input.
+func (g *Game) idleReset() { g.IdleCount = 0 }

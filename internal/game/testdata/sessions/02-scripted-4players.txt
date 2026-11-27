@@ -1,0 +1,7 @@
+; Scripted: 4 players at speeds 1, 8, 5, 2; nobody moves, so turns pass as players die.
+907-917:key4
+998-1004:key1
+1060-1066:key8
+1120-1126:key5
+1180-1186:key2
+9999:none

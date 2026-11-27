@@ -1,0 +1,11 @@
+; Scripted: level 1 with the player poked onto a bomb as they appear, one
+; bomb left and the score at 7,400. The bomb gives an extra life (sound 28)
+; and ends the level. The speed key's timing makes LEVEL_COMPLETE pick
+; tune 3+4.
+poke 7069=01 at 8EC9
+poke 706A=18 at 8EC9
+poke 706B=7C at 8EC9
+poke 705C=74 at 8EC9
+907-917:key1
+1010-1016:key3
+2400:none

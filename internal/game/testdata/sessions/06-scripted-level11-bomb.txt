@@ -1,0 +1,9 @@
+; Scripted: start at level 11 with the player placed on a bomb when they
+; appear (PLAYER_X/Y poked at PLAYER_APPEARS), to run its bomb hooks:
+; a chaser hatches at the bomb and homes in.
+poke 7051=0B at 839D
+poke 706A=18 at 8EC9
+poke 706B=04 at 8EC9
+907-917:key1
+998-1004:key3
+2400:none

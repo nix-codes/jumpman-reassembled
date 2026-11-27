@@ -1,0 +1,8 @@
+; Scripted: start a 1-player game, walk right, jump, walk left.
+300-310:keystar
+400-410:key1
+760-800:right
+810-830:fireleft
+810-830:up
+900-1000:left
+1199:none
