@@ -5,7 +5,7 @@
 // On the title screen * starts a game and # opens the selection menu.
 //
 //	jumpman [-bios coleco-bios.rom] [-scale 3] [-play session.txt]
-//	jumpman -headless -frames 600 -screenshot out.png
+//	jumpman -headless -frames 600 [-screenshot out.png] [-wav out.wav]
 //
 // -bios takes the font from a BIOS dump instead of the stand-in. -play
 // replays a session recorded with coleco-reveng (its input by frame),
@@ -13,6 +13,7 @@
 package main
 
 import (
+	"encoding/binary"
 	"flag"
 	"fmt"
 	"image"
@@ -39,6 +40,7 @@ func main() {
 	frames := flag.Int("frames", 600, "frames to run with -headless")
 	screenshot := flag.String("screenshot", "", "with -headless, save the last frame as a PNG")
 	play := flag.String("play", "", "session script to replay")
+	wav := flag.String("wav", "", "with -headless, save the sound as a WAV file")
 	flag.Parse()
 
 	if *biosPath != "" {
@@ -60,8 +62,20 @@ func main() {
 		m.script = &s
 	}
 	if *headless {
+		var sound []byte
+		stream := psg.Stream{PSG: m.psg, Rate: sampleRate}
 		for range *frames {
 			if err := m.frame(nil); err != nil {
+				log.Fatal(err)
+			}
+			if *wav != "" {
+				buf := make([]byte, sampleRate/60*4)
+				stream.Read(buf)
+				sound = append(sound, buf...)
+			}
+		}
+		if *wav != "" {
+			if err := os.WriteFile(*wav, wavFile(sound), 0o644); err != nil {
 				log.Fatal(err)
 			}
 		}
@@ -97,6 +111,7 @@ type machine struct {
 func newMachine() *machine {
 	m := &machine{psg: psg.NewPSG(), pixels: make([]byte, vdp.Width*vdp.Height*4)}
 	m.bios.VDP = &m.vdp
+	m.bios.PSG = m.psg
 	m.game = game.Start(&m.bios)
 	return m
 }
@@ -197,4 +212,23 @@ func (m *machine) savePNG(path string) error {
 		return fmt.Errorf("%s: %w", path, err)
 	}
 	return nil
+}
+
+// wavFile wraps 16-bit stereo samples at sampleRate in a WAV header.
+func wavFile(samples []byte) []byte {
+	le := binary.LittleEndian
+	h := make([]byte, 44)
+	copy(h, "RIFF")
+	le.PutUint32(h[4:], uint32(36+len(samples)))
+	copy(h[8:], "WAVEfmt ")
+	le.PutUint32(h[16:], 16)
+	le.PutUint16(h[20:], 1) // PCM
+	le.PutUint16(h[22:], 2) // stereo
+	le.PutUint32(h[24:], sampleRate)
+	le.PutUint32(h[28:], sampleRate*4)
+	le.PutUint16(h[32:], 4)
+	le.PutUint16(h[34:], 16)
+	copy(h[36:], "data")
+	le.PutUint32(h[40:], uint32(len(samples)))
+	return append(h, samples...)
 }

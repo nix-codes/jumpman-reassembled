@@ -11,6 +11,7 @@ package game
 
 import (
 	"jumpman/internal/os7"
+	"jumpman/internal/rom"
 	"jumpman/internal/vdp"
 )
 
@@ -127,17 +128,17 @@ func New(bios *os7.BIOS) *Game {
 	// The cartridge header points the BIOS at the game's sprite tables.
 	bios.LocalSprites = &g.SpriteAttrs
 	bios.SpriteOrder = g.SpriteOrder[:]
-	bios.SoundRAM = g.soundRAM
+	bios.Read = g.read
 	return g
 }
 
-// soundRAM gives the BIOS sound driver the sound data the game builds in
-// RAM: FALL_NOTE.
-func (g *Game) soundRAM(addr int) (byte, bool) {
+// read is the cartridge's memory as the BIOS's sound driver reads it:
+// the ROM, and the one sound the game builds in RAM, FALL_NOTE.
+func (g *Game) read(addr int) byte {
 	if i := addr - fallNoteAddr; i >= 0 && i < len(g.FallNote) {
-		return g.FallNote[i], true
+		return g.FallNote[i]
 	}
-	return 0, false
+	return rom.Byte(addr)
 }
 
 // main is the game from power on: START, which runs on into the

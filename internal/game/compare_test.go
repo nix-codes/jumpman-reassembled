@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"jumpman/internal/os7"
+	"jumpman/internal/psg"
 	"jumpman/internal/reference/coleco"
 	"jumpman/internal/reference/script"
 	"jumpman/internal/rom"
@@ -34,6 +35,7 @@ var waitEnds = map[uint16]bool{0xAD8C: true, 0xADCD: true}
 // snapshot is the state at the end of a wait.
 type snapshot struct {
 	frame int // the original's frame
+	psg   psg.Registers
 	vram  []byte
 	regs  [8]byte
 	ram   map[int]byte // the RAM variables the port has, by address
@@ -150,6 +152,27 @@ var ramVars = []ramVar{
 		}
 		return one(0)
 	}},
+	{"sound areas", sym.SoundArea1, func(g *Game) []byte {
+		var b []byte
+		areas := g.bios.Sound.Areas
+		for _, a := range areas[:len(areas)-1] {
+			b = append(b, a.Bytes()...)
+		}
+		return append(b, areas[len(areas)-1].Song) // the end marker
+	}},
+	{"sound table", 0x7020, func(g *Game) []byte { return word(sym.SoundTable) }},
+	{"sound channels", 0x7022, func(g *Game) []byte {
+		var b []byte
+		for _, i := range g.bios.Sound.Channels() {
+			addr := uint16(0x024C) // the BIOS's silent area
+			if i >= 0 {
+				addr = uint16(sym.SoundArea1 + i*10)
+			}
+			b = append(b, word(addr)...)
+		}
+		return b
+	}},
+	{"last noise", 0x702A, func(g *Game) []byte { return one(g.bios.Sound.LastNoise()) }},
 	{"table addresses", 0x73F2, func(g *Game) []byte {
 		var b []byte
 		for _, a := range g.bios.TableAddr {
@@ -187,6 +210,13 @@ type original struct {
 	stopped string // why it stopped before the end, if it did
 }
 
+// sizer is a game whose variables have their sizes, for runOriginal.
+var sizer = func() *Game {
+	b := &os7.BIOS{Read: rom.Byte}
+	b.SoundInit(7, sym.SoundTable)
+	return New(b)
+}()
+
 // runOriginal runs the original for frames frames, with input giving the
 // controller for each frame, or until it reaches one of stops (an
 // address, and what it means).
@@ -206,13 +236,14 @@ func runOriginal(t *testing.T, input func(frame int) coleco.Joystick, frames int
 		if waitEnds[pc] {
 			s := snapshot{
 				frame: frame,
+				psg:   psg.Registers(m.PSG.Registers()),
 				vram:  append([]byte(nil), m.VDP.VRAM[:]...),
 				regs:  m.VDP.Reg,
 				ram:   map[int]byte{},
 				input: controller(m.Input),
 			}
 			for _, v := range ramVars {
-				for i := range len(v.get(New(&os7.BIOS{}))) {
+				for i := range len(v.get(sizer)) {
 					s.ram[v.addr+i] = m.Peek(uint16(v.addr + i))
 				}
 			}
@@ -250,7 +281,8 @@ func comparePort(t *testing.T, o original) {
 		t.Fatal("the original never waited for a frame")
 	}
 	var v vdp.VDP
-	bios := &os7.BIOS{VDP: &v}
+	chip := psg.NewPSG()
+	bios := &os7.BIOS{VDP: &v, PSG: chip}
 	waits := 0
 	sinceWait := 0
 	var r *Runner
@@ -260,6 +292,9 @@ func comparePort(t *testing.T, o original) {
 			return
 		}
 		if msg := diff(r.Game, want[waits]); msg != "" {
+			failed = fmt.Sprintf("wait %d (the original's frame %d): %s", waits, want[waits].frame, msg)
+		} else if got := chip.Registers(); got != want[waits].psg {
+			msg = fmt.Sprintf("sound chip is %+v, want %+v", got, want[waits].psg)
 			failed = fmt.Sprintf("wait %d (the original's frame %d): %s", waits, want[waits].frame, msg)
 		}
 		bios.Input[0] = want[waits].input

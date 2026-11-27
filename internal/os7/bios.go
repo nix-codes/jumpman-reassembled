@@ -48,10 +48,16 @@ type BIOS struct {
 	LocalSprites *[32]SpriteAttr
 	SpriteOrder  []byte
 
-	// SoundRAM reads sound data the cartridge keeps in RAM (Jumpman
-	// Junior builds one sound there): it returns the byte at addr, and
-	// whether addr is such data. Sound data elsewhere comes from the ROM.
-	SoundRAM func(addr int) (byte, bool)
+	// Read reads the cartridge's memory, ROM or RAM: the sound driver
+	// reads the sound table and the notes through it (Jumpman Junior
+	// builds one sound in RAM).
+	Read func(addr int) byte
+
+	// PSG is the sound chip.
+	PSG interface{ Out(b byte) }
+
+	// Sound is the sound driver's state.
+	Sound Sound
 }
 
 // itemShift is log2 of each table's item size, as PUT_VRAM counts items

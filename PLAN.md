@@ -103,7 +103,9 @@ Each stage ends with something that runs.
    up to 4 players, game over, and (brought forward from stage 5 because
    play reaches them) the high scores with initials, pause and the
    screen saver.
-3. The OS7 sound driver.
+3. **Done.** The OS7 sound driver (`internal/os7/sound.go`): music and
+   effects, checked against the original's sound areas and sound chip
+   registers at every wait.
 4. Levels 2-12 (their routines in `internal/game/levels.go` stop the game
    with "not ported yet" until then).
 5. The ending after level 12, and the random levels after it.
@@ -168,6 +170,7 @@ Put these in the project's root; git ignores them:
 make rom      # after changing jumpman-junior.asm
 make run      # play (go run ./cmd/jumpman -bios ... for the real font)
 go run ./cmd/jumpman -play session.txt  # replay a recorded session
+go run ./cmd/jumpman -headless -frames 780 -wav title.wav  # record the sound
 make test     # comparison tests: need coleco-bios.rom in the project root
 make linux    # build/jumpman
 make windows  # build/jumpman.exe
