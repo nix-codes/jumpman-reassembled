@@ -181,10 +181,21 @@ it's mechanical and makes the rest easier to read.)
    `pack`/`unpack` (`special.go`). The original never clears those
    bytes and some levels read what the last one left, so a level's state
    is unpacked from the previous state's bytes the first time it's used.
-4. **Entities.** `Game` splits into `Player`, `Bullets`, hazards that own
-   their positions, `Players` (count, lives, scores, speeds, initials)
-   and `Clock` (frame count, speed tick, timer, flags). The sprite table
-   is built from them each frame.
+4. **Done. Entities.** `Game.Players` (count, whose turn, and a `Player`
+   each: speed, lives, score, initials), `Game.Clock` (frame count, speed
+   tick, timer, idle count, GAME_FLAGS bits 0-3), `Game.Jumpman` (the
+   player's figure: position, contact, steps, jump, fall), and
+   `Game.Bullets`. The bullets and the levels' hazards (in each level's
+   state) own their positions and are *sprite owners* (`sprites.go`):
+   they're drawn into their slots whenever the table is used (sent to
+   the chip, hit-tested, compared). Coordinates stay bytes in sprite
+   space, wrapping as the original's do (the user's choice). The slots
+   are shared between levels and never cleared, so as a level (or the
+   ending) starts, its owners take their slots over, loading what's in
+   them; code that writes the table directly (INIT_SPRITES,
+   HIDE_OBJECTS) goes through `editSprites`. Patterns and colours, which
+   only the chip reads, are still written to the table directly, and the
+   player's sprites are still placed by ADD_PLAYER.
 5. **Screen model.** The game draws into a `Screen` (mode, tiles,
    patterns, colours, sprites, backdrop); a renderer draws it; the tests
    project it into VRAM. `game` stops calling the BIOS's video routines,
