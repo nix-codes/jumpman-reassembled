@@ -190,9 +190,13 @@ step 1 (saving comes with the editor):
    - Level 11: `hatchlings`, a hatch where each bomb was taken, whose
      chaser comes out and creeps towards the player. Same as the
      original on both its sessions.
-4. **The hazard API.** Documentation and an example for writing a
-   hazard in Go, compiled in. Loading hazards at run time (a scripting
-   language such as Lua) only if it's wanted then.
+4. **The hazard API.** *Done (2026-11-28).* `HAZARDS.md`: when a
+   hazard and when a level setting, adding a kind, the interface and
+   its optional hooks, the World, the rules (repeatability, positions,
+   sprites, patterns, colours, sounds), testing, and the kinds there
+   are. Its example is a new kind, `patrol`, a guard pacing between two
+   points, tested on its own and in play. Loading hazards at run time
+   (a scripting language such as Lua) only if it's wanted later.
 5. **The editor.** Opened from the menu, on a cartridge. A tile palette
    and painting with the mouse; pieces that come in pairs or sets
    (ladders, girder ends, wavy lines) placed as one; the player start;

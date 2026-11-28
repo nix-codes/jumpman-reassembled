@@ -1,0 +1,191 @@
+# Writing a hazard
+
+A hazard is something on a cartridge's level besides its map: birds,
+fires, moving ladders. Each kind is Go code in `internal/hazard`,
+registered by name, and a level file lists its hazards by kind, with
+that kind's settings:
+
+```json
+"hazards": [{"kind": "birds", "count": 3}, {"kind": "wind"}]
+```
+
+This guide shows how to add a kind. Its example is `patrol`
+(`internal/hazard/patrol.go`), a guard pacing between two points, which
+is small enough to read in full.
+
+Hazards run only on cartridges other than the built-in *Jumpman Junior*,
+whose levels keep the original's own routines.
+
+## Hazard or level setting?
+
+A hazard adds something that moves, shows sprites, or reacts to the
+player. Changes to the level's own rules are level settings instead,
+fields of the level in the file and of `cartridge.Level`, run by the
+game: `weave` (the bullets weave), `dark`, `hidden_bombs`, `spell`
+(level 8's letters) and `touch_draws` (drawings made as bombs are
+touched). Those need more of the game than a hazard can reach. Add a
+setting the same way they were added, in `internal/cartridge/format.go`
+and `internal/game/hazards.go`.
+
+## Adding a kind
+
+1. Write a file in `internal/hazard` with a type that implements
+   `Hazard`, and any of the optional interfaces it needs.
+2. Register it from an `init` function, with a function that reads its
+   settings and returns a new hazard, or an error that says what's
+   wrong.
+3. Use it in a level file.
+4. Test it (see [Testing](#testing)).
+
+## The example: patrol
+
+### Settings
+
+```go
+func init() {
+	Register(Kind{Name: "patrol", New: newPatrol})
+}
+
+func newPatrol(settings []byte, _ Level) (Hazard, error) {
+	var s struct {
+		From   int  `json:"from"`
+		To     int  `json:"to"`
+		Y      int  `json:"y"`
+		Speed  *int `json:"speed"`
+		Colour *int `json:"colour"`
+	}
+	if err := Decode(settings, &s); err != nil {
+		return nil, err
+	}
+	...
+}
+```
+
+`New` gets the hazard's JSON object and the level (its map and where its
+bombs are, `hazard.Level`). `Decode` reads the object into a struct and
+refuses fields the struct doesn't have, so a misspelt setting is an
+error, not ignored. A pointer field tells a setting that's left out from
+one set to 0, so it can have a default.
+
+Check every setting, and say what's wrong in terms of the file:
+`"speed" is 5: it should be 1-4`. The game adds the level and the
+hazard's place in the list, so the person editing the file reads
+`level 3 (MY LEVEL): hazard 2: patrol: "speed" is 5: it should be 1-4`.
+`New` is called as the file is read, so a broken file is refused before
+anything plays. A hazard that refers to bombs checks them with
+`level.HasBomb` (see `fires.go`).
+
+### The interface
+
+```go
+type Hazard interface {
+	Sprites() int
+	Start(w World)
+	Tick(w World)
+	Draw(s []screen.Sprite)
+	Touches(x, y byte) bool
+}
+```
+
+- `Sprites` is how many sprites it shows. It must not change: the game
+  gives the hazard that many slots.
+- `Start` runs as the level starts, for each player's turn. The game
+  makes the hazard afresh each time, but `Start` must still set all its
+  state, so that it starts the same however the level is reached.
+- `Tick` runs on each game-speed tick: how often depends on the speed
+  the player chose. Movement goes here.
+- `Draw` writes its sprites' attributes into `s`: position, pattern and
+  colour, all of them, every time.
+- `Touches` reports whether it kills the player at `x, y`. The `Hits`
+  helper tests one sprite against a hitbox the way the original does.
+
+The patrol's `Tick` moves it `speed` pixels towards the end it's heading
+for and turns it there; `Touches` is `Hits` with its hitbox.
+
+### Optional interfaces
+
+A hazard implements these if it needs them:
+
+| Interface | Method | Runs |
+|---|---|---|
+| `Restarter` | `Restart(w)` | after the player loses a life, as they start again |
+| `Framer` | `Frame(w)` | every frame of play (60 a second), whatever the speed: for animations |
+| `BombToucher` | `BombTouched(w)` | when the player touches a bomb, before it's taken |
+| `BombTaker` | `BombTaken(w, row, col)` | when the bomb at row, col is taken |
+| `Ladder` | `LadderColumns()` | as the file is read: its sprites are ladders, climbed at these X positions |
+
+The patrol is a `Restarter`, so the player doesn't start again next to
+it, and a `Framer`, so its animation keeps the same pace at every game
+speed.
+
+### The World
+
+Hooks get a `World`: what a hazard can see and do of the game.
+
+| Method | |
+|---|---|
+| `Random()`, `QuickRandom()` | random bytes from the game's own numbers (7 steps, or 1) |
+| `Player()` | where the player is |
+| `MovePlayer(dx, dy)`, `PlacePlayer(x, y)` | move the player, or put them somewhere |
+| `SpritesTouching()` | the video chip's collision flag on the last frame: any two sprites touching |
+| `Solid(x, y)` | whether the map has a girder or ladder at a pixel, to land on |
+| `PlaySound(n)` | start one of the game's sounds |
+
+## Rules
+
+- **Keep the game repeatable.** Use only `World.Random` and
+  `QuickRandom` for chance, never `math/rand` or the time: the same
+  input must play the same game (the recorded sessions and tests depend
+  on it).
+- **Positions are sprite positions,** bytes, wrapping as the chip's do. A
+  sprite at Y is drawn from line Y+1. Ys from 191 to 223 are below the
+  screen: Y 223 (`hiddenY`) is where hidden sprites are parked. Ys from
+  224 up are above the top, partly showing.
+- **Never draw a sprite at Y 208.** The chip takes it as the end of the
+  sprite list, and hides every sprite after it.
+- **Sprites:** a level's hazards have 20 slots between them, checked as
+  the file is read. More than four sprites on a line can't all show: the
+  game flickers a level's sprites so that each shows some of the time.
+  The colour's top bit, `screen.EarlyClock`, draws a sprite 32 pixels
+  left, so it can sit just off the left edge, and `Hits` ignores it.
+- **Patterns** are the game's 16x16 sprite patterns, numbered in 4s.
+  Those the kinds use: $04 stone, $08 ladder, $A8-$B4 fire, $B8-$C4
+  marker, $C8 bar, $CC-$D8 hatch, $DC-$E8 chaser, $EC-$FC bird.
+- **Colours** are the chip's: 0 transparent, 1 black, 2 medium green, 3
+  light green, 4 dark blue, 5 light blue, 6 dark red, 7 cyan, 8 medium
+  red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13
+  magenta, 14 grey, 15 white.
+- **Sounds** are numbers in `data.Sounds`. Those the kinds use: 22 and 23
+  firing, 26 bounce, 34 teleport, 37 chaser, 38 and 39 wind.
+
+## Testing
+
+In `internal/hazard/hazard_test.go`, `fakeWorld` is a `World` you can
+set up and look into: where the player is, whether sprites touch, where
+the floor is, the sounds played. `TestPatrol` checks its settings'
+errors, then drives it hook by hook and looks at its state, its sprites
+and its hits.
+
+To see it in play, `internal/game/hazards_test.go` has `playLevel`, which
+starts a game on a cartridge made in the test: `TestPatrolInPlay` puts a
+patrol across the player's start and checks it kills them.
+
+A kind modelled on one of the original's levels can be checked against
+it: add the level to `internal/remade` (`make remade` writes Jumpman
+Junior Remade), and its recorded sessions to `TestRemadeBehaviour` in
+`internal/game/cartridge_test.go`, which plays both with the original's
+input and compares what the player sees at every frame.
+
+## The kinds
+
+| Kind | Settings | |
+|---|---|---|
+| `birds` | `count` 1-8 | fly with changing gusts; kill (level 12) |
+| `wind` | | pushes the player right, with its sound (level 12) |
+| `fires` | `moves`: per bomb, where the fires go | move when a bomb is taken; kill (level 2) |
+| `lifts` | `ladders`: `x`, `y`, `down`; `top`, `foot` | moving ladders the player climbs (level 3) |
+| `stones` | `count` 1-8 | dropped at the player, bounce; kill (level 4) |
+| `bars` | `ys` | slide out one per bomb touched; shove the player (level 6) |
+| `teleporter` | `spots` | a marker a touched bomb takes the player to (level 10) |
+| `hatchlings` | | a chaser hatches where each bomb is taken; kills (level 11) |
+| `patrol` | `from`, `to`, `y`, `speed`, `colour` | paces between two points; kills (this guide's example) |

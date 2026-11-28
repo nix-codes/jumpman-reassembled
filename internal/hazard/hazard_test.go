@@ -445,3 +445,49 @@ func TestHatchlings(t *testing.T) {
 		t.Fatal("still there after a death")
 	}
 }
+
+// TestPatrol: the example kind of HAZARDS.md. Its settings are checked;
+// it paces its beat at its speed, turning at the ends, animates every 8
+// frames, kills within its hitbox, and starts its beat again after a
+// death.
+func TestPatrol(t *testing.T) {
+	for object, want := range map[string]string{
+		`{"kind": "patrol", "from": 40, "to": 40, "y": 100}`:              `"from" 40 and "to" 40`,
+		`{"kind": "patrol", "from": 40, "to": 80, "y": 200}`:              `"y" is 200`,
+		`{"kind": "patrol", "from": 40, "to": 80, "y": 100, "speed": 5}`:  `"speed" is 5`,
+		`{"kind": "patrol", "from": 40, "to": 80, "y": 100, "colour": 1}`: `"colour" is 1`,
+		`{"kind": "patrol", "from": 40, "to": 80, "y": 100, "size": 1}`:   `unknown field "size"`,
+	} {
+		if _, _, err := Parse([]byte(object), Level{}); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v, want an error with %q", object, err, want)
+		}
+	}
+	h := mustNew(t, `{"kind": "patrol", "from": 40, "to": 50, "y": 100, "speed": 3}`)
+	p := h.(*patrol)
+	w := &fakeWorld{}
+	h.Start(w)
+	var xs []byte
+	for range 8 {
+		h.Tick(w)
+		xs = append(xs, p.x)
+	}
+	if want := []byte{43, 46, 49, 50, 47, 44, 41, 40}; !slices.Equal(xs, want) {
+		t.Fatalf("paced %v, want %v", xs, want)
+	}
+	var s [1]screen.Sprite
+	for i := range 16 {
+		h.Draw(s[:])
+		if want := byte(patrolPattern + 4*(i/8)); s[0].Pattern != want || s[0].Colour != 15 || s[0].Y != 100 {
+			t.Fatalf("frame %d: drawn as %+v", i, s[0])
+		}
+		h.(Framer).Frame(w)
+	}
+	if !h.Touches(p.x, 100) || !h.Touches(p.x+5, 107) || h.Touches(p.x+6, 100) || h.Touches(p.x, 108) {
+		t.Fatal("touches wrong")
+	}
+	h.Tick(w)
+	h.(Restarter).Restart(w)
+	if p.x != 40 || !p.forward {
+		t.Fatalf("after a death: at %d, forward %v", p.x, p.forward)
+	}
+}

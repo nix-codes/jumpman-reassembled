@@ -151,3 +151,24 @@ func TestRemadeHurricane(t *testing.T) {
 		})
 	}
 }
+
+// TestPatrolInPlay: HAZARDS.md's example kind, on a level, pacing across
+// the player's start, kills the player standing there.
+func TestPatrolInPlay(t *testing.T) {
+	l := standingLevel() // starts at 123, 157
+	c, n, err := hazard.Parse([]byte(`{"kind": "patrol", "from": 40, "to": 200, "y": 157}`), hazard.Level{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cl := cartridge.Level{Level: l, Hazards: []hazard.Config{c}}
+	cl.Sprites = data.SpriteRange{First: cartridge.FirstHazardSprite, Count: byte(n)}
+	r := playLevel(t, &cartridge.Cartridge{Title: "PATROL", Levels: []cartridge.Level{cl}})
+	for range 3000 {
+		if err := r.Frame(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if lives := r.Game.Players.All[0].Lives; lives >= 4 {
+		t.Fatalf("%d lives: the patrol killed nobody", lives)
+	}
+}

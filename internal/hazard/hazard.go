@@ -12,7 +12,8 @@
 //
 // To add a kind: write a type that implements Hazard (and any of the
 // optional interfaces it needs), and Register it from an init function,
-// with a function that reads its settings.
+// with a function that reads its settings. HAZARDS.md, at the project's
+// root, is the guide, with patrol.go as its example.
 package hazard
 
 import (
