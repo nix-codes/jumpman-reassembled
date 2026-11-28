@@ -260,7 +260,19 @@ func (m *machine) Update() error {
 		}
 		return nil
 	}
-	return m.frame(keyboard)
+	m.play(keyboard)
+	return nil
+}
+
+// play runs a frame of the game with live's input. If the game has
+// stopped (a panic: a bug, in the game or in a cartridge's hazard), the
+// error goes to the log, and the cartridge menu opens and says so.
+func (m *machine) play(live func() input.Controller) {
+	if err := m.frame(live); err != nil {
+		log.Print(err)
+		m.stop()
+		m.pick.problem = err.Error()
+	}
 }
 
 // menuKeys are the keys the debug menu answers.
