@@ -20,6 +20,7 @@ func (w *fakeWorld) Random() byte          { w.r += 37; return w.r }
 func (w *fakeWorld) Player() (x, y byte)   { return w.x, w.y }
 func (w *fakeWorld) PlaySound(n int)       { w.sounds = append(w.sounds, n) }
 func (w *fakeWorld) MovePlayer(dx, dy int) { w.x += byte(dx); w.y += byte(dy) }
+func (w *fakeWorld) PlacePlayer(x, y byte) { w.x, w.y = x, y }
 
 func mustNew(t *testing.T, object string) Hazard {
 	t.Helper()
@@ -195,5 +196,47 @@ func TestFires(t *testing.T) {
 			t.Fatalf("frame %d: pattern %#x, want %#x", i, s[0].Pattern, want)
 		}
 		f.Frame(w)
+	}
+}
+
+// TestTeleporter: hidden until its first step, then 8 steps of 15 frames
+// in each place in turn; a bomb touched takes the player to it.
+func TestTeleporter(t *testing.T) {
+	for object, want := range map[string]string{
+		`{"kind": "teleporter"}`:                                `"spots" should have 1-16 places`,
+		`{"kind": "teleporter", "spots": [{"x": 300, "y": 5}]}`: `spot 1 is x 300, y 5`,
+	} {
+		if _, _, err := Parse([]byte(object), Level{}); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v, want an error with %q", object, err, want)
+		}
+	}
+	h := mustNew(t, `{"kind": "teleporter", "spots": [{"x": 10, "y": 20}, {"x": 30, "y": 40}]}`)
+	w := &fakeWorld{x: 100, y: 100}
+	h.Start(w)
+	var s [1]screen.Sprite
+	frames := func(n int) {
+		for range n {
+			h.(Framer).Frame(w)
+		}
+	}
+	frames(14)
+	if h.Draw(s[:]); s[0].Y != hiddenY {
+		t.Fatalf("before its first step: %+v", s[0])
+	}
+	frames(1)
+	if h.Draw(s[:]); s[0].X != 10 || s[0].Y != 20 || s[0].Pattern != markerPattern || s[0].Colour != 2 {
+		t.Fatalf("at its first step: %+v", s[0])
+	}
+	frames(15 * 8)
+	if h.Draw(s[:]); s[0].X != 30 || s[0].Y != 40 {
+		t.Fatalf("8 steps on: %+v", s[0])
+	}
+	h.(BombToucher).BombTouched(w)
+	if w.x != 30 || w.y != 40 || len(w.sounds) != 1 {
+		t.Fatalf("teleported to %d, %d, sounds %v", w.x, w.y, w.sounds)
+	}
+	frames(15 * 8)
+	if h.Draw(s[:]); s[0].X != 10 {
+		t.Fatalf("back to the first place: %+v", s[0])
 	}
 }

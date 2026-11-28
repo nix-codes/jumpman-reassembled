@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -275,6 +276,28 @@ func runAsOriginal(t *testing.T, o original, cart *cartridge.Cartridge) []seen {
 	return out
 }
 
+// diffSeen says how got differs from want, or "" if they're the same.
+func diffSeen(got, want seen) string {
+	var d []string
+	if got.x != want.x || got.y != want.y {
+		d = append(d, fmt.Sprintf("player at %d, %d, want %d, %d", got.x, got.y, want.x, want.y))
+	}
+	if got.score != want.score || got.lives != want.lives || got.bombs != want.bombs || got.level != want.level {
+		d = append(d, fmt.Sprintf("score %d lives %d bombs %d level %d, want %d %d %d %d",
+			got.score, got.lives, got.bombs, got.level, want.score, want.lives, want.bombs, want.level))
+	}
+	for i := range got.names {
+		if got.names[i] != want.names[i] {
+			d = append(d, fmt.Sprintf("tile at row %d, column %d is $%02X, want $%02X", i/32, i%32, got.names[i], want.names[i]))
+			break
+		}
+	}
+	if !reflect.DeepEqual(got.sprites, want.sprites) {
+		d = append(d, fmt.Sprintf("sprites %+v, want %+v", got.sprites, want.sprites))
+	}
+	return strings.Join(d, "; ")
+}
+
 // TestRemadeBehaviour: on a remade level whose hazards use no random
 // numbers, the player sees the same as on the original's, with the
 // original's input: where everything is, the score, lives and bombs, at
@@ -290,6 +313,8 @@ func TestRemadeBehaviour(t *testing.T) {
 		{"01-scripted-level07", 7, true},
 		{"01-scripted-level09", 9, false},
 		{"06-scripted-level09-bomb", 9, true},
+		{"01-scripted-level10", 10, false},
+		{"06-scripted-level10-bomb", 10, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.session, func(t *testing.T) {
@@ -309,8 +334,8 @@ func TestRemadeBehaviour(t *testing.T) {
 				if i > 0 && w.bombs < want[i-1].bombs {
 					taken++
 				}
-				if !reflect.DeepEqual(got[i], w) {
-					t.Fatalf("wait %d: got %+v, want %+v", i, got[i], w)
+				if d := diffSeen(got[i], w); d != "" {
+					t.Fatalf("wait %d: %s", i, d)
 				}
 			}
 			if played < 600 || tt.bombs != (taken > 0) {

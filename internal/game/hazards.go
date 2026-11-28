@@ -87,6 +87,15 @@ func (g *Game) frameHazards() {
 	}
 }
 
+// bombTouchedHazards: the player has touched a bomb.
+func (g *Game) bombTouchedHazards() {
+	for _, h := range g.hazards {
+		if b, ok := h.(hazard.BombToucher); ok {
+			b.BombTouched(world{g})
+		}
+	}
+}
+
 // bombTakenHazards: the player has taken the bomb at row, col.
 func (g *Game) bombTakenHazards(row, col int) {
 	for _, h := range g.hazards {
@@ -124,9 +133,10 @@ func (h hazardSprites) drawSprites(t *[32]screen.Sprite) {
 // world is the game as the hazards see it.
 type world struct{ g *Game }
 
-func (w world) Random() byte        { return w.g.random7() }
-func (w world) Player() (x, y byte) { return w.g.Jumpman.X, w.g.Jumpman.Y }
-func (w world) PlaySound(n int)     { w.g.Sound.Play(n) }
+func (w world) Random() byte          { return w.g.random7() }
+func (w world) Player() (x, y byte)   { return w.g.Jumpman.X, w.g.Jumpman.Y }
+func (w world) PlaySound(n int)       { w.g.Sound.Play(n) }
+func (w world) PlacePlayer(x, y byte) { w.g.Jumpman.X, w.g.Jumpman.Y = x, y }
 func (w world) MovePlayer(dx, dy int) {
 	w.g.Jumpman.X += byte(dx)
 	w.g.Jumpman.Y += byte(dy)

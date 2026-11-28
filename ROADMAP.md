@@ -153,6 +153,9 @@ step 1 (saving comes with the editor):
      level is the same as the original's on both its sessions, screen
      tiles included (the comparison now looks at those for every
      level).
+   - Level 10: `teleporter`, a marker moving through its spots, which
+     takes the player to it when a bomb is touched (a new hook,
+     BombToucher). Same as the original on both its sessions.
 4. **The hazard API.** Documentation and an example for writing a
    hazard in Go, compiled in. Loading hazards at run time (a scripting
    language such as Lua) only if it's wanted then.

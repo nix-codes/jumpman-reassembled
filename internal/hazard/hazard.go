@@ -50,6 +50,12 @@ type Restarter interface {
 	Restart(w World)
 }
 
+// BombToucher is a Hazard that does something when the player touches a
+// bomb, before it's taken (and before its event is drawn).
+type BombToucher interface {
+	BombTouched(w World)
+}
+
 // BombTaker is a Hazard that does something when the player takes a
 // bomb: the one at row, col of the map.
 type BombTaker interface {
@@ -88,6 +94,8 @@ type World interface {
 	// MovePlayer moves the player by dx, dy pixels (wrapping at the
 	// screen's edges, as sprite positions do).
 	MovePlayer(dx, dy int)
+	// PlacePlayer puts the player at sprite position x, y.
+	PlacePlayer(x, y byte)
 	// PlaySound starts one of the game's sounds (data.Sounds).
 	PlaySound(n int)
 }

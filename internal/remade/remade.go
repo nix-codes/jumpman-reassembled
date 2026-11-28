@@ -32,6 +32,7 @@ var remakes = []struct {
 	{5, nil, nil},
 	{7, nil, func(l *cartridge.Level) { l.Weave = true }},                  // WEAVE_BULLETS
 	{9, nil, func(l *cartridge.Level) { l.Dark, l.HiddenBombs = true, 8 }}, // L9_INIT
+	{10, teleporter, nil},
 	{12, hurricane, nil},
 }
 
@@ -102,6 +103,18 @@ func fires(l data.Level) []any {
 			}
 		}
 		v.Moves = append(v.Moves, m)
+	}
+	return []any{v}
+}
+
+// teleporter: level 10's marker, in its places in L10_MARKER_SPOTS.
+func teleporter(data.Level) []any {
+	v := struct {
+		Kind  string  `json:"kind"`
+		Spots []point `json:"spots"`
+	}{Kind: "teleporter"}
+	for _, p := range data.L10MarkerSpots {
+		v.Spots = append(v.Spots, point{int(p.X), int(p.Y)})
 	}
 	return []any{v}
 }
