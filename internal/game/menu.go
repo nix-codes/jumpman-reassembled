@@ -22,26 +22,26 @@ func (g *Game) menu() {
 	for players == 0 || players >= 5 {
 		players = g.waitNewKey()
 	}
-	g.NumPlayers = players
+	g.Players.Count = players
 	g.putDigit(g.TextPos, players)
 	g.moveTextPos(0x48)
 	g.idleReset()
 	g.keyClick()
 
-	g.CurPlayer = 0
+	g.Players.Current = 0
 	for range players {
 		g.putText(data.SpeedText)
-		g.putDigit(g.TextPos-15, g.CurPlayer+1) // after "PLAYER #"
+		g.putDigit(g.TextPos-15, g.Players.Current+1) // after "PLAYER #"
 		var speed byte
 		for speed == 0 || speed >= 9 {
 			speed = g.waitNewKey()
 		}
-		g.PlayerSpeeds[g.CurPlayer] = speed
+		g.Players.Cur().Speed = speed
 		g.putDigit(g.TextPos, speed)
 		g.moveTextPos(0x29)
 		g.idleReset()
 		g.keyClick()
-		g.CurPlayer++
+		g.Players.Current++
 	}
 	if g.Debug {
 		g.debugMenu()

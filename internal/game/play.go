@@ -36,15 +36,15 @@ func (g *Game) playAgain() {
 
 // NEW_GAME: every player gets 4 lives and a score of 0; level 1, player 1.
 func (g *Game) newGame() {
-	g.PlayerLives = [4]byte{4, 4, 4, 4}
+	g.Players.setAll(func(p *Player) { p.Lives = 4 })
 	g.Level = 1
 	if g.Debug && g.DebugLevel != 0 {
 		g.Level = g.DebugLevel
 	}
 	g.at(NewGameLevelSet)
 	g.SpeedCountdown = 1
-	g.PlayerScores = [4]int{}
-	g.CurPlayer = 0
+	g.Players.setAll(func(p *Player) { p.Score = 0 })
+	g.Players.Current = 0
 }
 
 // PLAY_LEVEL: the game, one turn after another: sets up the level for
@@ -141,8 +141,8 @@ func (g *Game) deathFrame(p byte) {
 func (g *Game) outOfLives() {
 	g.soundReset()
 	g.highScores()
-	for _, lives := range g.PlayerLives[:g.NumPlayers] {
-		if lives != 0 {
+	for _, p := range g.Players.All[:g.Players.Count] {
+		if p.Lives != 0 {
 			return // NEXT_PLAYER
 		}
 	}
@@ -177,8 +177,8 @@ func (g *Game) levelComplete() {
 // the first player's turn again.
 func (g *Game) nextPlayer() {
 	for {
-		next := g.CurPlayer + 1
-		if next == g.NumPlayers {
+		next := g.Players.Current + 1
+		if next == g.Players.Count {
 			level := g.Level + 1
 			if level == 13 {
 				g.Flags.RandomLevels = true
@@ -196,8 +196,8 @@ func (g *Game) nextPlayer() {
 			next = 0
 			g.Flags.DrawLevel = true
 		}
-		g.CurPlayer = next
-		if g.PlayerLives[next] != 0 {
+		g.Players.Current = next
+		if g.Players.All[next].Lives != 0 {
 			return
 		}
 	}
@@ -222,7 +222,7 @@ func (g *Game) levelSetup() {
 		g.spriteListReset()
 		g.updateSprites()
 	}
-	if g.NumPlayers != 1 {
+	if g.Players.Count != 1 {
 		g.getReady()
 		g.drawLevel()
 	}

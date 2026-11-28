@@ -156,7 +156,7 @@ func (g *Game) frameTick() {
 	g.SpeedCountdown--
 	if g.SpeedCountdown == 0 {
 		g.Flags.SpeedTick = true
-		g.SpeedCountdown = g.PlayerSpeeds[g.CurPlayer]
+		g.SpeedCountdown = g.Players.Cur().Speed
 	}
 }
 

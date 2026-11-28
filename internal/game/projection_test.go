@@ -102,6 +102,16 @@ func bcdBytes(n, size int) []byte {
 	return b
 }
 
+// perPlayer is a table of the original's with an entry per player: f's
+// bytes for each.
+func perPlayer(g *Game, f func(p Player) []byte) []byte {
+	var b []byte
+	for _, p := range g.Players.All {
+		b = append(b, f(p)...)
+	}
+	return b
+}
+
 func flagsByte(f flags) byte {
 	var b byte
 	for i, on := range []bool{f.FrameTicked, f.SpeedTick, f.BonusTick, f.OddFrame,
@@ -118,17 +128,13 @@ func flagsByte(f flags) byte {
 // and the port reads it only after rebuilding it), and the bytes the
 // original borrows for a moment (SCRATCH, MASK_ROWS, CONTACT_BITS).
 var ramVars = []ramVar{
-	{"NUM_PLAYERS", sym.NumPlayers, 1, func(g *Game) []byte { return one(g.NumPlayers) }},
+	{"NUM_PLAYERS", sym.NumPlayers, 1, func(g *Game) []byte { return one(g.Players.Count) }},
 	{"LEVEL", sym.Level, 1, func(g *Game) []byte { return one(g.Level) }},
-	{"CUR_PLAYER", sym.CurPlayer, 1, func(g *Game) []byte { return one(g.CurPlayer) }},
-	{"PLAYER_SPEEDS", sym.PlayerSpeeds, 4, func(g *Game) []byte { return g.PlayerSpeeds[:] }},
-	{"PLAYER_LIVES", sym.PlayerLives, 4, func(g *Game) []byte { return g.PlayerLives[:] }},
+	{"CUR_PLAYER", sym.CurPlayer, 1, func(g *Game) []byte { return one(g.Players.Current) }},
+	{"PLAYER_SPEEDS", sym.PlayerSpeeds, 4, func(g *Game) []byte { return perPlayer(g, func(p Player) []byte { return one(p.Speed) }) }},
+	{"PLAYER_LIVES", sym.PlayerLives, 4, func(g *Game) []byte { return perPlayer(g, func(p Player) []byte { return one(p.Lives) }) }},
 	{"PLAYER_SCORES", sym.PlayerScores, 12, func(g *Game) []byte {
-		var b []byte
-		for _, s := range g.PlayerScores {
-			b = append(b, bcdBytes(s, 3)...)
-		}
-		return b
+		return perPlayer(g, func(p Player) []byte { return bcdBytes(p.Score, 3) })
 	}},
 	{"BONUS", sym.Bonus, 2, func(g *Game) []byte { return bcdBytes(g.Bonus, 2) }},
 	{"BOMBS_LEFT", sym.BombsLeft, 1, func(g *Game) []byte { return one(g.BombsLeft) }},
@@ -174,11 +180,7 @@ var ramVars = []ramVar{
 	{"VDP_STATUS", sym.VdpStatus, 1, func(g *Game) []byte { return one(g.VDPStatus) }},
 	{"IDLE_COUNT", sym.IdleCount, 2, func(g *Game) []byte { return word(g.IdleCount) }},
 	{"PLAYER_INITIALS", sym.PlayerInitials, 12, func(g *Game) []byte {
-		var b []byte
-		for _, p := range g.PlayerInitials {
-			b = append(b, p[:]...)
-		}
-		return b
+		return perPlayer(g, func(p Player) []byte { return p.Initials[:] })
 	}},
 	{"HIGH_SCORE_TABLE", sym.HighScoreTable, 120, func(g *Game) []byte {
 		var b []byte
@@ -267,8 +269,8 @@ func pokePort(g *Game, addr int, value byte) {
 	case sym.PlayerY:
 		g.PlayerY = value
 	case sym.PlayerScores + 1: // player 1's hundreds and thousands
-		s := g.PlayerScores[0]
-		g.PlayerScores[0] = s/10000*10000 + bcd(int(value))*100 + s%100
+		s := g.Players.All[0].Score
+		g.Players.All[0].Score = s/10000*10000 + bcd(int(value))*100 + s%100
 	default:
 		panic(fmt.Sprintf("pokePort: $%04X isn't a variable the port can poke", addr))
 	}

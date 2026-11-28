@@ -28,14 +28,10 @@ type Game struct {
 	Debug      bool
 	DebugLevel byte
 
-	NumPlayers   byte    // NUM_PLAYERS: 1-4
-	Level        byte    // LEVEL: 1-12
-	CurPlayer    byte    // CUR_PLAYER: 0-3
-	PlayerSpeeds [4]byte // PLAYER_SPEEDS: each player's speed, 1-8
-	PlayerLives  [4]byte // PLAYER_LIVES
-	PlayerScores [4]int  // PLAYER_SCORES (3 BCD bytes each in the original)
-	Bonus        int     // BONUS: the level's bonus (2 BCD bytes)
-	BombsLeft    byte    // BOMBS_LEFT
+	Level     byte // LEVEL: 1-12
+	Players   Players
+	Bonus     int  // BONUS: the level's bonus (2 BCD bytes)
+	BombsLeft byte // BOMBS_LEFT
 
 	PlayerX, PlayerY byte    // PLAYER_X, PLAYER_Y: the player's sprite position
 	Contact          contact // PLAYER_CONTACT: what the player touches
@@ -84,8 +80,7 @@ type Game struct {
 	VDPStatus      byte   // VDP_STATUS: the VDP status read at the last frame
 	IdleCount      uint16 // IDLE_COUNT: frames since the last input
 
-	PlayerInitials [4][3]byte    // PLAYER_INITIALS: indexes into INITIAL_CHARS
-	HighScores     [20]highScore // HIGH_SCORE_TABLE
+	HighScores [20]highScore // HIGH_SCORE_TABLE
 
 	// Sounds is the sound table the BIOS plays (SOUND_TABLE): the game's
 	// own copy of data.Sounds, in which it builds sound 32, the falling
@@ -93,6 +88,32 @@ type Game struct {
 	Sounds []os7.Song
 
 	runner *Runner
+}
+
+// Players are the people playing, who take turns.
+type Players struct {
+	Count   byte // NUM_PLAYERS: 1-4
+	Current byte // CUR_PLAYER: whose turn it is, 0-3
+	All     [4]Player
+}
+
+// Player is one of the people playing: an entry of each of the
+// original's per-player tables.
+type Player struct {
+	Speed    byte    // PLAYER_SPEEDS: the game speed they chose, 1-8
+	Lives    byte    // PLAYER_LIVES
+	Score    int     // PLAYER_SCORES (3 BCD bytes each in the original)
+	Initials [3]byte // PLAYER_INITIALS: indexes into INITIAL_CHARS
+}
+
+// Cur is the player whose turn it is.
+func (p *Players) Cur() *Player { return &p.All[p.Current] }
+
+// setAll does set to each of the 4 players (whether playing or not).
+func (p *Players) setAll(set func(p *Player)) {
+	for i := range p.All {
+		set(&p.All[i])
+	}
 }
 
 // flags is GAME_FLAGS, one field per bit.

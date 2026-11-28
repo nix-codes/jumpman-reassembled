@@ -29,9 +29,9 @@ func (g *Game) start() {
 	g.bios.Rand = 0x0033
 	g.IdleCount = 0x0033
 	g.HighScores = emptyHighScores()
-	g.PlayerInitials = [4][3]byte{}
-	g.NumPlayers = 1
-	g.PlayerSpeeds = [4]byte{3, 3, 3, 3}
+	g.Players.setAll(func(p *Player) { p.Initials = [3]byte{} })
+	g.Players.Count = 1
+	g.Players.setAll(func(p *Player) { p.Speed = 3 })
 
 	g.titleScreen()
 	g.loadSpritePatterns()

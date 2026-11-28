@@ -47,7 +47,7 @@ func (g *Game) highScores() {
 
 	// Find the score's place: before the first entry that is unused or
 	// lower. An equal score goes after.
-	score := g.PlayerScores[g.CurPlayer]
+	score := g.Players.Cur().Score
 	place := 0
 	for ; place < len(g.HighScores); place++ {
 		if e := g.HighScores[place]; e.Score < 0 || e.Score < score {
@@ -95,7 +95,7 @@ func (g *Game) enterInitials(place int) {
 	g.spriteListReset()
 	g.addSprite(cursorSprite)
 	entry := &g.HighScores[place]
-	initials := &g.PlayerInitials[g.CurPlayer]
+	initials := &g.Players.Cur().Initials
 	for i := range 3 {
 		pos := row + 13 + i
 		g.putInitial(&entry.Initials[i], pos, initials[i])

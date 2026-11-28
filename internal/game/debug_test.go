@@ -27,8 +27,8 @@ func TestGoToLevel(t *testing.T) {
 		if r.Game.Level != level {
 			t.Fatalf("on level %d, want %d", r.Game.Level, level)
 		}
-		if r.Game.PlayerLives[0] != 4 || r.Game.BombsLeft == 0 {
-			t.Fatalf("not playing a new game: %d lives, %d bombs left", r.Game.PlayerLives[0], r.Game.BombsLeft)
+		if r.Game.Players.All[0].Lives != 4 || r.Game.BombsLeft == 0 {
+			t.Fatalf("not playing a new game: %d lives, %d bombs left", r.Game.Players.All[0].Lives, r.Game.BombsLeft)
 		}
 	}
 }

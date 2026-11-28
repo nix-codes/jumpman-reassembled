@@ -22,7 +22,7 @@ const (
 // multiple of 7,500 gives an extra life. (So does wrapping past 999,999,
 // which changes the count of 7,500s too.)
 func (g *Game) addScore(points int) {
-	score := &g.PlayerScores[g.CurPlayer]
+	score := &g.Players.Cur().Score
 	before := *score / lifeEvery
 	*score = (*score + points) % scoreLimit
 	if *score/lifeEvery != before {
@@ -36,15 +36,15 @@ func (g *Game) addBonus(points int) { g.Bonus = (g.Bonus + points) % bonusLimit 
 // EXTRA_LIFE: another life for the current player.
 func (g *Game) extraLife() {
 	g.bios.PlayIt(soundExtraLife)
-	g.PlayerLives[g.CurPlayer]++
+	g.Players.Cur().Lives++
 	g.drawLives()
 }
 
 // LOSE_LIFE: takes a life from the current player. It returns true when
 // that was their last; otherwise it redraws the lives.
 func (g *Game) loseLife() (last bool) {
-	g.PlayerLives[g.CurPlayer]--
-	if g.PlayerLives[g.CurPlayer] == 0 {
+	g.Players.Cur().Lives--
+	if g.Players.Cur().Lives == 0 {
 		return true
 	}
 	g.drawLives()
@@ -67,7 +67,7 @@ const (
 func (g *Game) drawLives() {
 	at := g.nameTable() + livesPos
 	g.bios.FillVRAM(at, 12, ' ')
-	spare := g.PlayerLives[g.CurPlayer] - 1 // 255 with no lives: drawn as 12
+	spare := g.Players.Cur().Lives - 1 // 255 with no lives: drawn as 12
 	if spare == 0 {
 		return
 	}
@@ -77,16 +77,16 @@ func (g *Game) drawLives() {
 }
 
 // DRAW_PLAYER_NUM: the current player's number.
-func (g *Game) drawPlayerNum() { g.putDigit(playerNumPos, g.CurPlayer+1) }
+func (g *Game) drawPlayerNum() { g.putDigit(playerNumPos, g.Players.Current+1) }
 
 // DRAW_SPEED: the current player's speed.
-func (g *Game) drawSpeed() { g.putDigit(speedPos, g.PlayerSpeeds[g.CurPlayer]) }
+func (g *Game) drawSpeed() { g.putDigit(speedPos, g.Players.Cur().Speed) }
 
 // DRAW_SCORE: the current player's score in the status panel.
 func (g *Game) drawScore() { g.drawScoreAt(scorePos) }
 
 // DRAW_SCORE_AT: the current player's score at pos.
-func (g *Game) drawScoreAt(pos int) { g.drawNumber(pos, g.PlayerScores[g.CurPlayer], 6) }
+func (g *Game) drawScoreAt(pos int) { g.drawNumber(pos, g.Players.Cur().Score, 6) }
 
 // DRAW_BONUS: the bonus in the status panel.
 func (g *Game) drawBonus() { g.drawNumber(bonusPos, g.Bonus, 4) }
@@ -156,7 +156,7 @@ func (g *Game) lifeBonus() {
 	g.delay30()
 	perLife := g.Bonus
 	g.Bonus = 0
-	lives := g.PlayerLives[g.CurPlayer]
+	lives := g.Players.Cur().Lives
 	for {
 		g.lifeBonusStep(perLife)
 		if lives--; lives == 0 {
