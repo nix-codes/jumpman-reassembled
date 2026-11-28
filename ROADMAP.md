@@ -5,6 +5,10 @@ and play their own levels. This file is the direction and the decisions
 taken so far. Each step should be usable when it's done, and the later
 ones are ideas more than commitments.
 
+The editor comes last. First the game plays cartridges written by hand,
+as if an editor had made them, so the format and the hazards are proven
+in play before an editor is built on them.
+
 ## The idea
 
 - A **cartridge** is a named set of levels, played in order, like a
@@ -12,26 +16,30 @@ ones are ideas more than commitments.
   original levels.
 - At start-up a menu picks the cartridge. Its levels are then played
   with the usual title, players, lives, scores and sounds.
-- A **visual editor** makes cartridges: levels are drawn with the mouse
-  and test-played with a key.
 - A level can use **hazards**, reusable pieces with settings (birds, how
   many and how fast, say), modelled on the original levels' own.
-- Later, a documented **hazard API**, so a developer can add a hazard of
-  their own and the editor offers it.
+- A second cartridge, *Jumpman Junior Remade*, rebuilds the 12 levels in
+  the format with those hazards: the test that they can express real
+  levels.
+- A documented **hazard API**, so a developer can add a hazard of their
+  own.
+- Last, a **visual editor** makes cartridges: levels are drawn with the
+  mouse and test-played with a key.
 
 ## Decisions
 
 - **The built-in cartridge stays as it is.** It keeps running the
   faithful code, quirks included, and the comparison tests keep checking
-  it against the original frame by frame. Cartridges made in the editor
-  run on a new, separate path, so nothing done there can break it.
+  it against the original frame by frame. Cartridges from files run on a
+  new, separate path, so nothing done there can break it.
 - **New levels start clean.** The original carries state left by earlier
   levels into the next (shared sprite slots, `SPECIAL_STATE`). The new
   path doesn't: each level, and each hazard in it, starts from its own
   settings, so a level plays the same however it's reached. The built-in
   cartridge keeps its carry-over.
-- **Cartridges are JSON files.** The editor writes them, but they stay
-  readable by people: diffs, small fixes by hand, sharing.
+- **Cartridges are JSON files.** Written by hand until the editor
+  exists, then by the editor, and readable by people either way: diffs,
+  small fixes by hand, sharing.
 - **Hazards are new code, not the original routines.** The original
   levels' routines depend on their own layout, bomb order and sprite
   slots. A hazard is a version with settings, modelled on the original's
@@ -40,7 +48,7 @@ ones are ideas more than commitments.
 ## The cartridge format
 
 One file per cartridge, `<name>.json`. A sketch, to be pinned down in
-step 1:
+step 1 (saving comes with the editor):
 
 ```json
 {
@@ -82,33 +90,36 @@ step 1:
 
 ## Steps
 
-1. **Cartridges.** The format, loading and saving it, and checks with
-   clear messages (map size, unknown characters, a start in a wall, no
-   bombs). Levels loaded this way are played on the new path. A menu at
-   start-up picks the cartridge (the built-in one first), and a
+1. **Cartridges.** The format, loading it, and checks with clear
+   messages (map size, unknown characters, a start in a wall, no bombs).
+   Levels loaded this way are played on the new path. A menu at start-up
+   picks the cartridge (the built-in one first), and a
    `-cartridge file.json` option skips it. Levels have only what level 1
-   has: map, bombs, events, bullets.
-2. **The editor.** Opened from the menu, on a cartridge. A tile palette
-   and painting with the mouse; pieces that come in pairs or sets
-   (ladders, girder ends, wavy lines) placed as one; the player start;
-   bombs and their events; the level's name, bonus, backdrop and
-   bullets; adding, removing and ordering levels; undo; test-playing
-   the level with a key and back; saving. Opening a built-in level as a
-   starting point copies its layout into the cartridge (not its
-   behaviour).
-3. **Hazards.** The interface a hazard implements (its settings, and
+   has: map, bombs, events, bullets. First content: levels 1 and 5,
+   which have no routines of their own, in *Jumpman Junior Remade*.
+2. **Hazards.** The interface a hazard implements (its settings, and
    hooks: the level starts, each tick, a bomb touched or taken, touching
-   the player, drawing its sprites), a registry the editor reads, and a
-   first hazard (the birds of level 12, *Hurricane*), placed and set up
-   in the editor.
-4. **More hazards.** Modelled on the other levels: fires (2), moving
-   ladders (3), falling stones (4), sliding bars (6), weaving bullets
-   (7), the teleport marker (10), hatchlings and their chaser (11).
-   Some level rules may fit better as level settings than as hazards:
-   hidden bombs (9), letters (8).
-5. **The hazard API.** Documentation and an example for writing a
+   the player, drawing its sprites), a registry of hazard kinds, and a
+   first hazard: the birds of level 12, *Hurricane*, which joins the
+   remade cartridge.
+3. **More hazards, until the remade cartridge is whole.** Modelled on the
+   other levels: fires (2), moving ladders (3), falling stones (4),
+   sliding bars (6), weaving bullets (7), the teleport marker (10),
+   hatchlings and their chaser (11). Some level rules may fit better as
+   level settings than as hazards: hidden bombs (9), letters (8). Each
+   level is played side by side with the original to see how close it
+   is; one that can't be rebuilt shows what the format lacks.
+4. **The hazard API.** Documentation and an example for writing a
    hazard in Go, compiled in. Loading hazards at run time (a scripting
    language such as Lua) only if it's wanted then.
+5. **The editor.** Opened from the menu, on a cartridge. A tile palette
+   and painting with the mouse; pieces that come in pairs or sets
+   (ladders, girder ends, wavy lines) placed as one; the player start;
+   bombs and their events; hazards from the registry, with their
+   settings; the level's name, bonus, backdrop and bullets; adding,
+   removing and ordering levels; undo; test-playing the level with a key
+   and back; saving. Levels of other cartridges, including the remade
+   one, as starting points.
 
 ## Open questions
 
