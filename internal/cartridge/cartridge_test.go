@@ -73,33 +73,6 @@ func TestIncluded(t *testing.T) {
 	}
 }
 
-// TestRemade: Jumpman Junior Remade's levels are the original's levels 1,
-// 5 and 12, as a file holds them, level 12 with birds and wind.
-func TestRemade(t *testing.T) {
-	var remade *Cartridge
-	for _, c := range Included() {
-		if c.Title == "JUMPMAN JUNIOR REMADE" {
-			remade = c
-		}
-	}
-	if remade == nil {
-		t.Fatal("no JUMPMAN JUNIOR REMADE")
-	}
-	for i, n := range []int{1, 5, 12} {
-		got, want := remade.Levels[i], data.Levels[n-1]
-		if got.Name != want.Name || got.Map != want.Map || len(got.Bombs) != len(want.Bombs) {
-			t.Errorf("level %d isn't the original's level %d", i+1, n)
-		}
-	}
-	h := remade.Levels[2]
-	if len(h.Hazards) != 2 || h.Hazards[0].Kind != "birds" || h.Hazards[1].Kind != "wind" {
-		t.Fatalf("Hurricane's hazards: %v", h.Hazards)
-	}
-	if h.Sprites != (data.SpriteRange{First: FirstHazardSprite, Count: 3}) {
-		t.Fatalf("Hurricane's sprites: %+v", h.Sprites)
-	}
-}
-
 // TestHazardErrors: a level's hazards are checked as the file is read.
 func TestHazardErrors(t *testing.T) {
 	good := level1(t)

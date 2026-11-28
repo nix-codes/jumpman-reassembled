@@ -1,0 +1,114 @@
+// Package remade builds Jumpman Junior Remade: the original's levels as
+// a cartridge, their routines replaced by hazards modelled on them
+// (package hazard). cmd/remade writes it to
+// internal/cartridge/cartridges/, and the tests check the file there is
+// what it builds.
+package remade
+
+import (
+	"encoding/json"
+	"fmt"
+
+	"jumpman/internal/cartridge"
+	"jumpman/internal/data"
+	"jumpman/internal/hazard"
+)
+
+// Title is the cartridge's title.
+const Title = "JUMPMAN JUNIOR REMADE"
+
+// Path is where the file goes, from the project's root.
+const Path = "internal/cartridge/cartridges/jumpman-junior-remade.json"
+
+// remakes are the original's levels that have been remade, in order: the
+// level, and its hazards as JSON values, for the original's level data.
+var remakes = []struct {
+	n       int
+	hazards func(l data.Level) []any
+}{
+	{1, nil},
+	{2, fires},
+	{5, nil},
+	{12, hurricane},
+}
+
+// Levels are the cartridge's levels.
+func Levels() ([]cartridge.Level, error) {
+	var ls []cartridge.Level
+	for _, r := range remakes {
+		l := cartridge.Level{Level: data.Levels[r.n-1]}
+		// What the original's routines did is the hazards' now.
+		l.Sprites, l.Level.Hazards = data.SpriteRange{}, nil
+		if r.hazards != nil {
+			for _, v := range r.hazards(l.Level) {
+				b, err := json.Marshal(v)
+				if err != nil {
+					return nil, err
+				}
+				c, _, err := hazard.Parse(b, l.HazardLevel())
+				if err != nil {
+					return nil, fmt.Errorf("level %d: %w", r.n, err)
+				}
+				l.Hazards = append(l.Hazards, c)
+			}
+		}
+		ls = append(ls, l)
+	}
+	return ls, nil
+}
+
+// File is the cartridge's file.
+func File() ([]byte, error) {
+	ls, err := Levels()
+	if err != nil {
+		return nil, err
+	}
+	return cartridge.Encode(Title, ls)
+}
+
+type cell struct {
+	Row int `json:"row"`
+	Col int `json:"col"`
+}
+
+type point struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
+// fires: level 2's two fires, moved by each bomb to its places in
+// L2_HAZARD_SPOTS (the bombs in their order in BOMB_LISTS). A Y of
+// HIDDEN_Y hides a fire: it's left out.
+func fires(l data.Level) []any {
+	type move struct {
+		Bomb cell    `json:"bomb"`
+		To   []point `json:"to"`
+	}
+	v := struct {
+		Kind  string `json:"kind"`
+		Moves []move `json:"moves"`
+	}{Kind: "fires"}
+	for i, b := range l.Bombs {
+		m := move{Bomb: cell{b.Row, b.Col}}
+		for _, p := range data.L2HazardSpots[i] {
+			if p.Y != 0xDF {
+				m.To = append(m.To, point{int(p.X), int(p.Y)})
+			}
+		}
+		v.Moves = append(v.Moves, m)
+	}
+	return []any{v}
+}
+
+// hurricane: level 12's birds and wind.
+func hurricane(data.Level) []any {
+	return []any{
+		struct {
+			Kind  string `json:"kind"`
+			Count int    `json:"count"`
+		}{"birds", 3},
+		struct {
+			Kind string `json:"kind"`
+		}{"wind"},
+	}
+}

@@ -1,6 +1,8 @@
 package game
 
 import (
+	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +12,7 @@ import (
 	"jumpman/internal/input"
 	"jumpman/internal/psg"
 	"jumpman/internal/reference/script"
+	"jumpman/internal/screen"
 )
 
 // portRun is the port playing a cartridge, with a session's input and
@@ -42,21 +45,30 @@ func (p *portRun) frame() error {
 	return p.r.Frame()
 }
 
-// remadeAs is the original's levels with level n replaced by the remade
-// cartridge's level i: a cartridge that isn't the original.
-func remadeAs(t *testing.T, n, i int) *cartridge.Cartridge {
+// remadeLevel is Jumpman Junior Remade's remake of the original's level
+// n: the level of the same name.
+func remadeLevel(t *testing.T, n int) cartridge.Level {
 	t.Helper()
-	var remade *cartridge.Cartridge
 	for _, c := range cartridge.Included() {
-		if c.Title == "JUMPMAN JUNIOR REMADE" {
-			remade = c
+		if c.Title != "JUMPMAN JUNIOR REMADE" {
+			continue
+		}
+		for _, l := range c.Levels {
+			if l.Name == cartridge.JumpmanJunior.Levels[n-1].Name {
+				return l
+			}
 		}
 	}
-	if remade == nil {
-		t.Fatal("no JUMPMAN JUNIOR REMADE")
-	}
+	t.Fatalf("Jumpman Junior Remade has no level %d", n)
+	return cartridge.Level{}
+}
+
+// remadeAs is the original's levels with level n replaced by its remake:
+// a cartridge that isn't the original.
+func remadeAs(t *testing.T, n int) *cartridge.Cartridge {
+	t.Helper()
 	levels := slices.Clone(cartridge.JumpmanJunior.Levels)
-	levels[n-1] = remade.Levels[i]
+	levels[n-1] = remadeLevel(t, n)
 	return &cartridge.Cartridge{Title: "TEST", Levels: levels}
 }
 
@@ -68,12 +80,12 @@ func remadeAs(t *testing.T, n, i int) *cartridge.Cartridge {
 // there is of them.
 func TestRemadeLevels(t *testing.T) {
 	tests := []struct {
-		session  string
-		level, i int
+		session string
+		level   int
 	}{
-		{"20261126-230226", 1, 0}, // played through levels 1-4
-		{"01-scripted-level05", 5, 1},
-		{"00-scripted-start", 1, 0},
+		{"20261126-230226", 1}, // played through levels 1-4
+		{"01-scripted-level05", 5},
+		{"00-scripted-start", 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.session, func(t *testing.T) {
@@ -82,7 +94,7 @@ func TestRemadeLevels(t *testing.T) {
 				t.Fatal(err)
 			}
 			orig := startPort(nil, s)
-			file := startPort(remadeAs(t, tt.level, tt.i), s)
+			file := startPort(remadeAs(t, tt.level), s)
 			played := 0
 			for orig.frames < s.End()+600 {
 				g := orig.r.Game
@@ -191,4 +203,114 @@ func TestStop(t *testing.T) {
 		t.Fatalf("after Stop, Frame returned %v", err)
 	}
 	r.Stop() // again: nothing happens
+}
+
+// seen is what a game shows and its player has, for comparing a remade
+// level with the original's: the player, score, lives and bombs left,
+// and the sprites on screen, as positions and colours (their patterns,
+// the frames of animations, can differ), sorted.
+type seen struct {
+	x, y         byte
+	score        int
+	lives, bombs byte
+	level        byte
+	sprites      []screen.Sprite
+}
+
+func see(g *Game) seen {
+	s := seen{x: g.Jumpman.X, y: g.Jumpman.Y, score: g.Players.All[0].Score,
+		lives: g.Players.All[0].Lives, bombs: g.BombsLeft, level: g.Level}
+	for _, sp := range g.Screen.Sprites {
+		if sp.Y == screen.SpriteListEnd {
+			break
+		}
+		sp.Pattern = 0
+		s.sprites = append(s.sprites, sp)
+	}
+	slices.SortFunc(s.sprites, func(a, b screen.Sprite) int {
+		return int(a.Y)<<16 | int(a.X)<<8 | int(a.Colour) - (int(b.Y)<<16 | int(b.X)<<8 | int(b.Colour))
+	})
+	return s
+}
+
+// runAsOriginal runs the port on cart with the input the original had at
+// each of its waits, as comparePort gives it, and returns what it sees at
+// each wait.
+func runAsOriginal(t *testing.T, o original, cart *cartridge.Cartridge) []seen {
+	t.Helper()
+	want := o.snaps
+	var controllers [2]input.Controller
+	var out []seen
+	waits, sinceWait := 0, 0
+	var r *Runner
+	controllers[0] = o.input(0)
+	r = Start(cart, psg.NewPSG(), &controllers)
+	r.AfterWait = func() {
+		if waits >= len(want) {
+			return
+		}
+		out = append(out, see(r.Game))
+		controllers[0] = want[waits].input
+		sinceWait = 0
+		waits++
+	}
+	r.At = func(c Checkpoint) {
+		for _, p := range o.pokes {
+			if int(p.PC) == checkpointAddrs[c] {
+				pokePort(r.Game, int(p.Addr), p.Value)
+			}
+		}
+	}
+	for waits < len(want) {
+		sinceWait++
+		if waits > 0 {
+			controllers[0] = o.input(want[waits-1].frame + sinceWait)
+		}
+		if err := r.Frame(); err != nil {
+			t.Fatalf("after %d of %d waits: %v", waits, len(want), err)
+		}
+	}
+	return out
+}
+
+// TestRemadeBehaviour: on a remade level whose hazards use no random
+// numbers, the player sees the same as on the original's, with the
+// original's input: where everything is, the score, lives and bombs, at
+// every frame wait of the level. (Like the comparison tests, it needs
+// the BIOS dump, to run the original for its input.)
+func TestRemadeBehaviour(t *testing.T) {
+	tests := []struct {
+		session string
+		level   int
+	}{
+		{"20261126-230226", 2}, // played through levels 1-4
+	}
+	for _, tt := range tests {
+		t.Run(fmt.Sprintf("level%02d", tt.level), func(t *testing.T) {
+			s, err := script.Load("testdata/sessions/" + tt.session + ".txt")
+			if err != nil {
+				t.Fatal(err)
+			}
+			o := runOriginal(t, s.At, s.Pokes, s.End()+600, nil)
+			want := runAsOriginal(t, o, nil)
+			got := runAsOriginal(t, o, remadeAs(t, tt.level))
+			played, taken := 0, 0
+			for i, w := range want {
+				if w.level != byte(tt.level) {
+					continue
+				}
+				played++
+				if i > 0 && w.bombs < want[i-1].bombs {
+					taken++
+				}
+				if !reflect.DeepEqual(got[i], w) {
+					t.Fatalf("wait %d: got %+v, want %+v", i, got[i], w)
+				}
+			}
+			if played < 600 || taken == 0 {
+				t.Fatalf("%d waits on level %d, %d bombs taken", played, tt.level, taken)
+			}
+			t.Logf("%d waits of level %d the same, %d bombs taken", played, tt.level, taken)
+		})
+	}
 }

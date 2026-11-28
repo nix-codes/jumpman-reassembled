@@ -50,6 +50,34 @@ type Restarter interface {
 	Restart(w World)
 }
 
+// BombTaker is a Hazard that does something when the player takes a
+// bomb: the one at row, col of the map.
+type BombTaker interface {
+	BombTaken(w World, row, col int)
+}
+
+// Framer is a Hazard that does something on every frame of play (60 a
+// second), whatever the game's speed: animations, mostly.
+type Framer interface {
+	Frame(w World)
+}
+
+// Level is what a hazard is told of its level as it's made: its map, the
+// play area in data.MapChars, and where its bombs are.
+type Level struct {
+	Map   [data.MapRows]string
+	Bombs []Cell
+}
+
+// Cell is a place on the map.
+type Cell struct {
+	Row int `json:"row"`
+	Col int `json:"col"`
+}
+
+// HasBomb reports whether the level has a bomb at c.
+func (l Level) HasBomb(c Cell) bool { return slices.Contains(l.Bombs, c) }
+
 // World is what a hazard can see and do of the game.
 type World interface {
 	// Random is a random byte, from the game's random numbers: the
@@ -67,10 +95,10 @@ type World interface {
 // Kind is a kind of hazard.
 type Kind struct {
 	Name string
-	// New makes a hazard of this kind from its settings: decode them
-	// with Decode. It returns an error that says what's wrong with
-	// them, if anything is.
-	New func(settings []byte) (Hazard, error)
+	// New makes a hazard of this kind from its settings, for level:
+	// decode them with Decode. It returns an error that says what's
+	// wrong with them, if anything is.
+	New func(settings []byte, level Level) (Hazard, error)
 }
 
 var kinds = map[string]Kind{}
@@ -100,9 +128,9 @@ type Config struct {
 	JSON json.RawMessage
 }
 
-// Parse reads a hazard's JSON object, checks its settings, and returns
-// it, with how many sprites it shows.
-func Parse(object []byte) (Config, int, error) {
+// Parse reads a hazard's JSON object, checks its settings for level, and
+// returns it, with how many sprites it shows.
+func Parse(object []byte, level Level) (Config, int, error) {
 	var head struct {
 		Kind string `json:"kind"`
 	}
@@ -113,20 +141,20 @@ func Parse(object []byte) (Config, int, error) {
 		return Config{}, 0, errors.New(`"kind" is missing`)
 	}
 	c := Config{Kind: head.Kind, JSON: slices.Clone(object)}
-	h, err := c.New()
+	h, err := c.New(level)
 	if err != nil {
 		return Config{}, 0, err
 	}
 	return c, h.Sprites(), nil
 }
 
-// New makes the hazard, with its starting state.
-func (c Config) New() (Hazard, error) {
+// New makes the hazard for level, with its starting state.
+func (c Config) New(level Level) (Hazard, error) {
 	k, ok := kinds[c.Kind]
 	if !ok {
 		return nil, fmt.Errorf("there's no hazard of kind %q (the kinds are %v)", c.Kind, Kinds())
 	}
-	h, err := k.New(c.JSON)
+	h, err := k.New(c.JSON, level)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", c.Kind, err)
 	}

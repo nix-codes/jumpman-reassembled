@@ -2,7 +2,6 @@ package game
 
 import (
 	"slices"
-	"strings"
 	"testing"
 
 	"jumpman/internal/cartridge"
@@ -20,7 +19,7 @@ type trap struct{ starts, restarts, ticks int }
 var traps []*trap // the traps made, newest last
 
 func init() {
-	hazard.Register(hazard.Kind{Name: "test-trap", New: func([]byte) (hazard.Hazard, error) {
+	hazard.Register(hazard.Kind{Name: "test-trap", New: func([]byte, hazard.Level) (hazard.Hazard, error) {
 		t := &trap{}
 		traps = append(traps, t)
 		return t, nil
@@ -63,7 +62,7 @@ func playLevel(t *testing.T, cart *cartridge.Cartridge) *Runner {
 // the game's ticks, drawn on screen, and kill the player on touch; after
 // the death they're restarted, not made again.
 func TestHazardHooks(t *testing.T) {
-	c, _, err := hazard.Parse([]byte(`{"kind": "test-trap"}`))
+	c, _, err := hazard.Parse([]byte(`{"kind": "test-trap"}`), hazard.Level{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,13 +103,7 @@ func TestHazardHooks(t *testing.T) {
 // player standing still isn't moved, and is killed by them. (Movement is
 // only looked at before the first hit: a hit bounces the player.)
 func TestRemadeHurricane(t *testing.T) {
-	var remade *cartridge.Cartridge
-	for _, c := range cartridge.Included() {
-		if strings.HasSuffix(c.Title, "REMADE") {
-			remade = c
-		}
-	}
-	hurricane := remade.Levels[2]
+	hurricane := remadeLevel(t, 12)
 	birdsOnly := hurricane
 	birdsOnly.Hazards = hurricane.Hazards[:1]
 

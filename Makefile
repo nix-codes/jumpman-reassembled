@@ -4,13 +4,14 @@
 #                 and the Go constants for its symbols
 #   make run      play
 #   make test     run the tests (the comparison tests need coleco-bios.rom)
+#   make remade   write Jumpman Junior Remade's cartridge file (package remade)
 #   make windows  build jumpman.exe for Windows
 
 SJASMPLUS ?= sjasmplus
 BIOS      ?= $(CURDIR)/coleco-bios.rom
 BUILD     := build
 
-.PHONY: rom run test windows linux
+.PHONY: rom run test windows linux remade
 
 rom:
 	@mkdir -p $(BUILD)
@@ -20,6 +21,9 @@ rom:
 
 run:
 	go run ./cmd/jumpman
+
+remade:
+	go run ./cmd/remade
 
 test:
 	JUMPMAN_BIOS=$(BIOS) go test ./...

@@ -241,7 +241,7 @@ func (fl fileLevel) level() (Level, error) {
 
 	sprites := 0
 	for i, raw := range fl.Hazards {
-		c, n, err := hazard.Parse(raw)
+		c, n, err := hazard.Parse(raw, l.HazardLevel())
 		if err != nil {
 			return l, fmt.Errorf("hazard %d: %w", i+1, err)
 		}

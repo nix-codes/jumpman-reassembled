@@ -17,8 +17,9 @@ import (
 // draws their sprites.
 func (g *Game) newHazards() spriteOwner {
 	g.hazards = g.hazards[:0]
-	for _, c := range g.Cartridge.Levels[g.Level-1].Hazards {
-		h, err := c.New()
+	l := &g.Cartridge.Levels[g.Level-1]
+	for _, c := range l.Hazards {
+		h, err := c.New(l.HazardLevel())
 		if err != nil {
 			panic(err) // checked when the cartridge was read
 		}
@@ -46,6 +47,24 @@ func (g *Game) restartHazards() {
 	for _, h := range g.hazards {
 		if r, ok := h.(hazard.Restarter); ok {
 			r.Restart(world{g})
+		}
+	}
+}
+
+// frameHazards: a frame of play.
+func (g *Game) frameHazards() {
+	for _, h := range g.hazards {
+		if f, ok := h.(hazard.Framer); ok {
+			f.Frame(world{g})
+		}
+	}
+}
+
+// bombTakenHazards: the player has taken the bomb at row, col.
+func (g *Game) bombTakenHazards(row, col int) {
+	for _, h := range g.hazards {
+		if b, ok := h.(hazard.BombTaker); ok {
+			b.BombTaken(world{g}, row, col)
 		}
 	}
 }

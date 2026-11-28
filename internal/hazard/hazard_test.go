@@ -1,6 +1,7 @@
 package hazard
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -22,11 +23,11 @@ func (w *fakeWorld) MovePlayer(dx, dy int) { w.x += byte(dx); w.y += byte(dy) }
 
 func mustNew(t *testing.T, object string) Hazard {
 	t.Helper()
-	c, _, err := Parse([]byte(object))
+	c, _, err := Parse([]byte(object), Level{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := c.New()
+	h, err := c.New(Level{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,14 +37,14 @@ func mustNew(t *testing.T, object string) Hazard {
 func TestParseErrors(t *testing.T) {
 	for object, want := range map[string]string{
 		`{"count": 3}`:                    `"kind" is missing`,
-		`{"kind": "dragons"}`:             `no hazard of kind "dragons" (the kinds are [birds wind])`,
+		`{"kind": "dragons"}`:             `no hazard of kind "dragons" (the kinds are [`,
 		`{"kind": "birds", "count": 0}`:   `birds: "count" is 0: it should be 1-8`,
 		`{"kind": "birds", "count": 9}`:   `"count" is 9`,
 		`{"kind": "birds", "speed": 2}`:   `birds: json: unknown field "speed"`,
 		`{"kind": "wind", "count": 1}`:    `wind: json: unknown field "count"`,
 		`{"kind": "birds", "count": "3"}`: `cannot unmarshal string`,
 	} {
-		_, _, err := Parse([]byte(object))
+		_, _, err := Parse([]byte(object), Level{})
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: got %v, want an error with %q", object, err, want)
 		}
@@ -51,11 +52,11 @@ func TestParseErrors(t *testing.T) {
 }
 
 func TestParse(t *testing.T) {
-	c, n, err := Parse([]byte(`{"kind": "birds"}`))
+	c, n, err := Parse([]byte(`{"kind": "birds"}`), Level{})
 	if err != nil || c.Kind != "birds" || n != 3 {
 		t.Fatalf("got %v, %d sprites, %v: want birds, 3 (the default), no error", c.Kind, n, err)
 	}
-	if _, n, _ := Parse([]byte(`{"kind": "birds", "count": 5}`)); n != 5 {
+	if _, n, _ := Parse([]byte(`{"kind": "birds", "count": 5}`), Level{}); n != 5 {
 		t.Fatalf("5 birds show %d sprites", n)
 	}
 	if b, _ := c.MarshalJSON(); string(b) != `{"kind": "birds"}` {
@@ -135,5 +136,64 @@ func TestWind(t *testing.T) {
 	}
 	if h.Sprites() != 0 || h.Touches(w.x, w.y) {
 		t.Fatal("the wind has sprites or touches")
+	}
+}
+
+// TestFires: the fires' moves are checked against the level's bombs; the
+// fires start hidden, move to a bomb's places when it's taken (with a
+// sound), hide where it has fewer, and animate every 4 frames.
+func TestFires(t *testing.T) {
+	level := Level{Bombs: []Cell{{1, 3}, {5, 12}}}
+	for object, want := range map[string]string{
+		`{"kind": "fires"}`: `"moves" is missing`,
+		`{"kind": "fires", "moves": [{"bomb": {"row": 2, "col": 3}, "to": [{"x": 1, "y": 1}]}]}`:   `move 1: there's no bomb at row 2, column 3`,
+		`{"kind": "fires", "moves": [{"bomb": {"row": 1, "col": 3}, "to": [{"x": 1, "y": 200}]}]}`: `x should be 0-255 and y 0-191`,
+		`{"kind": "fires", "moves": [{"bomb": {"row": 1, "col": 3}, "to": []}]}`:                   `there should be 1-8`,
+	} {
+		_, _, err := Parse([]byte(object), level)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v, want an error with %q", object, err, want)
+		}
+	}
+	c, n, err := Parse([]byte(`{"kind": "fires", "moves": [
+		{"bomb": {"row": 1, "col": 3}, "to": [{"x": 39, "y": 9}, {"x": 51, "y": 41}]},
+		{"bomb": {"row": 5, "col": 12}, "to": [{"x": 80, "y": 70}]}]}`), level)
+	if err != nil || n != 2 {
+		t.Fatalf("%d sprites, %v", n, err)
+	}
+	h, _ := c.New(level)
+	f := h.(*fires)
+	w := &fakeWorld{}
+	f.Start(w)
+	on := func() []point {
+		var ps []point
+		for _, p := range f.at {
+			if p.Y != hiddenY {
+				ps = append(ps, p)
+			}
+		}
+		return ps
+	}
+	if len(on()) != 0 {
+		t.Fatalf("fires at %v at the start", on())
+	}
+	f.BombTaken(w, 1, 3)
+	if !reflect.DeepEqual(on(), []point{{39, 9}, {51, 41}}) || len(w.sounds) != 2 {
+		t.Fatalf("after the first bomb: fires at %v, sounds %v", on(), w.sounds)
+	}
+	if !f.Touches(39, 9) || f.Touches(39, 60) {
+		t.Fatal("touches wrong")
+	}
+	f.BombTaken(w, 5, 12)
+	if !reflect.DeepEqual(on(), []point{{80, 70}}) {
+		t.Fatalf("after the second bomb: fires at %v", on())
+	}
+	var s [2]screen.Sprite
+	for i := range 8 {
+		f.Draw(s[:])
+		if want := byte(firePattern + 4*(i/4)); s[0].Pattern != want {
+			t.Fatalf("frame %d: pattern %#x, want %#x", i, s[0].Pattern, want)
+		}
+		f.Frame(w)
 	}
 }

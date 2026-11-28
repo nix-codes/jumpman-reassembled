@@ -133,6 +133,18 @@ step 1 (saving comes with the editor):
    level settings than as hazards: hidden bombs (9), letters (8). Each
    level is played side by side with the original to see how close it
    is; one that can't be rebuilt shows what the format lacks.
+
+   *In progress.* Jumpman Junior Remade is now written by `cmd/remade`
+   (`make remade`) from the original's data, with each level's hazards
+   converted from its tables (package `remade`); a test checks the file
+   is up to date. Hazards can now react to a bomb being taken and run
+   on every frame, and are told the level's map and bombs to check their
+   settings against.
+
+   - Level 2: `fires`, moving to a bomb's places when it's taken. On the
+     recorded long session, the remade level shows the same as the
+     original (player, score, lives, bombs, every sprite's place and
+     colour) at all 5,412 frame waits, through all 16 bombs.
 4. **The hazard API.** Documentation and an example for writing a
    hazard in Go, compiled in. Loading hazards at run time (a scripting
    language such as Lua) only if it's wanted then.

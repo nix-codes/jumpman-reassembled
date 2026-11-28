@@ -34,6 +34,15 @@ type Level struct {
 	Hazards []hazard.Config
 }
 
+// HazardLevel is what the level's hazards are told of it.
+func (l *Level) HazardLevel() hazard.Level {
+	h := hazard.Level{Map: l.Map}
+	for _, b := range l.Bombs {
+		h.Bombs = append(h.Bombs, hazard.Cell{Row: b.Row, Col: b.Col})
+	}
+	return h
+}
+
 // MaxLevels is how many levels a cartridge can have: the status panel
 // shows the level in two digits.
 const MaxLevels = 99

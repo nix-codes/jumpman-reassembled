@@ -42,7 +42,7 @@ func init() {
 	Register(Kind{Name: "birds", New: newBirds})
 }
 
-func newBirds(settings []byte) (Hazard, error) {
+func newBirds(settings []byte, _ Level) (Hazard, error) {
 	s := struct {
 		Count *int `json:"count"`
 	}{}

@@ -66,8 +66,10 @@ func (g *Game) levelSpecial() {
 }
 
 // LEVEL_TIMER: every frame: counts TimerCount down, and when it runs out
-// runs the level's timer routine and starts the count again.
+// runs the level's timer routine and starts the count again. And the
+// hazards' frame.
 func (g *Game) levelTimer() {
+	g.frameHazards()
 	g.Clock.TimerCount--
 	if g.Clock.TimerCount != 0 {
 		return
@@ -126,6 +128,7 @@ func (g *Game) collectBomb() (last bool) {
 	if f := g.routines().bombTaken; f != nil { // BOMB_TAKEN
 		f(g, byte(bomb))
 	}
+	g.bombTakenHazards(bombs[bomb].Row, bombs[bomb].Col)
 	g.drawCommandsBoth(bombs[bomb].Event)
 	g.BombsLeft--
 	return g.BombsLeft == 0

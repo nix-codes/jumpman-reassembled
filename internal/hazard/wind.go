@@ -16,7 +16,7 @@ const (
 )
 
 func init() {
-	Register(Kind{Name: "wind", New: func(settings []byte) (Hazard, error) {
+	Register(Kind{Name: "wind", New: func(settings []byte, _ Level) (Hazard, error) {
 		if err := Decode(settings, &struct{}{}); err != nil {
 			return nil, err
 		}
