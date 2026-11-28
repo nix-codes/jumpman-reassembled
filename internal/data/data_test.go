@@ -109,6 +109,22 @@ func TestMatchesROM(t *testing.T) {
 	// its BOMB_LISTS entry, after the count.
 	check(t, "L9_BOMB_SPOTS", sym.L9BombSpots, rom.Word(sym.BombLists+8*2)+1)
 
+	check(t, "Sounds", data.Sounds[:], romdata.Sounds())
+	check(t, "FallNoteTemplate", data.FallNoteTemplate, romdata.FallNoteTemplate())
+	// The notes as the cartridge holds them, at each sound's address.
+	for i, song := range data.Sounds {
+		addr := rom.Word(sym.SoundTable + i*4)
+		if i+1 == data.FallSound {
+			check(t, "FallSound's address", addr, sym.FallNote)
+			continue
+		}
+		var b []byte
+		for _, n := range song.Notes {
+			b = append(b, n.Bytes()...)
+		}
+		check(t, fmt.Sprintf("sound %d's bytes", i+1), b, rom.Bytes(addr, len(b)))
+	}
+
 	levels := romdata.Levels()
 	for i := range levels {
 		check(t, fmt.Sprintf("Levels[%d]", i), data.Levels[i], levels[i])

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"jumpman/internal/data"
+	"jumpman/internal/os7"
 	"jumpman/internal/rom"
 	"jumpman/internal/sym"
 )
@@ -438,4 +439,50 @@ func Frames(label string) []byte {
 func L4DropYs() []byte {
 	b := rom.Bytes(sym.L4DropYs, 4)
 	return []byte{b[3], b[2], b[1], b[0]}
+}
+
+// SoundCount is how many sounds SOUND_TABLE has.
+const SoundCount = 39
+
+// Sounds reads SOUND_TABLE: per sound, the address of its notes and its
+// sound area's. Sound 32 is FALL_NOTE, which the game builds in RAM: its
+// notes are left out (see FallNoteTemplate).
+func Sounds() []os7.Song {
+	songs := make([]os7.Song, SoundCount)
+	for i := range songs {
+		at, area := rom.Word(sym.SoundTable+i*4), rom.Word(sym.SoundTable+i*4+2)
+		if (area-sym.SoundArea1)%os7.AreaSize != 0 {
+			panic("romdata: a sound's area isn't one of the sound areas")
+		}
+		songs[i].Area = (area - sym.SoundArea1) / os7.AreaSize
+		if at != sym.FallNote {
+			songs[i].Notes = Notes(at)
+		}
+	}
+	return songs
+}
+
+// FallNoteTemplate reads FALL_NOTE_TEMPLATE, what START_FALL copies into
+// FALL_NOTE.
+func FallNoteTemplate() []os7.Note { return Notes(sym.FallNoteTemplate) }
+
+// Notes reads the notes of a sound at addr, up to its end or repeat. It
+// checks each note's bytes come back from it as they were.
+func Notes(addr int) []os7.Note {
+	var notes []os7.Note
+	for {
+		b := rom.Bytes(addr, min(8, rom.Base+0x4000-addr))
+		n, size, ok := os7.DecodeNote(b)
+		if !ok {
+			panic(fmt.Sprintf("romdata: the note at $%04X has a header the driver doesn't play", addr))
+		}
+		if got := n.Bytes(); string(got) != string(b[:size]) {
+			panic(fmt.Sprintf("romdata: the note at $%04X is % X, but reads back as % X", addr, b[:size], got))
+		}
+		notes = append(notes, n)
+		addr += size
+		if n.Kind == os7.End || n.Kind == os7.Repeat {
+			return notes
+		}
+	}
 }

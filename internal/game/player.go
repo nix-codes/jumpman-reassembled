@@ -1,10 +1,10 @@
 package game
 
 import (
+	"slices"
+
 	"jumpman/internal/data"
 	"jumpman/internal/os7"
-	"jumpman/internal/rom"
-	"jumpman/internal/sym"
 )
 
 // The player's movement, on each game-speed tick: SpriteLadders looks at
@@ -250,14 +250,14 @@ func (g *Game) jumpStep() {
 
 // START_FALL: the player falls (a jump that found nothing, a step off an
 // edge, a hit, or the bottom of the screen), with the falling whistle,
-// sound 32, which the game builds in FallNote.
+// sound 32, which the game builds in its sound table (fallNotes).
 func (g *Game) startFall() {
 	if g.Flags.Falling {
 		return
 	}
 	g.Flags.Falling = true
 	g.tumbleFrame()
-	copy(g.FallNote[:], rom.Bytes(sym.FallNoteTemplate, 5))
+	g.Sounds[data.FallSound-1].Notes = slices.Clone(data.FallNoteTemplate)
 	g.fallPitch()
 	g.bios.PlayIt(soundFall)
 }
@@ -295,10 +295,9 @@ func (g *Game) fallDrop() (died bool) {
 	return false
 }
 
-// REACHED_BOTTOM: ends the falling whistle: its last byte, repeat ($18),
-// becomes end ($10).
+// REACHED_BOTTOM: ends the falling whistle: its repeat becomes an end.
 func (g *Game) reachedBottom() (died bool) {
-	g.FallNote[4] = 0x10
+	g.fallNotes()[1].Kind = os7.End
 	return true
 }
 
@@ -359,8 +358,12 @@ func arcStep(arc []int8, i byte) (dy byte, end bool) {
 // the player, the lower the note.
 func (g *Game) fallPitch() {
 	period := 0x5000 + int(g.PlayerY+0x10)*4 + 0x50
-	g.FallNote[1], g.FallNote[2] = byte(period), byte(period>>8)
+	g.fallNotes()[0].Tone = uint16(period)
 }
+
+// fallNotes are the falling whistle's notes, as StartFall built them:
+// FALL_NOTE.
+func (g *Game) fallNotes() []os7.Note { return g.Sounds[data.FallSound-1].Notes }
 
 // PLAYER_APPEARS: the player appears from the feet up: the four masks
 // start just above the feet and rise a pixel every 6 frames for 10 steps,

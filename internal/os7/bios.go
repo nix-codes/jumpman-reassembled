@@ -48,11 +48,6 @@ type BIOS struct {
 	LocalSprites *[32]SpriteAttr
 	SpriteOrder  []byte
 
-	// Read reads the cartridge's memory, ROM or RAM: the sound driver
-	// reads the sound table and the notes through it (Jumpman Junior
-	// builds one sound in RAM).
-	Read func(addr int) byte
-
 	// PSG is the sound chip.
 	PSG interface{ Out(b byte) }
 

@@ -19,6 +19,7 @@ import (
 
 	"jumpman/internal/data"
 	"jumpman/internal/data/romdata"
+	"jumpman/internal/os7"
 	"jumpman/internal/rom"
 	"jumpman/internal/sym"
 )
@@ -34,6 +35,7 @@ func main() {
 		"title_tiles.go": writeTitleTiles,
 		"drawings.go":    writeDrawings,
 		"tables.go":      writeTables,
+		"sounds.go":      writeSounds,
 	} {
 		var b bytes.Buffer
 		b.WriteString("package data\n\n")
@@ -316,4 +318,61 @@ func int8s(b []int8) string {
 		s[i] = fmt.Sprint(x)
 	}
 	return strings.Join(s, ", ")
+}
+
+func writeSounds(w *bytes.Buffer) {
+	fmt.Fprintln(w, `import "jumpman/internal/os7"`)
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "// Sounds are the game's sounds for the BIOS's sound driver, numbered from 1")
+	fmt.Fprintln(w, "// (SOUND_TABLE): each one's sound area and notes. A tone is 0xAPPP, A the")
+	fmt.Fprintln(w, "// attenuation (F is silent) and PPP the period. Sound 32, FallSound, is")
+	fmt.Fprintln(w, "// built by the game as the player falls, from FallNoteTemplate.")
+	fmt.Fprintf(w, "var Sounds = [%d]os7.Song{\n", romdata.SoundCount)
+	for i, s := range romdata.Sounds() {
+		if s.Notes == nil {
+			fmt.Fprintf(w, "\t{Area: %d}, // %d\n", s.Area, i+1)
+			continue
+		}
+		fmt.Fprintf(w, "\t{ // %d\n\t\tArea: %d,\n\t\tNotes: []os7.Note{\n", i+1, s.Area)
+		for _, n := range s.Notes {
+			fmt.Fprintf(w, "\t\t\t%s,\n", note(n))
+		}
+		fmt.Fprintln(w, "\t\t},\n\t},")
+	}
+	fmt.Fprintln(w, "}")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "// FallSound is the falling whistle, which the game builds in RAM (FALL_NOTE).")
+	fmt.Fprintln(w, "const FallSound = 32")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "// FallNoteTemplate is what START_FALL builds FallSound from")
+	fmt.Fprintln(w, "// (FALL_NOTE_TEMPLATE): a note whose tone FALL_PITCH sets, repeated.")
+	fmt.Fprintln(w, "var FallNoteTemplate = []os7.Note{")
+	for _, n := range romdata.FallNoteTemplate() {
+		fmt.Fprintf(w, "\t%s,\n", note(n))
+	}
+	fmt.Fprintln(w, "}")
+}
+
+var noteKinds = map[os7.NoteKind]string{
+	os7.Plain: "Plain", os7.FreqSwept: "FreqSwept", os7.VolSwept: "VolSwept", os7.BothSwept: "BothSwept",
+	os7.Rest: "Rest", os7.End: "End", os7.Repeat: "Repeat",
+}
+
+// note is n as a Go literal, without the fields its kind doesn't use.
+func note(n os7.Note) string {
+	f := []string{"Kind: os7." + noteKinds[n.Kind], fmt.Sprintf("Channel: %d", n.Channel)}
+	switch n.Kind {
+	case os7.End, os7.Repeat:
+	case os7.Rest:
+		f = append(f, fmt.Sprintf("Length: %d", n.Length))
+	default:
+		f = append(f, fmt.Sprintf("Tone: 0x%04X", n.Tone), fmt.Sprintf("Length: %d", n.Length))
+		if n.Kind == os7.FreqSwept || n.Kind == os7.BothSwept {
+			f = append(f, fmt.Sprintf("FreqSweep: 0x%02X", n.FreqSweep), fmt.Sprintf("FreqStep: %d", n.FreqStep))
+		}
+		if n.Kind == os7.VolSwept || n.Kind == os7.BothSwept {
+			f = append(f, fmt.Sprintf("VolSweep: 0x%02X", n.VolSweep), fmt.Sprintf("VolTiming: 0x%02X", n.VolTiming))
+		}
+	}
+	return "{" + strings.Join(f, ", ") + "}"
 }

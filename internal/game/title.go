@@ -3,7 +3,6 @@ package game
 import (
 	"jumpman/internal/data"
 	"jumpman/internal/os7"
-	"jumpman/internal/sym"
 )
 
 // Sounds, numbered as SOUND_TABLE numbers them for PlayIt.
@@ -69,7 +68,7 @@ func (g *Game) titleWalk(n int) {
 
 // SOUND_RESET: starts the BIOS sound driver on SOUND_TABLE's sounds, with
 // 7 sound areas.
-func (g *Game) soundReset() { g.bios.SoundInit(7, sym.SoundTable) }
+func (g *Game) soundReset() { g.bios.SoundInit(7, g.Sounds) }
 
 // TITLE_SCREEN: draws the title screen: a text screen, the title's tiles
 // and its 15 strings.

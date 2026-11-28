@@ -5,34 +5,32 @@ import "fmt"
 // The BIOS sound driver ($0203-$0488).
 //
 // The cartridge gives it a table of sounds, numbered from 1: each one's
-// data address and the sound area (10 bytes of RAM) it plays in. Several
-// sounds can share an area; starting one stops the other. Each frame
-// SoundMan moves every area's sound on, and PlaySongs sends the chip the
-// current note of the last-listed area playing on each of its four
-// channels (three tones and the noise).
+// notes and the sound area (10 bytes of RAM) it plays in. Several sounds
+// can share an area; starting one stops the other. Each frame SoundMan
+// moves every area's sound on, and PlaySongs sends the chip the current
+// note of the last-listed area playing on each of its four channels
+// (three tones and the noise).
 //
-// A sound is a list of notes. A note's first byte is its header: bits
-// 6-7 the channel (0 noise, 1-3 tones), then
+// A sound is a list of notes (notes.go): a note's values go into the
+// sound area as they are, and the driver works on them there: see
+// SoundArea. (The BIOS also has effects, routines of the cartridge's own
+// in place of notes. Jumpman Junior has none.)
 //
-//	bit 5 set: a rest, bits 0-4 frames long (1 byte)
-//	bit 4 set: the end, or with bit 3 set, repeat from the start (1 byte)
-//	bits 0-1: 0 a plain note (4 bytes), 1 with a frequency sweep (6),
-//	          2 with a volume sweep (6, or 5 on the noise channel),
-//	          3 with both (8)
-//
-// (A header with bits 2-5 = 0001 is an effect: a routine of the
-// cartridge's own. Jumpman Junior has none.)
-//
-// The notes' bytes go into the sound area as they are, and the driver
-// works on them there: see SoundArea.
+// In the BIOS the table holds each sound's address, and an area keeps the
+// address of its next note. Here a song is its notes, and an area keeps
+// its next note's place in them: Next counts notes into song NextSong.
 
 // SoundArea is a sound area, as the BIOS lays it out.
 type SoundArea struct {
 	// Song is the sound playing (bits 0-5) and its channel (bits 6-7):
 	// inactive ($FF), or 0 to end the list of areas.
 	Song byte
-	// Next is the address of the sound's next note.
-	Next uint16
+	// Next is the sound's next note: Next notes into song NextSong (0
+	// for none yet). The song is kept apart from Song because Song
+	// marks the area inactive once its sound is over, and the BIOS keeps
+	// the next note's address all the same.
+	NextSong int
+	Next     int
 	// Tone is the note's tone and volume: bits 0-9 the tone period, bits
 	// 12-15 the attenuation (15 is silent). On the noise channel, bits
 	// 8-11 are the noise control. A frequency sweep adds to all 16 bits.
@@ -50,12 +48,6 @@ type SoundArea struct {
 	VolSweep, VolTiming byte
 }
 
-// Bytes is the area as the BIOS keeps it in RAM.
-func (a SoundArea) Bytes() []byte {
-	return []byte{a.Song, byte(a.Next), byte(a.Next >> 8), byte(a.Tone), byte(a.Tone >> 8),
-		a.Length, a.FreqSweep, a.FreqStep, a.VolSweep, a.VolTiming}
-}
-
 func (a *SoundArea) attenuation() byte { return byte(a.Tone>>12) & 0x0F }
 
 // control is the low nibble of the tone's high byte: on the noise
@@ -67,20 +59,12 @@ const (
 	listEnd    = 0x00 // SoundArea.Song: past the last area
 	effectSong = 0x3E // SoundArea.Song: an effect (a cartridge routine)
 	noiseOff   = 0xFF // the noise's last control byte: none yet
-	areaSize   = 10
-)
-
-// Note header bits.
-const (
-	noteRest   = 0x20
-	noteEnd    = 0x10
-	noteRepeat = 0x08
+	AreaSize   = 10 // a sound area's bytes in RAM
 )
 
 // Sound is the driver's state ($7020-$702A), and the areas it was given.
 type Sound struct {
-	table     int           // the cartridge's sound table ($7020)
-	areaBase  int           // the RAM address of the first area
+	table     []Song        // the cartridge's sound table ($7020): sound n is table[n-1]
 	Areas     []SoundArea   // the areas, in RAM order, then the end marker
 	channels  [4]*SoundArea // what each channel plays, nil for nothing ($7022-$7029)
 	lastNoise byte          // the noise control last sent ($702A)
@@ -104,14 +88,14 @@ func (s *Sound) Channels() [4]int {
 // LastNoise is the noise control last sent to the chip.
 func (s *Sound) LastNoise() byte { return s.lastNoise }
 
-// SoundInit ($1FEE) sets the driver up with the sound table at table and
-// n sound areas, which must follow each other in RAM from the first
-// sound's: it marks them inactive, ends the list after them, and
-// silences the chip.
-func (b *BIOS) SoundInit(n int, table int) {
+// SoundInit ($1FEE) sets the driver up with the sound table and n sound
+// areas: it marks them inactive, ends the list after them, and silences
+// the chip. The driver reads the songs' notes from table as it plays
+// them, so a change to a song's notes (as Jumpman Junior makes to sound
+// 32) is heard at its next note.
+func (b *BIOS) SoundInit(n int, table []Song) {
 	s := &b.Sound
 	s.table = table
-	s.areaBase = b.readWord(table + 2)
 	// Only each area's first byte is set: the rest keeps what was there.
 	if len(s.Areas) != n+1 {
 		s.Areas = make([]SoundArea, n+1)
@@ -138,17 +122,12 @@ func (b *BIOS) out(c byte) {
 	}
 }
 
-func (b *BIOS) readWord(addr int) int {
-	return int(b.Read(addr)) | int(b.Read(addr+1))<<8
-}
-
 // area returns sound song's area ($01C1).
 func (b *BIOS) area(song int) *SoundArea {
 	s := &b.Sound
-	addr := b.readWord(s.table + song*4 - 2)
-	i := (addr - s.areaBase) / areaSize
-	if i < 0 || i >= len(s.Areas) || (addr-s.areaBase)%areaSize != 0 {
-		panic(fmt.Sprintf("os7: sound %d's area $%04X isn't one SoundInit set up", song, addr))
+	i := s.table[song-1].Area
+	if i < 0 || i >= len(s.Areas)-1 {
+		panic(fmt.Sprintf("os7: sound %d's area %d isn't one SoundInit set up", song, i))
 	}
 	return &s.Areas[i]
 }
@@ -160,7 +139,7 @@ func (b *BIOS) PlayIt(song int) {
 		return
 	}
 	a.Song = byte(song)
-	a.Next = uint16(b.readWord(b.Sound.table + song*4 - 4))
+	a.NextSong, a.Next = song, 0
 	b.nextNote(a)
 	b.assignChannels()
 }
@@ -264,70 +243,37 @@ func noteOver(a *SoundArea) bool {
 func (b *BIOS) nextNote(a *SoundArea) {
 	song := a.Song & 0x3F
 	a.Song = inactive
-	at := int(a.Next)
-	header := b.Read(at)
-	note := func(n int) []byte {
-		out := make([]byte, n)
-		for i := range out {
-			out[i] = b.Read(at + 1 + i)
-		}
-		return out
+	notes := b.Sound.table[a.NextSong-1].Notes
+	if a.Next >= len(notes) {
+		panic(fmt.Sprintf("os7: sound %d has no note %d", a.NextSong, a.Next))
 	}
-
-	switch {
-	case header&noteRest != 0:
-		a.Next = uint16(at + 1)
+	n := notes[a.Next]
+	switch n.Kind {
+	case End:
+		return
+	case Repeat:
+		b.PlayIt(int(song))
+		return
+	case Rest:
 		a.Tone = 0xF000 | a.Tone&0x00FF // silent
-		a.Length = header & 0x1F
+		a.Length = n.Length
 		a.FreqStep = 0
 		a.VolSweep = 0
-	case header&noteEnd != 0:
-		if header&noteRepeat != 0 {
-			b.PlayIt(int(song))
-		}
-		return
-	case header&0x3C == 0x04:
-		panic("os7: sound effects that are routines aren't supported")
 	default:
-		switch header & 3 {
-		case 0: // plain
-			n := note(3)
-			a.Next = uint16(at + 4)
-			a.Tone = uint16(n[0]) | uint16(n[1])<<8
-			a.Length = n[2]
+		a.Tone, a.Length = n.Tone, n.Length
+		if n.Kind == FreqSwept || n.Kind == BothSwept {
+			a.FreqSweep, a.FreqStep = n.FreqSweep, byte(n.FreqStep)
+		} else {
 			a.FreqStep = 0
+		}
+		if n.Kind == VolSwept || n.Kind == BothSwept {
+			a.VolSweep, a.VolTiming = n.VolSweep, n.VolTiming
+		} else {
 			a.VolSweep = 0
-		case 1: // frequency sweep
-			n := note(5)
-			a.Next = uint16(at + 6)
-			a.Tone = uint16(n[0]) | uint16(n[1])<<8
-			a.Length, a.FreqSweep, a.FreqStep = n[2], n[3], n[4]
-			a.VolSweep = 0
-		case 2: // volume sweep
-			if header&0xC0 == 0 {
-				// On the noise channel the note is a byte shorter: the
-				// BIOS loads the same 5 bytes from one earlier, so the
-				// header lands in the tone's low byte.
-				n := note(4)
-				a.Next = uint16(at + 5)
-				a.Tone = uint16(header) | uint16(n[0])<<8
-				a.Length, a.VolSweep, a.VolTiming = n[1], n[2], n[3]
-			} else {
-				n := note(5)
-				a.Next = uint16(at + 6)
-				a.Tone = uint16(n[0]) | uint16(n[1])<<8
-				a.Length, a.VolSweep, a.VolTiming = n[2], n[3], n[4]
-			}
-			a.FreqStep = 0
-		case 3: // both
-			n := note(7)
-			a.Next = uint16(at + 8)
-			a.Tone = uint16(n[0]) | uint16(n[1])<<8
-			a.Length, a.FreqSweep, a.FreqStep = n[2], n[3], n[4]
-			a.VolSweep, a.VolTiming = n[5], n[6]
 		}
 	}
-	a.Song = header&0xC0 | song
+	a.Next++
+	a.Song = n.Channel<<6 | song
 }
 
 // PlaySongs ($1F61) sends each channel's current note to the chip: the

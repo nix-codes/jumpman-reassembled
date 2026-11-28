@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"jumpman/internal/data"
+	"jumpman/internal/rom"
 
 	"jumpman/internal/psg"
 	"jumpman/internal/sym"
@@ -137,7 +138,16 @@ var ramVars = []ramVar{
 	{"SPECIAL_STATE", sym.SpecialState, 12, func(g *Game) []byte { return g.SpecialState[:] }},
 	{"SCRATCH2", sym.Scratch2, 1, func(g *Game) []byte { return one(g.Scratch2) }},
 	{"TEXT_POS", sym.TextPos, 2, func(g *Game) []byte { return word(uint16(g.TextPos)) }},
-	{"FALL_NOTE", sym.FallNote, 5, func(g *Game) []byte { return g.FallNote[:] }},
+	{"FALL_NOTE", sym.FallNote, 5, func(g *Game) []byte {
+		var b []byte
+		for _, n := range g.fallNotes() {
+			b = append(b, n.Bytes()...)
+		}
+		if b == nil {
+			return make([]byte, 5) // not built yet: RAM as it starts
+		}
+		return b
+	}},
 	{"SPRITE_COUNT", sym.SpriteCount, 1, func(g *Game) []byte { return one(byte(g.SpriteCount)) }},
 	{"SPRITE_ORDER", sym.SpriteOrder, 16, func(g *Game) []byte { return g.SpriteOrder[:] }},
 	{"SPRITE_ATTRS", sym.SpriteAttrs, 128, func(g *Game) []byte {
@@ -187,7 +197,9 @@ var ramVars = []ramVar{
 		var b []byte
 		areas := g.bios.Sound.Areas
 		for _, a := range areas[:len(areas)-1] {
-			b = append(b, a.Bytes()...)
+			next := noteAddr(g, a.NextSong, a.Next)
+			b = append(b, a.Song, byte(next), byte(next>>8), byte(a.Tone), byte(a.Tone>>8),
+				a.Length, a.FreqSweep, a.FreqStep, a.VolSweep, a.VolTiming)
 		}
 		return append(b, areas[len(areas)-1].Song) // the end marker
 	}},
@@ -211,6 +223,20 @@ var ramVars = []ramVar{
 		}
 		return b
 	}},
+}
+
+// noteAddr is the address of note next of sound song in the original
+// (0 when no sound has played yet): the sound's address in SOUND_TABLE,
+// and the bytes of the notes before it.
+func noteAddr(g *Game, song, next int) uint16 {
+	if song == 0 {
+		return 0
+	}
+	addr := rom.Word(sym.SoundTable + (song-1)*4)
+	for _, n := range g.Sounds[song-1].Notes[:next] {
+		addr += len(n.Bytes())
+	}
+	return uint16(addr)
 }
 
 // checkpointAddrs are the original's addresses for the port's

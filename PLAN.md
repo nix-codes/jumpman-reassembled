@@ -26,22 +26,21 @@ can't run on a PC as it is.
   - level 9 reveals its map tile by tile.
 - **Game state maps one-to-one onto the original's RAM variables,** so
   tests can compare the port with the original frame by frame.
-- **Game data (levels, tiles, sprites, songs, text) is read from the ROM**
-  assembled from the `.asm`, embedded in the binary, through named
-  accessors. The `.asm` stays the single source of the data, and Go holds
-  the logic.
+- **Game data (levels, tiles, sprites, songs, text) was read from the
+  ROM** assembled from the `.asm`, embedded in the binary, through named
+  accessors. Since stage 6 it's typed Go values in `internal/data`,
+  checked against the ROM by the tests.
 
 > **Later:** once the port matches the original, improve the
 > architecture (entities, a level model, drawing without the simulated
 > video chip, and so on), with the comparison tests guarding the
 > behaviour while it changes.
 >
-> **End goal: the game doesn't need the ROM.** For now the game reads its
-> data (levels, tiles, sprites, text, sounds) from the ROM assembled from
-> the `.asm`, embedded in the binary. Eventually that data moves into the
-> Go code or asset files, with proper types, and the ROM is only needed
-> by the comparison tests. The ROM isn't committed: run `make rom` after
-> cloning.
+> **End goal: the game doesn't need the ROM. Done** (stage 6, step 2):
+> the data is in `internal/data` as Go values, and the game builds and
+> runs without the ROM. The ROM is only needed by the tests and
+> `cmd/extract`. It isn't committed: run `make rom` after cloning to run
+> the tests.
 
 ## BIOS
 
@@ -77,7 +76,9 @@ comparison tests (`internal/play/compare_test.go`) carries over.
 
 | Package | Holds |
 |---|---|
-| `rom` | the embedded ROM, with accessors for each table |
+| `data` | the game's data as Go values: text, levels, graphics, sounds |
+| `data/romdata` | reads that data out of the ROM (for the tests and `cmd/extract`) |
+| `rom` | the embedded ROM, for the tests and `cmd/extract` only |
 | `vdp` | VRAM, registers, rendering, collisions |
 | `psg` | the sound chip |
 | `os7` | the BIOS sound driver, `RAND_GEN`, `DECODER` |
@@ -153,22 +154,24 @@ it's mechanical and makes the rest easier to read.)
 
 1. **Done. Projection layer.** Every comparison goes through "port state → RAM
    bytes" and "port state → VRAM image" functions. No game code changes.
-2. **In progress. Data out of the ROM, one kind at a time** (`internal/data`:
-   typed values; `internal/data/romdata` reads them from the ROM;
-   `cmd/extract` writes `internal/data`'s source; `TestMatchesROM` checks
-   it against the ROM). Done: text, the per-level tables (name, bonus,
-   backdrop, start, bullets, sprites), the graphics (tiles with their
-   colours, sprites, title tiles, initial sprites), and the level maps (a
-   32×22 grid of map characters, `data.MapChars`), bombs and their events,
-   and the other draw lists (strokes, `data.Drawing`), and the rest of the
-   tables (animation frames, arcs, ladder and wavy columns, hazards, the
-   levels' own tables, the ending's dance). To do: text, bonuses, backdrops,
-   starts, names; tile shapes, colours, sprite patterns; level layouts
-   (draw commands → a 32×22 tile map) and bomb lists (bomb events → lists
-   of tile changes); sound data last (the driver follows pointers in it).
-   Quirky reads become explicit values (sprite 31 from the code after
-   `INITIAL_SPRITES`, tile rows running on into the next tile). Then
-   `game` no longer imports `rom`, and only the tests use `sym`.
+2. **Done. Data out of the ROM.** `internal/data` holds it as typed Go
+   values; `internal/data/romdata` reads the same values from the ROM;
+   `cmd/extract` writes `internal/data`'s source from romdata (run once;
+   run again only to change the format); `TestMatchesROM` checks data
+   against the ROM, values and the bytes encoded from them. In it: text;
+   per level its name, bonus, backdrop, start, bullets, sprites, map (a
+   32×22 grid of `data.MapChars`), bombs with their events, ladder and
+   wavy columns and hazards; the graphics as pixel art (tiles with named
+   colours, sprites, title tiles); drawings as strokes; the animation
+   frames, arcs and the levels' own tables; the ending's dance as named
+   moves; the sounds as typed notes (`os7.Note`), which the driver plays
+   from a table of `os7.Song`s, the game building sound 32 (FALL_NOTE) in
+   its own copy. Quirks are named values (`NoLevelBackdrop`,
+   `TileOverrun`, sprite 31's attributes, `BulletHitbox`'s overlap). The
+   game reports `Checkpoint`s instead of addresses. Where the original's
+   state holds a ROM address, the port keeps a place instead (a sound
+   area's next note) and the projection turns it back into the address,
+   or keeps the same number for now (the dance, `endingMovesAddr`).
 3. **Level model.** A `Level` type (map, bombs, start, bonus, backdrop,
    name, sprites); the map in Go memory, not VRAM. Each level's routines
    a type with typed state (level 4: `[4]drop{dir, step, length}`), packed
@@ -238,7 +241,8 @@ Put these in the project's root; git ignores them:
 
 - `jumpman-junior.asm`: the disassembly (generated by coleco-reveng). It
   holds the whole cartridge. `make rom` assembles it into
-  `internal/rom/jumpman-junior.rom`, which the build embeds.
+  `internal/rom/jumpman-junior.rom`, which the tests embed (the game
+  doesn't need it).
 - `coleco-bios.rom`: the 8 KB ColecoVision BIOS dump, for the comparison
   tests.
 

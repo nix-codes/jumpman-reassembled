@@ -10,8 +10,10 @@
 package game
 
 import (
+	"jumpman/internal/data"
+	"slices"
+
 	"jumpman/internal/os7"
-	"jumpman/internal/rom"
 	"jumpman/internal/vdp"
 )
 
@@ -61,7 +63,6 @@ type Game struct {
 
 	NearTiles [6]nearTile // NEAR_TILES: the tiles around the player
 	TextPos   int         // TEXT_POS: where PutText writes next
-	FallNote  [5]byte     // FALL_NOTE: sound 32, built in RAM
 
 	SpriteCount int                // SPRITE_COUNT: sprites UpdateSprites sends
 	SpriteOrder [16]byte           // SPRITE_ORDER: the display list
@@ -79,6 +80,11 @@ type Game struct {
 
 	PlayerInitials [4][3]byte    // PLAYER_INITIALS: indexes into INITIAL_CHARS
 	HighScores     [20]highScore // HIGH_SCORE_TABLE
+
+	// Sounds is the sound table the BIOS plays (SOUND_TABLE): the game's
+	// own copy of data.Sounds, in which it builds sound 32, the falling
+	// whistle, as the original builds it in RAM (FALL_NOTE).
+	Sounds []os7.Song
 
 	runner *Runner
 }
@@ -133,21 +139,11 @@ type highScore struct {
 
 // New returns the game, about to start, on the machine's BIOS.
 func New(bios *os7.BIOS) *Game {
-	g := &Game{bios: bios, vdp: bios.VDP}
+	g := &Game{bios: bios, vdp: bios.VDP, Sounds: slices.Clone(data.Sounds[:])}
 	// The cartridge header points the BIOS at the game's sprite tables.
 	bios.LocalSprites = &g.SpriteAttrs
 	bios.SpriteOrder = g.SpriteOrder[:]
-	bios.Read = g.read
 	return g
-}
-
-// read is the cartridge's memory as the BIOS's sound driver reads it:
-// the ROM, and the one sound the game builds in RAM, FALL_NOTE.
-func (g *Game) read(addr int) byte {
-	if i := addr - fallNoteAddr; i >= 0 && i < len(g.FallNote) {
-		return g.FallNote[i]
-	}
-	return rom.Byte(addr)
 }
 
 // main is the game from power on: START, which runs on into the
