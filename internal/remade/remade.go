@@ -32,7 +32,8 @@ var remakes = []struct {
 	{3, lifts, nil},
 	{4, stones, nil},
 	{5, nil, nil},
-	{7, nil, func(l *cartridge.Level) { l.Weave = true }}, // WEAVE_BULLETS
+	{6, bars, func(l *cartridge.Level) { l.TouchDraws = []data.Drawing{data.L6Wavy, data.L6Dotted} }}, // L6_BOMB_TOUCHED
+	{7, nil, func(l *cartridge.Level) { l.Weave = true }},                                             // WEAVE_BULLETS
 	{8, nil, spell},
 	{9, nil, func(l *cartridge.Level) { l.Dark, l.HiddenBombs = true, 8 }}, // L9_INIT
 	{10, teleporter, nil},
@@ -136,6 +137,19 @@ func lifts(data.Level) []any {
 		{int(data.InitialSprites[11].X), int(data.L3LadderYs[2]), true},
 		{int(data.InitialSprites[14].X), int(data.L3LadderYs[5]), false},
 	}}}
+}
+
+// bars: level 6's six bars, at their sprites' Ys (INITIAL_SPRITES
+// 20-25).
+func bars(data.Level) []any {
+	v := struct {
+		Kind string `json:"kind"`
+		Ys   []int  `json:"ys"`
+	}{Kind: "bars"}
+	for _, s := range data.InitialSprites[19:25] {
+		v.Ys = append(v.Ys, int(s.Y))
+	}
+	return []any{v}
 }
 
 // stones: level 4's four falling objects.

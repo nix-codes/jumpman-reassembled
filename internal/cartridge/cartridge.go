@@ -41,6 +41,9 @@ type Level struct {
 	// level starts, as 8 of level 9's are. The level ends when the
 	// others are taken.
 	HiddenBombs int
+	// TouchDraws are drawn in turn, one on each bomb touched, over and
+	// over: level 6's centre climb, wavy then dotted again.
+	TouchDraws []data.Drawing
 	// SpriteLadders is set when a hazard's sprites are ladders
 	// (hazard.Ladder): the sprite collision flag counts as touching one.
 	SpriteLadders bool

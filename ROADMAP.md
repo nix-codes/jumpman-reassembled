@@ -172,6 +172,12 @@ step 1 (saving comes with the editor):
      level is read, and as on level 3 the sprite collision flag counts
      as touching a ladder, so any two sprites touching do. Same as the
      original on the long session, through all 12 bombs.
+   - Level 6: a level setting, `"touch_draws"` (drawings made in turn,
+     one per bomb touched: the centre climb's wavy and dotted lines;
+     their columns join the map's), and `bars`, which slide out one per
+     bomb touched and shove the player. Hazards can now read the sprite
+     collision flag and the original's one-step random number. Same as
+     the original on both its sessions.
 4. **The hazard API.** Documentation and an example for writing a
    hazard in Go, compiled in. Loading hazards at run time (a scripting
    language such as Lua) only if it's wanted then.

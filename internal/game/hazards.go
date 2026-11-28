@@ -18,6 +18,7 @@ import (
 func (g *Game) newHazards() spriteOwner {
 	g.hazards = g.hazards[:0]
 	g.weaveSteps = [3]byte{}
+	g.touchDraw = 0
 	l := &g.Cartridge.Levels[g.Level-1]
 	for _, c := range l.Hazards {
 		h, err := c.New(l.HazardLevel())
@@ -56,6 +57,18 @@ func (g *Game) hideBombs() {
 			g.putTileBoth(bombs[i].Pos(), 0)
 		}
 	}
+}
+
+// touchDrawing: on a level with touch_draws, a bomb touched draws the
+// next of them (as L6_BOMB_TOUCHED turns level 6's centre climb wavy or
+// dotted).
+func (g *Game) touchDrawing() {
+	ds := g.cartLevel().TouchDraws
+	if len(ds) == 0 {
+		return
+	}
+	g.drawCommandsBoth(ds[g.touchDraw])
+	g.touchDraw = (g.touchDraw + 1) % len(ds)
 }
 
 // startSpell: a spelling level's panel starts at the bottom (L8_INIT).
@@ -149,6 +162,8 @@ func (h hazardSprites) drawSprites(t *[32]screen.Sprite) {
 type world struct{ g *Game }
 
 func (w world) Random() byte          { return w.g.random7() }
+func (w world) QuickRandom() byte     { return w.g.Rand.Next() }
+func (w world) SpritesTouching() bool { return w.g.VDPStatus&0x20 != 0 }
 func (w world) Player() (x, y byte)   { return w.g.Jumpman.X, w.g.Jumpman.Y }
 func (w world) PlaySound(n int)       { w.g.Sound.Play(n) }
 func (w world) PlacePlayer(x, y byte) { w.g.Jumpman.X, w.g.Jumpman.Y = x, y }

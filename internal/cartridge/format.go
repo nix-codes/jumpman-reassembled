@@ -58,6 +58,12 @@ import (
 // the end each letter in its place in the word, reading the panel
 // downwards, is worth 250 points. The panel's top row starts at column
 // col with a block, the letter after it.
+//
+// "touch_draws" are drawings, strokes as in events, made in turn, one on
+// each bomb touched, over and over, as level 6's centre climb turns wavy
+// and dotted again:
+//
+//	"touch_draws": [[{"row": 1, "col": 15, "down": true, "tiles": "SSSS"}], [...]]
 
 // Format is the version of the file format this package reads and writes.
 const Format = 1
@@ -69,17 +75,18 @@ type file struct {
 }
 
 type fileLevel struct {
-	Name     string   `json:"name"`
-	Bonus    int      `json:"bonus"`
-	Backdrop int      `json:"backdrop"`
-	Start    point    `json:"start"`
-	Bullets  int      `json:"bullets"`
-	Weave    bool     `json:"weave,omitempty"`
-	Dark     bool     `json:"dark,omitempty"`
-	Hidden   int      `json:"hidden_bombs,omitempty"`
-	Spell    *spell   `json:"spell,omitempty"`
-	Map      []string `json:"map"`
-	Events   []event  `json:"events,omitempty"`
+	Name     string     `json:"name"`
+	Bonus    int        `json:"bonus"`
+	Backdrop int        `json:"backdrop"`
+	Start    point      `json:"start"`
+	Bullets  int        `json:"bullets"`
+	Weave    bool       `json:"weave,omitempty"`
+	Dark     bool       `json:"dark,omitempty"`
+	Hidden   int        `json:"hidden_bombs,omitempty"`
+	Spell    *spell     `json:"spell,omitempty"`
+	Touch    [][]stroke `json:"touch_draws,omitempty"`
+	Map      []string   `json:"map"`
+	Events   []event    `json:"events,omitempty"`
 	// Hazards are each a JSON object, read by package hazard.
 	Hazards []json.RawMessage `json:"hazards,omitempty"`
 }
@@ -272,7 +279,20 @@ func (fl fileLevel) level() (Level, error) {
 		}
 		l.Spell = s
 	}
-	l.LadderColumns, l.WavyColumns = columns(l.Level)
+	for i, d := range fl.Touch {
+		if len(d) == 0 {
+			return l, fmt.Errorf(`"touch_draws": drawing %d is empty`, i+1)
+		}
+		var drawing data.Drawing
+		for j, s := range d {
+			if err := s.check(); err != nil {
+				return l, fmt.Errorf(`"touch_draws": drawing %d, stroke %d: %w`, i+1, j+1, err)
+			}
+			drawing = append(drawing, data.Stroke(s))
+		}
+		l.TouchDraws = append(l.TouchDraws, drawing)
+	}
+	l.LadderColumns, l.WavyColumns = columns(l.Level, l.TouchDraws)
 
 	sprites := 0
 	for i, raw := range fl.Hazards {
@@ -390,9 +410,9 @@ const (
 
 // columns works out the player X positions at which the level's ladders
 // can be climbed, and its wavy lines carry the player down, from the
-// tiles of its map and its events: a ladder whose left half is in column
+// tiles of its map, its events and more: a ladder whose left half is in column
 // c at 8c+3, a wavy line in column c at 8c-1.
-func columns(l data.Level) (ladders, wavy []byte) {
+func columns(l data.Level, more []data.Drawing) (ladders, wavy []byte) {
 	add := func(ch byte, c int) {
 		switch {
 		case strings.IndexByte(ladderLefts, ch) >= 0:
@@ -406,8 +426,12 @@ func columns(l data.Level) (ladders, wavy []byte) {
 			add(row[c], c)
 		}
 	}
+	drawings := slices.Clone(more)
 	for _, b := range l.Bombs {
-		for _, s := range b.Event {
+		drawings = append(drawings, b.Event)
+	}
+	for _, d := range drawings {
+		for _, s := range d {
 			for i := range len(s.Tiles) {
 				c := s.Col
 				if !s.Down {
@@ -437,6 +461,13 @@ func Encode(title string, levels []Level) ([]byte, error) {
 			Weave:    l.Weave,
 			Dark:     l.Dark,
 			Hidden:   l.HiddenBombs,
+		}
+		for _, d := range l.TouchDraws {
+			var fd []stroke
+			for _, s := range d {
+				fd = append(fd, stroke(s))
+			}
+			fl.Touch = append(fl.Touch, fd)
 		}
 		if s := l.Spell; s != nil {
 			fs := &spell{Word: s.Word, Panel: cell{Row: s.Top / 32, Col: s.Top % 32}}

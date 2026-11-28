@@ -82,6 +82,8 @@ type Game struct {
 	// panelPos is where a spelling level's next letter goes (as level
 	// 8's L8_PANEL_POS).
 	panelPos uint16
+	// touchDraw is the next of a level's touch_draws.
+	touchDraw int
 
 	// What the player touches (contact.go).
 

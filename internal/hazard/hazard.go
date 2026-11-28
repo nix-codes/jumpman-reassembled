@@ -95,8 +95,10 @@ func (l Level) HasBomb(c Cell) bool { return slices.Contains(l.Bombs, c) }
 // World is what a hazard can see and do of the game.
 type World interface {
 	// Random is a random byte, from the game's random numbers: the
-	// same input plays the same game.
+	// same input plays the same game. It steps them 7 times, as the
+	// original's RANDOM_7 does; QuickRandom steps them once.
 	Random() byte
+	QuickRandom() byte
 	// Player is where the player is, as a sprite position.
 	Player() (x, y byte)
 	// MovePlayer moves the player by dx, dy pixels (wrapping at the
@@ -104,6 +106,10 @@ type World interface {
 	MovePlayer(dx, dy int)
 	// PlacePlayer puts the player at sprite position x, y.
 	PlacePlayer(x, y byte)
+	// SpritesTouching reports whether two sprites touched on the last
+	// frame: the video chip's collision flag. Any two count, the
+	// player's or not.
+	SpritesTouching() bool
 	// Solid reports whether the map is something to stand on (a girder
 	// or a ladder: green or dark blue) at pixel x or x+1 of line y, as
 	// sprite positions.

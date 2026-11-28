@@ -341,6 +341,8 @@ func TestRemadeBehaviour(t *testing.T) {
 		{"20261126-230226", 3, true},
 		{"20261126-230226", 4, true},
 		{"01-scripted-level04", 4, false},
+		{"01-scripted-level06", 6, true},
+		{"06-scripted-level06-bomb", 6, true},
 		{"01-scripted-level07", 7, true},
 		{"01-scripted-level09", 9, false},
 		{"06-scripted-level09-bomb", 9, true},

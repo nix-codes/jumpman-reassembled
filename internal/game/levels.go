@@ -100,6 +100,7 @@ func (g *Game) collectBomb() (last bool) {
 	if f := g.routines().bombTouched; f != nil { // BOMB_TOUCHED
 		f(g)
 	}
+	g.touchDrawing()
 	g.bombTouchedHazards()
 	g.BombsLeft -= g.hiddenUncounted
 	g.hiddenUncounted = 0

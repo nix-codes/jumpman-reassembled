@@ -12,10 +12,11 @@ import (
 
 // fakeWorld is a World whose random numbers are a counter.
 type fakeWorld struct {
-	floor  byte // if not 0, the 8 lines from this Y are solid
-	r      byte
-	x, y   byte
-	sounds []int
+	touching bool
+	floor    byte // if not 0, the 8 lines from this Y are solid
+	r        byte
+	x, y     byte
+	sounds   []int
 }
 
 func (w *fakeWorld) Random() byte          { w.r += 37; return w.r }
@@ -23,6 +24,8 @@ func (w *fakeWorld) Player() (x, y byte)   { return w.x, w.y }
 func (w *fakeWorld) PlaySound(n int)       { w.sounds = append(w.sounds, n) }
 func (w *fakeWorld) MovePlayer(dx, dy int) { w.x += byte(dx); w.y += byte(dy) }
 func (w *fakeWorld) PlacePlayer(x, y byte) { w.x, w.y = x, y }
+func (w *fakeWorld) QuickRandom() byte     { return w.Random() }
+func (w *fakeWorld) SpritesTouching() bool { return w.touching }
 func (w *fakeWorld) Solid(x, y byte) bool  { return w.floor != 0 && y >= w.floor && y < w.floor+8 }
 
 func mustNew(t *testing.T, object string) Hazard {
@@ -337,5 +340,59 @@ func TestLifts(t *testing.T) {
 	h.(BombToucher).BombTouched(w)
 	if l.ladders[0].speed != liftUp || l.ladders[1].speed != liftDown {
 		t.Fatalf("after a bomb: speeds %#x, %#x", l.ladders[0].speed, l.ladders[1].speed)
+	}
+}
+
+// TestBars: parked until bombs send them out one by one, at the left
+// edge, ±2 a tick, in a colour 2-14; while sprites touch, the player
+// moves with the bar of their band.
+func TestBars(t *testing.T) {
+	for object, want := range map[string]string{
+		`{"kind": "bars"}`:            `"ys" should have 1-8 bars`,
+		`{"kind": "bars", "ys": [4]}`: `bar 1: y is 4`,
+	} {
+		if _, _, err := Parse([]byte(object), Level{}); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v, want an error with %q", object, err, want)
+		}
+	}
+	h := mustNew(t, `{"kind": "bars", "ys": [13, 37]}`)
+	b := h.(*bars)
+	w := &fakeWorld{x: 100, y: 30, touching: true}
+	h.Start(w)
+	var s [2]screen.Sprite
+	h.Draw(s[:])
+	if s[0].Colour != screen.EarlyClock || s[1].Colour != screen.EarlyClock {
+		t.Fatalf("parked bars drawn as %+v", s)
+	}
+	h.Tick(w)
+	if w.x != 100 {
+		t.Fatal("shoved with no bar out")
+	}
+	bt := h.(BombToucher)
+	bt.BombTouched(w)
+	bt.BombTouched(w)
+	bt.BombTouched(w) // all out: nothing more
+	if b.out != 2 {
+		t.Fatalf("%d bars out", b.out)
+	}
+	for i := range 2 {
+		if (b.speeds[i] != barRight && b.speeds[i] != barLeft) || b.colour[i] < 2 || b.colour[i] > 14 {
+			t.Fatalf("bar %d: speed %#x, colour %d", i, b.speeds[i], b.colour[i])
+		}
+	}
+	h.Tick(w) // the player, at Y 30, is in the second bar's band
+	if want := 100 + int(int8(b.speeds[1])); int(w.x) != want {
+		t.Fatalf("shoved to %d, want %d", w.x, want)
+	}
+	if b.x[0] != b.speeds[0] || b.x[1] != b.speeds[1] {
+		t.Fatalf("bars at %v", b.x)
+	}
+	w.touching = false
+	h.Tick(w)
+	if want := 100 + int(int8(b.speeds[1])); int(w.x) != want {
+		t.Fatal("shoved with no sprites touching")
+	}
+	if h.Touches(b.x[0], 13) {
+		t.Fatal("a bar kills")
 	}
 }
