@@ -85,7 +85,7 @@ func l11Hatch(g *Game) {
 		g.SpriteAttrs[l11HatchSprite].Pattern = l11HatchPattern + step
 	default:
 		g.SpriteAttrs[l11ChaserSprite].Pattern = l11ChaserPattern + s.frame.next()
-		g.bios.PlayIt(soundChaser)
+		g.Sound.Play(soundChaser)
 	}
 }
 

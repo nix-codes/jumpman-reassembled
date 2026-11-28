@@ -49,7 +49,7 @@ func (g *Game) menu() {
 
 // KEY_CLICK: the menu's click, then 15 frames.
 func (g *Game) keyClick() {
-	g.bios.PlayIt(soundKeyClick)
+	g.Sound.Play(soundKeyClick)
 	g.delayFrames(15)
 }
 
@@ -89,6 +89,6 @@ func (g *Game) waitKey() byte {
 // then reads the keypad.
 func (g *Game) readKeypadRand() byte {
 	g.idleTick()
-	g.bios.RandGen()
+	g.Rand.Next()
 	return g.readKeypad()
 }

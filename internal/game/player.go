@@ -4,8 +4,9 @@ import (
 	"slices"
 
 	"jumpman/internal/data"
-	"jumpman/internal/os7"
+	"jumpman/internal/input"
 	"jumpman/internal/screen"
+	"jumpman/internal/sound"
 )
 
 // The player's movement, on each game-speed tick: SpriteLadders looks at
@@ -91,7 +92,7 @@ func (g *Game) xInList(xs []byte, offset byte) bool {
 // READ_JOYSTICK: a direction with fire jumps; otherwise the stick moves
 // the player.
 func (g *Game) readJoystick() {
-	stick, fire := g.bios.Decoder(0, false)
+	stick, fire := g.Input[0].Decode(false)
 	if stick&0x0F != 0 {
 		g.idleReset()
 		if fire != 0 {
@@ -119,10 +120,10 @@ func (g *Game) stickMove(stick byte) {
 
 	climb := false
 	switch {
-	case stick&os7.StickUp != 0 && c.has(onLadder):
+	case stick&input.StickUp != 0 && c.has(onLadder):
 		g.Jumpman.Y -= 2
 		climb = true
-	case stick&os7.StickDown != 0 && c.has(onLadder) &&
+	case stick&input.StickDown != 0 && c.has(onLadder) &&
 		!(c.has(standing) && g.Jumpman.Y == ladderFoot):
 		g.Jumpman.Y += 2
 		climb = true
@@ -148,10 +149,10 @@ func (g *Game) stickMove(stick byte) {
 		}
 		footed := c.has(touchDotted) || c.has(standing)
 		switch {
-		case stick&os7.StickLeft != 0 && footed:
+		case stick&input.StickLeft != 0 && footed:
 			g.Jumpman.X -= 2
 			g.stepFrame(data.WalkLeftFrames, soundWalk)
-		case stick&os7.StickRight != 0 && footed:
+		case stick&input.StickRight != 0 && footed:
 			g.Jumpman.X += 2
 			g.stepFrame(data.WalkRightFrames, soundWalk)
 		}
@@ -198,12 +199,12 @@ func (g *Game) endJump() {
 // START_JUMP: a direction with fire. Up, left and right jump (and
 // combinations of them); down with fire is just down.
 func (g *Game) startJump(stick byte) {
-	dir := stick & (os7.StickUp | os7.StickRight | os7.StickLeft)
+	dir := stick & (input.StickUp | input.StickRight | input.StickLeft)
 	if dir == 0 {
 		g.stickMove(stick)
 		return
 	}
-	g.bios.PlayIt(soundJump)
+	g.Sound.Play(soundJump)
 	g.setJump(dir)
 }
 
@@ -212,9 +213,9 @@ func (g *Game) startJump(stick byte) {
 func (g *Game) setJump(dir byte) {
 	g.Jumpman.Jump.Dir = dir
 	switch {
-	case dir&os7.StickRight != 0:
+	case dir&input.StickRight != 0:
 		g.setPlayerFrame(patternJumpRight)
-	case dir&os7.StickLeft != 0:
+	case dir&input.StickLeft != 0:
 		g.setPlayerFrame(patternJumpLeft)
 	default:
 		g.setPlayerFrame(patternOnLadder)
@@ -241,10 +242,10 @@ func (g *Game) jumpStep() {
 		return
 	}
 	g.Jumpman.Y += dy
-	if g.Jumpman.Jump.Dir&os7.StickRight != 0 {
+	if g.Jumpman.Jump.Dir&input.StickRight != 0 {
 		g.Jumpman.X += 2
 	}
-	if g.Jumpman.Jump.Dir&os7.StickLeft != 0 {
+	if g.Jumpman.Jump.Dir&input.StickLeft != 0 {
 		g.Jumpman.X -= 2
 	}
 }
@@ -260,7 +261,7 @@ func (g *Game) startFall() {
 	g.tumbleFrame()
 	g.Sounds[data.FallSound-1].Notes = slices.Clone(data.FallNoteTemplate)
 	g.fallPitch()
-	g.bios.PlayIt(soundFall)
+	g.Sound.Play(soundFall)
 }
 
 // FALL_STEP: while the player falls, every other frame: down 2 pixels,
@@ -298,7 +299,7 @@ func (g *Game) fallDrop() (died bool) {
 
 // REACHED_BOTTOM: ends the falling whistle: its repeat becomes an end.
 func (g *Game) reachedBottom() (died bool) {
-	g.fallNotes()[1].Kind = os7.End
+	g.fallNotes()[1].Kind = sound.End
 	return true
 }
 
@@ -307,8 +308,8 @@ func (g *Game) reachedBottom() (died bool) {
 // each random number that comes up 0.
 func (g *Game) startBounce() (died bool) {
 	for {
-		g.bios.PlayIt(soundBounce)
-		if dir := g.bios.RandGen() & 3; dir != 0 {
+		g.Sound.Play(soundBounce)
+		if dir := g.Rand.Next() & 3; dir != 0 {
 			return g.bounceInDir(dir)
 		}
 	}
@@ -364,7 +365,7 @@ func (g *Game) fallPitch() {
 
 // fallNotes are the falling whistle's notes, as StartFall built them:
 // FALL_NOTE.
-func (g *Game) fallNotes() []os7.Note { return g.Sounds[data.FallSound-1].Notes }
+func (g *Game) fallNotes() []sound.Note { return g.Sounds[data.FallSound-1].Notes }
 
 // PLAYER_APPEARS: the player appears from the feet up: the four masks
 // start just above the feet and rise a pixel every 6 frames for 10 steps,
@@ -375,7 +376,7 @@ func (g *Game) playerAppears() {
 	g.findContact()
 	g.Jumpman.Contact |= atLadderColumn
 	g.standFrame()
-	g.bios.PlayIt(soundAppear)
+	g.Sound.Play(soundAppear)
 	masks := g.SpriteAttrs[maskSprite : maskSprite+4]
 	for i := range masks {
 		masks[i].Y = g.Jumpman.Y - 6

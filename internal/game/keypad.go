@@ -1,6 +1,6 @@
 package game
 
-import "jumpman/internal/os7"
+import "jumpman/internal/input"
 
 // numKeys: keypad keys are 0-11 (10 is *, 11 is #); anything higher
 // means none (NUM_KEYS).
@@ -16,9 +16,9 @@ func (g *Game) keypadCommands() byte {
 // SELECTION_MENU; other keys are returned.
 func (g *Game) starHash(key byte) byte {
 	switch key {
-	case os7.KeyStar:
+	case input.KeyStar:
 		g.jump(g.playAgain)
-	case os7.KeyHash:
+	case input.KeyHash:
 		g.jump(g.selectionMenu)
 	}
 	return key
@@ -27,9 +27,9 @@ func (g *Game) starHash(key byte) byte {
 // READ_KEYPAD: the key pressed on controller 1's keypad, or controller
 // 2's if 1 has none.
 func (g *Game) readKeypad() byte {
-	if key, _ := g.bios.Decoder(0, true); key < numKeys {
+	if key, _ := g.Input[0].Decode(true); key < numKeys {
 		return key
 	}
-	key, _ := g.bios.Decoder(1, true)
+	key, _ := g.Input[1].Decode(true)
 	return key
 }

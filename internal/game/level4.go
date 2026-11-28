@@ -118,7 +118,7 @@ func (g *Game) l4MoveDrop(i int) {
 		d.dir = l4BounceLeft
 	}
 	d.step = 0
-	g.bios.PlayIt(soundL4Bounce)
+	g.Sound.Play(soundL4Bounce)
 }
 
 // L4_DROP: object i above the top of the screen (at its L4_DROP_YS), at

@@ -164,7 +164,7 @@ func (g *Game) addPlayer() {
 // and on odd steps plays sound (unless it's 0).
 func (g *Game) stepFrame(frames [4]byte, sound int) {
 	if g.Jumpman.Steps&1 != 0 && sound != 0 {
-		g.bios.PlayIt(sound)
+		g.Sound.Play(sound)
 	}
 	g.pickFrame(frames, g.Jumpman.Steps)
 }

@@ -31,7 +31,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
 	"jumpman/internal/game"
-	"jumpman/internal/os7"
+	"jumpman/internal/input"
 	"jumpman/internal/psg"
 	"jumpman/internal/reference/coleco"
 	"jumpman/internal/reference/script"
@@ -93,11 +93,11 @@ func main() {
 	}
 }
 
-// machine is the console: the video and sound chips, the BIOS and the
-// game running on them.
+// machine is the console: the sound chip, the controllers and the game
+// running on them, which has the screen.
 type machine struct {
 	psg    *psg.PSG
-	bios   os7.BIOS
+	input  [2]input.Controller // the controllers
 	game   *game.Runner
 	pixels []byte
 	script *script.Script // input to replay, if any
@@ -110,21 +110,20 @@ type machine struct {
 
 func newMachine() *machine {
 	m := &machine{psg: psg.NewPSG(), pixels: make([]byte, screen.Width*screen.Height*4)}
-	m.bios.PSG = m.psg
-	m.game = game.Start(&m.bios)
+	m.game = game.Start(m.psg, &m.input)
 	return m
 }
 
 // frame runs one frame of the game, with the script's input while it
 // lasts, then live's (if not nil).
-func (m *machine) frame(live func() os7.Controller) error {
+func (m *machine) frame(live func() input.Controller) error {
 	switch {
 	case m.script != nil && m.frames < m.script.End():
-		m.bios.Input[0] = fromScript(m.script.At(m.frames))
+		m.input[0] = fromScript(m.script.At(m.frames))
 	case live != nil:
-		m.bios.Input[0] = live()
+		m.input[0] = live()
 	default:
-		m.bios.Input[0] = os7.Controller{}
+		m.input[0] = input.Controller{}
 	}
 	m.frames++
 	err := m.game.Frame()
@@ -133,8 +132,8 @@ func (m *machine) frame(live func() os7.Controller) error {
 }
 
 // fromScript converts a session script's input.
-func fromScript(j coleco.Joystick) os7.Controller {
-	c := os7.Controller{
+func fromScript(j coleco.Joystick) input.Controller {
+	c := input.Controller{
 		Up: j.Up, Down: j.Down, Left: j.Left, Right: j.Right,
 		FireLeft: j.FireLeft, FireRight: j.FireRight,
 	}
@@ -194,13 +193,13 @@ var keypadKeys = map[ebiten.Key]int{
 	ebiten.KeyNumpad0: 0, ebiten.KeyNumpad1: 1, ebiten.KeyNumpad2: 2, ebiten.KeyNumpad3: 3,
 	ebiten.KeyNumpad4: 4, ebiten.KeyNumpad5: 5, ebiten.KeyNumpad6: 6, ebiten.KeyNumpad7: 7,
 	ebiten.KeyNumpad8: 8, ebiten.KeyNumpad9: 9,
-	ebiten.KeyMinus: os7.KeyStar, ebiten.KeyNumpadMultiply: os7.KeyStar,
-	ebiten.KeyEqual: os7.KeyHash, ebiten.KeyNumpadDivide: os7.KeyHash,
+	ebiten.KeyMinus: input.KeyStar, ebiten.KeyNumpadMultiply: input.KeyStar,
+	ebiten.KeyEqual: input.KeyHash, ebiten.KeyNumpadDivide: input.KeyHash,
 }
 
 // keyboard reads the keyboard as controller 1.
-func keyboard() os7.Controller {
-	c := os7.Controller{
+func keyboard() input.Controller {
+	c := input.Controller{
 		Up:        ebiten.IsKeyPressed(ebiten.KeyArrowUp),
 		Down:      ebiten.IsKeyPressed(ebiten.KeyArrowDown),
 		Left:      ebiten.IsKeyPressed(ebiten.KeyArrowLeft),

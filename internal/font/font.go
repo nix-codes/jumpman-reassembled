@@ -1,4 +1,4 @@
-package os7
+package font
 
 import "jumpman/internal/screen"
 

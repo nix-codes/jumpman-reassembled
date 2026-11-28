@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	"jumpman/internal/data"
-	"jumpman/internal/os7"
 	"jumpman/internal/rom"
+	"jumpman/internal/sound"
 	"jumpman/internal/sym"
 )
 
@@ -447,14 +447,14 @@ const SoundCount = 39
 // Sounds reads SOUND_TABLE: per sound, the address of its notes and its
 // sound area's. Sound 32 is FALL_NOTE, which the game builds in RAM: its
 // notes are left out (see FallNoteTemplate).
-func Sounds() []os7.Song {
-	songs := make([]os7.Song, SoundCount)
+func Sounds() []sound.Song {
+	songs := make([]sound.Song, SoundCount)
 	for i := range songs {
 		at, area := rom.Word(sym.SoundTable+i*4), rom.Word(sym.SoundTable+i*4+2)
-		if (area-sym.SoundArea1)%os7.AreaSize != 0 {
+		if (area-sym.SoundArea1)%sound.AreaSize != 0 {
 			panic("romdata: a sound's area isn't one of the sound areas")
 		}
-		songs[i].Area = (area - sym.SoundArea1) / os7.AreaSize
+		songs[i].Area = (area - sym.SoundArea1) / sound.AreaSize
 		if at != sym.FallNote {
 			songs[i].Notes = Notes(at)
 		}
@@ -464,15 +464,15 @@ func Sounds() []os7.Song {
 
 // FallNoteTemplate reads FALL_NOTE_TEMPLATE, what START_FALL copies into
 // FALL_NOTE.
-func FallNoteTemplate() []os7.Note { return Notes(sym.FallNoteTemplate) }
+func FallNoteTemplate() []sound.Note { return Notes(sym.FallNoteTemplate) }
 
 // Notes reads the notes of a sound at addr, up to its end or repeat. It
 // checks each note's bytes come back from it as they were.
-func Notes(addr int) []os7.Note {
-	var notes []os7.Note
+func Notes(addr int) []sound.Note {
+	var notes []sound.Note
 	for {
 		b := rom.Bytes(addr, min(8, rom.Base+0x4000-addr))
-		n, size, ok := os7.DecodeNote(b)
+		n, size, ok := sound.DecodeNote(b)
 		if !ok {
 			panic(fmt.Sprintf("romdata: the note at $%04X has a header the driver doesn't play", addr))
 		}
@@ -481,7 +481,7 @@ func Notes(addr int) []os7.Note {
 		}
 		notes = append(notes, n)
 		addr += size
-		if n.Kind == os7.End || n.Kind == os7.Repeat {
+		if n.Kind == sound.End || n.Kind == sound.Repeat {
 			return notes
 		}
 	}

@@ -1,4 +1,6 @@
-package os7
+// Package input is the ColecoVision's controllers, read as the BIOS's
+// DECODER reads them.
+package input
 
 // Controller is what's pressed on one controller.
 type Controller struct {
@@ -8,14 +10,14 @@ type Controller struct {
 	Keys [12]bool
 }
 
-// Keypad keys, as Controller.Keys indexes them and Decoder returns them.
+// Keypad keys, as Controller.Keys indexes them and Decode returns them.
 const (
 	KeyStar = 10
 	KeyHash = 11
 	NoKey   = 15
 )
 
-// Joystick direction bits, as Decoder returns them.
+// Joystick direction bits, as Decode returns them.
 const (
 	StickUp    = 0x01
 	StickRight = 0x02
@@ -54,13 +56,13 @@ func (c Controller) port(keypad bool) byte {
 	return p | 0x80 // bit 7 reads 0 on the port
 }
 
-// Decoder ($1F79) reads controller n (0 or 1). From the joystick
+// Decode is DECODER ($1F79): it reads the controller. From the joystick
 // (keypad false) it returns the direction bits and the left fire button
 // (0x40 when pressed); from the keypad, the key (NoKey if none) and the
 // right fire button. (The BIOS also returns the spinner count, which the
 // game doesn't use.)
-func (b *BIOS) Decoder(n int, keypad bool) (value, fire byte) {
-	p := b.Input[n&1].port(keypad)
+func (c Controller) Decode(keypad bool) (value, fire byte) {
+	p := c.port(keypad)
 	fire = p & 0x40
 	if keypad {
 		return keypadKeys[p&0x0F], fire

@@ -2,7 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
-	"jumpman/internal/os7"
+	"jumpman/internal/font"
 	"jumpman/internal/screen"
 )
 
@@ -62,7 +62,7 @@ func (g *Game) loadGameTiles() {
 	g.levelScreen()
 	s := &g.Screen
 	for third := range 3 {
-		os7.LoadASCII(&s.Patterns[third])
+		font.LoadASCII(&s.Patterns[third])
 	}
 	for third := range 3 {
 		// Characters $20-$5F: white on dark blue.

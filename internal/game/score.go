@@ -35,7 +35,7 @@ func (g *Game) addBonus(points int) { g.Bonus = (g.Bonus + points) % bonusLimit 
 
 // EXTRA_LIFE: another life for the current player.
 func (g *Game) extraLife() {
-	g.bios.PlayIt(soundExtraLife)
+	g.Sound.Play(soundExtraLife)
 	g.Players.Cur().Lives++
 	g.drawLives()
 }
@@ -136,7 +136,7 @@ func (g *Game) bonusTick() {
 		return
 	}
 	g.Bonus -= 100
-	g.bios.PlayIt(soundBonusTick)
+	g.Sound.Play(soundBonusTick)
 	g.drawBonus()
 }
 
@@ -178,6 +178,6 @@ func (g *Game) lifeBonusStep(points int) {
 	g.drawScore()
 	g.addBonus(points)
 	g.drawBonus()
-	g.bios.PlayIt(soundLifeBonus)
+	g.Sound.Play(soundLifeBonus)
 	g.delay30()
 }

@@ -46,8 +46,8 @@ func (g *Game) l12() *l12State { return specialState[l12State](g) }
 func l12Init(g *Game) {
 	g.l12().push.reset()
 	g.l12NewGust()
-	g.bios.PlayIt(soundL12Wind1)
-	g.bios.PlayIt(soundL12Wind2)
+	g.Sound.Play(soundL12Wind1)
+	g.Sound.Play(soundL12Wind2)
 	g.l12PlaceBirds()
 }
 
@@ -121,7 +121,7 @@ func (g *Game) l12PlaceBird(i int) {
 // four directions.
 func (g *Game) l12NewGust() {
 	s := g.l12()
-	s.gustTicks = g.bios.RandGen()&0x7F + 0x1E
+	s.gustTicks = g.Rand.Next()&0x7F + 0x1E
 	gust := g.random7() & 6
 	for gust == s.gust {
 		gust = g.random7() & 6

@@ -82,7 +82,7 @@ func (g *Game) collectBomb() (last bool) {
 	if !g.Jumpman.Contact.has(touchBomb) {
 		return false
 	}
-	g.bios.PlayIt(soundBombTake)
+	g.Sound.Play(soundBombTake)
 	if f := g.routines().bombTouched; f != nil { // BOMB_TOUCHED
 		f(g)
 	}

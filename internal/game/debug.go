@@ -2,8 +2,7 @@ package game
 
 import (
 	"fmt"
-
-	"jumpman/internal/os7"
+	"jumpman/internal/input"
 )
 
 // Debug tools: not part of the original. With Game.Debug set (jumpman
@@ -27,15 +26,15 @@ func (g *Game) debugMenu() {
 		g.debugText(debugRow, fmt.Sprintf("DEBUG: START AT LEVEL %2d", g.DebugLevel))
 		g.delay6()
 		g.keypadCommands() // * and # still restart
-		stick, fire := g.bios.Decoder(0, false)
+		stick, fire := g.Input[0].Decode(false)
 		switch {
 		case fire != 0:
 			g.keyClick()
 			return
-		case stick&os7.StickLeft != 0:
+		case stick&input.StickLeft != 0:
 			g.DebugLevel = (g.DebugLevel+10)%12 + 1
 			g.keyClick()
-		case stick&os7.StickRight != 0:
+		case stick&input.StickRight != 0:
 			g.DebugLevel = g.DebugLevel%12 + 1
 			g.keyClick()
 		}
@@ -46,7 +45,7 @@ func (g *Game) debugMenu() {
 // held from before doesn't start the game at once.
 func (g *Game) waitStickReleased() {
 	for {
-		stick, fire := g.bios.Decoder(0, false)
+		stick, fire := g.Input[0].Decode(false)
 		if stick&0x0F == 0 && fire == 0 {
 			return
 		}

@@ -25,7 +25,7 @@ func (g *Game) playAgain() {
 	g.soundReset()
 	g.keypadCommands() // * still held restarts it again
 	g.clearScreen()
-	g.bios.MuxSprites = true
+	g.MuxSprites = true
 	// GAME_FLAGS: all clear but DrawLevel.
 	g.Flags = flags{DrawLevel: true}
 	g.Clock.clearDue()
@@ -99,7 +99,7 @@ func (g *Game) playTurn() (completed bool) {
 			g.moveBullets()
 		}
 		g.buildSpriteList()
-		g.bios.RandGen()
+		g.Rand.Next()
 		g.idleTick()
 	}
 }
@@ -108,8 +108,8 @@ func (g *Game) playTurn() (completed bool) {
 // player spins, loses a life, and starts the level again if they have
 // one left: it returns false if they haven't.
 func (g *Game) playerDied() bool {
-	g.bios.PlayIt(soundDeath1)
-	g.bios.PlayIt(soundDeath2)
+	g.Sound.Play(soundDeath1)
+	g.Sound.Play(soundDeath2)
 	g.buildSpriteList()
 	for range 32 {
 		g.deathFrame(0x24)
@@ -163,9 +163,9 @@ func (g *Game) levelComplete() {
 	g.soundReset()
 	g.addScore(g.Bonus)
 	g.drawScore()
-	tune := int(g.bios.RandGen()&0x06) + 1 // 1, 3, 5 or 7, and the next
-	g.bios.PlayIt(tune)
-	g.bios.PlayIt(tune + 1)
+	tune := int(g.Rand.Next()&0x06) + 1 // 1, 3, 5 or 7, and the next
+	g.Sound.Play(tune)
+	g.Sound.Play(tune + 1)
 	g.waitFrames(390)
 	g.lifeBonus()
 	g.spriteListReset()
@@ -188,7 +188,7 @@ func (g *Game) nextPlayer() {
 			}
 			if g.Flags.RandomLevels {
 				for {
-					level = g.bios.RandGen() & 0x0F
+					level = g.Rand.Next() & 0x0F
 					if level < 12 {
 						break
 					}
@@ -219,8 +219,8 @@ func (g *Game) levelSetup() {
 	if draw {
 		g.drawLevel()
 		g.showLevelName()
-		g.bios.PlayIt(soundLevelOpen1)
-		g.bios.PlayIt(soundLevelOpen2)
+		g.Sound.Play(soundLevelOpen1)
+		g.Sound.Play(soundLevelOpen2)
 		g.Jumpman.X, g.Jumpman.Y = 0x00, 0xB5
 		g.titleWalk(128)
 		g.spriteListReset()

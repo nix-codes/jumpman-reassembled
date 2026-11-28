@@ -2,10 +2,10 @@ package game
 
 import (
 	"jumpman/internal/data"
-	"jumpman/internal/os7"
+	"jumpman/internal/font"
 )
 
-// Sounds, numbered as SOUND_TABLE numbers them for PlayIt.
+// Sounds, numbered as SOUND_TABLE numbers them for Sound.Play.
 const (
 	soundTitle1 = 19 // the title tune, in three parts
 	soundTitle2 = 20
@@ -26,7 +26,7 @@ const (
 // player walking across it 4 times. Then the selection menu.
 func (g *Game) start() {
 	g.soundReset()
-	g.bios.Rand = 0x0033
+	g.Rand = 0x0033
 	g.Clock.Idle = 0x0033
 	g.HighScores = emptyHighScores()
 	g.Players.setAll(func(p *Player) { p.Initials = [3]byte{} })
@@ -36,9 +36,9 @@ func (g *Game) start() {
 	g.titleScreen()
 	g.loadSpritePatterns()
 	g.initSprites()
-	g.bios.PlayIt(soundTitle1)
-	g.bios.PlayIt(soundTitle2)
-	g.bios.PlayIt(soundTitle3)
+	g.Sound.Play(soundTitle1)
+	g.Sound.Play(soundTitle2)
+	g.Sound.Play(soundTitle3)
 	g.Jumpman.X, g.Jumpman.Y = titleWalkX, titleWalkY
 	g.setPlayerFrame(patternStanding)
 	g.spriteListReset()
@@ -68,7 +68,7 @@ func (g *Game) titleWalk(n int) {
 
 // SOUND_RESET: starts the BIOS sound driver on SOUND_TABLE's sounds, with
 // 7 sound areas.
-func (g *Game) soundReset() { g.bios.SoundInit(7, g.Sounds) }
+func (g *Game) soundReset() { g.Sound.Init(7, g.Sounds) }
 
 // TITLE_SCREEN: draws the title screen: a text screen, the title's tiles
 // and its 15 strings.
@@ -100,7 +100,7 @@ func (g *Game) textScreen() {
 	g.clearScreen()
 	g.Map = nil
 	g.Screen.Reset()
-	os7.LoadASCII(&g.Screen.Patterns[0])
+	font.LoadASCII(&g.Screen.Patterns[0])
 	colours := g.Screen.Colours[0][:] // a byte for each 8 characters
 	g.fill(colours[:textColourGroups], textYellow)
 	g.fill(colours[:whiteGroups], textWhite)

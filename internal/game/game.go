@@ -11,16 +11,27 @@ package game
 
 import (
 	"jumpman/internal/data"
+	"jumpman/internal/input"
+	"jumpman/internal/rand"
+	"jumpman/internal/sound"
 	"slices"
 
-	"jumpman/internal/os7"
 	"jumpman/internal/screen"
 )
 
 // Game is the game's state: the original's RAM variables ($7050-$73B9),
 // with its names.
 type Game struct {
-	bios *os7.BIOS
+	// Sound is the BIOS's sound driver, Input the controllers (the
+	// machine's, which it sets each frame), and Rand the BIOS's random
+	// number (RAND_NUM).
+	Sound sound.Driver
+	Input *[2]input.Controller
+	Rand  rand.Rand
+	// MuxSprites is the BIOS's MUX_SPRITES, which the game sets as play
+	// starts. It made the BIOS keep sprite attributes in RAM, as the port
+	// does anyway.
+	MuxSprites bool
 
 	// Screen is what the game shows: the video chip's tables.
 	Screen screen.Screen
@@ -74,7 +85,7 @@ type Game struct {
 	// Sounds is the sound table the BIOS plays (SOUND_TABLE): the game's
 	// own copy of data.Sounds, in which it builds sound 32, the falling
 	// whistle, as the original builds it in RAM (FALL_NOTE).
-	Sounds []os7.Song
+	Sounds []sound.Song
 
 	runner *Runner
 }
@@ -195,9 +206,12 @@ type highScore struct {
 	Score    int // -1 when unused
 }
 
-// New returns the game, about to start, on the machine's BIOS.
-func New(bios *os7.BIOS) *Game {
-	return &Game{bios: bios, Sounds: slices.Clone(data.Sounds[:])}
+// New returns the game, about to start, playing on chip and reading
+// controllers.
+func New(chip sound.Chip, controllers *[2]input.Controller) *Game {
+	g := &Game{Input: controllers, Sounds: slices.Clone(data.Sounds[:])}
+	g.Sound.PSG = chip
+	return g
 }
 
 // main is the game from power on: START, which runs on into the

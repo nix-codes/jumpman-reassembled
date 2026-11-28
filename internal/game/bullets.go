@@ -144,8 +144,8 @@ func (b *bullet) moveY(d byte) (gone bool) {
 
 // MOVE_BULLETS.bullet_fires
 func (g *Game) bulletFires() {
-	g.bios.PlayIt(soundBullet1)
-	g.bios.PlayIt(soundBullet2)
+	g.Sound.Play(soundBullet1)
+	g.Sound.Play(soundBullet2)
 }
 
 // CMP_PLAYER_X: compares PlayerX with the bullet's X, allowing for its
@@ -212,7 +212,7 @@ func (g *Game) newBullet(b *bullet) {
 func (g *Game) random7() byte {
 	var r byte
 	for range 7 {
-		r = g.bios.RandGen()
+		r = g.Rand.Next()
 	}
 	return r
 }

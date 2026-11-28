@@ -1,4 +1,4 @@
-package os7
+package sound
 
 import "fmt"
 
@@ -80,7 +80,7 @@ func (n Note) Bytes() []byte {
 	case BothSwept:
 		return []byte{h, lo, hi, n.Length, n.FreqSweep, byte(n.FreqStep), n.VolSweep, n.VolTiming}
 	}
-	panic(fmt.Sprintf("os7: a note of kind %d", n.Kind))
+	panic(fmt.Sprintf("sound: a note of kind %d", n.Kind))
 }
 
 // DecodeNote reads the note whose header is b[0], and returns it and its

@@ -81,7 +81,7 @@ func l6BombTouched(g *Game) {
 	s.barsOut = n + 1
 	speed := &s.speeds[n]
 	*speed = l6SpeedRight
-	if g.bios.RandGen()&1 != 0 {
+	if g.Rand.Next()&1 != 0 {
 		*speed = l6SpeedLeft
 	}
 	s.barX[n] = 0

@@ -3,7 +3,7 @@ package main
 import (
 	"image/color"
 
-	"jumpman/internal/os7"
+	"jumpman/internal/font"
 	"jumpman/internal/screen"
 )
 
@@ -122,7 +122,7 @@ func levelText(n byte) string {
 // text writes s at character cell col, row, in the game's font.
 func text(pix []byte, col, row int, s string, c color.RGBA) {
 	for i, ch := range []byte(s) {
-		glyph := os7.Font[ch&0x7F]
+		glyph := font.Font[ch&0x7F]
 		for y := range 8 {
 			for x := range 8 {
 				if glyph[y]&(0x80>>x) != 0 {

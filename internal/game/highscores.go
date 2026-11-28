@@ -2,7 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
-	"jumpman/internal/os7"
+	"jumpman/internal/input"
 )
 
 const (
@@ -34,8 +34,8 @@ func (g *Game) highScores() {
 	g.displayOn()
 	g.printTexts(data.TotalScoreText)
 	g.drawScoreAt(11*32 + 20)
-	g.bios.PlayIt(soundHighScores1)
-	g.bios.PlayIt(soundHighScores2)
+	g.Sound.Play(soundHighScores1)
+	g.Sound.Play(soundHighScores2)
 	g.waitFrames(280)
 
 	g.setBackdrop(0x0D)
@@ -79,8 +79,8 @@ func (g *Game) highScores() {
 
 	// HIGH_SCORES.end
 	g.delay30()
-	g.bios.PlayIt(soundTableEnd1)
-	g.bios.PlayIt(soundTableEnd2)
+	g.Sound.Play(soundTableEnd1)
+	g.Sound.Play(soundTableEnd2)
 	g.waitFrames(320)
 }
 
@@ -104,14 +104,14 @@ func (g *Game) enterInitials(place int) {
 			g.delay1()
 			g.keypadCommands()
 			g.idleTick()
-			stick, fire := g.bios.Decoder(0, false)
+			stick, fire := g.Input[0].Decode(false)
 			if fire != 0 {
 				break
 			}
 			switch {
-			case stick&os7.StickUp != 0:
+			case stick&input.StickUp != 0:
 				initials[i]++
-			case stick&os7.StickDown != 0:
+			case stick&input.StickDown != 0:
 				initials[i]--
 			default:
 				continue
@@ -121,11 +121,11 @@ func (g *Game) enterInitials(place int) {
 			g.delayFrames(12)
 		}
 		// HIGH_SCORES.fire
-		g.bios.PlayIt(soundKeyClick)
+		g.Sound.Play(soundKeyClick)
 		g.idleReset()
 		for {
 			g.delay6()
-			if _, fire := g.bios.Decoder(0, false); fire == 0 {
+			if _, fire := g.Input[0].Decode(false); fire == 0 {
 				break
 			}
 		}

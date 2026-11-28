@@ -1,4 +1,4 @@
-package os7
+package font
 
 // The ColecoVision BIOS's font, Coleco's, taken from the BIOS dump
 // (generated once; TestFontMatchesBIOS checks it against the dump when

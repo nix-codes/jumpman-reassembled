@@ -2,7 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
-	"jumpman/internal/os7"
+	"jumpman/internal/input"
 	"jumpman/internal/screen"
 )
 
@@ -62,8 +62,8 @@ const (
 
 // danceMoves are the routines of the dance's moves.
 var danceMoves = map[data.DanceMove]func(g *Game){
-	data.DanceJumpRight:   func(g *Game) { g.setJump(os7.StickRight) }, // DANCE_JUMP
-	data.DanceJumpLeft:    func(g *Game) { g.setJump(os7.StickLeft) },
+	data.DanceJumpRight:   func(g *Game) { g.setJump(input.StickRight) }, // DANCE_JUMP
+	data.DanceJumpLeft:    func(g *Game) { g.setJump(input.StickLeft) },
 	data.DanceJumpStep:    (*Game).jumpStep,
 	data.DanceWalkRight:   func(g *Game) { g.walkRight(&g.Jumpman.X) },
 	data.DanceWalkLeft:    func(g *Game) { g.walkLeft(&g.Jumpman.X) },
@@ -95,8 +95,8 @@ func (g *Game) congratulations() {
 	g.displayOn()
 	g.printTexts(data.EndingText)
 	g.drawCommands(data.EndingScene)
-	g.bios.PlayIt(soundEnding1)
-	g.bios.PlayIt(soundEnding2)
+	g.Sound.Play(soundEnding1)
+	g.Sound.Play(soundEnding2)
 	s := g.ending()
 	g.takeSprites(s)
 	s.birds, s.firePos = data.EndingBirds, data.EndingFires

@@ -34,7 +34,7 @@ func project(g *Game) machineState {
 		ram:  map[int]byte{},
 		regs: g.Screen.Registers(),
 		vram: g.Screen.VRAM(),
-		psg:  g.bios.PSG.(*psg.PSG).Registers(),
+		psg:  g.Sound.PSG.(*psg.PSG).Registers(),
 	}
 	if g.Map != nil {
 		copy(s.vram[levelMapAddr:], g.Map[:])
@@ -205,17 +205,17 @@ var ramVars = []ramVar{
 		return b
 	}},
 	// The BIOS's variables.
-	{"RAND_NUM", sym.RandNum, 2, func(g *Game) []byte { return word(g.bios.Rand) }},
+	{"RAND_NUM", sym.RandNum, 2, func(g *Game) []byte { return word(uint16(g.Rand)) }},
 	{"VDP_REG1", sym.VdpReg1, 1, func(g *Game) []byte { return one(g.Screen.Registers()[1]) }},
 	{"MUX_SPRITES", sym.MuxSprites, 1, func(g *Game) []byte {
-		if g.bios.MuxSprites {
+		if g.MuxSprites {
 			return one(1)
 		}
 		return one(0)
 	}},
 	{"sound areas", sym.SoundArea1, 71, func(g *Game) []byte {
 		var b []byte
-		areas := g.bios.Sound.Areas
+		areas := g.Sound.Areas
 		for _, a := range areas {
 			next := noteAddr(g, a.NextSong, a.Next)
 			b = append(b, a.SongByte(), byte(next), byte(next>>8), byte(a.Tone), byte(a.Tone>>8),
@@ -226,7 +226,7 @@ var ramVars = []ramVar{
 	{"sound table", 0x7020, 2, func(g *Game) []byte { return word(sym.SoundTable) }},
 	{"sound channels", 0x7022, 8, func(g *Game) []byte {
 		var b []byte
-		for _, i := range g.bios.Sound.Channels() {
+		for _, i := range g.Sound.Channels() {
 			addr := uint16(0x024C) // the BIOS's silent area
 			if i >= 0 {
 				addr = uint16(sym.SoundArea1 + i*10)
@@ -235,7 +235,7 @@ var ramVars = []ramVar{
 		}
 		return b
 	}},
-	{"last noise", 0x702A, 1, func(g *Game) []byte { return one(g.bios.Sound.LastNoise()) }},
+	{"last noise", 0x702A, 1, func(g *Game) []byte { return one(g.Sound.LastNoise()) }},
 	{"table addresses", 0x73F2, 10, func(g *Game) []byte {
 		var b []byte
 		s := &g.Screen

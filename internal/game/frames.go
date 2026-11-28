@@ -2,9 +2,9 @@ package game
 
 import (
 	"fmt"
+	"jumpman/internal/input"
+	"jumpman/internal/sound"
 	"runtime/debug"
-
-	"jumpman/internal/os7"
 )
 
 // Runner runs the game on its own goroutine, a frame at a time. The game
@@ -36,10 +36,11 @@ type Runner struct {
 	jumpTo func()
 }
 
-// Start starts the game and runs it to its first wait.
-func Start(bios *os7.BIOS) *Runner {
+// Start starts the game, playing on chip and reading controllers, and
+// runs it to its first wait.
+func Start(chip sound.Chip, controllers *[2]input.Controller) *Runner {
 	r := &Runner{
-		Game:   New(bios),
+		Game:   New(chip, controllers),
 		resume: make(chan struct{}),
 		parked: make(chan struct{}),
 	}
@@ -136,8 +137,8 @@ func (g *Game) waitFrame() {
 // and the sprites.
 func (g *Game) frameService() {
 	g.frameTick()
-	g.bios.PlaySongs()
-	g.bios.SoundMan()
+	g.Sound.Send()
+	g.Sound.Tick()
 	g.updateSprites()
 }
 
@@ -163,8 +164,8 @@ func (g *Game) frameTick() {
 // DELAY_FRAMES: waits b frames (256 for 0), keeping the sound running.
 func (g *Game) delayFrames(b byte) {
 	for {
-		g.bios.PlaySongs()
-		g.bios.SoundMan()
+		g.Sound.Send()
+		g.Sound.Tick()
 		g.waitForInterrupt()
 		g.Screen.ReadStatus()
 		if b--; b == 0 {
@@ -210,7 +211,7 @@ func (g *Game) screenSaver() {
 	g.soundReset()
 	for {
 		g.delay1()
-		if stick, _ := g.bios.Decoder(0, false); stick&0x0F != 0 {
+		if stick, _ := g.Input[0].Decode(false); stick&0x0F != 0 {
 			break
 		}
 	}

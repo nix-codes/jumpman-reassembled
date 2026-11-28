@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"jumpman/internal/os7"
+	"jumpman/internal/input"
 	"jumpman/internal/psg"
 	"jumpman/internal/reference/coleco"
 	"jumpman/internal/reference/script"
@@ -35,7 +35,7 @@ var waitEnds = map[uint16]bool{0xAD8C: true, 0xADCD: true}
 type snapshot struct {
 	machineState
 	frame int // the original's frame
-	input os7.Controller
+	input input.Controller
 }
 
 // biosDump reads the BIOS dump the comparison tests need: JUMPMAN_BIOS,
@@ -59,22 +59,22 @@ func biosDump(t *testing.T) []byte {
 // original is a run of the original: the state at each wait.
 type original struct {
 	snaps   []snapshot
-	input   func(frame int) os7.Controller
+	input   func(frame int) input.Controller
 	pokes   []script.Poke
 	stopped string // why it stopped before the end, if it did
 }
 
-// runOriginal runs the original for frames frames, with input giving the
+// runOriginal runs the original for frames frames, with joystick giving the
 // controller for each frame, or until it reaches one of stops (an
 // address, and what it means). pokes are applied when it reaches their
 // addresses.
-func runOriginal(t *testing.T, input func(frame int) coleco.Joystick, pokes []script.Poke, frames int, stops map[int]string) original {
+func runOriginal(t *testing.T, joystick func(frame int) coleco.Joystick, pokes []script.Poke, frames int, stops map[int]string) original {
 	t.Helper()
 	m, err := coleco.New(rom.Image(), biosDump(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	o := original{input: func(f int) os7.Controller { return controller(input(f)) }, pokes: pokes}
+	o := original{input: func(f int) input.Controller { return controller(joystick(f)) }, pokes: pokes}
 	frame := 0
 	m.Trap = func(pc uint16) bool {
 		if why, ok := stops[int(pc)]; ok {
@@ -103,7 +103,7 @@ func runOriginal(t *testing.T, input func(frame int) coleco.Joystick, pokes []sc
 	}
 	script.Script{Pokes: pokes}.Attach(m)
 	for ; frame < frames && o.stopped == ""; frame++ {
-		m.Input = input(frame)
+		m.Input = joystick(frame)
 		if err := m.RunFrame(); err != nil {
 			t.Fatal(err)
 		}
@@ -112,8 +112,8 @@ func runOriginal(t *testing.T, input func(frame int) coleco.Joystick, pokes []sc
 }
 
 // controller converts the reference emulator's input to the port's.
-func controller(j coleco.Joystick) os7.Controller {
-	c := os7.Controller{
+func controller(j coleco.Joystick) input.Controller {
+	c := input.Controller{
 		Up: j.Up, Down: j.Down, Left: j.Left, Right: j.Right,
 		FireLeft: j.FireLeft, FireRight: j.FireRight,
 	}
@@ -132,7 +132,7 @@ func comparePort(t *testing.T, o original) {
 		t.Fatal("the original never waited for a frame")
 	}
 	chip := psg.NewPSG()
-	bios := &os7.BIOS{PSG: chip}
+	var controllers [2]input.Controller
 	waits := 0
 	sinceWait := 0
 	var r *Runner
@@ -144,12 +144,12 @@ func comparePort(t *testing.T, o original) {
 		if msg := diff(project(r.Game), want[waits].machineState); msg != "" {
 			failed = fmt.Sprintf("wait %d (the original's frame %d): %s", waits, want[waits].frame, msg)
 		}
-		bios.Input[0] = want[waits].input
+		controllers[0] = want[waits].input
 		sinceWait = 0
 		waits++
 	}
-	bios.Input[0] = o.input(0)
-	r = Start(bios)
+	controllers[0] = o.input(0)
+	r = Start(chip, &controllers)
 	r.AfterWait = check
 	r.At = func(c Checkpoint) {
 		for _, p := range o.pokes {
@@ -161,7 +161,7 @@ func comparePort(t *testing.T, o original) {
 	for waits < len(want) && failed == "" {
 		sinceWait++
 		if waits > 0 {
-			bios.Input[0] = o.input(want[waits-1].frame + sinceWait)
+			controllers[0] = o.input(want[waits-1].frame + sinceWait)
 		}
 		if err := r.Frame(); err != nil {
 			if waits == len(want) && failed == "" && o.stopped != "" {

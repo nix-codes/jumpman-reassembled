@@ -73,5 +73,5 @@ func l10MoveMarker(g *Game) {
 // with a sound.
 func l10Teleport(g *Game) {
 	g.Jumpman.X, g.Jumpman.Y = g.l10().marker.X, g.l10().marker.Y
-	g.bios.PlayIt(soundTeleport)
+	g.Sound.Play(soundTeleport)
 }
