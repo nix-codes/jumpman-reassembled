@@ -383,3 +383,36 @@ func TestRemadeBehaviour(t *testing.T) {
 		})
 	}
 }
+
+// TestCartridgeEndingStartsClean: on a cartridge, the ending starts from
+// its own start each time, not from what the last ending left, as the
+// original's does: a second game's ending (after * during the first) is
+// the same as the first's on its first frame.
+func TestCartridgeEndingStartsClean(t *testing.T) {
+	cart := &cartridge.Cartridge{Title: "QUICK", Levels: cartridge.Levels([]data.Level{quickLevel("A")})}
+	var in [2]input.Controller
+	r := Start(cart, psg.NewPSG(), &in)
+	t.Cleanup(r.Stop)
+	frames(t, r, 100) // the title
+	r.GoToLevel(1)
+	g := r.Game
+	var starts []endingState // the ending's state on its first frame, each time
+	inEnding := false
+	for i := 0; len(starts) < 2; i++ {
+		if i == 20000 {
+			t.Fatalf("%d endings in 20000 frames, want 2", len(starts))
+		}
+		frames(t, r, 1)
+		now := g.Screen.UseTextNames && g.Screen.Backdrop == endingBackdrop
+		if now && !inEnding {
+			starts = append(starts, *g.special.(*endingState))
+			i = 0
+		}
+		inEnding = now
+		// * for a few frames, a while into the first ending.
+		in[0].Keys[input.KeyStar] = len(starts) == 1 && i >= 100 && i < 105
+	}
+	if starts[0] != starts[1] {
+		t.Fatalf("the second ending started at %+v, the first at %+v", starts[1], starts[0])
+	}
+}

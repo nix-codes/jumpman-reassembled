@@ -156,11 +156,9 @@ func (c *cartridgeRules) letterBonus() {
 	}
 }
 
-// ending: the ending starts clean, not from what the levels' routines
-// left in SPECIAL_STATE.
-func (c *cartridgeRules) ending() {
-	c.g.special, c.g.specialLeft = nil, [specialSize]byte{}
-}
+// ending: the ending starts clean, not from what an earlier ending left
+// (special.go).
+func (c *cartridgeRules) ending() { c.g.clearSpecial() }
 
 func (c *cartridgeRules) dark() bool          { return c.level.Dark }
 func (c *cartridgeRules) spriteLadders() bool { return c.level.SpriteLadders }

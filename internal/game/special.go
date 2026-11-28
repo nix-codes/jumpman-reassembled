@@ -32,6 +32,12 @@ func (g *Game) specialBytes() [specialSize]byte {
 	return b
 }
 
+// clearSpecial empties SPECIAL_STATE, as the original never does: what
+// comes next starts clean, not from what the state in use leaves.
+func (g *Game) clearSpecial() {
+	g.special, g.specialLeft = nil, [specialSize]byte{}
+}
+
 // specialState is the state of type S, which takes over SPECIAL_STATE
 // from whatever state was using it, as it was left.
 func specialState[S any, P interface {
