@@ -172,10 +172,15 @@ it's mechanical and makes the rest easier to read.)
    state holds a ROM address, the port keeps a place instead (a sound
    area's next note) and the projection turns it back into the address,
    or keeps the same number for now (the dance, `endingMovesAddr`).
-3. **Level model.** A `Level` type (map, bombs, start, bonus, backdrop,
-   name, sprites); the map in Go memory, not VRAM. Each level's routines
-   a type with typed state (level 4: `[4]drop{dir, step, length}`), packed
-   back into `SPECIAL_STATE` by the projection.
+3. **Done. Level model.** The level's data is `data.Level` (map, bombs,
+   start, bonus, backdrop, name, sprites). The map the game plays on is
+   `Game.Map`, in Go memory, not VRAM: the projection puts it back at
+   `LEVEL_MAP` while a level is up (a text screen clears it). Each level's
+   routines (and the ending) have a state type with named fields (level
+   4: `[4]drop{dir, step, length}`), laid out in `SPECIAL_STATE` by its
+   `pack`/`unpack` (`special.go`). The original never clears those
+   bytes and some levels read what the last one left, so a level's state
+   is unpacked from the previous state's bytes the first time it's used.
 4. **Entities.** `Game` splits into `Player`, `Bullets`, hazards that own
    their positions, `Players` (count, lives, scores, speeds, initials)
    and `Clock` (frame count, speed tick, timer, flags). The sprite table
