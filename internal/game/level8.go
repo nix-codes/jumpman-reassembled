@@ -8,7 +8,6 @@ import (
 // to a panel in the middle of the screen, from the bottom up. At the end
 // of the level each letter in its place, reading the panel downwards,
 // is worth 250 points: so the bombs pay best taken in reverse order.
-// SpecialState[0]-[1] is the panel's next free position (a word).
 
 const (
 	l8PanelBottom = 17*32 + 15 // the panel's first position
@@ -19,22 +18,28 @@ const (
 	l8LetterPrize = 250
 )
 
-func (g *Game) l8PanelPos() int { return int(g.SpecialState[0]) | int(g.SpecialState[1])<<8 }
+// l8State is level 8's SPECIAL_STATE: bytes 0-1 are the panel's next
+// free position (a word).
+type l8State struct{ panelPos uint16 }
 
-func (g *Game) setL8PanelPos(pos int) {
-	g.SpecialState[0], g.SpecialState[1] = byte(pos), byte(pos>>8)
+func (s *l8State) pack(b *[specialSize]byte) { b[0], b[1] = byte(s.panelPos), byte(s.panelPos>>8) }
+func (s *l8State) unpack(b *[specialSize]byte) {
+	s.panelPos = uint16(b[0]) | uint16(b[1])<<8
 }
 
+func (g *Game) l8() *l8State { return specialState[l8State](g) }
+
 // L8_INIT: the panel starts at the bottom.
-func l8Init(g *Game) { g.setL8PanelPos(l8PanelBottom) }
+func l8Init(g *Game) { g.l8().panelPos = l8PanelBottom }
 
 // L8_ADD_LETTER: on each bomb taken: tile $75 and the bomb's letter at
 // the panel position, which moves a row up.
 func l8AddLetter(g *Game, bomb byte) {
-	pos := g.l8PanelPos()
+	s := g.l8()
+	pos := int(s.panelPos)
 	g.putTileBoth(pos, l8Bullet)
 	g.putTileBoth(pos+1, data.L8Letters[bomb])
-	g.setL8PanelPos((pos - 32) & 0xFFFF)
+	s.panelPos -= 32
 }
 
 // L8_LETTER_BONUS: at the end of level 8, before the life bonus: shows

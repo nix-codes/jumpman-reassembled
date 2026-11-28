@@ -8,12 +8,10 @@ import (
 // the player's X. They fall 2 pixels a tick, bounce along FALL_ARC
 // towards the player when they land on something, and fall on again;
 // out of the bottom of the play area they're dropped again from the top.
-// They kill on touch (L4_HAZARDS, in CheckHits). Each has 3 bytes of
-// SpecialState: its bounce direction (0 falling, 1 right, 2 left), its
-// step along FALL_ARC, and its bounce length in steps.
+// They kill on touch (L4_HAZARDS, in CheckHits).
 
 const (
-	l4Drop        = 4    // the first object's sprite
+	l4FirstSprite = 4    // the first object's sprite
 	l4Drops       = 4    // how many
 	l4Bottom      = 0xA7 // from this Y an object has fallen out of the play area
 	l4AboveScreen = 0xEA // and from this one it's above the screen, being dropped
@@ -24,16 +22,38 @@ const (
 	l4BounceLeft  = 2
 )
 
-// l4State is one object's 3 bytes of SpecialState.
-func (g *Game) l4State(i int) []byte { return g.SpecialState[i*3 : i*3+3] }
+// l4State is level 4's SPECIAL_STATE: 3 bytes for each object.
+type l4State struct{ drops [l4Drops]drop }
+
+// drop is an object's state.
+type drop struct {
+	dir    byte // l4Falling, l4BounceRight or l4BounceLeft
+	step   byte // its step along FALL_ARC
+	length byte // its bounce's length in steps
+}
+
+func (s *l4State) pack(b *[specialSize]byte) {
+	for i, d := range s.drops {
+		b[i*3], b[i*3+1], b[i*3+2] = d.dir, d.step, d.length
+	}
+}
+
+func (s *l4State) unpack(b *[specialSize]byte) {
+	for i := range s.drops {
+		s.drops[i] = drop{b[i*3], b[i*3+1], b[i*3+2]}
+	}
+}
+
+// l4Drop is object i's state.
+func (g *Game) l4Drop(i int) *drop { return &specialState[l4State](g).drops[i] }
 
 // L4_INIT: all four falling, the first two bouncing for 6 steps, the
 // others for 7. The bounce steps are left as they are.
 func l4Init(g *Game) {
 	for i := range l4Drops {
-		s := g.l4State(i)
-		s[0] = l4Falling
-		s[2] = 6 + byte(i/2)
+		d := g.l4Drop(i)
+		d.dir = l4Falling
+		d.length = 6 + byte(i/2)
 	}
 }
 
@@ -42,13 +62,13 @@ func l4Init(g *Game) {
 // bottom of the play area it's dropped again and moves again.
 func l4MoveDrops(g *Game) {
 	for i := range l4Drops {
-		n := l4Drop + i
+		n := l4FirstSprite + i
 		if g.SpriteAttrs[n].Y == hiddenY {
-			g.l4Drop(i)
+			g.l4DropAgain(i)
 		}
 		g.l4MoveDrop(i)
 		for y := g.SpriteAttrs[n].Y; y >= l4Bottom && y < l4AboveScreen; y = g.SpriteAttrs[n].Y {
-			g.l4Drop(i)
+			g.l4DropAgain(i)
 			g.l4MoveDrop(i)
 		}
 	}
@@ -59,47 +79,47 @@ func l4MoveDrops(g *Game) {
 // Falling, it drops 2 pixels, or on landing starts a bounce towards the
 // player, with a sound.
 func (g *Game) l4MoveDrop(i int) {
-	s, spr := g.l4State(i), &g.SpriteAttrs[l4Drop+i]
-	if s[0] != l4Falling {
-		step := s[1]
-		s[1]++
-		if step != s[2] {
+	d, spr := g.l4Drop(i), &g.SpriteAttrs[l4FirstSprite+i]
+	if d.dir != l4Falling {
+		step := d.step
+		d.step++
+		if step != d.length {
 			spr.Y += byte(data.FallArc[step])
-			if s[0] == l4BounceRight {
+			if d.dir == l4BounceRight {
 				spr.X += 2
 			} else {
 				spr.X -= 2
 			}
 			return
 		}
-		s[0] = l4Falling
+		d.dir = l4Falling
 	}
 	if !g.l4Landed(i) {
 		spr.Y += 2
 		return
 	}
-	s[0] = l4BounceRight
+	d.dir = l4BounceRight
 	if g.PlayerX < spr.X {
-		s[0] = l4BounceLeft
+		d.dir = l4BounceLeft
 	}
-	s[1] = 0
+	d.step = 0
 	g.bios.PlayIt(soundL4Bounce)
 }
 
 // L4_DROP: object i above the top of the screen (at its L4_DROP_YS), at
 // the player's X, falling.
-func (g *Game) l4Drop(i int) {
-	spr := &g.SpriteAttrs[l4Drop+i]
+func (g *Game) l4DropAgain(i int) {
+	spr := &g.SpriteAttrs[l4FirstSprite+i]
 	spr.Y = data.L4DropYs[i]
 	spr.X = g.PlayerX
-	g.l4State(i)[0] = l4Falling
+	g.l4Drop(i).dir = l4Falling
 }
 
 // L4_LANDED: whether object i stands on something: the 2 pixels of the
 // map under it (at Y+6, X+4) are on a green or dark blue part of a tile,
 // tested the way FindContact tests the player.
 func (g *Game) l4Landed(i int) bool {
-	spr := g.SpriteAttrs[l4Drop+i]
+	spr := g.SpriteAttrs[l4FirstSprite+i]
 	pos, dx, dy := pixelToTile(spr.X+4, spr.Y+6)
 	tile := g.readMapTile(int(pos))
 	if tile < data.FirstTile {

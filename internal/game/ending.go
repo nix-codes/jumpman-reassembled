@@ -9,11 +9,30 @@ import (
 // towers topped with fires, the three level 12 birds flying across, and
 // the player dancing through ENDING_MOVES. The game then goes on at
 // random levels (NextPlayer).
-//
-// SpecialState[0] is the fires' animation step (L2_ANIMATE), [1] the
-// frames until the birds next move, [2] their flap, [3] the frames until
-// the next dance tick, [4]-[5] the dance's place in ENDING_MOVES (an
-// address), and [6] the ticks left of its step.
+
+// endingState is the ending's SPECIAL_STATE. Only birdWait, dancePlace
+// and stepTicks are set at its start: the others start from what level
+// 12 left.
+type endingState struct {
+	fires      animStep // byte 0: the fires' animation step
+	birdWait   byte     // 1: the frames until the birds next move
+	flap       byte     // 2: the birds' flap
+	danceClock byte     // 3: counts frames; the dance ticks every 4th
+	dancePlace uint16   // 4-5: the dance's place in ENDING_MOVES (see endingMovesAddr)
+	stepTicks  byte     // 6: the ticks left of the dance's step
+}
+
+func (s *endingState) pack(b *[specialSize]byte) {
+	b[0], b[1], b[2], b[3] = byte(s.fires), s.birdWait, s.flap, s.danceClock
+	b[4], b[5], b[6] = byte(s.dancePlace), byte(s.dancePlace>>8), s.stepTicks
+}
+
+func (s *endingState) unpack(b *[specialSize]byte) {
+	s.fires, s.birdWait, s.flap, s.danceClock = animStep(b[0]), b[1], b[2], b[3]
+	s.dancePlace, s.stepTicks = uint16(b[4])|uint16(b[5])<<8, b[6]
+}
+
+func (g *Game) ending() *endingState { return specialState[endingState](g) }
 
 const (
 	soundEnding1   = 15
@@ -41,8 +60,8 @@ var danceMoves = map[data.DanceMove]func(g *Game){
 }
 
 // endingMovesAddr is where ENDING_MOVES is in the cartridge. The original
-// keeps the dance's place as an address in it, in SpecialState[4]-[5],
-// and the port keeps the same number, so that its state matches: during
+// keeps the dance's place as an address in it, and the port keeps the
+// same number, so that its state matches: during
 // step i it's the address of the step's second move (dancePlace).
 const endingMovesAddr = 0xB20D
 
@@ -69,19 +88,20 @@ func (g *Game) congratulations() {
 	g.SpriteAttrs[l2Fire].Colour = red
 	g.SpriteAttrs[l2Fire+1].Colour = red
 	g.PlayerX, g.PlayerY = endingPlayerX, endingPlayerY
-	g.SpecialState[1] = 3
+	s := g.ending()
+	s.birdWait = 3
 	g.setDanceStep(-1) // the first tick moves on to step 0
 	g.Contact = 0
-	g.SpecialState[6] = 1
+	s.stepTicks = 1
 
 	for range endingFrames {
 		g.delay1()
 		g.keypadCommands()
-		g.SpecialState[1]--
-		if g.SpecialState[1] == 0 {
-			g.SpecialState[1] = 3
+		s.birdWait--
+		if s.birdWait == 0 {
+			s.birdWait = 3
 			g.endingFlyBirds()
-			l2Animate(g)
+			g.animateFires(&s.fires)
 		}
 		g.endingDanceTick()
 		// CONGRATULATIONS.draw
@@ -97,8 +117,9 @@ func (g *Game) congratulations() {
 
 // The birds fly a pixel left, with the next frame of their flap.
 func (g *Game) endingFlyBirds() {
-	g.SpecialState[2]++
-	pattern := data.L12Flap[g.SpecialState[2]&7]
+	s := g.ending()
+	s.flap++
+	pattern := data.L12Flap[s.flap&7]
 	for i := range l12Birds {
 		g.SpriteAttrs[l12Bird+i].X--
 		g.SpriteAttrs[l12Bird+i].Pattern = pattern
@@ -109,18 +130,19 @@ func (g *Game) endingFlyBirds() {
 // and the dance ticks: a step's first tick runs its first routine, and
 // moves the place on to its other routine, which the others run.
 func (g *Game) endingDanceTick() {
-	g.SpecialState[3]++
-	if g.SpecialState[3]&3 != 0 {
+	s := g.ending()
+	s.danceClock++
+	if s.danceClock&3 != 0 {
 		return
 	}
 	g.StepCount++
-	g.SpecialState[6]--
+	s.stepTicks--
 	var move data.DanceMove
-	if g.SpecialState[6] == 0 {
+	if s.stepTicks == 0 {
 		i := g.danceStep() + 1
 		step := data.EndingMoves[i]
 		move = step.First
-		g.SpecialState[6] = step.Ticks
+		s.stepTicks = step.Ticks
 		g.setDanceStep(i)
 	} else {
 		move = data.EndingMoves[g.danceStep()].Then
@@ -129,16 +151,12 @@ func (g *Game) endingDanceTick() {
 }
 
 // danceStep is the step of the dance the player is on (-1 before the
-// first), from its place in SpecialState[4]-[5].
+// first), from its place.
 func (g *Game) danceStep() int {
-	place := int(g.SpecialState[4]) | int(g.SpecialState[5])<<8
-	return (place - dancePlace(0)) / 5
+	return (int(g.ending().dancePlace) - dancePlace(0)) / 5
 }
 
-func (g *Game) setDanceStep(i int) {
-	place := dancePlace(i)
-	g.SpecialState[4], g.SpecialState[5] = byte(place), byte(place>>8)
-}
+func (g *Game) setDanceStep(i int) { g.ending().dancePlace = uint16(dancePlace(i)) }
 
 // COPY_Y_XS: puts sprites from first on at ps.
 func (g *Game) copyYXs(ps []data.YX, first int) {

@@ -4,9 +4,7 @@ package game
 // it was, and a chaser (sprite 27) comes out of it after 4 steps, then
 // creeps towards the player 1 pixel a tick on each axis. It kills on
 // touch (L11_HAZARDS, in CheckHits). A new bomb taken starts a new hatch
-// and takes the old chaser away. SpecialState[0] is the hatch's or the
-// chaser's animation step, and [1] their phase: l11Stopped, l11Hatching,
-// or (from the step the chaser came out at) chasing.
+// and takes the old chaser away.
 
 const (
 	l11HatchSprite   = 26
@@ -19,12 +17,25 @@ const (
 	soundChaser      = 37
 )
 
+// l11State is level 11's SPECIAL_STATE.
+type l11State struct {
+	frame animStep // byte 0: the hatch's or the chaser's animation step
+	// phase is byte 1: l11Stopped, l11Hatching, or once the chaser is out
+	// the step it came out at (l11HatchSteps).
+	phase byte
+}
+
+func (s *l11State) pack(b *[specialSize]byte)   { b[0], b[1] = byte(s.frame), s.phase }
+func (s *l11State) unpack(b *[specialSize]byte) { s.frame, s.phase = animStep(b[0]), b[1] }
+
+func (g *Game) l11() *l11State { return specialState[l11State](g) }
+
 // L11_INIT: hatch and chaser hidden and stopped. Also run after each
 // death on level 11.
 func (g *Game) l11Init() {
 	g.SpriteAttrs[l11HatchSprite].Y = hiddenY
 	g.SpriteAttrs[l11ChaserSprite].Y = hiddenY
-	g.SpecialState[1] = l11Stopped
+	g.l11().phase = l11Stopped
 }
 
 // L11_HATCH_AT_BOMB: on each bomb taken: a hatch where the bomb was, the
@@ -37,8 +48,8 @@ func l11HatchAtBomb(g *Game, bomb byte) {
 	hatch.Pattern = l11HatchPattern
 	g.SpriteAttrs[l11ChaserSprite].Y = hiddenY
 	g.SpriteAttrs[l11ChaserSprite].Pattern = l11ChaserPattern
-	g.SpecialState[0] = 0xFC // NextAnimStep makes it 0
-	g.SpecialState[1] = l11Hatching
+	s := g.l11()
+	s.frame, s.phase = beforeFirst, l11Hatching
 	g.setTimer(15)
 }
 
@@ -46,19 +57,20 @@ func l11HatchAtBomb(g *Game, bomb byte) {
 // last the chaser comes out where it is. Once out, the chaser steps to
 // its next frame, with a sound.
 func l11Hatch(g *Game) {
-	switch phase := g.SpecialState[1]; {
-	case phase&0x80 != 0: // stopped
+	s := g.l11()
+	switch {
+	case s.phase&0x80 != 0: // stopped
 		return
-	case phase == l11Hatching:
-		step := g.nextAnimStep()
+	case s.phase == l11Hatching:
+		step := s.frame.next()
 		if step == l11HatchSteps {
-			g.SpecialState[1] = step
+			s.phase = step
 			g.SpriteAttrs[l11ChaserSprite].Y = g.SpriteAttrs[l11HatchSprite].Y
 			g.SpriteAttrs[l11ChaserSprite].X = g.SpriteAttrs[l11HatchSprite].X
 		}
 		g.SpriteAttrs[l11HatchSprite].Pattern = l11HatchPattern + step
 	default:
-		g.SpriteAttrs[l11ChaserSprite].Pattern = l11ChaserPattern + g.nextAnimStep()
+		g.SpriteAttrs[l11ChaserSprite].Pattern = l11ChaserPattern + s.frame.next()
 		g.bios.PlayIt(soundChaser)
 	}
 }
@@ -66,7 +78,7 @@ func l11Hatch(g *Game) {
 // L11_CHASE: each tick, once out, the chaser moves 1 pixel towards the
 // player on each axis.
 func l11Chase(g *Game) {
-	if (g.SpecialState[1]-1)&0x80 != 0 { // stopped or hatching
+	if (g.l11().phase-1)&0x80 != 0 { // stopped or hatching
 		return
 	}
 	c := &g.SpriteAttrs[l11ChaserSprite]

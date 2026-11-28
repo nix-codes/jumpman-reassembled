@@ -143,7 +143,7 @@ var ramVars = []ramVar{
 	{"STEP_COUNT", sym.StepCount, 1, func(g *Game) []byte { return one(g.StepCount) }},
 	{"FALL_FRAME", sym.FallFrame, 1, func(g *Game) []byte { return one(g.FallFrame) }},
 	{"BULLET_STATE", sym.BulletState, 3, func(g *Game) []byte { return g.BulletState[:] }},
-	{"SPECIAL_STATE", sym.SpecialState, 12, func(g *Game) []byte { return g.SpecialState[:] }},
+	{"SPECIAL_STATE", sym.SpecialState, 12, func(g *Game) []byte { b := g.specialBytes(); return b[:] }},
 	{"SCRATCH2", sym.Scratch2, 1, func(g *Game) []byte { return one(g.Scratch2) }},
 	{"TEXT_POS", sym.TextPos, 2, func(g *Game) []byte { return word(uint16(g.TextPos)) }},
 	{"FALL_NOTE", sym.FallNote, 5, func(g *Game) []byte {

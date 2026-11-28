@@ -8,9 +8,6 @@ import (
 // always right and down, and come back at the left or top edge when they
 // leave the screen. They kill on touch (L12_HAZARDS, in CheckHits). The
 // wind also pushes the player 2 pixels right every other tick.
-// SpecialState[0] is the phase (every other tick), [1] the ticks left of
-// the gust, [2] the gust (a byte offset into L12_GUSTS: 0, 2, 4 or 6),
-// and [3] the flap's step.
 
 const (
 	l12Bird       = 28 // the first of the 3 birds
@@ -19,9 +16,29 @@ const (
 	soundL12Wind2 = 39
 )
 
+// l12State is level 12's SPECIAL_STATE.
+type l12State struct {
+	push      phase // byte 0: the player is pushed every other tick
+	gustTicks byte  // 1: the ticks left of the gust
+	// gust is byte 2: the gust, as its offset in L12_GUSTS (0, 2, 4 or
+	// 6). The first gust must differ from what an earlier level left.
+	gust byte
+	flap byte // 3: the birds' flap's step
+}
+
+func (s *l12State) pack(b *[specialSize]byte) {
+	b[0], b[1], b[2], b[3] = byte(s.push), s.gustTicks, s.gust, s.flap
+}
+
+func (s *l12State) unpack(b *[specialSize]byte) {
+	s.push, s.gustTicks, s.gust, s.flap = phase(b[0]), b[1], b[2], b[3]
+}
+
+func (g *Game) l12() *l12State { return specialState[l12State](g) }
+
 // L12_INIT: the first gust, the wind's sounds, and the birds placed.
 func l12Init(g *Game) {
-	g.phaseReset()
+	g.l12().push.reset()
 	g.l12NewGust()
 	g.bios.PlayIt(soundL12Wind1)
 	g.bios.PlayIt(soundL12Wind2)
@@ -40,14 +57,15 @@ func (g *Game) l12PlaceBirds() {
 // any that leaves the screen is placed again. A new gust when this one
 // runs out, and the player pushed right every other tick.
 func l12Wind(g *Game) {
-	g.SpecialState[1]--
-	if g.SpecialState[1] == 0 {
+	s := g.l12()
+	s.gustTicks--
+	if s.gustTicks == 0 {
 		g.l12NewGust()
 	}
-	gust := data.L12Gusts[g.SpecialState[2]/2] // [2] counts in bytes, 2 a gust
+	gust := data.L12Gusts[s.gust/2]
 	dx, dy := gust.DX, gust.DY
-	g.SpecialState[3]++
-	pattern := data.L12Flap[g.SpecialState[3]&7]
+	s.flap++
+	pattern := data.L12Flap[s.flap&7]
 
 	for i := range l12Birds {
 		b := &g.SpriteAttrs[l12Bird+i]
@@ -67,7 +85,7 @@ func l12Wind(g *Game) {
 		}
 		b.X = byte(x)
 	}
-	if g.phaseToggle() {
+	if s.push.toggle() {
 		g.PlayerX += 2
 	}
 }
@@ -96,10 +114,11 @@ func (g *Game) l12PlaceBird(n int) {
 // L12_NEW_GUST: a gust lasting 30-157 ticks, in a different one of the
 // four directions.
 func (g *Game) l12NewGust() {
-	g.SpecialState[1] = g.bios.RandGen()&0x7F + 0x1E
+	s := g.l12()
+	s.gustTicks = g.bios.RandGen()&0x7F + 0x1E
 	gust := g.random7() & 6
-	for gust == g.SpecialState[2] {
+	for gust == s.gust {
 		gust = g.random7() & 6
 	}
-	g.SpecialState[2] = gust
+	s.gust = gust
 }
