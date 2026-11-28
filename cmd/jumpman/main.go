@@ -44,7 +44,8 @@ import (
 )
 
 func main() {
-	scale := flag.Int("scale", 3, "window scale")
+	scale := flag.Int("scale", 0, "window scale (0: the largest that fits the monitor)")
+	fullscreen := flag.Bool("fullscreen", false, "start full screen (F11 or Alt+Enter toggles)")
 	headless := flag.Bool("headless", false, "run without a window")
 	frames := flag.Int("frames", 600, "frames to run with -headless")
 	screenshot := flag.String("screenshot", "", "with -headless, save the last frame as a PNG")
@@ -106,11 +107,24 @@ func main() {
 	if err := m.playSound(); err != nil {
 		log.Fatal(err)
 	}
+	if *scale <= 0 {
+		*scale = fitScale()
+	}
 	ebiten.SetWindowSize(screen.Width**scale, screen.Height**scale)
+	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
+	ebiten.SetFullscreen(*fullscreen)
 	ebiten.SetWindowTitle("Jumpman Junior")
 	if err := ebiten.RunGame(m); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// fitScale is the largest whole scale at which the window fits the
+// monitor, leaving room for the title bar and the taskbar.
+func fitScale() int {
+	w, h := ebiten.Monitor().Size()
+	scale := min(w*9/10/screen.Width, h*85/100/screen.Height)
+	return max(scale, 1)
 }
 
 // machine is the console: the sound chip, the controllers and the game
@@ -185,6 +199,11 @@ func fromScript(j coleco.Joystick) input.Controller {
 // Update runs a frame of the game, unless the debug menu is open: then
 // the game waits, silent, and the keys go to the menu.
 func (m *machine) Update() error {
+	alt := ebiten.IsKeyPressed(ebiten.KeyAlt)
+	if inpututil.IsKeyJustPressed(ebiten.KeyF11) || alt && inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
+		ebiten.SetFullscreen(!ebiten.IsFullscreen())
+		return nil
+	}
 	if m.picking {
 		m.muted.Store(true)
 		for key, k := range menuKeys {

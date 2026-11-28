@@ -15,7 +15,11 @@ original, and *Jumpman Junior Remade*, levels rebuilt from cartridge
 files (see `ROADMAP.md`). Escape during play goes back to the menu.
 `HAZARDS.md` explains how to add a hazard of your own.
 
-Options: `-scale N` sets the window scale (default 3),
+The window starts as large as fits the monitor and can be resized;
+**F11** (or Alt+Enter) toggles full screen.
+
+Options: `-scale N` sets the window scale (default: the largest that
+fits), `-fullscreen` starts full screen,
 `-cartridge file.json` plays a cartridge file without the menu,
 `-play session.txt` replays a recorded session and then hands over to
 the keyboard, and `-debug` adds the debug menus (see below).
