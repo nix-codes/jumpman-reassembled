@@ -27,7 +27,7 @@ const (
 func (g *Game) start() {
 	g.soundReset()
 	g.bios.Rand = 0x0033
-	g.IdleCount = 0x0033
+	g.Clock.Idle = 0x0033
 	g.HighScores = emptyHighScores()
 	g.Players.setAll(func(p *Player) { p.Initials = [3]byte{} })
 	g.Players.Count = 1

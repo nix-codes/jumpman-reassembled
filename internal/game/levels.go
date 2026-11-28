@@ -53,20 +53,20 @@ func (g *Game) levelSpecial() {
 // LEVEL_TIMER: every frame: counts TimerCount down, and when it runs out
 // runs the level's timer routine and starts the count again.
 func (g *Game) levelTimer() {
-	g.TimerCount--
-	if g.TimerCount != 0 {
+	g.Clock.TimerCount--
+	if g.Clock.TimerCount != 0 {
 		return
 	}
 	if f := g.routines().timer; f != nil {
 		f(g)
 	}
-	g.TimerCount = g.TimerPeriod
+	g.Clock.TimerCount = g.Clock.TimerPeriod
 }
 
 // SET_TIMER: the level's timer runs every n frames.
 func (g *Game) setTimer(n byte) {
-	g.TimerPeriod = n
-	g.TimerCount = n
+	g.Clock.TimerPeriod = n
+	g.Clock.TimerCount = n
 }
 
 // COLLECT_BOMB: when the player touches a bomb: a sound and 100 points,
@@ -131,7 +131,7 @@ func (g *Game) addLevelSprites() {
 		return
 	}
 	half := n / 2
-	if g.FrameCount&1 == 0 {
+	if g.Clock.Frames&1 == 0 {
 		g.addSprites(int(half), first)
 		g.addSprites(int(n-half), first+half)
 	} else {

@@ -145,18 +145,18 @@ func (g *Game) frameService() {
 // other frame a fall moves, and every PLAYER_SPEEDS frames (counted down
 // in SpeedCountdown) comes a game-speed tick.
 func (g *Game) frameTick() {
-	g.FrameCount++
-	g.Flags.FrameTicked = true
-	if g.FrameCount&0xFF == 0 {
-		g.Flags.BonusTick = true
+	g.Clock.Frames++
+	g.Clock.FrameTicked = true
+	if g.Clock.Frames&0xFF == 0 {
+		g.Clock.BonusTick = true
 	}
-	if g.FrameCount&1 == 0 {
-		g.Flags.OddFrame = true
+	if g.Clock.Frames&1 == 0 {
+		g.Clock.OddFrame = true
 	}
-	g.SpeedCountdown--
-	if g.SpeedCountdown == 0 {
-		g.Flags.SpeedTick = true
-		g.SpeedCountdown = g.Players.Cur().Speed
+	g.Clock.SpeedCountdown--
+	if g.Clock.SpeedCountdown == 0 {
+		g.Clock.SpeedTick = true
+		g.Clock.SpeedCountdown = g.Players.Cur().Speed
 	}
 }
 
@@ -196,8 +196,8 @@ func (g *Game) waitFrames(n uint16) {
 // IDLE_TICK: counts IdleCount up. When it reaches $5300 (about 6 minutes
 // of play, or 35 of waiting screens), the screen saver comes on.
 func (g *Game) idleTick() {
-	g.IdleCount++
-	if g.IdleCount>>8 == 0x53 {
+	g.Clock.Idle++
+	if g.Clock.Idle>>8 == 0x53 {
 		g.screenSaver()
 	}
 }
@@ -220,7 +220,7 @@ func (g *Game) screenSaver() {
 }
 
 // IDLE_RESET: called on input.
-func (g *Game) idleReset() { g.IdleCount = 0 }
+func (g *Game) idleReset() { g.Clock.Idle = 0 }
 
 // GoToLevel starts a new game at level (1-12), keeping the players and
 // speeds, as * does: a debug tool (debug.go). Call it between frames.

@@ -128,10 +128,10 @@ func pow10(n int) int {
 // BONUS_TICK: every 256 frames of play: 100 off the bonus, while it has
 // hundreds left.
 func (g *Game) bonusTick() {
-	if !g.Flags.BonusTick {
+	if !g.Clock.BonusTick {
 		return
 	}
-	g.Flags.BonusTick = false
+	g.Clock.BonusTick = false
 	if g.Bonus < 100 {
 		return
 	}

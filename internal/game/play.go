@@ -27,6 +27,7 @@ func (g *Game) playAgain() {
 	g.bios.FillVRAM(0, 0x4000, 0)
 	g.bios.MuxSprites = true
 	g.Flags = flags{DrawLevel: true}
+	g.Clock.clearDue()
 	g.loadGameTiles()
 	g.loadSpritePatterns()
 	g.initSprites()
@@ -42,7 +43,7 @@ func (g *Game) newGame() {
 		g.Level = g.DebugLevel
 	}
 	g.at(NewGameLevelSet)
-	g.SpeedCountdown = 1
+	g.Clock.SpeedCountdown = 1
 	g.Players.setAll(func(p *Player) { p.Score = 0 })
 	g.Players.Current = 0
 }
@@ -86,8 +87,8 @@ func (g *Game) playTurn() (completed bool) {
 			}
 			continue
 		}
-		speedTick := g.Flags.SpeedTick
-		g.Flags.SpeedTick = false
+		speedTick := g.Clock.SpeedTick
+		g.Clock.SpeedTick = false
 		if speedTick {
 			g.checkHits()
 			g.levelSpecial()
@@ -208,8 +209,8 @@ func (g *Game) nextPlayer() {
 // than one player, the GET READY screen comes first.
 func (g *Game) levelSetup() {
 	g.Bonus = g.level().Bonus
-	g.FrameCount = 0
-	g.Flags.BonusTick = false
+	g.Clock.Frames = 0
+	g.Clock.BonusTick = false
 	draw := g.Flags.DrawLevel
 	g.Flags.DrawLevel = false
 	if draw {

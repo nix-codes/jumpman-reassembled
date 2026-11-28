@@ -112,9 +112,9 @@ func perPlayer(g *Game, f func(p Player) []byte) []byte {
 	return b
 }
 
-func flagsByte(f flags) byte {
+func flagsByte(c Clock, f flags) byte {
 	var b byte
-	for i, on := range []bool{f.FrameTicked, f.SpeedTick, f.BonusTick, f.OddFrame,
+	for i, on := range []bool{c.FrameTicked, c.SpeedTick, c.BonusTick, c.OddFrame,
 		f.DrawLevel, f.RandomLevels, f.SteppedOffEdge, f.Falling} {
 		if on {
 			b |= 1 << i
@@ -171,14 +171,14 @@ var ramVars = []ramVar{
 		}
 		return b
 	}},
-	{"FRAME_COUNT", sym.FrameCount, 2, func(g *Game) []byte { return word(g.FrameCount) }},
-	{"SPEED_COUNTDOWN", sym.SpeedCountdown, 1, func(g *Game) []byte { return one(g.SpeedCountdown) }},
-	{"TIMER_PERIOD", sym.TimerPeriod, 1, func(g *Game) []byte { return one(g.TimerPeriod) }},
-	{"TIMER_COUNT", sym.TimerCount, 1, func(g *Game) []byte { return one(g.TimerCount) }},
-	{"GAME_FLAGS", sym.GameFlags, 1, func(g *Game) []byte { return one(flagsByte(g.Flags)) }},
+	{"FRAME_COUNT", sym.FrameCount, 2, func(g *Game) []byte { return word(g.Clock.Frames) }},
+	{"SPEED_COUNTDOWN", sym.SpeedCountdown, 1, func(g *Game) []byte { return one(g.Clock.SpeedCountdown) }},
+	{"TIMER_PERIOD", sym.TimerPeriod, 1, func(g *Game) []byte { return one(g.Clock.TimerPeriod) }},
+	{"TIMER_COUNT", sym.TimerCount, 1, func(g *Game) []byte { return one(g.Clock.TimerCount) }},
+	{"GAME_FLAGS", sym.GameFlags, 1, func(g *Game) []byte { return one(flagsByte(g.Clock, g.Flags)) }},
 	{"BACKDROP", sym.Backdrop, 1, func(g *Game) []byte { return one(g.Backdrop) }},
 	{"VDP_STATUS", sym.VdpStatus, 1, func(g *Game) []byte { return one(g.VDPStatus) }},
-	{"IDLE_COUNT", sym.IdleCount, 2, func(g *Game) []byte { return word(g.IdleCount) }},
+	{"IDLE_COUNT", sym.IdleCount, 2, func(g *Game) []byte { return word(g.Clock.Idle) }},
 	{"PLAYER_INITIALS", sym.PlayerInitials, 12, func(g *Game) []byte {
 		return perPlayer(g, func(p Player) []byte { return p.Initials[:] })
 	}},

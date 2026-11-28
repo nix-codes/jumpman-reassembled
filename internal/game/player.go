@@ -270,8 +270,8 @@ func (g *Game) fallStep() (died bool) {
 	if !g.Flags.Falling {
 		return false
 	}
-	odd := g.Flags.OddFrame
-	g.Flags.OddFrame = false
+	odd := g.Clock.OddFrame
+	g.Clock.OddFrame = false
 	if !odd {
 		return false
 	}

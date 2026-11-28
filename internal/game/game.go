@@ -70,15 +70,11 @@ type Game struct {
 	SpriteOrder [16]byte           // SPRITE_ORDER: the display list
 	SpriteAttrs [32]os7.SpriteAttr // SPRITE_ATTRS: the RAM copy of the sprite table
 
-	FrameCount     uint16 // FRAME_COUNT
-	SpeedCountdown byte   // SPEED_COUNTDOWN: frames to the next game-speed tick
-	TimerPeriod    byte   // TIMER_PERIOD: frames between the level timer's runs
-	TimerCount     byte   // TIMER_COUNT: frames to its next run
-	Flags          flags  // GAME_FLAGS
-	Backdrop       byte   // BACKDROP: copy of VDP register 7
-	FrameFlag      bool   // FRAME_FLAG bit 7: set by the frame interrupt
-	VDPStatus      byte   // VDP_STATUS: the VDP status read at the last frame
-	IdleCount      uint16 // IDLE_COUNT: frames since the last input
+	Clock     Clock
+	Flags     flags // GAME_FLAGS
+	Backdrop  byte  // BACKDROP: copy of VDP register 7
+	FrameFlag bool  // FRAME_FLAG bit 7: set by the frame interrupt
+	VDPStatus byte  // VDP_STATUS: the VDP status read at the last frame
 
 	HighScores [20]highScore // HIGH_SCORE_TABLE
 
@@ -116,12 +112,28 @@ func (p *Players) setAll(set func(p *Player)) {
 	}
 }
 
-// flags is GAME_FLAGS, one field per bit.
+// Clock counts the frames, and what's due on them.
+type Clock struct {
+	Frames         uint16 // FRAME_COUNT: frames since the level (or turn) started
+	SpeedCountdown byte   // SPEED_COUNTDOWN: frames to the next game-speed tick
+	TimerPeriod    byte   // TIMER_PERIOD: frames between the level timer's runs
+	TimerCount     byte   // TIMER_COUNT: frames to its next run
+	Idle           uint16 // IDLE_COUNT: frames since the last input
+
+	// GAME_FLAGS bits 0-3, set by FrameTick for the main loop.
+	FrameTicked bool // bit 0: a frame ticked (nothing reads it)
+	SpeedTick   bool // bit 1: a game-speed tick is due
+	BonusTick   bool // bit 2: 256 frames have passed (BonusTick)
+	OddFrame    bool // bit 3: set every other frame (the fall moves on it)
+}
+
+// clearDue clears GAME_FLAGS bits 0-3.
+func (c *Clock) clearDue() {
+	c.FrameTicked, c.SpeedTick, c.BonusTick, c.OddFrame = false, false, false, false
+}
+
+// flags are GAME_FLAGS bits 4-7 (Clock has bits 0-3).
 type flags struct {
-	FrameTicked    bool // bit 0: a frame ticked
-	SpeedTick      bool // bit 1: a game-speed tick is due
-	BonusTick      bool // bit 2: 256 frames have passed (BonusTick)
-	OddFrame       bool // bit 3: set every other frame (the fall moves on it)
 	DrawLevel      bool // bit 4: the level must be drawn
 	RandomLevels   bool // bit 5: levels come at random (after level 12)
 	SteppedOffEdge bool // bit 6: the player stepped off an edge once
