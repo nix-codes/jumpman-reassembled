@@ -8,13 +8,13 @@ import (
 
 // VRAM layout of the play screen (Graphics II) and the text screens.
 const (
-	screenNames  = sym.ScreenNames // the play screen's name table
-	levelMap     = sym.LevelMap    // the level's tile map, kept in VRAM
-	textNames    = sym.TextNames   // the text screens' name table
-	textColours  = sym.TextColours // their colour tables, one per player
+	screenNames  = 0x1800 // the play screen's name table (SCREEN_NAMES)
+	levelMap     = 0x0400 // the level's tile map, kept in VRAM (LEVEL_MAP)
+	textNames    = 0x1C00 // the text screens' name table (TEXT_NAMES)
+	textColours  = 0x1F00 // their colour tables, one per player (TEXT_COLOURS)
 	fallNoteAddr = sym.FallNote
-	bombTile     = sym.BombTile
-	playRows     = 22 // rows 0-21 are the play area, 22-23 the status panel
+	bombTile     = 0x74         // BOMB_TILE: '*' in the level maps
+	playRows     = data.MapRows // rows 0-21 are the play area, 22-23 the status panel
 )
 
 // nameTable is the name table the drawing routines write to: the BIOS's

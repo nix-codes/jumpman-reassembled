@@ -153,9 +153,9 @@ func comparePort(t *testing.T, o original) {
 	bios.Input[0] = o.input(0)
 	r = Start(bios)
 	r.AfterWait = check
-	r.At = func(addr int) {
+	r.At = func(c Checkpoint) {
 		for _, p := range o.pokes {
-			if int(p.PC) == addr {
+			if int(p.PC) == checkpointAddrs[c] {
 				pokePort(r.Game, int(p.Addr), p.Value)
 			}
 		}

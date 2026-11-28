@@ -2,7 +2,6 @@ package game
 
 import (
 	"jumpman/internal/data"
-	"jumpman/internal/sym"
 )
 
 // More sounds (see title.go).
@@ -35,10 +34,6 @@ func (g *Game) playAgain() {
 	g.playLevel()
 }
 
-// newGameLevelSet is the address in NEW_GAME just after LEVEL is set: the
-// sessions that start at a later level poke LEVEL there.
-const newGameLevelSet = sym.NewGame + 0x0F
-
 // NEW_GAME: every player gets 4 lives and a score of 0; level 1, player 1.
 func (g *Game) newGame() {
 	g.PlayerLives = [4]byte{4, 4, 4, 4}
@@ -46,7 +41,7 @@ func (g *Game) newGame() {
 	if g.Debug && g.DebugLevel != 0 {
 		g.Level = g.DebugLevel
 	}
-	g.at(newGameLevelSet)
+	g.at(NewGameLevelSet)
 	g.SpeedCountdown = 1
 	g.PlayerScores = [4]int{}
 	g.CurPlayer = 0

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"testing"
 
+	"jumpman/internal/data"
+
 	"jumpman/internal/psg"
 	"jumpman/internal/sym"
 )
@@ -211,6 +213,13 @@ var ramVars = []ramVar{
 	}},
 }
 
+// checkpointAddrs are the original's addresses for the port's
+// checkpoints: the sessions poke RAM when the original reaches them.
+var checkpointAddrs = map[Checkpoint]int{
+	NewGameLevelSet: sym.NewGame + 0x0F,
+	PlayerAppears:   sym.PlayerAppears,
+}
+
 // pokePort writes value to the original's RAM address addr in the port:
 // the variables the sessions poke.
 func pokePort(g *Game, addr int, value byte) {
@@ -239,5 +248,27 @@ func bcd(b int) int { return b>>4*10 + b&0x0F }
 func TestEndingMovesAddr(t *testing.T) {
 	if endingMovesAddr != sym.EndingMoves {
 		t.Errorf("endingMovesAddr is $%04X, ENDING_MOVES is at $%04X", endingMovesAddr, sym.EndingMoves)
+	}
+}
+
+// TestConstants: the port's names for the original's constants have
+// their values.
+func TestConstants(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		got, want int
+	}{
+		{"screenNames", screenNames, sym.ScreenNames},
+		{"levelMap", levelMap, sym.LevelMap},
+		{"textNames", textNames, sym.TextNames},
+		{"textColours", textColours, sym.TextColours},
+		{"bombTile", bombTile, sym.BombTile},
+		{"bombTile's map character", int(data.MapTile('*')), sym.BombTile},
+		{"bottomY", bottomY, sym.BottomY},
+		{"hiddenY", hiddenY, sym.HiddenY},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s is $%X, want $%X", c.name, c.got, c.want)
+		}
 	}
 }

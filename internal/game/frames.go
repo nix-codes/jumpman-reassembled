@@ -27,9 +27,9 @@ type Runner struct {
 	// the original.
 	AfterWait func()
 
-	// At, if set, is called when the game reaches some of the original's
-	// addresses (see Game.at): where the tests' sessions poke RAM.
-	At func(addr int)
+	// At, if set, is called when the game reaches a Checkpoint: where the
+	// tests' sessions change its state.
+	At func(c Checkpoint)
 
 	// jumpTo, if set, is where the game jumps at its next frame wait: a
 	// restart asked for from outside (GoToLevel).
@@ -75,11 +75,20 @@ func (r *Runner) Frame() error {
 	return r.err
 }
 
-// at marks that the game has reached the original's address addr, for
-// Runner.At.
-func (g *Game) at(addr int) {
+// Checkpoint is a point in the game that Runner.At is told about: where
+// the tests' sessions change the game's state, as they poke the
+// original's RAM when it reaches an address.
+type Checkpoint int
+
+const (
+	NewGameLevelSet Checkpoint = iota // NEW_GAME, just after LEVEL is set
+	PlayerAppears                     // PLAYER_APPEARS starts
+)
+
+// at tells Runner.At that the game has reached checkpoint c.
+func (g *Game) at(c Checkpoint) {
 	if g.runner.At != nil {
-		g.runner.At(addr)
+		g.runner.At(c)
 	}
 }
 

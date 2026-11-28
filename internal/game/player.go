@@ -12,9 +12,9 @@ import (
 // them. Falls run every other frame (FallStep).
 
 const (
-	bottomY    = sym.BottomY // PLAYER_Y at the bottom of the screen
-	hiddenY    = sym.HiddenY // a sprite parked off screen
-	ladderFoot = 0x9D        // PLAYER_Y at the foot of a ladder on the bottom floor
+	bottomY    = 0xA3 // PLAYER_Y at the bottom of the screen (BOTTOM_Y)
+	hiddenY    = 0xDF // a sprite parked off screen (HIDDEN_Y)
+	ladderFoot = 0x9D // PLAYER_Y at the foot of a ladder on the bottom floor
 
 	soundClimb    = 36
 	soundWalk     = 35
@@ -366,7 +366,7 @@ func (g *Game) fallPitch() {
 // start just above the feet and rise a pixel every 6 frames for 10 steps,
 // hiding the lines they cover. Then they're parked over the status panel.
 func (g *Game) playerAppears() {
-	g.at(sym.PlayerAppears)
+	g.at(PlayerAppears)
 	g.findNearTiles()
 	g.findContact()
 	g.Contact |= atLadderColumn
