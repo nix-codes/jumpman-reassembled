@@ -79,9 +79,9 @@ comparison tests (`internal/play/compare_test.go`) carries over.
 | `data` | the game's data as Go values: text, levels, graphics, sounds |
 | `data/romdata` | reads that data out of the ROM (for the tests and `cmd/extract`) |
 | `rom` | the embedded ROM, for the tests and `cmd/extract` only |
-| `vdp` | VRAM, registers, rendering, collisions |
+| `screen` | the video chip's tables, rendering, sprite rules and status |
 | `psg` | the sound chip |
-| `os7` | the BIOS sound driver, `RAND_GEN`, `DECODER` |
+| `os7` | the BIOS sound driver, `RAND_GEN`, `DECODER`, the font |
 | `game` | state, main loop, player movement, scoring |
 | `levels` | the 12 levels' special routines |
 | `screens` | title, menu, get ready, high scores |
@@ -196,10 +196,15 @@ it's mechanical and makes the rest easier to read.)
    HIDE_OBJECTS) goes through `editSprites`. Patterns and colours, which
    only the chip reads, are still written to the table directly, and the
    player's sprites are still placed by ADD_PLAYER.
-5. **Screen model.** The game draws into a `Screen` (mode, tiles,
-   patterns, colours, sprites, backdrop); a renderer draws it; the tests
-   project it into VRAM. `game` stops calling the BIOS's video routines,
-   and `internal/vdp` goes.
+5. **Done. Screen model.** The game draws into a `screen.Screen`: the
+   chip's tables as typed values at their fixed places (patterns and
+   colours per third, the play and text name tables, the text colour
+   sets, sprite attributes and patterns), and what's on show as fields
+   (mode, name table, colour set, display, interrupts, sprite size,
+   backdrop). It renders as the chip does (4 sprites a line, the status
+   flags) and gives the registers and VRAM for the tests. The BIOS's
+   video routines and `internal/vdp` are gone; `os7.LoadASCII` loads the
+   font into a pattern table.
 6. **Sound over typed songs.** The OS7 driver's logic, reading typed
    songs instead of addresses; the PSG stays. `os7` splits into `sound`,
    `input` and `rand`.
