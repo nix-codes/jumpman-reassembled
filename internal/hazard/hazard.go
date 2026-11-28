@@ -1,0 +1,177 @@
+// Package hazard is the things a cartridge's levels can have besides
+// their map: birds, the wind, and others to come. Each kind is
+// registered by name, and a level file lists its hazards by kind, with
+// that kind's settings:
+//
+//	"hazards": [{"kind": "birds", "count": 3}, {"kind": "wind"}]
+//
+// The game makes each level's hazards afresh as the level starts, and
+// calls them at the points of play their interface has. They are new
+// code, modelled on the original levels' routines, which only the
+// built-in Jumpman Junior runs.
+//
+// To add a kind: write a type that implements Hazard (and any of the
+// optional interfaces it needs), and Register it from an init function,
+// with a function that reads its settings.
+package hazard
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"sort"
+
+	"jumpman/internal/data"
+	"jumpman/internal/screen"
+)
+
+// Hazard is a thing on a level: it moves on the game's ticks, shows
+// sprites, and can kill the player.
+type Hazard interface {
+	// Sprites is how many sprites it shows: the slots Draw is given.
+	Sprites() int
+	// Start: the level starts, for a player's turn.
+	Start(w World)
+	// Tick: a game-speed tick of play (the player's speed setting sets
+	// how often they come).
+	Tick(w World)
+	// Draw writes its sprites' attributes into s, Sprites() of them.
+	Draw(s []screen.Sprite)
+	// Touches reports whether it touches the player, at sprite
+	// position x, y: the player falls.
+	Touches(x, y byte) bool
+}
+
+// Restarter is a Hazard that does something when the player starts the
+// level again, after losing a life.
+type Restarter interface {
+	Restart(w World)
+}
+
+// World is what a hazard can see and do of the game.
+type World interface {
+	// Random is a random byte, from the game's random numbers: the
+	// same input plays the same game.
+	Random() byte
+	// Player is where the player is, as a sprite position.
+	Player() (x, y byte)
+	// MovePlayer moves the player by dx, dy pixels (wrapping at the
+	// screen's edges, as sprite positions do).
+	MovePlayer(dx, dy int)
+	// PlaySound starts one of the game's sounds (data.Sounds).
+	PlaySound(n int)
+}
+
+// Kind is a kind of hazard.
+type Kind struct {
+	Name string
+	// New makes a hazard of this kind from its settings: decode them
+	// with Decode. It returns an error that says what's wrong with
+	// them, if anything is.
+	New func(settings []byte) (Hazard, error)
+}
+
+var kinds = map[string]Kind{}
+
+// Register adds a kind. Call it from an init function.
+func Register(k Kind) {
+	if _, ok := kinds[k.Name]; ok {
+		panic("hazard: " + k.Name + " registered twice")
+	}
+	kinds[k.Name] = k
+}
+
+// Kinds are the names of the registered kinds, sorted.
+func Kinds() []string {
+	names := make([]string, 0, len(kinds))
+	for name := range kinds {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// Config is a hazard as a level file has it: its kind and settings, the
+// JSON object.
+type Config struct {
+	Kind string
+	JSON json.RawMessage
+}
+
+// Parse reads a hazard's JSON object, checks its settings, and returns
+// it, with how many sprites it shows.
+func Parse(object []byte) (Config, int, error) {
+	var head struct {
+		Kind string `json:"kind"`
+	}
+	if err := json.Unmarshal(object, &head); err != nil {
+		return Config{}, 0, err
+	}
+	if head.Kind == "" {
+		return Config{}, 0, errors.New(`"kind" is missing`)
+	}
+	c := Config{Kind: head.Kind, JSON: slices.Clone(object)}
+	h, err := c.New()
+	if err != nil {
+		return Config{}, 0, err
+	}
+	return c, h.Sprites(), nil
+}
+
+// New makes the hazard, with its starting state.
+func (c Config) New() (Hazard, error) {
+	k, ok := kinds[c.Kind]
+	if !ok {
+		return nil, fmt.Errorf("there's no hazard of kind %q (the kinds are %v)", c.Kind, Kinds())
+	}
+	h, err := k.New(c.JSON)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", c.Kind, err)
+	}
+	return h, nil
+}
+
+// MarshalJSON writes the hazard's object, as it was read.
+func (c Config) MarshalJSON() ([]byte, error) { return c.JSON, nil }
+
+// Decode reads a hazard's settings into v, a pointer to a struct with
+// JSON field tags. A field that v doesn't have is an error, except
+// "kind".
+func Decode(settings []byte, v any) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(settings, &fields); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	rest, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	d := json.NewDecoder(bytes.NewReader(rest))
+	d.DisallowUnknownFields()
+	return d.Decode(v)
+}
+
+// Hits reports whether a player at sprite position x, y is within
+// hitbox of sprite s: closer than Below if the player is below it (or
+// level), Above if above, and so on. A sprite with the early clock bit
+// set, drawn off the left edge, doesn't hit. (The original's HIT_TEST,
+// for one sprite.)
+func Hits(hitbox data.Hitbox, x, y byte, s screen.Sprite) bool {
+	if s.Colour&screen.EarlyClock != 0 {
+		return false
+	}
+	if y >= s.Y {
+		if y-s.Y >= hitbox.Below {
+			return false
+		}
+	} else if s.Y-y >= hitbox.Above {
+		return false
+	}
+	if x >= s.X {
+		return x-s.X < hitbox.Right
+	}
+	return s.X-x < hitbox.Left
+}

@@ -11,12 +11,13 @@ import (
 	"path"
 
 	"jumpman/internal/data"
+	"jumpman/internal/hazard"
 )
 
 // Cartridge is a set of levels, played in order, like a game of its own.
 type Cartridge struct {
 	Title  string
-	Levels []data.Level
+	Levels []Level
 
 	// Original is set only on JumpmanJunior: its levels are the
 	// original's, played with their own routines and quirks (the state
@@ -25,12 +26,36 @@ type Cartridge struct {
 	Original bool
 }
 
+// Level is a level: the original's tables, and its hazards.
+type Level struct {
+	data.Level
+	// Hazards are made afresh as the level starts. The original's
+	// levels have none: their routines are in the game.
+	Hazards []hazard.Config
+}
+
 // MaxLevels is how many levels a cartridge can have: the status panel
 // shows the level in two digits.
 const MaxLevels = 99
 
+// The sprites a level's hazards show: HazardSprites from FirstHazardSprite,
+// the slots the original's levels use for their own (data.Level.Sprites).
+const (
+	FirstHazardSprite = 12
+	HazardSprites     = 20
+)
+
 // JumpmanJunior is the built-in cartridge: the original game.
-var JumpmanJunior = &Cartridge{Title: "JUMPMAN JUNIOR", Levels: data.Levels[:], Original: true}
+var JumpmanJunior = &Cartridge{Title: "JUMPMAN JUNIOR", Levels: Levels(data.Levels[:]), Original: true}
+
+// Levels are levels without hazards.
+func Levels(ls []data.Level) []Level {
+	out := make([]Level, len(ls))
+	for i, l := range ls {
+		out[i] = Level{Level: l}
+	}
+	return out
+}
 
 // included are the cartridges that come with the game, as files.
 //

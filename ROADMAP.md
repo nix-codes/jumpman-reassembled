@@ -110,11 +110,22 @@ step 1 (saving comes with the editor):
    the original picks its 12. Not done: checking that the start isn't
    in a wall, which needs a rule for what a wall is; it can come with
    the editor.
-2. **Hazards.** The interface a hazard implements (its settings, and
-   hooks: the level starts, each tick, a bomb touched or taken, touching
-   the player, drawing its sprites), a registry of hazard kinds, and a
-   first hazard: the birds of level 12, *Hurricane*, which joins the
-   remade cartridge.
+2. **Hazards.** *Done (2026-11-28).* Package `hazard`: the interface a
+   hazard implements (Sprites, Start, Tick, Draw, Touches, and
+   optionally Restart after a death), the `World` the game gives it
+   (random numbers, the player, sounds), and a registry of kinds that
+   reads and checks each kind's settings. *Hurricane* became two kinds,
+   `birds` (`count`, 1-8) and `wind`, so either can be used without the
+   other; it joins *Jumpman Junior Remade* as its level 3. Hazards get
+   sprite slots 12-31 (20 in all, checked as a file is read), and are
+   made afresh at each level start. Bomb hooks are left for step 3,
+   where the first hazard that needs them comes.
+
+   Tests: the birds' and wind's behaviour; a test-only kind that checks
+   the game calls each hook, shows its sprite and kills on touch; and the
+   remade Hurricane in play (birds on screen, the player pushed by the
+   wind, and killed by birds alone). Breaking the birds' touch, the
+   wind's push or the game's hit check fails them.
 3. **More hazards, until the remade cartridge is whole.** Modelled on the
    other levels: fires (2), moving ladders (3), falling stones (4),
    sliding bars (6), weaving bullets (7), the teleport marker (10),

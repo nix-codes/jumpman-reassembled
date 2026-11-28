@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"jumpman/internal/data"
+	"jumpman/internal/hazard"
 )
 
 // A cartridge file is JSON:
@@ -28,7 +29,8 @@ import (
 //	      "events": [
 //	        {"bomb": {"row": 1, "col": 13},
 //	         "draw": [{"row": 2, "col": 19, "tiles": "  "}]}
-//	      ]
+//	      ],
+//	      "hazards": [{"kind": "birds", "count": 3}]
 //	    }
 //	  ]
 //	}
@@ -38,7 +40,8 @@ import (
 // taking a bomb changes in the level: strokes of tiles drawn from row, col
 // across, or down with "down": true. The columns at which ladders and wavy
 // lines can be used aren't in the file: they're worked out from the map
-// and the events' tiles.
+// and the events' tiles. Hazards are by kind, with that kind's settings
+// (package hazard).
 
 // Format is the version of the file format this package reads and writes.
 const Format = 1
@@ -57,6 +60,8 @@ type fileLevel struct {
 	Bullets  int      `json:"bullets"`
 	Map      []string `json:"map"`
 	Events   []event  `json:"events,omitempty"`
+	// Hazards are each a JSON object, read by package hazard.
+	Hazards []json.RawMessage `json:"hazards,omitempty"`
 }
 
 // point is a sprite position.
@@ -167,8 +172,8 @@ func checkText(field, s string, max int) error {
 }
 
 // level checks a level of the file and converts it.
-func (fl fileLevel) level() (data.Level, error) {
-	var l data.Level
+func (fl fileLevel) level() (Level, error) {
+	var l Level
 	if err := checkText("name", fl.Name, maxName); err != nil {
 		return l, err
 	}
@@ -232,7 +237,23 @@ func (fl fileLevel) level() (data.Level, error) {
 			l.Bombs[b].Event = append(l.Bombs[b].Event, data.Stroke(s))
 		}
 	}
-	l.LadderColumns, l.WavyColumns = columns(l)
+	l.LadderColumns, l.WavyColumns = columns(l.Level)
+
+	sprites := 0
+	for i, raw := range fl.Hazards {
+		c, n, err := hazard.Parse(raw)
+		if err != nil {
+			return l, fmt.Errorf("hazard %d: %w", i+1, err)
+		}
+		l.Hazards = append(l.Hazards, c)
+		sprites += n
+	}
+	if sprites > HazardSprites {
+		return l, fmt.Errorf("the hazards show %d sprites: the most is %d", sprites, HazardSprites)
+	}
+	if sprites > 0 {
+		l.Sprites = data.SpriteRange{First: FirstHazardSprite, Count: byte(sprites)}
+	}
 	return l, nil
 }
 
@@ -306,8 +327,9 @@ func columns(l data.Level) (ladders, wavy []byte) {
 }
 
 // Encode writes levels as a cartridge file, titled title. Only what the
-// file holds is kept: a level's routines, sprites and hazards aren't.
-func Encode(title string, levels []data.Level) ([]byte, error) {
+// file holds is kept: the original's levels' routines and sprites
+// aren't.
+func Encode(title string, levels []Level) ([]byte, error) {
 	f := file{Format: Format, Title: title}
 	for _, l := range levels {
 		fl := fileLevel{
@@ -334,6 +356,9 @@ func Encode(title string, levels []data.Level) ([]byte, error) {
 		}
 		for _, row := range rows {
 			fl.Map = append(fl.Map, string(row))
+		}
+		for _, h := range l.Hazards {
+			fl.Hazards = append(fl.Hazards, h.JSON)
 		}
 		f.Levels = append(f.Levels, fl)
 	}

@@ -1,0 +1,87 @@
+package game
+
+import (
+	"jumpman/internal/cartridge"
+	"jumpman/internal/hazard"
+	"jumpman/internal/screen"
+)
+
+// The hazards of a cartridge's levels (package hazard), on cartridges
+// other than the original. They're made afresh each time a level starts,
+// and called at the points where the original's levels have routines:
+// the start, each game-speed tick, a death. Their sprites are drawn into
+// slots from cartridge.FirstHazardSprite, which the level's Sprites
+// range adds to the display list.
+
+// newHazards makes the level's hazards, as it starts, and returns what
+// draws their sprites.
+func (g *Game) newHazards() spriteOwner {
+	g.hazards = g.hazards[:0]
+	for _, c := range g.Cartridge.Levels[g.Level-1].Hazards {
+		h, err := c.New()
+		if err != nil {
+			panic(err) // checked when the cartridge was read
+		}
+		g.hazards = append(g.hazards, h)
+	}
+	return hazardSprites{g}
+}
+
+// startHazards: the level starts.
+func (g *Game) startHazards() {
+	for _, h := range g.hazards {
+		h.Start(world{g})
+	}
+}
+
+// tickHazards: a game-speed tick.
+func (g *Game) tickHazards() {
+	for _, h := range g.hazards {
+		h.Tick(world{g})
+	}
+}
+
+// restartHazards: the player starts again after a death.
+func (g *Game) restartHazards() {
+	for _, h := range g.hazards {
+		if r, ok := h.(hazard.Restarter); ok {
+			r.Restart(world{g})
+		}
+	}
+}
+
+// hazardHits reports whether a hazard touches the player.
+func (g *Game) hazardHits() bool {
+	for _, h := range g.hazards {
+		if h.Touches(g.Jumpman.X, g.Jumpman.Y) {
+			return true
+		}
+	}
+	return false
+}
+
+// hazardSprites draws the hazards into their slots. They keep their own
+// state, so there's nothing to take from the slots.
+type hazardSprites struct{ g *Game }
+
+func (h hazardSprites) loadSprites(*[32]screen.Sprite) {}
+
+func (h hazardSprites) drawSprites(t *[32]screen.Sprite) {
+	slot := cartridge.FirstHazardSprite
+	for _, hz := range h.g.hazards {
+		n := hz.Sprites()
+		hz.Draw(t[slot : slot+n])
+		slot += n
+	}
+}
+
+// world is the game as the hazards see it.
+type world struct{ g *Game }
+
+func (w world) Random() byte        { return w.g.random7() }
+func (w world) Player() (x, y byte) { return w.g.Jumpman.X, w.g.Jumpman.Y }
+func (w world) PlaySound(n int)     { w.g.Sound.Play(n) }
+func (w world) MovePlayer(dx, dy int) {
+	w.g.Jumpman.X += byte(dx)
+	w.g.Jumpman.Y += byte(dy)
+}

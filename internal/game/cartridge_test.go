@@ -129,7 +129,7 @@ func quickLevel(name string) data.Level {
 // TestCartridgeEnding: after a cartridge's last level comes the ending,
 // then its levels at random, only its own.
 func TestCartridgeEnding(t *testing.T) {
-	cart := &cartridge.Cartridge{Title: "QUICK", Levels: []data.Level{quickLevel("A"), quickLevel("B"), quickLevel("C")}}
+	cart := &cartridge.Cartridge{Title: "QUICK", Levels: cartridge.Levels([]data.Level{quickLevel("A"), quickLevel("B"), quickLevel("C")})}
 	var in [2]input.Controller
 	r := Start(cart, psg.NewPSG(), &in)
 	for range 100 { // the title

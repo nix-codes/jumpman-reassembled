@@ -41,7 +41,8 @@ func (g *Game) sprites() *[32]screen.Sprite {
 }
 
 // takeLevelSprites: as a level starts, the bullets (if it has any) and
-// its own state take their slots over.
+// its own state take their slots over. On a cartridge other than the
+// original, its hazards are made, and draw into theirs.
 func (g *Game) takeLevelSprites() {
 	var owners []spriteOwner
 	if n := g.bulletCount(); n != 0 {
@@ -50,6 +51,9 @@ func (g *Game) takeLevelSprites() {
 	}
 	if f := g.routines().sprites; f != nil {
 		owners = append(owners, f(g))
+	}
+	if !g.Cartridge.Original {
+		owners = append(owners, g.newHazards())
 	}
 	g.takeSprites(owners...)
 }

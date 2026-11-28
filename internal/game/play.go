@@ -123,6 +123,7 @@ func (g *Game) playerDied() bool {
 	case g.onOriginal(12):
 		g.l12PlaceBirds()
 	}
+	g.restartHazards()
 	if g.loseLife() {
 		return false
 	}

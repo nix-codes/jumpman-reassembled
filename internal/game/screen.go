@@ -213,7 +213,7 @@ func (g *Game) placeBombs() {
 }
 
 // level is the current level's data.
-func (g *Game) level() *data.Level { return &g.Cartridge.Levels[g.Level-1] }
+func (g *Game) level() *data.Level { return &g.Cartridge.Levels[g.Level-1].Level }
 
 // lastLevel is the cartridge's last level.
 func (g *Game) lastLevel() byte { return byte(len(g.Cartridge.Levels)) }

@@ -21,7 +21,7 @@ func sorted(b []byte) []byte {
 // wavy-line columns worked out from the maps are the original's, for the
 // levels whose climbing is all in their maps (all but 3 and 6).
 func TestRoundTrip(t *testing.T) {
-	b, err := Encode("ROUND TRIP", data.Levels[:])
+	b, err := Encode("ROUND TRIP", Levels(data.Levels[:]))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,8 +73,8 @@ func TestIncluded(t *testing.T) {
 	}
 }
 
-// TestRemade: Jumpman Junior Remade's levels are the original's levels 1
-// and 5, as a file holds them.
+// TestRemade: Jumpman Junior Remade's levels are the original's levels 1,
+// 5 and 12, as a file holds them, level 12 with birds and wind.
 func TestRemade(t *testing.T) {
 	var remade *Cartridge
 	for _, c := range Included() {
@@ -85,17 +85,46 @@ func TestRemade(t *testing.T) {
 	if remade == nil {
 		t.Fatal("no JUMPMAN JUNIOR REMADE")
 	}
-	for i, n := range []int{1, 5} {
+	for i, n := range []int{1, 5, 12} {
 		got, want := remade.Levels[i], data.Levels[n-1]
 		if got.Name != want.Name || got.Map != want.Map || len(got.Bombs) != len(want.Bombs) {
 			t.Errorf("level %d isn't the original's level %d", i+1, n)
+		}
+	}
+	h := remade.Levels[2]
+	if len(h.Hazards) != 2 || h.Hazards[0].Kind != "birds" || h.Hazards[1].Kind != "wind" {
+		t.Fatalf("Hurricane's hazards: %v", h.Hazards)
+	}
+	if h.Sprites != (data.SpriteRange{First: FirstHazardSprite, Count: 3}) {
+		t.Fatalf("Hurricane's sprites: %+v", h.Sprites)
+	}
+}
+
+// TestHazardErrors: a level's hazards are checked as the file is read.
+func TestHazardErrors(t *testing.T) {
+	good := level1(t)
+	with := func(hazards string) error {
+		_, err := Parse([]byte(strings.Replace(good, `"events": [`, `"hazards": [`+hazards+`],
+      "events": [`, 1)))
+		return err
+	}
+	if err := with(`{"kind": "birds", "count": 8}, {"kind": "wind"}`); err != nil {
+		t.Fatal(err)
+	}
+	for hazards, want := range map[string]string{
+		`{"kind": "birds"}, {"kind": "bats"}`: `level 1 (NOTHING TO IT): hazard 2: there's no hazard of kind "bats"`,
+		`{"kind": "birds", "count": 12}`:      `hazard 1: birds: "count" is 12`,
+		`{"kind": "birds", "count": 8}, {"kind": "birds", "count": 8}, {"kind": "birds", "count": 5}`: `the hazards show 21 sprites: the most is 20`,
+	} {
+		if err := with(hazards); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v, want an error with %q", hazards, err, want)
 		}
 	}
 }
 
 // level1 is a valid level's file text, for TestErrors to break.
 func level1(t *testing.T) string {
-	b, err := Encode("TEST", data.Levels[:1])
+	b, err := Encode("TEST", Levels(data.Levels[:1]))
 	if err != nil {
 		t.Fatal(err)
 	}

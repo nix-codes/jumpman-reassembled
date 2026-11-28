@@ -2,6 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
+	"jumpman/internal/hazard"
 	"jumpman/internal/screen"
 )
 
@@ -218,9 +219,14 @@ func (g *Game) random7() byte {
 }
 
 // CHECK_HITS: tests the player against the bullets, then the level's
-// hazards (LEVEL_HAZARDS). A hit starts a fall.
+// hazards (LEVEL_HAZARDS, and on other cartridges package hazard's). A
+// hit starts a fall.
 func (g *Game) checkHits() {
 	if n := g.bulletCount(); n != 0 && g.hitTest(n, bulletSprite, data.BulletHitbox) {
+		g.startFall()
+		return
+	}
+	if g.hazardHits() {
 		g.startFall()
 		return
 	}
@@ -236,24 +242,8 @@ func (g *Game) checkHits() {
 // HIT_TEST: whether the player is within hitbox of any of n sprites
 // from first. Sprites with the early clock bit don't count.
 func (g *Game) hitTest(n, first int, hitbox data.Hitbox) bool {
-	below, above := hitbox.Below, hitbox.Above
-	right, left := hitbox.Right, hitbox.Left
 	for _, s := range g.sprites()[first : first+n] {
-		if s.Colour&earlyClock != 0 {
-			continue
-		}
-		if g.Jumpman.Y >= s.Y {
-			if g.Jumpman.Y-s.Y >= below {
-				continue
-			}
-		} else if s.Y-g.Jumpman.Y >= above {
-			continue
-		}
-		if g.Jumpman.X >= s.X {
-			if g.Jumpman.X-s.X < right {
-				return true
-			}
-		} else if s.X-g.Jumpman.X < left {
+		if hazard.Hits(hitbox, g.Jumpman.X, g.Jumpman.Y, s) {
 			return true
 		}
 	}

@@ -1,0 +1,139 @@
+package hazard
+
+import (
+	"strings"
+	"testing"
+
+	"jumpman/internal/data"
+	"jumpman/internal/screen"
+)
+
+// fakeWorld is a World whose random numbers are a counter.
+type fakeWorld struct {
+	r      byte
+	x, y   byte
+	sounds []int
+}
+
+func (w *fakeWorld) Random() byte          { w.r += 37; return w.r }
+func (w *fakeWorld) Player() (x, y byte)   { return w.x, w.y }
+func (w *fakeWorld) PlaySound(n int)       { w.sounds = append(w.sounds, n) }
+func (w *fakeWorld) MovePlayer(dx, dy int) { w.x += byte(dx); w.y += byte(dy) }
+
+func mustNew(t *testing.T, object string) Hazard {
+	t.Helper()
+	c, _, err := Parse([]byte(object))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := c.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+func TestParseErrors(t *testing.T) {
+	for object, want := range map[string]string{
+		`{"count": 3}`:                    `"kind" is missing`,
+		`{"kind": "dragons"}`:             `no hazard of kind "dragons" (the kinds are [birds wind])`,
+		`{"kind": "birds", "count": 0}`:   `birds: "count" is 0: it should be 1-8`,
+		`{"kind": "birds", "count": 9}`:   `"count" is 9`,
+		`{"kind": "birds", "speed": 2}`:   `birds: json: unknown field "speed"`,
+		`{"kind": "wind", "count": 1}`:    `wind: json: unknown field "count"`,
+		`{"kind": "birds", "count": "3"}`: `cannot unmarshal string`,
+	} {
+		_, _, err := Parse([]byte(object))
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v, want an error with %q", object, err, want)
+		}
+	}
+}
+
+func TestParse(t *testing.T) {
+	c, n, err := Parse([]byte(`{"kind": "birds"}`))
+	if err != nil || c.Kind != "birds" || n != 3 {
+		t.Fatalf("got %v, %d sprites, %v: want birds, 3 (the default), no error", c.Kind, n, err)
+	}
+	if _, n, _ := Parse([]byte(`{"kind": "birds", "count": 5}`)); n != 5 {
+		t.Fatalf("5 birds show %d sprites", n)
+	}
+	if b, _ := c.MarshalJSON(); string(b) != `{"kind": "birds"}` {
+		t.Fatalf("written back as %s", b)
+	}
+}
+
+// TestBirds: placed at the left edge or above the top, they move right
+// and down by the gust's steps, flap, are placed again when they leave
+// the screen, and touch the player within level 12's hitbox.
+func TestBirds(t *testing.T) {
+	w := &fakeWorld{}
+	b := mustNew(t, `{"kind": "birds", "count": 4}`).(*birds)
+	b.Start(w)
+	if b.gust > 3 || b.gustTicks < 30 || b.gustTicks > 157 {
+		t.Fatalf("gust %d for %d ticks", b.gust, b.gustTicks)
+	}
+	for range 2000 {
+		for _, p := range b.birds {
+			atLeft := p.X == 0 && p.Y < 0xA0
+			aboveTop := p.Y == birdTopY && p.X < 0xE0
+			inside := p.Y < offBottom || p.Y >= comingIn
+			if !atLeft && !aboveTop && !inside {
+				t.Fatalf("a bird at %+v", p)
+			}
+		}
+		before := append([]data.YX(nil), b.birds...)
+		gust := data.L12Gusts[b.gust]
+		ticks := b.gustTicks
+		b.Tick(w)
+		if ticks != 1 && data.L12Gusts[b.gust] != gust {
+			t.Fatal("the gust changed before it ran out")
+		}
+		gust = data.L12Gusts[b.gust] // a new gust blows from its first tick
+		for i, p := range b.birds {
+			moved := p.X == before[i].X+gust.DX && p.Y == before[i].Y+gust.DY
+			placed := p.X == 0 || p.Y == birdTopY
+			if !moved && !placed {
+				t.Fatalf("bird %d went from %+v to %+v with gust %+v", i, before[i], p, gust)
+			}
+		}
+	}
+
+	var s [4]screen.Sprite
+	b.Draw(s[:])
+	if s[0].Pattern != data.L12Flap[b.flap&7] || s[0].Colour != birdColour || s[0].X != b.birds[0].X {
+		t.Fatalf("drawn as %+v", s[0])
+	}
+	b.birds = []data.YX{{Y: 100, X: 100}} // one bird, alone
+	for _, tt := range []struct {
+		x, y byte
+		hit  bool
+	}{
+		{100, 100, true}, {110, 111, true}, {111, 100, false}, {100, 112, false},
+		{96, 96, true}, {95, 100, false}, {100, 95, false},
+	} {
+		if got := b.Touches(tt.x, tt.y); got != tt.hit {
+			t.Errorf("player at %d, %d, bird at 100, 100: touches %v, want %v", tt.x, tt.y, got, tt.hit)
+		}
+	}
+}
+
+// TestWind: the wind's sound as it starts, and the player pushed 2
+// pixels right every other tick.
+func TestWind(t *testing.T) {
+	w := &fakeWorld{x: 50}
+	h := mustNew(t, `{"kind": "wind"}`)
+	h.Start(w)
+	if len(w.sounds) != 2 {
+		t.Fatalf("sounds %v", w.sounds)
+	}
+	for range 10 {
+		h.Tick(w)
+	}
+	if w.x != 60 {
+		t.Fatalf("pushed to %d after 10 ticks, want 60", w.x)
+	}
+	if h.Sprites() != 0 || h.Touches(w.x, w.y) {
+		t.Fatal("the wind has sprites or touches")
+	}
+}

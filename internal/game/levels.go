@@ -48,18 +48,21 @@ func (g *Game) routines() levelRoutines {
 	return levels[g.Level-1]
 }
 
-// LEVEL_INIT: the level's start routine.
+// LEVEL_INIT: the level's start routine, and its hazards'.
 func (g *Game) levelInit() {
 	if f := g.routines().init; f != nil {
 		f(g)
 	}
+	g.startHazards()
 }
 
-// LEVEL_SPECIAL: the level's routine for each game-speed tick.
+// LEVEL_SPECIAL: the level's routine for each game-speed tick, and its
+// hazards'.
 func (g *Game) levelSpecial() {
 	if f := g.routines().special; f != nil {
 		f(g)
 	}
+	g.tickHazards()
 }
 
 // LEVEL_TIMER: every frame: counts TimerCount down, and when it runs out

@@ -21,6 +21,7 @@ import (
 
 	"jumpman/internal/cartridge"
 	"jumpman/internal/data"
+	"jumpman/internal/hazard"
 	"jumpman/internal/input"
 	"jumpman/internal/rand"
 	"jumpman/internal/screen"
@@ -68,6 +69,9 @@ type Game struct {
 	// when that state took it over (special.go).
 	special     levelState
 	specialLeft [specialSize]byte
+	// hazards are the level's hazards, on a cartridge other than the
+	// original (hazards.go).
+	hazards []hazard.Hazard
 
 	// What the player touches (contact.go).
 

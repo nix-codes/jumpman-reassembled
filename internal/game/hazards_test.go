@@ -1,0 +1,160 @@
+package game
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"jumpman/internal/cartridge"
+	"jumpman/internal/data"
+	"jumpman/internal/hazard"
+	"jumpman/internal/input"
+	"jumpman/internal/psg"
+	"jumpman/internal/screen"
+)
+
+// trap is a hazard for the tests: one sprite, which touches the player
+// from its 100th tick on. It counts the calls it gets.
+type trap struct{ starts, restarts, ticks int }
+
+var traps []*trap // the traps made, newest last
+
+func init() {
+	hazard.Register(hazard.Kind{Name: "test-trap", New: func([]byte) (hazard.Hazard, error) {
+		t := &trap{}
+		traps = append(traps, t)
+		return t, nil
+	}})
+}
+
+const trapPattern = 0x44
+
+func (t *trap) Sprites() int           { return 1 }
+func (t *trap) Start(hazard.World)     { t.starts++ }
+func (t *trap) Restart(hazard.World)   { t.restarts++; t.ticks = 0 }
+func (t *trap) Tick(hazard.World)      { t.ticks++ }
+func (t *trap) Touches(x, y byte) bool { return t.ticks >= 100 }
+func (t *trap) Draw(s []screen.Sprite) {
+	s[0] = screen.Sprite{Y: 40, X: 50, Pattern: trapPattern, Colour: 0x0F}
+}
+
+// standingLevel is a level the player stands in, its one bomb out of
+// reach.
+func standingLevel() data.Level {
+	l := quickLevel("STAND")
+	l.Bombs = []data.Bomb{{Row: 1, Col: 1}}
+	return l
+}
+
+// playLevel starts a new game on level 1 of cart, past the title.
+func playLevel(t *testing.T, cart *cartridge.Cartridge) *Runner {
+	t.Helper()
+	r := Start(cart, psg.NewPSG(), new([2]input.Controller))
+	for range 100 {
+		if err := r.Frame(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.GoToLevel(1)
+	return r
+}
+
+// TestHazardHooks: a level's hazards are made as it starts, called on
+// the game's ticks, drawn on screen, and kill the player on touch; after
+// the death they're restarted, not made again.
+func TestHazardHooks(t *testing.T) {
+	c, _, err := hazard.Parse([]byte(`{"kind": "test-trap"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := cartridge.Level{Level: standingLevel(), Hazards: []hazard.Config{c}}
+	l.Sprites = data.SpriteRange{First: cartridge.FirstHazardSprite, Count: 1}
+	traps = nil
+	r := playLevel(t, &cartridge.Cartridge{Title: "TRAP", Levels: []cartridge.Level{l}})
+	g := r.Game
+	shown := false
+	for range 3000 {
+		if err := r.Frame(); err != nil {
+			t.Fatal(err)
+		}
+		if slices.ContainsFunc(g.Screen.Sprites[:], func(s screen.Sprite) bool {
+			return s.Pattern == trapPattern && s.X == 50 && s.Y == 40
+		}) {
+			shown = true
+		}
+	}
+	if len(traps) != 1 {
+		t.Fatalf("%d traps made, want 1", len(traps))
+	}
+	tr := traps[0]
+	if tr.starts != 1 || tr.restarts < 2 {
+		t.Fatalf("started %d times, restarted %d: want 1, and a restart after each death", tr.starts, tr.restarts)
+	}
+	if lives := g.Players.All[0].Lives; lives >= 4 {
+		t.Fatalf("%d lives: the trap killed nobody", lives)
+	}
+	if !shown {
+		t.Fatal("the trap's sprite was never on screen")
+	}
+}
+
+// TestRemadeHurricane: Jumpman Junior Remade's level 3, the original's
+// Hurricane rebuilt with the birds and wind hazards: the birds fly on
+// screen and the wind pushes the player. With the birds alone, the
+// player standing still isn't moved, and is killed by them. (Movement is
+// only looked at before the first hit: a hit bounces the player.)
+func TestRemadeHurricane(t *testing.T) {
+	var remade *cartridge.Cartridge
+	for _, c := range cartridge.Included() {
+		if strings.HasSuffix(c.Title, "REMADE") {
+			remade = c
+		}
+	}
+	hurricane := remade.Levels[2]
+	birdsOnly := hurricane
+	birdsOnly.Hazards = hurricane.Hazards[:1]
+
+	for _, tt := range []struct {
+		name  string
+		level cartridge.Level
+	}{{"birds and wind", hurricane}, {"birds alone", birdsOnly}} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := playLevel(t, &cartridge.Cartridge{Title: "HURRICANE", Levels: []cartridge.Level{tt.level}})
+			g := r.Game
+			birdsSeen, pushed, moved := 0, false, false
+			for range 20000 {
+				if err := r.Frame(); err != nil {
+					t.Fatal(err)
+				}
+				for _, s := range g.Screen.Sprites {
+					if s.Colour == 0x0E && slices.Contains(data.L12Flap[:], s.Pattern) {
+						birdsSeen++
+					}
+				}
+				// In play (not walking in along the bottom), before the first hit.
+				playing := g.Map != nil && g.Jumpman.Y == g.level().StartY
+				if playing && g.Players.All[0].Lives == 4 && !g.Jumpman.Fall.Falling && g.Jumpman.X != g.level().StartX {
+					moved = true
+					if g.Jumpman.X > g.level().StartX+20 {
+						pushed = true
+					}
+				}
+			}
+			if birdsSeen < 1000 {
+				t.Fatalf("birds on screen %d times", birdsSeen)
+			}
+			wind := len(tt.level.Hazards) == 2
+			if wind != pushed {
+				t.Fatalf("with wind %v, the player pushed %v", wind, pushed)
+			}
+			if !wind {
+				if moved {
+					t.Fatal("without wind, the player moved")
+				}
+				if lives := g.Players.All[0].Lives; lives == 4 {
+					t.Fatal("standing among the birds, the player never lost a life")
+				}
+			}
+		})
+	}
+}
