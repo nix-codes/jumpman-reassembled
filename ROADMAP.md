@@ -215,3 +215,12 @@ step 1 (saving comes with the editor):
 - Whether the editor works in the game's own 256x192 screen, scaled, or
   in a bigger window with panels beside the level.
 - How sprite limits (4 on a line, 32 in all) are shown to the designer.
+- The video chip's limits on cartridge levels. The game draws through
+  a model of the TMS9918A: 64 sprite images, 32 sprites, 4 on a line,
+  15 colours. The original's images fill all 64 slots, so a hazard with
+  a new look has no room. The user's view (2026-11-28): cartridges
+  shouldn't be bound by the ColecoVision, but the decision waits until a
+  real hazard needs it; none is planned soon. When it comes: a hazard
+  kind's default images in its Go code, which a cartridge file can
+  override with named pixel art (the user's choice). The built-in
+  cartridge keeps the chip's limits exactly either way.
