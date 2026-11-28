@@ -216,12 +216,12 @@ var ramVars = []ramVar{
 	{"sound areas", sym.SoundArea1, 71, func(g *Game) []byte {
 		var b []byte
 		areas := g.bios.Sound.Areas
-		for _, a := range areas[:len(areas)-1] {
+		for _, a := range areas {
 			next := noteAddr(g, a.NextSong, a.Next)
-			b = append(b, a.Song, byte(next), byte(next>>8), byte(a.Tone), byte(a.Tone>>8),
-				a.Length, a.FreqSweep, a.FreqStep, a.VolSweep, a.VolTiming)
+			b = append(b, a.SongByte(), byte(next), byte(next>>8), byte(a.Tone), byte(a.Tone>>8),
+				a.Length, a.FreqTimer.Byte(), a.FreqStep, a.VolSweep.Byte(), a.VolTimer.Byte())
 		}
-		return append(b, areas[len(areas)-1].Song) // the end marker
+		return append(b, 0) // the end of the list
 	}},
 	{"sound table", 0x7020, 2, func(g *Game) []byte { return word(sym.SoundTable) }},
 	{"sound channels", 0x7022, 8, func(g *Game) []byte {
