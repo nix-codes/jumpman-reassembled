@@ -25,8 +25,10 @@ run:
 remade:
 	go run ./cmd/remade
 
+# The tests that need the BIOS dump fail without it, rather than being
+# skipped as go test alone skips them.
 test:
-	JUMPMAN_BIOS=$(BIOS) go test ./...
+	JUMPMAN_BIOS=$(BIOS) JUMPMAN_REQUIRE_BIOS=1 go test ./...
 
 linux:
 	@mkdir -p $(BUILD)

@@ -176,7 +176,10 @@ Put these in the project's root; git ignores them:
   `internal/rom/jumpman-junior.rom` (embedded by the tests and tools) and
   writes `internal/sym`.
 - `coleco-bios.rom`: the 8 KB ColecoVision BIOS dump, for the comparison
-  tests.
+  tests and the font's (`internal/biosdump` finds it). Without it
+  `go test` skips them; `make test` sets `JUMPMAN_REQUIRE_BIOS=1`, which
+  fails them instead. Without the ROM, the packages that embed it don't
+  build, so their tests fail anyway.
 
 ## Usage
 

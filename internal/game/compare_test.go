@@ -2,11 +2,11 @@ package game
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"jumpman/internal/biosdump"
 	"jumpman/internal/input"
 	"jumpman/internal/psg"
 	"jumpman/internal/reference/coleco"
@@ -38,24 +38,6 @@ type snapshot struct {
 	input input.Controller
 }
 
-// biosDump reads the BIOS dump the comparison tests need: JUMPMAN_BIOS,
-// or coleco-bios.rom in the project's root. Without one they're skipped.
-func biosDump(t *testing.T) []byte {
-	t.Helper()
-	path := os.Getenv("JUMPMAN_BIOS")
-	if path == "" {
-		path = "../../coleco-bios.rom"
-	}
-	dump, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		t.Skipf("no BIOS dump at %s: put it there (or set JUMPMAN_BIOS) to compare with the original", path)
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	return dump
-}
-
 // original is a run of the original: the state at each wait.
 type original struct {
 	snaps   []snapshot
@@ -70,7 +52,7 @@ type original struct {
 // addresses.
 func runOriginal(t *testing.T, joystick func(frame int) coleco.Joystick, pokes []script.Poke, frames int, stops map[int]string) original {
 	t.Helper()
-	m, err := coleco.New(rom.Image(), biosDump(t))
+	m, err := coleco.New(rom.Image(), biosdump.Read(t))
 	if err != nil {
 		t.Fatal(err)
 	}
