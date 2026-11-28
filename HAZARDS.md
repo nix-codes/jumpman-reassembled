@@ -75,6 +75,14 @@ hazard's place in the list, so the person editing the file reads
 anything plays. A hazard that refers to bombs checks them with
 `level.HasBomb` (see `fires.go`).
 
+`New` is called more than once for each hazard in a file: as the file is
+read (to check it, and to count its sprites and ask for ladders), and
+again each time the level starts, for a fresh hazard. So it must only
+read its settings and return a new value: no changes to anything outside
+it, and the same settings must always give the same hazard. What
+`Sprites()` says must follow from the settings alone, since the game
+checks the 20 slots against the hazard made as the file is read.
+
 ### The interface
 
 ```go
@@ -113,6 +121,11 @@ A hazard implements these if it needs them:
 | `BombToucher` | `BombTouched(w)` | when the player touches a bomb, before it's taken |
 | `BombTaker` | `BombTaken(w, row, col)` | when the bomb at row, col is taken |
 | `Ladder` | `LadderColumns()` | as the file is read: its sprites are ladders, climbed at these X positions |
+
+A `Ladder`'s columns are asked for once, as the file is read, and join
+the map's for the whole level: they can't change in play, so a ladder
+hazard's sprites must move only up and down those columns (as `lifts`
+do), never sideways.
 
 The patrol is a `Restarter`, so the player doesn't start again next to
 it, and a `Framer`, so its animation keeps the same pace at every game
