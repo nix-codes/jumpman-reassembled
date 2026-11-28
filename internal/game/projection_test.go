@@ -7,6 +7,7 @@ import (
 	"jumpman/internal/data"
 	"jumpman/internal/rom"
 	"jumpman/internal/screen"
+	"jumpman/internal/sound"
 
 	"jumpman/internal/psg"
 	"jumpman/internal/sym"
@@ -213,29 +214,8 @@ var ramVars = []ramVar{
 		}
 		return one(0)
 	}},
-	{"sound areas", sym.SoundArea1, 71, func(g *Game) []byte {
-		var b []byte
-		areas := g.Sound.Areas
-		for _, a := range areas {
-			next := noteAddr(g, a.NextSong, a.Next)
-			b = append(b, a.SongByte(), byte(next), byte(next>>8), byte(a.Tone), byte(a.Tone>>8),
-				a.Length, a.FreqTimer.Byte(), a.FreqStep, a.VolSweep.Byte(), a.VolTimer.Byte())
-		}
-		return append(b, 0) // the end of the list
-	}},
-	{"sound table", 0x7020, 2, func(g *Game) []byte { return word(sym.SoundTable) }},
-	{"sound channels", 0x7022, 8, func(g *Game) []byte {
-		var b []byte
-		for _, i := range g.Sound.Channels() {
-			addr := uint16(0x024C) // the BIOS's silent area
-			if i >= 0 {
-				addr = uint16(sym.SoundArea1 + i*10)
-			}
-			b = append(b, word(addr)...)
-		}
-		return b
-	}},
-	{"last noise", 0x702A, 1, func(g *Game) []byte { return one(g.Sound.LastNoise()) }},
+	{"sound areas", sym.SoundArea1, 71, func(g *Game) []byte { areas, _ := g.Sound.RAM(soundLayout()); return areas }},
+	{"sound driver", 0x7020, 11, func(g *Game) []byte { _, vars := g.Sound.RAM(soundLayout()); return vars }},
 	{"table addresses", 0x73F2, 10, func(g *Game) []byte {
 		var b []byte
 		s := &g.Screen
@@ -248,18 +228,14 @@ var ramVars = []ramVar{
 	}},
 }
 
-// noteAddr is the address of note next of sound song in the original
-// (0 when no sound has played yet): the sound's address in SOUND_TABLE,
-// and the bytes of the notes before it.
-func noteAddr(g *Game, song, next int) uint16 {
-	if song == 0 {
-		return 0
+// soundLayout is where the original keeps the sound driver's table, sounds
+// and areas.
+func soundLayout() sound.Layout {
+	l := sound.Layout{Table: sym.SoundTable, FirstArea: sym.SoundArea1}
+	for i := range data.Sounds {
+		l.Songs = append(l.Songs, uint16(rom.Word(sym.SoundTable+i*4)))
 	}
-	addr := rom.Word(sym.SoundTable + (song-1)*4)
-	for _, n := range g.Sounds[song-1].Notes[:next] {
-		addr += len(n.Bytes())
-	}
-	return uint16(addr)
+	return l
 }
 
 // checkpointAddrs are the original's addresses for the port's
