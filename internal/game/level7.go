@@ -1,8 +1,7 @@
 package game
 
 import (
-	"jumpman/internal/rom"
-	"jumpman/internal/sym"
+	"jumpman/internal/data"
 )
 
 // Level 7: the bullets weave. Each fired bullet swerves across its path
@@ -23,7 +22,7 @@ func weaveBullets(g *Game) {
 			*step = 0
 			continue
 		}
-		offset := rom.Byte(sym.WeaveTable + int(*step&0x0F))
+		offset := byte(data.WeaveTable[*step&0x0F])
 		*step++
 		switch state &^ bulletFired {
 		case bulletUp, bulletDown:

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"jumpman/internal/data"
 	"jumpman/internal/os7"
 	"jumpman/internal/rom"
 	"jumpman/internal/sym"
@@ -55,18 +56,18 @@ func (g *Game) spriteLadders() {
 		g.startFall()
 		return
 	}
-	if g.xInList(sym.LadderColumns, 0) {
+	if g.xInList(g.level().LadderColumns, 0) {
 		g.Contact |= atLadderColumn
 	}
-	if g.xInList(sym.LadderColumns, 0xFE) { // a ladder 2 pixels to the right
+	if g.xInList(g.level().LadderColumns, 0xFE) { // a ladder 2 pixels to the right
 		g.Contact |= atLadderColumn | nearLadderColumn
 		g.NudgeSide &^= nudgeLeft
 	}
-	if g.xInList(sym.LadderColumns, 2) { // a ladder 2 pixels to the left
+	if g.xInList(g.level().LadderColumns, 2) { // a ladder 2 pixels to the left
 		g.Contact |= atLadderColumn | nearLadderColumn
 		g.NudgeSide |= nudgeLeft
 	}
-	if g.xInList(sym.WavyColumns, 0) {
+	if g.xInList(g.level().WavyColumns, 0) {
 		g.Contact |= atWavyColumn
 	}
 	if g.JumpDir != 0 {
@@ -76,18 +77,14 @@ func (g *Game) spriteLadders() {
 	g.readJoystick()
 }
 
-// X_IN_LIST: whether PlayerX is an X in the current level's list in
-// table, plus offset. Lists end with $FF.
-func (g *Game) xInList(table int, offset byte) bool {
-	for at := g.levelEntry(table); ; at++ {
-		x := rom.Byte(at)
-		if x == 0xFF {
-			return false
-		}
+// X_IN_LIST: whether PlayerX is one of xs, plus offset.
+func (g *Game) xInList(xs []byte, offset byte) bool {
+	for _, x := range xs {
 		if x+offset == g.PlayerX {
 			return true
 		}
 	}
+	return false
 }
 
 // READ_JOYSTICK: a direction with fire jumps; otherwise the stick moves
@@ -138,7 +135,7 @@ func (g *Game) stickMove(stick byte) {
 				g.PlayerX += 2
 			}
 		}
-		g.stepFrame(sym.ClimbFrames, soundClimb)
+		g.stepFrame(data.ClimbFrames, soundClimb)
 	} else {
 		switch {
 		case c.has(touchWavy | atWavyColumn):
@@ -152,10 +149,10 @@ func (g *Game) stickMove(stick byte) {
 		switch {
 		case stick&os7.StickLeft != 0 && footed:
 			g.PlayerX -= 2
-			g.stepFrame(sym.WalkLeftFrames, soundWalk)
+			g.stepFrame(data.WalkLeftFrames, soundWalk)
 		case stick&os7.StickRight != 0 && footed:
 			g.PlayerX += 2
-			g.stepFrame(sym.WalkRightFrames, soundWalk)
+			g.stepFrame(data.WalkRightFrames, soundWalk)
 		}
 	}
 
@@ -184,10 +181,10 @@ func (g *Game) standFrame() {
 }
 
 // LINE_FRAME: the player riding a dotted or wavy line, silently.
-func (g *Game) lineFrame() { g.stepFrame(sym.LineFrames, 0) }
+func (g *Game) lineFrame() { g.stepFrame(data.LineFrames, 0) }
 
 // TUMBLE_FRAME: the next frame of the falling player's tumble.
-func (g *Game) tumbleFrame() { g.pickFrame(sym.TumbleFrames, g.FallFrame) }
+func (g *Game) tumbleFrame() { g.pickFrame(data.TumbleFrames, g.FallFrame) }
 
 // END_JUMP: the jump has landed: the player stands, and the joystick
 // takes over again at once.
@@ -236,9 +233,9 @@ func (g *Game) jumpStep() {
 			return
 		}
 	}
-	dy := rom.Byte(sym.JumpArc + int(g.JumpPos))
+	dy, end := arcStep(data.JumpArc, g.JumpPos)
 	g.JumpPos++
-	if dy == 0xFF {
+	if end {
 		g.startFall()
 		return
 	}
@@ -328,9 +325,9 @@ func (g *Game) bounceInDir(dir byte) (died bool) {
 // of the arc the fall goes on straight down.
 func (g *Game) bounceStep() (died bool) {
 	g.FallFrame++
-	dy := rom.Byte(sym.FallArc + int(g.ArcStep))
+	dy, end := arcStep(data.FallArc, g.ArcStep)
 	g.ArcStep++
-	if dy == 0xFF {
+	if end {
 		g.BounceDir = 0
 		return g.fallDrop()
 	}
@@ -346,6 +343,16 @@ func (g *Game) bounceStep() (died bool) {
 	}
 	g.tumbleFrame()
 	return false
+}
+
+// arcStep is step i of arc as a change to a sprite's Y, and whether the
+// arc has ended there (the original's arcs end with $FF). The original
+// never reads past an arc's end.
+func arcStep(arc []int8, i byte) (dy byte, end bool) {
+	if int(i) == len(arc) {
+		return 0, true
+	}
+	return byte(arc[i]), false
 }
 
 // FALL_PITCH: the falling whistle's tone period, from PlayerY: the lower

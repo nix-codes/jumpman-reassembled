@@ -19,6 +19,8 @@ import (
 
 	"jumpman/internal/data"
 	"jumpman/internal/data/romdata"
+	"jumpman/internal/rom"
+	"jumpman/internal/sym"
 )
 
 func main() {
@@ -31,6 +33,7 @@ func main() {
 		"sprites.go":     writeSprites,
 		"title_tiles.go": writeTitleTiles,
 		"drawings.go":    writeDrawings,
+		"tables.go":      writeTables,
 	} {
 		var b bytes.Buffer
 		b.WriteString("package data\n\n")
@@ -85,6 +88,16 @@ func writeLevels(w *bytes.Buffer) {
 			fmt.Fprintf(w, "\t\t\t%q, // %d\n", row, r)
 		}
 		fmt.Fprintln(w, "\t\t},")
+		if l.LadderColumns != nil {
+			fmt.Fprintf(w, "\t\tLadderColumns: []byte{%s},\n", decBytes(l.LadderColumns))
+		}
+		if l.WavyColumns != nil {
+			fmt.Fprintf(w, "\t\tWavyColumns:   []byte{%s},\n", decBytes(l.WavyColumns))
+		}
+		if h := l.Hazards; h != nil {
+			fmt.Fprintf(w, "\t\tHazards: &Hazards{Sprites: SpriteRange{First: %d, Count: %d}, Hitbox: %s},\n",
+				h.Sprites.First, h.Sprites.Count, hitbox(h.Hitbox))
+		}
 		fmt.Fprintln(w, "\t\tBombs: []Bomb{")
 		for _, b := range l.Bombs {
 			if b.Event == nil {
@@ -220,4 +233,87 @@ func drawing(d data.Drawing, indent string) string {
 	}
 	b.WriteString(indent + "}")
 	return b.String()
+}
+
+func writeTables(w *bytes.Buffer) {
+	v := func(doc, name, typ, value string) {
+		fmt.Fprintf(w, "\n// %s\nvar %s = %s{%s}\n", doc, name, typ, value)
+	}
+	fmt.Fprintln(w, "// The player's animation frames: sprite patterns.")
+	for _, f := range []struct{ name, label string }{
+		{"WalkRightFrames", "WALK_RIGHT_FRAMES"}, {"WalkLeftFrames", "WALK_LEFT_FRAMES"},
+		{"ClimbFrames", "CLIMB_FRAMES"}, {"TumbleFrames", "TUMBLE_FRAMES"}, {"LineFrames", "LINE_FRAMES"},
+	} {
+		fmt.Fprintf(w, "var %s = [4]byte{%s} // %s\n", f.name, hexBytes(romdata.Frames(f.label)), f.label)
+	}
+	v("JumpArc is a jump's Y steps (JUMP_ARC, without its $FF end): it rises 12\n// pixels, then drops 26.", "JumpArc", "[]int8", int8s(romdata.Arc(sym.JumpArc)))
+	v("FallArc is a bounce's Y steps (FALL_ARC, without its $FF end).", "FallArc", "[]int8", int8s(romdata.Arc(sym.FallArc)))
+	fmt.Fprintf(w, "\n// BulletHitbox is the bullets' hitbox (BULLET_HITBOX). It overlaps the\n// end of level 2's hazards' entry.\nvar BulletHitbox = %s\n", hitbox(romdata.Hitbox(sym.BulletHitbox)))
+
+	spots := romdata.YXs(sym.L2HazardSpots, 32)
+	fmt.Fprintln(w, "\n// L2HazardSpots are, per bomb, where level 2's two fires move to when it's")
+	fmt.Fprintln(w, "// taken (L2_HAZARD_SPOTS). A Y of 223, below the screen, hides one.")
+	fmt.Fprintln(w, "var L2HazardSpots = [16][2]YX{")
+	for i := range 16 {
+		fmt.Fprintf(w, "\t{%s, %s}, // %d\n", yx(spots[i*2]), yx(spots[i*2+1]), i)
+	}
+	fmt.Fprintln(w, "}")
+	v("L3LadderYs are the starting Y of level 3's ladder sprites, 12-17\n// (L3_LADDER_YS).", "L3LadderYs", "[6]byte", decBytes(rom.Bytes(sym.L3LadderYs, 6)))
+	v("L4DropYs are, per object (sprites 4-7), the Y above the screen it's\n// dropped from (L4_DROP_YS, which lists them from the last).", "L4DropYs", "[4]byte", decBytes(romdata.L4DropYs()))
+	v("WeaveTable is one weave of level 7's bullets: 16 offsets across their\n// path (WEAVE_TABLE). They sum to 0.", "WeaveTable", "[16]int8", int8s(romdata.Signed(sym.WeaveTable, 16)))
+	fmt.Fprintf(w, "\n// L8Letters are the letters of level 8's 12 bombs (L8_LETTERS).\nconst L8Letters = %q\n", string(rom.Bytes(sym.L8Letters, 12)))
+	v("L10MarkerSpots are the 8 places of level 10's marker (L10_MARKER_SPOTS).", "L10MarkerSpots", "[8]YX", yxs(romdata.YXs(sym.L10MarkerSpots, 8)))
+	var gusts []string
+	for _, g := range romdata.Gusts() {
+		gusts = append(gusts, fmt.Sprintf("{DX: %d, DY: %d}", g.DX, g.DY))
+	}
+	v("L12Gusts are level 12's four winds (L12_GUSTS): always right and down.", "L12Gusts", "[4]Gust", strings.Join(gusts, ", "))
+	v("L12Flap are the birds' patterns through one flap (L12_FLAP).", "L12Flap", "[8]byte", hexBytes(rom.Bytes(sym.L12Flap, 8)))
+	v("EndingBirds are where the three birds start in the ending (ENDING_BIRDS).", "EndingBirds", "[3]YX", yxs(romdata.YXs(sym.EndingBirds, 3)))
+	v("EndingFires are where the towers' two fires are in the ending\n// (ENDING_FIRES).", "EndingFires", "[2]YX", yxs(romdata.YXs(sym.EndingFires, 2)))
+
+	fmt.Fprintln(w, "\n// EndingMoves is the player's dance in the ending (ENDING_MOVES).")
+	fmt.Fprintln(w, "var EndingMoves = []DanceStep{")
+	for _, d := range romdata.EndingMoves() {
+		fmt.Fprintf(w, "\t{First: %s, Ticks: %d, Then: %s},\n", danceNames[d.First], d.Ticks, danceNames[d.Then])
+	}
+	fmt.Fprintln(w, "}")
+}
+
+var danceNames = map[data.DanceMove]string{
+	data.DanceJumpRight: "DanceJumpRight", data.DanceJumpLeft: "DanceJumpLeft", data.DanceJumpStep: "DanceJumpStep",
+	data.DanceWalkRight: "DanceWalkRight", data.DanceWalkLeft: "DanceWalkLeft",
+	data.DanceBounceRight: "DanceBounceRight", data.DanceBounceLeft: "DanceBounceLeft",
+	data.DanceBounceDown: "DanceBounceDown", data.DanceBounceStep: "DanceBounceStep",
+	data.DanceFaceLadder: "DanceFaceLadder", data.DanceHold: "DanceHold",
+}
+
+func hitbox(h data.Hitbox) string {
+	return fmt.Sprintf("Hitbox{Below: %d, Above: %d, Right: %d, Left: %d}", h.Below, h.Above, h.Right, h.Left)
+}
+
+func yx(p data.YX) string { return fmt.Sprintf("{Y: %d, X: %d}", p.Y, p.X) }
+
+func yxs(ps []data.YX) string {
+	s := make([]string, len(ps))
+	for i, p := range ps {
+		s[i] = yx(p)
+	}
+	return strings.Join(s, ", ")
+}
+
+func decBytes(b []byte) string {
+	s := make([]string, len(b))
+	for i, x := range b {
+		s[i] = fmt.Sprint(x)
+	}
+	return strings.Join(s, ", ")
+}
+
+func int8s(b []int8) string {
+	s := make([]string, len(b))
+	for i, x := range b {
+		s[i] = fmt.Sprint(x)
+	}
+	return strings.Join(s, ", ")
 }

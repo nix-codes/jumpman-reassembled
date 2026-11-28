@@ -1,6 +1,8 @@
 package game
 
-import "jumpman/internal/sym"
+import (
+	"jumpman/internal/data"
+)
 
 // Level 10, HERE THERE EVERYWHERE: a marker (sprite 18) stays 2 seconds
 // in each of 8 places in turn (L10_MARKER_SPOTS), and each bomb touched
@@ -42,7 +44,7 @@ func l10MoveMarker(g *Game) {
 		count = l10MarkerStay
 	}
 	g.SpecialState[1] = count
-	g.copyYX(sym.L10MarkerSpots+int(g.SpecialState[2]), l10Marker)
+	g.copyYX(data.L10MarkerSpots[g.SpecialState[2]/2], l10Marker) // [2] counts in bytes, 2 a place
 	p := l10MarkerPattern + g.nextAnimStep()
 	g.SpriteAttrs[l10Marker].Pattern = p
 	g.SpriteAttrs[l10Marker].Colour = p - 0xB6

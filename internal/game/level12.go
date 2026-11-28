@@ -1,8 +1,7 @@
 package game
 
 import (
-	"jumpman/internal/rom"
-	"jumpman/internal/sym"
+	"jumpman/internal/data"
 )
 
 // Level 12, the wind: three birds (sprites 28-30) fly with the gust,
@@ -45,10 +44,10 @@ func l12Wind(g *Game) {
 	if g.SpecialState[1] == 0 {
 		g.l12NewGust()
 	}
-	gust := sym.L12Gusts + int(g.SpecialState[2])
-	dx, dy := rom.Byte(gust), rom.Byte(gust+1)
+	gust := data.L12Gusts[g.SpecialState[2]/2] // [2] counts in bytes, 2 a gust
+	dx, dy := gust.DX, gust.DY
 	g.SpecialState[3]++
-	pattern := rom.Byte(sym.L12Flap + int(g.SpecialState[3]&7))
+	pattern := data.L12Flap[g.SpecialState[3]&7]
 
 	for i := range l12Birds {
 		b := &g.SpriteAttrs[l12Bird+i]

@@ -3,8 +3,6 @@ package game
 import (
 	"jumpman/internal/data"
 	"jumpman/internal/os7"
-	"jumpman/internal/rom"
-	"jumpman/internal/sym"
 )
 
 // The ending, after level 12, once: CONGRATULATIONS !!! between two
@@ -27,21 +25,30 @@ const (
 	patternFacing  = 0x54 // facing the ladder, as StandFrame shows
 )
 
-// danceRoutines are the routines ENDING_MOVES names, by address: each
-// step has one for its first tick and one for the others.
-var danceRoutines = map[int]func(g *Game){
-	sym.DanceJumpRight:   func(g *Game) { g.setJump(os7.StickRight) }, // DANCE_JUMP
-	sym.DanceJumpLeft:    func(g *Game) { g.setJump(os7.StickLeft) },
-	sym.JumpStep:         (*Game).jumpStep,
-	sym.WalkRight:        func(g *Game) { g.walkRight(&g.PlayerX) },
-	sym.WalkLeft:         func(g *Game) { g.walkLeft(&g.PlayerX) },
-	sym.DanceBounceRight: func(g *Game) { g.bounceInDir(1) }, // DANCE_BOUNCE
-	sym.DanceBounceLeft:  func(g *Game) { g.bounceInDir(2) },
-	sym.DanceBounceDown:  func(g *Game) { g.bounceInDir(3) },
-	sym.BounceStep:       func(g *Game) { g.bounceStep() },
-	sym.DanceFaceLadder:  func(g *Game) { g.setPlayerFrame(patternFacing) },
-	sym.DanceHold:        func(g *Game) {}, // the pose holds
+// danceMoves are the routines of the dance's moves.
+var danceMoves = map[data.DanceMove]func(g *Game){
+	data.DanceJumpRight:   func(g *Game) { g.setJump(os7.StickRight) }, // DANCE_JUMP
+	data.DanceJumpLeft:    func(g *Game) { g.setJump(os7.StickLeft) },
+	data.DanceJumpStep:    (*Game).jumpStep,
+	data.DanceWalkRight:   func(g *Game) { g.walkRight(&g.PlayerX) },
+	data.DanceWalkLeft:    func(g *Game) { g.walkLeft(&g.PlayerX) },
+	data.DanceBounceRight: func(g *Game) { g.bounceInDir(1) }, // DANCE_BOUNCE
+	data.DanceBounceLeft:  func(g *Game) { g.bounceInDir(2) },
+	data.DanceBounceDown:  func(g *Game) { g.bounceInDir(3) },
+	data.DanceBounceStep:  func(g *Game) { g.bounceStep() },
+	data.DanceFaceLadder:  func(g *Game) { g.setPlayerFrame(patternFacing) },
+	data.DanceHold:        func(g *Game) {}, // the pose holds
 }
+
+// endingMovesAddr is where ENDING_MOVES is in the cartridge. The original
+// keeps the dance's place as an address in it, in SpecialState[4]-[5],
+// and the port keeps the same number, so that its state matches: during
+// step i it's the address of the step's second move (dancePlace).
+const endingMovesAddr = 0xB20D
+
+// dancePlace is the dance's place during step i: ENDING_MOVES's entries
+// are 5 bytes, the first move (2), the ticks (1) and the second move (2).
+func dancePlace(i int) int { return endingMovesAddr + i*5 + 3 }
 
 // CONGRATULATIONS: sets up the scene, then each frame for 560 frames:
 // every 3rd the birds fly a pixel left, flapping, and the fires step;
@@ -57,13 +64,13 @@ func (g *Game) congratulations() {
 	g.drawCommands(data.EndingScene)
 	g.bios.PlayIt(soundEnding1)
 	g.bios.PlayIt(soundEnding2)
-	g.copyYXs(sym.EndingBirds, l12Bird, l12Birds)
-	g.copyYXs(sym.EndingFires, l2Fire, 2)
+	g.copyYXs(data.EndingBirds[:], l12Bird)
+	g.copyYXs(data.EndingFires[:], l2Fire)
 	g.SpriteAttrs[l2Fire].Colour = red
 	g.SpriteAttrs[l2Fire+1].Colour = red
 	g.PlayerX, g.PlayerY = endingPlayerX, endingPlayerY
 	g.SpecialState[1] = 3
-	g.setDanceStep(sym.EndingMoves - 2) // the first tick moves on to step 0
+	g.setDanceStep(-1) // the first tick moves on to step 0
 	g.Contact = 0
 	g.SpecialState[6] = 1
 
@@ -91,7 +98,7 @@ func (g *Game) congratulations() {
 // The birds fly a pixel left, with the next frame of their flap.
 func (g *Game) endingFlyBirds() {
 	g.SpecialState[2]++
-	pattern := rom.Byte(sym.L12Flap + int(g.SpecialState[2]&7))
+	pattern := data.L12Flap[g.SpecialState[2]&7]
 	for i := range l12Birds {
 		g.SpriteAttrs[l12Bird+i].X--
 		g.SpriteAttrs[l12Bird+i].Pattern = pattern
@@ -108,28 +115,34 @@ func (g *Game) endingDanceTick() {
 	}
 	g.StepCount++
 	g.SpecialState[6]--
-	var routine int
+	var move data.DanceMove
 	if g.SpecialState[6] == 0 {
-		step := g.danceStep() + 2
-		routine = rom.Word(step)
-		g.SpecialState[6] = rom.Byte(step + 2)
-		g.setDanceStep(step + 3)
+		i := g.danceStep() + 1
+		step := data.EndingMoves[i]
+		move = step.First
+		g.SpecialState[6] = step.Ticks
+		g.setDanceStep(i)
 	} else {
-		routine = rom.Word(g.danceStep())
+		move = data.EndingMoves[g.danceStep()].Then
 	}
-	danceRoutines[routine](g)
+	danceMoves[move](g)
 }
 
-func (g *Game) danceStep() int { return int(g.SpecialState[4]) | int(g.SpecialState[5])<<8 }
-
-func (g *Game) setDanceStep(addr int) {
-	g.SpecialState[4], g.SpecialState[5] = byte(addr), byte(addr>>8)
+// danceStep is the step of the dance the player is on (-1 before the
+// first), from its place in SpecialState[4]-[5].
+func (g *Game) danceStep() int {
+	place := int(g.SpecialState[4]) | int(g.SpecialState[5])<<8
+	return (place - dancePlace(0)) / 5
 }
 
-// COPY_Y_XS: sets n sprites' Y and X, from first on, from the pairs at
-// addr.
-func (g *Game) copyYXs(addr int, first, n int) {
-	for i := range n {
-		g.copyYX(addr+i*2, first+i)
+func (g *Game) setDanceStep(i int) {
+	place := dancePlace(i)
+	g.SpecialState[4], g.SpecialState[5] = byte(place), byte(place>>8)
+}
+
+// COPY_Y_XS: puts sprites from first on at ps.
+func (g *Game) copyYXs(ps []data.YX, first int) {
+	for i, p := range ps {
+		g.copyYX(p, first+i)
 	}
 }

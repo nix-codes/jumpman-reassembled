@@ -1,6 +1,8 @@
 package game
 
-import "jumpman/internal/sym"
+import (
+	"jumpman/internal/data"
+)
 
 // Level 2, FIRE! FIRE!: two fires (sprites 18-19) that move to a new
 // place each time a bomb is taken (L2_HAZARD_SPOTS), and burn the player
@@ -33,7 +35,7 @@ func l2Animate(g *Game) {
 // bomb's places in L2_HAZARD_SPOTS (Y, X for each; Y HIDDEN_Y hides one).
 func l2MoveHazards(g *Game, bomb byte) {
 	g.bulletFires() // the same two sounds
-	spots := sym.L2HazardSpots + int(bomb)*4
-	g.copyYX(spots, l2Fire)
-	g.copyYX(spots+2, l2Fire+1)
+	spots := data.L2HazardSpots[bomb]
+	g.copyYX(spots[0], l2Fire)
+	g.copyYX(spots[1], l2Fire+1)
 }

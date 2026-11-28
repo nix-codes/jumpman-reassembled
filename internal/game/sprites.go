@@ -3,8 +3,6 @@ package game
 import (
 	"jumpman/internal/data"
 	"jumpman/internal/os7"
-	"jumpman/internal/rom"
-	"jumpman/internal/sym"
 	"jumpman/internal/vdp"
 )
 
@@ -73,28 +71,28 @@ func (g *Game) addPlayer() {
 
 // STEP_FRAME: shows the frame of the four at frames that StepCount picks,
 // and on odd steps plays sound (unless it's 0).
-func (g *Game) stepFrame(frames int, sound int) {
+func (g *Game) stepFrame(frames [4]byte, sound int) {
 	if g.StepCount&1 != 0 && sound != 0 {
 		g.bios.PlayIt(sound)
 	}
 	g.pickFrame(frames, g.StepCount)
 }
 
-// PICK_FRAME: shows frame n (of 4, n AND 3) from the table at frames.
-func (g *Game) pickFrame(frames int, n byte) {
-	g.setPlayerFrame(rom.Byte(frames + int(n&3)))
+// PICK_FRAME: shows frame n (of 4, n AND 3) of frames.
+func (g *Game) pickFrame(frames [4]byte, n byte) {
+	g.setPlayerFrame(frames[n&3])
 }
 
 // WALK_RIGHT: steps the figure whose X is *x 2 pixels right, with the
 // walking frames.
 func (g *Game) walkRight(x *byte) {
 	*x += 2
-	g.stepFrame(sym.WalkRightFrames, 0) // WALK_FRAME: silently
+	g.stepFrame(data.WalkRightFrames, 0) // WALK_FRAME: silently
 }
 
 // WALK_LEFT: steps the figure whose X is *x 2 pixels left, with the
 // walking frames.
 func (g *Game) walkLeft(x *byte) {
 	*x -= 2
-	g.stepFrame(sym.WalkLeftFrames, 0) // WALK_FRAME: silently
+	g.stepFrame(data.WalkLeftFrames, 0) // WALK_FRAME: silently
 }

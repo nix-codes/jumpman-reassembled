@@ -1,8 +1,7 @@
 package game
 
 import (
-	"jumpman/internal/rom"
-	"jumpman/internal/sym"
+	"jumpman/internal/data"
 )
 
 // Level 3, SREDDAL: two moving ladders, each three sprites (12-14 on the
@@ -25,7 +24,7 @@ const (
 // down, the right one up.
 func l3Init(g *Game) {
 	for i := range 2 * l3LadderParts {
-		g.SpriteAttrs[l3Ladder+i].Y = rom.Byte(sym.L3LadderYs + i)
+		g.SpriteAttrs[l3Ladder+i].Y = data.L3LadderYs[i]
 	}
 	g.SpecialState[0] = l3SpeedDown
 	g.SpecialState[1] = l3SpeedUp

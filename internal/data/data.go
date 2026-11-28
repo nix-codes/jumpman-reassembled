@@ -43,7 +43,60 @@ type Level struct {
 	// Bombs are the level's bombs (BOMB_LISTS), in order: some levels'
 	// routines tell them apart by it.
 	Bombs []Bomb
+
+	// LadderColumns are the player X positions at which the level's
+	// ladders can be climbed (LADDER_COLUMNS), and WavyColumns those at
+	// which its wavy lines carry the player down (WAVY_COLUMNS).
+	LadderColumns, WavyColumns []byte
+
+	// Hazards are the level's sprites that kill on touch (LEVEL_HAZARDS),
+	// or nil.
+	Hazards *Hazards
 }
+
+// Hazards are sprites that kill on touch, and the box around each in
+// which the player is hit.
+type Hazards struct {
+	Sprites SpriteRange
+	Hitbox  Hitbox
+}
+
+// Hitbox is how far from a sprite the player is hit: by how many pixels
+// less than these the player is below, above, right or left of it.
+type Hitbox struct {
+	Below, Above, Right, Left byte
+}
+
+// YX is a sprite position, Y first as the original's tables have it.
+type YX struct{ Y, X byte }
+
+// Gust is one of level 12's winds: how far the birds move each tick.
+type Gust struct{ DX, DY byte }
+
+// DanceStep is a step of the player's dance in the ending: a move for its
+// first tick, then one for each of the others, Ticks in all.
+type DanceStep struct {
+	First DanceMove
+	Ticks byte
+	Then  DanceMove
+}
+
+// DanceMove is what the player does on a tick of the ending's dance.
+type DanceMove int
+
+const (
+	DanceJumpRight   DanceMove = iota // start a jump right (DANCE_JUMP_RIGHT)
+	DanceJumpLeft                     // start a jump left (DANCE_JUMP_LEFT)
+	DanceJumpStep                     // a step of the jump (JUMP_STEP)
+	DanceWalkRight                    // 2 pixels right (WALK_RIGHT)
+	DanceWalkLeft                     // 2 pixels left (WALK_LEFT)
+	DanceBounceRight                  // start a bounce right (DANCE_BOUNCE_RIGHT)
+	DanceBounceLeft                   // start a bounce left (DANCE_BOUNCE_LEFT)
+	DanceBounceDown                   // start a bounce straight down (DANCE_BOUNCE_DOWN)
+	DanceBounceStep                   // a step of the bounce (BOUNCE_STEP)
+	DanceFaceLadder                   // turn to face the ladder (DANCE_FACE_LADDER)
+	DanceHold                         // hold the pose (DANCE_HOLD)
+)
 
 // NoLevelBackdrop is the backdrop colour LEVEL_SCREEN sets when no level
 // has been played yet (LEVEL is 0, at the first PLAY_AGAIN): it reads the

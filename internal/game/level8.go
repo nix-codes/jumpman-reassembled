@@ -2,8 +2,6 @@ package game
 
 import (
 	"jumpman/internal/data"
-	"jumpman/internal/rom"
-	"jumpman/internal/sym"
 )
 
 // Level 8: each bomb taken adds its letter (L8_LETTERS, "EPYX JUMPMAN")
@@ -35,7 +33,7 @@ func l8Init(g *Game) { g.setL8PanelPos(l8PanelBottom) }
 func l8AddLetter(g *Game, bomb byte) {
 	pos := g.l8PanelPos()
 	g.putTileBoth(pos, l8Bullet)
-	g.putTileBoth(pos+1, rom.Byte(sym.L8Letters+int(bomb)))
+	g.putTileBoth(pos+1, data.L8Letters[bomb])
 	g.setL8PanelPos((pos - 32) & 0xFFFF)
 }
 
@@ -48,7 +46,7 @@ func (g *Game) l8LetterBonus() {
 	g.delay30()
 	for i := range l8Letters {
 		pos := screenNames + l8PanelTop + i*32
-		if g.vdp.Read(pos) != rom.Byte(sym.L8Letters+i) {
+		if g.vdp.Read(pos) != data.L8Letters[i] {
 			continue
 		}
 		g.vdp.Write(pos+1, l8Tick)

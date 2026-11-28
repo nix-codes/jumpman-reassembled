@@ -160,7 +160,9 @@ it's mechanical and makes the rest easier to read.)
    backdrop, start, bullets, sprites), the graphics (tiles with their
    colours, sprites, title tiles, initial sprites), and the level maps (a
    32×22 grid of map characters, `data.MapChars`), bombs and their events,
-   and the other draw lists (strokes, `data.Drawing`). To do: text, bonuses, backdrops,
+   and the other draw lists (strokes, `data.Drawing`), and the rest of the
+   tables (animation frames, arcs, ladder and wavy columns, hazards, the
+   levels' own tables, the ending's dance). To do: text, bonuses, backdrops,
    starts, names; tile shapes, colours, sprite patterns; level layouts
    (draw commands → a 32×22 tile map) and bomb lists (bomb events → lists
    of tile changes); sound data last (the driver follows pointers in it).

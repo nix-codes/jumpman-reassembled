@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"testing"
 
 	"jumpman/internal/psg"
 	"jumpman/internal/sym"
@@ -232,3 +233,11 @@ func pokePort(g *Game, addr int, value byte) {
 
 // bcd is the value of a BCD byte.
 func bcd(b int) int { return b>>4*10 + b&0x0F }
+
+// TestEndingMovesAddr: the dance's place is kept as the original keeps
+// it, an address in ENDING_MOVES (see endingMovesAddr).
+func TestEndingMovesAddr(t *testing.T) {
+	if endingMovesAddr != sym.EndingMoves {
+		t.Errorf("endingMovesAddr is $%04X, ENDING_MOVES is at $%04X", endingMovesAddr, sym.EndingMoves)
+	}
+}

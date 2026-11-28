@@ -1,10 +1,5 @@
 package game
 
-import (
-	"jumpman/internal/rom"
-	"jumpman/internal/sym"
-)
-
 // Level 9, BLACKOUT: the map isn't drawn on the screen (DrawLevel skips
 // it), so the player only sees what's around them (RevealNearTiles). Of
 // its 16 bombs, 8 picked at random are taken off the map at the start.
@@ -28,7 +23,7 @@ func l9Init(g *Game) {
 	}
 	for i, r := range removed {
 		if r {
-			g.putTileBoth(rom.Word(sym.L9BombSpots+i*2), 0)
+			g.putTileBoth(g.level().Bombs[i].Pos(), 0)
 		}
 	}
 }

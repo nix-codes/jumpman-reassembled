@@ -3,7 +3,6 @@ package game
 import (
 	"jumpman/internal/data"
 	"jumpman/internal/os7"
-	"jumpman/internal/rom"
 	"jumpman/internal/sym"
 )
 
@@ -198,8 +197,3 @@ func (g *Game) placeBombs() {
 
 // level is the current level's data.
 func (g *Game) level() *data.Level { return &data.Levels[g.Level-1] }
-
-// LEVEL_ENTRY: the current level's word in the table at table.
-func (g *Game) levelEntry(table int) int {
-	return rom.Word(table + (int(g.Level)-1)*2)
-}

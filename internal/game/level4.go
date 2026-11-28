@@ -2,8 +2,6 @@ package game
 
 import (
 	"jumpman/internal/data"
-	"jumpman/internal/rom"
-	"jumpman/internal/sym"
 )
 
 // Level 4: four objects (sprites 4-7) dropped from above the screen at
@@ -66,7 +64,7 @@ func (g *Game) l4MoveDrop(i int) {
 		step := s[1]
 		s[1]++
 		if step != s[2] {
-			spr.Y += rom.Byte(sym.FallArc + int(step))
+			spr.Y += byte(data.FallArc[step])
 			if s[0] == l4BounceRight {
 				spr.X += 2
 			} else {
@@ -88,11 +86,11 @@ func (g *Game) l4MoveDrop(i int) {
 	g.bios.PlayIt(soundL4Bounce)
 }
 
-// L4_DROP: object i above the top of the screen (at its L4_DROP_YS,
-// listed from the last object), at the player's X, falling.
+// L4_DROP: object i above the top of the screen (at its L4_DROP_YS), at
+// the player's X, falling.
 func (g *Game) l4Drop(i int) {
 	spr := &g.SpriteAttrs[l4Drop+i]
-	spr.Y = rom.Byte(sym.L4DropYs + l4Drops - 1 - i)
+	spr.Y = data.L4DropYs[i]
 	spr.X = g.PlayerX
 	g.l4State(i)[0] = l4Falling
 }

@@ -79,6 +79,36 @@ func TestMatchesROM(t *testing.T) {
 		t.Errorf("%s isn't checked against the ROM", name)
 	}
 
+	frames := map[string][4]byte{
+		"WALK_RIGHT_FRAMES": data.WalkRightFrames, "WALK_LEFT_FRAMES": data.WalkLeftFrames,
+		"CLIMB_FRAMES": data.ClimbFrames, "TUMBLE_FRAMES": data.TumbleFrames, "LINE_FRAMES": data.LineFrames,
+	}
+	for label, f := range frames {
+		check(t, label, f[:], romdata.Frames(label))
+	}
+	check(t, "JumpArc", data.JumpArc, romdata.Arc(sym.JumpArc))
+	check(t, "FallArc", data.FallArc, romdata.Arc(sym.FallArc))
+	check(t, "BulletHitbox", data.BulletHitbox, romdata.Hitbox(sym.BulletHitbox))
+	var spots []data.YX
+	for _, s := range data.L2HazardSpots {
+		spots = append(spots, s[:]...)
+	}
+	check(t, "L2HazardSpots", spots, romdata.YXs(sym.L2HazardSpots, 32))
+	check(t, "L3LadderYs", data.L3LadderYs[:], rom.Bytes(sym.L3LadderYs, 6))
+	check(t, "L4DropYs", data.L4DropYs[:], romdata.L4DropYs())
+	check(t, "WeaveTable", data.WeaveTable[:], romdata.Signed(sym.WeaveTable, 16))
+	check(t, "L8Letters", data.L8Letters, string(rom.Bytes(sym.L8Letters, 12)))
+	check(t, "L10MarkerSpots", data.L10MarkerSpots[:], romdata.YXs(sym.L10MarkerSpots, 8))
+	check(t, "L12Gusts", data.L12Gusts[:], romdata.Gusts())
+	check(t, "L12Flap", data.L12Flap[:], rom.Bytes(sym.L12Flap, 8))
+	check(t, "EndingBirds", data.EndingBirds[:], romdata.YXs(sym.EndingBirds, 3))
+	check(t, "EndingFires", data.EndingFires[:], romdata.YXs(sym.EndingFires, 2))
+	check(t, "EndingMoves", data.EndingMoves, romdata.EndingMoves())
+
+	// L9_INIT reads level 9's bomb positions at L9_BOMB_SPOTS: they are
+	// its BOMB_LISTS entry, after the count.
+	check(t, "L9_BOMB_SPOTS", sym.L9BombSpots, rom.Word(sym.BombLists+8*2)+1)
+
 	levels := romdata.Levels()
 	for i := range levels {
 		check(t, fmt.Sprintf("Levels[%d]", i), data.Levels[i], levels[i])

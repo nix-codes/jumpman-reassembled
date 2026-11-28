@@ -1,6 +1,8 @@
 package game
 
-import "jumpman/internal/rom"
+import (
+	"jumpman/internal/data"
+)
 
 // Helpers the levels' routines share. Most keep their state in
 // SpecialState, whose first byte is often an animation step or phase.
@@ -26,8 +28,8 @@ func (g *Game) nextAnimStep() byte {
 	return step
 }
 
-// COPY_Y_X: sets sprite n's Y and X from the 2 bytes at addr.
-func (g *Game) copyYX(addr int, n int) {
-	g.SpriteAttrs[n].Y = rom.Byte(addr)
-	g.SpriteAttrs[n].X = rom.Byte(addr + 1)
+// COPY_Y_X: puts sprite n at p.
+func (g *Game) copyYX(p data.YX, n int) {
+	g.SpriteAttrs[n].Y = p.Y
+	g.SpriteAttrs[n].X = p.X
 }

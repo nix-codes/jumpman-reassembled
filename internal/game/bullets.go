@@ -1,9 +1,8 @@
 package game
 
 import (
+	"jumpman/internal/data"
 	"jumpman/internal/os7"
-	"jumpman/internal/rom"
-	"jumpman/internal/sym"
 )
 
 // The bullets: up to 3 (BULLET_COUNTS per level), sprites 4-6. A bullet
@@ -186,26 +185,24 @@ func (g *Game) random7() byte {
 // CHECK_HITS: tests the player against the bullets, then the level's
 // hazards (LEVEL_HAZARDS). A hit starts a fall.
 func (g *Game) checkHits() {
-	if n := g.bulletCount(); n != 0 && g.hitTest(n, bulletSprite, sym.BulletHitbox) {
+	if n := g.bulletCount(); n != 0 && g.hitTest(n, bulletSprite, data.BulletHitbox) {
 		g.startFall()
 		return
 	}
-	hazards := g.levelEntry(sym.LevelHazards)
-	if hazards == 0 {
+	h := g.level().Hazards
+	if h == nil {
 		return
 	}
-	n, offset := int(rom.Byte(hazards)), int(rom.Byte(hazards+1))
-	if g.hitTest(n, offset/4, hazards+2) {
+	if g.hitTest(int(h.Sprites.Count), int(h.Sprites.First), h.Hitbox) {
 		g.startFall()
 	}
 }
 
-// HIT_TEST: whether the player is within the hitbox (4 bytes: reach
-// below, above, right, left) of any of n sprites from first. Sprites with
-// the early clock bit don't count.
-func (g *Game) hitTest(n, first int, hitbox int) bool {
-	below, above := rom.Byte(hitbox), rom.Byte(hitbox+1)
-	right, left := rom.Byte(hitbox+2), rom.Byte(hitbox+3)
+// HIT_TEST: whether the player is within hitbox of any of n sprites
+// from first. Sprites with the early clock bit don't count.
+func (g *Game) hitTest(n, first int, hitbox data.Hitbox) bool {
+	below, above := hitbox.Below, hitbox.Above
+	right, left := hitbox.Right, hitbox.Left
 	for _, s := range g.SpriteAttrs[first : first+n] {
 		if s.Colour&earlyClock != 0 {
 			continue

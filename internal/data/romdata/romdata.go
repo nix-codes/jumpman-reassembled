@@ -86,8 +86,11 @@ func Levels() [12]data.Level {
 				First: rom.Byte(sym.LevelSpriteList + i*2),
 				Count: rom.Byte(sym.LevelSpriteList + i*2 + 1),
 			},
-			Map:   levelMap(rom.Word(sym.LevelLayouts + i*2)),
-			Bombs: bombs(i),
+			Map:           levelMap(rom.Word(sym.LevelLayouts + i*2)),
+			Bombs:         bombs(i),
+			LadderColumns: untilFF(rom.Word(sym.LadderColumns + i*2)),
+			WavyColumns:   untilFF(rom.Word(sym.WavyColumns + i*2)),
+			Hazards:       hazards(rom.Word(sym.LevelHazards + i*2)),
 		}
 	}
 	return levels
@@ -316,4 +319,123 @@ func pixels(b byte) string {
 		}
 	}
 	return string(s)
+}
+
+// untilFF reads the bytes at addr up to the $FF that ends them.
+func untilFF(addr int) []byte {
+	var b []byte
+	for ; rom.Byte(addr) != 0xFF; addr++ {
+		b = append(b, rom.Byte(addr))
+	}
+	return b
+}
+
+// hazards reads a LEVEL_HAZARDS entry: 0 for none, or the address of the
+// sprite count, the first sprite's offset in SPRITE_ATTRS, and the
+// hitbox.
+func hazards(addr int) *data.Hazards {
+	if addr == 0 {
+		return nil
+	}
+	offset := rom.Byte(addr + 1)
+	if offset%4 != 0 {
+		panic("romdata: a hazard's sprite offset isn't a sprite's")
+	}
+	return &data.Hazards{
+		Sprites: data.SpriteRange{First: offset / 4, Count: rom.Byte(addr)},
+		Hitbox:  Hitbox(addr + 2),
+	}
+}
+
+// Hitbox reads a hitbox at addr: below, above, right, left.
+func Hitbox(addr int) data.Hitbox {
+	b := rom.Bytes(addr, 4)
+	return data.Hitbox{Below: b[0], Above: b[1], Right: b[2], Left: b[3]}
+}
+
+// Arc reads a list of Y steps at addr, up to the $FF that ends it.
+func Arc(addr int) []int8 {
+	var arc []int8
+	for _, b := range untilFF(addr) {
+		arc = append(arc, int8(b))
+	}
+	return arc
+}
+
+// Signed reads n signed bytes at addr.
+func Signed(addr, n int) []int8 {
+	s := make([]int8, n)
+	for i, b := range rom.Bytes(addr, n) {
+		s[i] = int8(b)
+	}
+	return s
+}
+
+// YXs reads n Y, X pairs at addr.
+func YXs(addr, n int) []data.YX {
+	yx := make([]data.YX, n)
+	for i := range yx {
+		yx[i] = data.YX{Y: rom.Byte(addr + i*2), X: rom.Byte(addr + i*2 + 1)}
+	}
+	return yx
+}
+
+// Gusts reads L12_GUSTS: X step, Y step for each of the four.
+func Gusts() []data.Gust {
+	g := make([]data.Gust, 4)
+	for i := range g {
+		g[i] = data.Gust{DX: rom.Byte(sym.L12Gusts + i*2), DY: rom.Byte(sym.L12Gusts + i*2 + 1)}
+	}
+	return g
+}
+
+// danceMoves are the routines ENDING_MOVES names, by address.
+var danceMoves = map[int]data.DanceMove{
+	sym.DanceJumpRight:   data.DanceJumpRight,
+	sym.DanceJumpLeft:    data.DanceJumpLeft,
+	sym.JumpStep:         data.DanceJumpStep,
+	sym.WalkRight:        data.DanceWalkRight,
+	sym.WalkLeft:         data.DanceWalkLeft,
+	sym.DanceBounceRight: data.DanceBounceRight,
+	sym.DanceBounceLeft:  data.DanceBounceLeft,
+	sym.DanceBounceDown:  data.DanceBounceDown,
+	sym.BounceStep:       data.DanceBounceStep,
+	sym.DanceFaceLadder:  data.DanceFaceLadder,
+	sym.DanceHold:        data.DanceHold,
+}
+
+// EndingMovesLen is how many steps ENDING_MOVES has.
+const EndingMovesLen = 12
+
+// EndingMoves reads ENDING_MOVES: per step, the routine for its first
+// tick (2 bytes), its length in ticks (1), and the routine for the
+// others (2).
+func EndingMoves() []data.DanceStep {
+	steps := make([]data.DanceStep, EndingMovesLen)
+	for i := range steps {
+		at := sym.EndingMoves + i*5
+		first, ok1 := danceMoves[rom.Word(at)]
+		then, ok2 := danceMoves[rom.Word(at+3)]
+		if !ok1 || !ok2 {
+			panic(fmt.Sprintf("romdata: ENDING_MOVES step %d names a routine that isn't a dance move", i))
+		}
+		steps[i] = data.DanceStep{First: first, Ticks: rom.Byte(at + 2), Then: then}
+	}
+	return steps
+}
+
+// Frames reads one of the player's 4-frame animation tables, by label.
+func Frames(label string) []byte {
+	addr := map[string]int{
+		"WALK_RIGHT_FRAMES": sym.WalkRightFrames, "WALK_LEFT_FRAMES": sym.WalkLeftFrames,
+		"CLIMB_FRAMES": sym.ClimbFrames, "TUMBLE_FRAMES": sym.TumbleFrames, "LINE_FRAMES": sym.LineFrames,
+	}[label]
+	return rom.Bytes(addr, 4)
+}
+
+// L4DropYs reads L4_DROP_YS, which lists the objects from the last, in
+// the objects' order.
+func L4DropYs() []byte {
+	b := rom.Bytes(sym.L4DropYs, 4)
+	return []byte{b[3], b[2], b[1], b[0]}
 }
