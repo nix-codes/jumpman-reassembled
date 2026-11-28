@@ -161,6 +161,11 @@ step 1 (saving comes with the editor):
      keep the original's order). The end-of-level letter bonus is the
      original's, shared. Same as the original on its three sessions,
      the letter bonus included.
+   - Level 4: `stones`, which need to know where the map is solid (a
+     new World method, Solid, the original's landing test shared).
+     Parked as the player appears, as the original's are. Same as the
+     original on its scripted session; the long session, which plays it
+     for real, can be compared once level 3 is remade.
 4. **The hazard API.** Documentation and an example for writing a
    hazard in Go, compiled in. Loading hazards at run time (a scripting
    language such as Lua) only if it's wanted then.

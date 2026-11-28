@@ -29,6 +29,7 @@ var remakes = []struct {
 }{
 	{1, nil, nil},
 	{2, fires, nil},
+	{4, stones, nil},
 	{5, nil, nil},
 	{7, nil, func(l *cartridge.Level) { l.Weave = true }}, // WEAVE_BULLETS
 	{8, nil, spell},
@@ -116,6 +117,14 @@ func spell(l *cartridge.Level) {
 		s.Letters[b.Pos()] = data.L8Letters[i]
 	}
 	l.Spell = s
+}
+
+// stones: level 4's four falling objects.
+func stones(data.Level) []any {
+	return []any{struct {
+		Kind  string `json:"kind"`
+		Count int    `json:"count"`
+	}{"stones", 4}}
 }
 
 // teleporter: level 10's marker, in its places in L10_MARKER_SPOTS.

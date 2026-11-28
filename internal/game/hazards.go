@@ -152,6 +152,7 @@ func (w world) Random() byte          { return w.g.random7() }
 func (w world) Player() (x, y byte)   { return w.g.Jumpman.X, w.g.Jumpman.Y }
 func (w world) PlaySound(n int)       { w.g.Sound.Play(n) }
 func (w world) PlacePlayer(x, y byte) { w.g.Jumpman.X, w.g.Jumpman.Y = x, y }
+func (w world) Solid(x, y byte) bool  { return w.g.solid(x, y) }
 func (w world) MovePlayer(dx, dy int) {
 	w.g.Jumpman.X += byte(dx)
 	w.g.Jumpman.Y += byte(dy)

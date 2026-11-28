@@ -96,6 +96,10 @@ type World interface {
 	MovePlayer(dx, dy int)
 	// PlacePlayer puts the player at sprite position x, y.
 	PlacePlayer(x, y byte)
+	// Solid reports whether the map is something to stand on (a girder
+	// or a ladder: green or dark blue) at pixel x or x+1 of line y, as
+	// sprite positions.
+	Solid(x, y byte) bool
 	// PlaySound starts one of the game's sounds (data.Sounds).
 	PlaySound(n int)
 }

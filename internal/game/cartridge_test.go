@@ -293,7 +293,19 @@ func diffSeen(got, want seen) string {
 		}
 	}
 	if !reflect.DeepEqual(got.sprites, want.sprites) {
-		d = append(d, fmt.Sprintf("sprites %+v, want %+v", got.sprites, want.sprites))
+		var extra, missing []screen.Sprite
+		for _, s := range got.sprites {
+			if !slices.Contains(want.sprites, s) {
+				extra = append(extra, s)
+			}
+		}
+		for _, s := range want.sprites {
+			if !slices.Contains(got.sprites, s) {
+				missing = append(missing, s)
+			}
+		}
+		d = append(d, fmt.Sprintf("sprites: %d, want %d; shown but shouldn't be %+v; not shown %+v",
+			len(got.sprites), len(want.sprites), extra, missing))
 	}
 	return strings.Join(d, "; ")
 }
@@ -310,6 +322,7 @@ func TestRemadeBehaviour(t *testing.T) {
 		bombs   bool // the session takes bombs
 	}{
 		{"20261126-230226", 2, true}, // played through levels 1-4
+		{"01-scripted-level04", 4, false},
 		{"01-scripted-level07", 7, true},
 		{"01-scripted-level09", 9, false},
 		{"06-scripted-level09-bomb", 9, true},

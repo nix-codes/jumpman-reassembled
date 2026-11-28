@@ -130,11 +130,17 @@ func (g *Game) l4DropAgain(i int) {
 }
 
 // L4_LANDED: whether object i stands on something: the 2 pixels of the
-// map under it (at Y+6, X+4) are on a green or dark blue part of a tile,
-// tested the way FindContact tests the player.
+// map under it (at Y+6, X+4) are solid.
 func (g *Game) l4Landed(i int) bool {
 	d := g.l4Drop(i)
-	pos, dx, dy := pixelToTile(d.X+4, d.Y+6)
+	return g.solid(d.X+4, d.Y+6)
+}
+
+// L4_LANDED's test: whether the map's pixels at x and x+1 of line y (as
+// sprite positions) are on a green or dark blue part of a tile, tested
+// the way FindContact tests the player.
+func (g *Game) solid(x, y byte) bool {
+	pos, dx, dy := pixelToTile(x, y)
 	tile := g.readMapTile(int(pos))
 	if tile < data.FirstTile {
 		return false // not one of the game's tiles

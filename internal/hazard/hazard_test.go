@@ -11,6 +11,7 @@ import (
 
 // fakeWorld is a World whose random numbers are a counter.
 type fakeWorld struct {
+	floor  byte // if not 0, the 8 lines from this Y are solid
 	r      byte
 	x, y   byte
 	sounds []int
@@ -21,6 +22,7 @@ func (w *fakeWorld) Player() (x, y byte)   { return w.x, w.y }
 func (w *fakeWorld) PlaySound(n int)       { w.sounds = append(w.sounds, n) }
 func (w *fakeWorld) MovePlayer(dx, dy int) { w.x += byte(dx); w.y += byte(dy) }
 func (w *fakeWorld) PlacePlayer(x, y byte) { w.x, w.y = x, y }
+func (w *fakeWorld) Solid(x, y byte) bool  { return w.floor != 0 && y >= w.floor && y < w.floor+8 }
 
 func mustNew(t *testing.T, object string) Hazard {
 	t.Helper()
@@ -238,5 +240,55 @@ func TestTeleporter(t *testing.T) {
 	frames(15 * 8)
 	if h.Draw(s[:]); s[0].X != 10 {
 		t.Fatalf("back to the first place: %+v", s[0])
+	}
+}
+
+// TestStones: dropped at the player's X, they fall 2 pixels a tick, land
+// on something solid and bounce towards the player along FALL_ARC, then
+// fall again; out of the bottom they're dropped again; a death parks
+// them.
+func TestStones(t *testing.T) {
+	if _, _, err := Parse([]byte(`{"kind": "stones", "count": 9}`), Level{}); err == nil {
+		t.Fatal("9 stones accepted")
+	}
+	w := &fakeWorld{x: 100, y: 157, floor: 120}
+	h := mustNew(t, `{"kind": "stones", "count": 1}`)
+	s := h.(*stones)
+	h.Start(w)
+	if s.stones[0].y != hiddenY {
+		t.Fatalf("starts at %d", s.stones[0].y)
+	}
+	h.Tick(w) // dropped and moved
+	st := &s.stones[0]
+	if st.x != 100 || st.y != data.L4DropYs[0]+2 {
+		t.Fatalf("dropped to %d, %d", st.x, st.y)
+	}
+	w.x = 50 // the player is to the left
+	for st.dir == stoneFalling {
+		h.Tick(w)
+	}
+	if st.y+6 < w.floor || st.y+6 > w.floor+2 || st.dir != stoneLeft || len(w.sounds) != 1 {
+		t.Fatalf("landed at y %d, going %d, sounds %v", st.y, st.dir, w.sounds)
+	}
+	x := st.x
+	for range st.length {
+		h.Tick(w)
+	}
+	if st.x != x-2*st.length || st.dir != stoneLeft {
+		t.Fatalf("bounced to x %d (from %d), going %d", st.x, x, st.dir)
+	}
+	if !h.Touches(st.x, st.y) || h.Touches(st.x+4, st.y) || !h.Touches(st.x+3, st.y+5) {
+		t.Fatal("touches wrong")
+	}
+	h.(Restarter).Restart(w)
+	if st.y != hiddenY {
+		t.Fatal("not parked after a death")
+	}
+	w.floor = 0 // nothing to land on: it falls out, and is dropped again
+	for range 200 {
+		h.Tick(w)
+		if st.y >= stoneBottom && st.y < aboveScreen {
+			t.Fatalf("left at y %d, out of the play area", st.y)
+		}
 	}
 }
