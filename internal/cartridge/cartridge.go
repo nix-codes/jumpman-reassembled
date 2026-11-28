@@ -34,6 +34,13 @@ type Level struct {
 	Hazards []hazard.Config
 	// Weave makes the bullets weave as they fly, as level 7's do.
 	Weave bool
+	// Dark keeps the map off the screen: the player sees only what's
+	// around them, as on level 9.
+	Dark bool
+	// HiddenBombs bombs, picked at random, are taken off the map as the
+	// level starts, as 8 of level 9's are. The level ends when the
+	// others are taken.
+	HiddenBombs int
 }
 
 // HazardLevel is what the level's hazards are told of it.

@@ -53,6 +53,7 @@ func (g *Game) levelInit() {
 	if f := g.routines().init; f != nil {
 		f(g)
 	}
+	g.hideBombs()
 	g.startHazards()
 }
 
@@ -98,6 +99,8 @@ func (g *Game) collectBomb() (last bool) {
 	if f := g.routines().bombTouched; f != nil { // BOMB_TOUCHED
 		f(g)
 	}
+	g.BombsLeft -= g.hiddenUncounted
+	g.hiddenUncounted = 0
 	g.addScore(100)
 	g.drawScore()
 

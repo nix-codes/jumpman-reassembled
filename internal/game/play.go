@@ -198,7 +198,7 @@ func (g *Game) nextPlayer() {
 				g.Flags.RandomLevels = true
 			}
 			if g.Flags.RandomLevels {
-				mask := levelMask(g.lastLevel())
+				mask := lowBits(g.lastLevel())
 				for {
 					level = g.Rand.Next() & mask
 					if level < g.lastLevel() {
@@ -218,9 +218,9 @@ func (g *Game) nextPlayer() {
 	}
 }
 
-// levelMask is the low bits that numbers 0 to n-1 need: $0F for the
-// original's 12 levels.
-func levelMask(n byte) byte {
+// lowBits is the low bits that numbers 0 to n-1 need: $0F for the
+// original's 12 levels, or level 9's 16 bombs.
+func lowBits(n byte) byte {
 	var mask byte
 	for mask < n-1 {
 		mask = mask<<1 | 1

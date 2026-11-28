@@ -75,6 +75,10 @@ type Game struct {
 	// weaveSteps are the bullets' steps along WEAVE_TABLE on a level of
 	// another cartridge whose bullets weave (as level 7's do).
 	weaveSteps [3]byte
+	// hiddenUncounted are the bombs a level's hidden_bombs took off the
+	// map, until they're taken off BombsLeft: at the first bomb touched,
+	// as level 9's are.
+	hiddenUncounted byte
 
 	// What the player touches (contact.go).
 

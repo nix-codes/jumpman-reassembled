@@ -41,9 +41,14 @@ import (
 // taking a bomb changes in the level: strokes of tiles drawn from row,
 // col across, or down with "down": true. The columns at which ladders and
 // wavy lines can be used aren't in the file: they're worked out from the
-// map and the events' tiles. "weave" makes the bullets weave as they fly,
-// as level 7's do; it can be left out. Hazards are by kind, with that
-// kind's settings (package hazard).
+// map and the events' tiles. Hazards are by kind, with that kind's
+// settings (package hazard).
+//
+// Three settings change the level's rules, and can be left out: "weave":
+// true makes the bullets weave as they fly, as level 7's do; "dark": true
+// keeps the map off the screen, so the player sees only what's around
+// them, and "hidden_bombs": n takes n bombs, picked at random, off the
+// map as the level starts, both as on level 9.
 
 // Format is the version of the file format this package reads and writes.
 const Format = 1
@@ -61,6 +66,8 @@ type fileLevel struct {
 	Start    point    `json:"start"`
 	Bullets  int      `json:"bullets"`
 	Weave    bool     `json:"weave,omitempty"`
+	Dark     bool     `json:"dark,omitempty"`
+	Hidden   int      `json:"hidden_bombs,omitempty"`
 	Map      []string `json:"map"`
 	Events   []event  `json:"events,omitempty"`
 	// Hazards are each a JSON object, read by package hazard.
@@ -197,7 +204,7 @@ func (fl fileLevel) level() (Level, error) {
 	if fl.Weave && fl.Bullets == 0 {
 		return l, errors.New(`"weave" is set, but the level has no bullets`)
 	}
-	l.Weave = fl.Weave
+	l.Weave, l.Dark = fl.Weave, fl.Dark
 
 	if len(fl.Map) != data.MapRows {
 		return l, fmt.Errorf(`"map" has %d rows: it should have %d`, len(fl.Map), data.MapRows)
@@ -244,6 +251,10 @@ func (fl fileLevel) level() (Level, error) {
 			l.Bombs[b].Event = append(l.Bombs[b].Event, data.Stroke(s))
 		}
 	}
+	if fl.Hidden < 0 || fl.Hidden >= len(l.Bombs) {
+		return l, fmt.Errorf(`"hidden_bombs" is %d: it should be less than the level's %d bombs`, fl.Hidden, len(l.Bombs))
+	}
+	l.HiddenBombs = fl.Hidden
 	l.LadderColumns, l.WavyColumns = columns(l.Level)
 
 	sprites := 0
@@ -346,6 +357,8 @@ func Encode(title string, levels []Level) ([]byte, error) {
 			Start:    point{X: int(l.StartX), Y: int(l.StartY)},
 			Bullets:  l.Bullets,
 			Weave:    l.Weave,
+			Dark:     l.Dark,
+			Hidden:   l.HiddenBombs,
 		}
 		rows := make([][]byte, len(l.Map))
 		for r, row := range l.Map {

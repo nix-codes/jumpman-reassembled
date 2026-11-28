@@ -1,6 +1,7 @@
 package game
 
 import (
+	"jumpman/internal/cartridge"
 	"jumpman/internal/data"
 	"jumpman/internal/font"
 	"jumpman/internal/screen"
@@ -171,7 +172,7 @@ func (g *Game) drawLevel() {
 	g.drawLayout()
 	g.placeBombs()
 	g.displayOn()
-	if g.onOriginal(9) {
+	if g.onOriginal(9) || g.cartLevel().Dark {
 		return
 	}
 	copy(g.Screen.PlayNames[:], g.Map[:playRows*32])
@@ -214,6 +215,10 @@ func (g *Game) placeBombs() {
 
 // level is the current level's data.
 func (g *Game) level() *data.Level { return &g.Cartridge.Levels[g.Level-1].Level }
+
+// cartLevel is the current level as the cartridge has it, with its
+// settings (none on the original's levels).
+func (g *Game) cartLevel() *cartridge.Level { return &g.Cartridge.Levels[g.Level-1] }
 
 // lastLevel is the cartridge's last level.
 func (g *Game) lastLevel() byte { return byte(len(g.Cartridge.Levels)) }

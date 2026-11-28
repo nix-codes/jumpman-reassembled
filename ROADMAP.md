@@ -148,6 +148,11 @@ step 1 (saving comes with the editor):
    - Level 7: a level setting, `"weave": true`, rather than a hazard: it
      changes the bullets, which are the level's already. Same as the
      original at all 3,157 frame waits of its scripted session.
+   - Level 9: two level settings, `"dark": true` and `"hidden_bombs": 8`.
+     Hidden bombs are picked as the original picks them, so the remade
+     level is the same as the original's on both its sessions, screen
+     tiles included (the comparison now looks at those for every
+     level).
 4. **The hazard API.** Documentation and an example for writing a
    hazard in Go, compiled in. Loading hazards at run time (a scripting
    language such as Lua) only if it's wanted then.

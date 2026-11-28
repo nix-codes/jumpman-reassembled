@@ -25,13 +25,14 @@ const Path = "internal/cartridge/cartridges/jumpman-junior-remade.json"
 var remakes = []struct {
 	n       int
 	hazards func(l data.Level) []any
-	weave   bool
+	rules   func(l *cartridge.Level)
 }{
-	{1, nil, false},
-	{2, fires, false},
-	{5, nil, false},
-	{7, nil, true}, // WEAVE_BULLETS
-	{12, hurricane, false},
+	{1, nil, nil},
+	{2, fires, nil},
+	{5, nil, nil},
+	{7, nil, func(l *cartridge.Level) { l.Weave = true }},                  // WEAVE_BULLETS
+	{9, nil, func(l *cartridge.Level) { l.Dark, l.HiddenBombs = true, 8 }}, // L9_INIT
+	{12, hurricane, nil},
 }
 
 // Levels are the cartridge's levels.
@@ -41,7 +42,9 @@ func Levels() ([]cartridge.Level, error) {
 		l := cartridge.Level{Level: data.Levels[r.n-1]}
 		// What the original's routines did is the hazards' now.
 		l.Sprites, l.Level.Hazards = data.SpriteRange{}, nil
-		l.Weave = r.weave
+		if r.rules != nil {
+			r.rules(&l)
+		}
 		if r.hazards != nil {
 			for _, v := range r.hazards(l.Level) {
 				b, err := json.Marshal(v)

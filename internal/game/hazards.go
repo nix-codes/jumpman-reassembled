@@ -36,6 +36,28 @@ func (g *Game) startHazards() {
 	}
 }
 
+// hideBombs: as the level starts, its hidden_bombs bombs, picked at
+// random, are taken off the map, as L9_INIT takes 8 of level 9's 16.
+func (g *Game) hideBombs() {
+	n := g.cartLevel().HiddenBombs
+	g.hiddenUncounted = byte(n)
+	bombs := g.level().Bombs
+	hidden := make([]bool, len(bombs))
+	mask := lowBits(byte(len(bombs)))
+	for range n {
+		i := g.random7() & mask
+		for int(i) >= len(bombs) || hidden[i] {
+			i = g.random7() & mask
+		}
+		hidden[i] = true
+	}
+	for i, h := range hidden {
+		if h {
+			g.putTileBoth(bombs[i].Pos(), 0)
+		}
+	}
+}
+
 // tickHazards: a game-speed tick. Weaving bullets weave first, as level
 // 7's do.
 func (g *Game) tickHazards() {

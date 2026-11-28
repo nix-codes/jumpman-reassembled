@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -207,9 +206,11 @@ func TestStop(t *testing.T) {
 
 // seen is what a game shows and its player has, for comparing a remade
 // level with the original's: the player, score, lives and bombs left,
-// and the sprites on screen, as positions and colours (their patterns,
-// the frames of animations, can differ), sorted.
+// the tiles on screen, and the sprites on screen, as positions and
+// colours (their patterns, the frames of animations, can differ),
+// sorted.
 type seen struct {
+	names        screen.Names
 	x, y         byte
 	score        int
 	lives, bombs byte
@@ -219,7 +220,8 @@ type seen struct {
 
 func see(g *Game) seen {
 	s := seen{x: g.Jumpman.X, y: g.Jumpman.Y, score: g.Players.All[0].Score,
-		lives: g.Players.All[0].Lives, bombs: g.BombsLeft, level: g.Level}
+		lives: g.Players.All[0].Lives, bombs: g.BombsLeft, level: g.Level,
+		names: *g.Screen.Names()}
 	for _, sp := range g.Screen.Sprites {
 		if sp.Y == screen.SpriteListEnd {
 			break
@@ -282,12 +284,15 @@ func TestRemadeBehaviour(t *testing.T) {
 	tests := []struct {
 		session string
 		level   int
+		bombs   bool // the session takes bombs
 	}{
-		{"20261126-230226", 2}, // played through levels 1-4
-		{"01-scripted-level07", 7},
+		{"20261126-230226", 2, true}, // played through levels 1-4
+		{"01-scripted-level07", 7, true},
+		{"01-scripted-level09", 9, false},
+		{"06-scripted-level09-bomb", 9, true},
 	}
 	for _, tt := range tests {
-		t.Run(fmt.Sprintf("level%02d", tt.level), func(t *testing.T) {
+		t.Run(tt.session, func(t *testing.T) {
 			s, err := script.Load("testdata/sessions/" + tt.session + ".txt")
 			if err != nil {
 				t.Fatal(err)
@@ -308,7 +313,7 @@ func TestRemadeBehaviour(t *testing.T) {
 					t.Fatalf("wait %d: got %+v, want %+v", i, got[i], w)
 				}
 			}
-			if played < 600 || taken == 0 {
+			if played < 600 || tt.bombs != (taken > 0) {
 				t.Fatalf("%d waits on level %d, %d bombs taken", played, tt.level, taken)
 			}
 			t.Logf("%d waits of level %d the same, %d bombs taken", played, tt.level, taken)

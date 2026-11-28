@@ -130,6 +130,7 @@ func TestErrors(t *testing.T) {
             "col": 13`, `"row": 1,
             "col": 12`, "event 1: there's no bomb at row 1, column 12"},
 		{"weave without bullets", `"bullets": 1`, `"bullets": 0, "weave": true`, `"weave" is set, but the level has no bullets`},
+		{"hidden bombs", `"bullets": 1`, `"bullets": 1, "hidden_bombs": 12`, `"hidden_bombs" is 12: it should be less than the level's 12 bombs`},
 		{"event outside", `"row": 2,
               "col": 19,`, `"row": 2,
               "col": 31,`, "event 1, stroke 1: from row 2, column 31 it goes outside the map"},
