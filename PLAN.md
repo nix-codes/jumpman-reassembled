@@ -216,6 +216,9 @@ it's mechanical and makes the rest easier to read.)
    the note format), `input` (`Controller.Decode`), `rand` (`Rand.Next`)
    and `font` (the BIOS font, `LoadASCII`); the BIOS struct is gone.
    `game.Start` takes the sound chip and the machine's controllers.
+   The driver's internals are unexported (the user's choice: the sound
+   is the Coleco's distinctive part, so it's a library with a small API);
+   `Driver.RAM` gives its state as the BIOS's bytes for the tests.
 7. **Tidy up,** and bring this file up to date.
 
 ## Testing
