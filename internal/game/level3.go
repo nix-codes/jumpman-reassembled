@@ -2,6 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
+	"jumpman/internal/os7"
 )
 
 // Level 3, SREDDAL: two moving ladders, each three sprites (12-14 on the
@@ -20,8 +21,27 @@ const (
 )
 
 // l3State is level 3's SPECIAL_STATE: bytes 0 and 1 are the ladders'
-// speeds, +2 (down) or -2 (up).
-type l3State struct{ speeds [2]byte }
+// speeds, +2 (down) or -2 (up). And the Y of each ladder's 3 sprites.
+type l3State struct {
+	speeds [2]byte
+	ys     [2][l3LadderParts]byte
+}
+
+func (s *l3State) loadSprites(t *[32]os7.SpriteAttr) {
+	for i := range s.ys {
+		for j := range s.ys[i] {
+			s.ys[i][j] = t[l3Ladder+i*l3LadderParts+j].Y
+		}
+	}
+}
+
+func (s *l3State) drawSprites(t *[32]os7.SpriteAttr) {
+	for i := range s.ys {
+		for j, y := range s.ys[i] {
+			t[l3Ladder+i*l3LadderParts+j].Y = y
+		}
+	}
+}
 
 func (s *l3State) pack(b *[specialSize]byte)   { copy(b[0:2], s.speeds[:]) }
 func (s *l3State) unpack(b *[specialSize]byte) { copy(s.speeds[:], b[0:2]) }
@@ -31,18 +51,18 @@ func (g *Game) l3() *l3State { return specialState[l3State](g) }
 // L3_INIT: the ladder sprites at L3_LADDER_YS; the left ladder starts
 // down, the right one up.
 func l3Init(g *Game) {
+	s := g.l3()
 	for i := range 2 * l3LadderParts {
-		g.SpriteAttrs[l3Ladder+i].Y = data.L3LadderYs[i]
+		s.ys[i/l3LadderParts][i%l3LadderParts] = data.L3LadderYs[i]
 	}
-	g.l3().speeds = [2]byte{l3SpeedDown, l3SpeedUp}
+	s.speeds = [2]byte{l3SpeedDown, l3SpeedUp}
 }
 
 // L3_REVERSE: on each bomb touched, both ladders turn round, except one
 // at the end it's heading for, which turns there anyway.
 func l3Reverse(g *Game) {
 	for i := range 2 {
-		speed := &g.l3().speeds[i]
-		y := g.SpriteAttrs[l3Ladder+i*l3LadderParts+2].Y
+		speed, y := &g.l3().speeds[i], g.l3().ys[i][l3LadderParts-1]
 		if *speed&0x80 == 0 { // going down
 			if y != l3LadderTop {
 				*speed = l3SpeedUp
@@ -57,13 +77,11 @@ func l3Reverse(g *Game) {
 // round when their last sprite reaches the end of the travel.
 func l3MoveLadders(g *Game) {
 	for i := range 2 {
-		speed := &g.l3().speeds[i]
-		var y byte
-		for j := range l3LadderParts {
-			s := &g.SpriteAttrs[l3Ladder+i*l3LadderParts+j]
-			s.Y += *speed
-			y = s.Y
+		speed, ys := &g.l3().speeds[i], &g.l3().ys[i]
+		for j := range ys {
+			ys[j] += *speed
 		}
+		y := ys[l3LadderParts-1]
 		if *speed&0x80 == 0 {
 			if y == l3LadderFoot {
 				*speed = l3SpeedUp

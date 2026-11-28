@@ -210,7 +210,7 @@ func (g *Game) nextPlayer() {
 // it, shows its name and walks the player in along the bottom. With more
 // than one player, the GET READY screen comes first.
 func (g *Game) levelSetup() {
-	g.takeSprites()
+	g.takeLevelSprites()
 	g.Bonus = g.level().Bonus
 	g.Clock.Frames = 0
 	g.Clock.BonusTick = false

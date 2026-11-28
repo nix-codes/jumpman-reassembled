@@ -2,6 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
+	"jumpman/internal/os7"
 )
 
 // Level 2, FIRE! FIRE!: two fires (sprites 18-19) that move to a new
@@ -10,7 +11,14 @@ import (
 
 // l2State is level 2's SPECIAL_STATE: byte 0 is the fires' animation
 // step. L2_INIT doesn't set it: they start from what the last level left.
-type l2State struct{ fires animStep }
+// And its fires' places.
+type l2State struct {
+	fires   animStep
+	firePos [2]data.YX
+}
+
+func (s *l2State) loadSprites(t *[32]os7.SpriteAttr) { loadYX(t, l2Fire, s.firePos[:]) }
+func (s *l2State) drawSprites(t *[32]os7.SpriteAttr) { drawYX(t, l2Fire, s.firePos[:]) }
 
 func (s *l2State) pack(b *[specialSize]byte)   { b[0] = byte(s.fires) }
 func (s *l2State) unpack(b *[specialSize]byte) { s.fires = animStep(b[0]) }
@@ -27,7 +35,7 @@ const (
 // frames.
 func l2Init(g *Game) {
 	for i := range 2 {
-		g.SpriteAttrs[l2Fire+i].Y = hiddenY
+		g.l2().firePos[i].Y = hiddenY
 		g.SpriteAttrs[l2Fire+i].Colour = red
 	}
 	g.setTimer(4)
@@ -48,7 +56,5 @@ func (g *Game) animateFires(step *animStep) {
 // bomb's places in L2_HAZARD_SPOTS (Y, X for each; Y HIDDEN_Y hides one).
 func l2MoveHazards(g *Game, bomb byte) {
 	g.bulletFires() // the same two sounds
-	spots := data.L2HazardSpots[bomb]
-	g.copyYX(spots[0], l2Fire)
-	g.copyYX(spots[1], l2Fire+1)
+	g.l2().firePos = data.L2HazardSpots[bomb]
 }

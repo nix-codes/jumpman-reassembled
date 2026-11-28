@@ -1,5 +1,10 @@
 package game
 
+import (
+	"jumpman/internal/data"
+	"jumpman/internal/os7"
+)
+
 // Level 11, HATCHLINGS: each bomb taken leaves a hatch (sprite 26) where
 // it was, and a chaser (sprite 27) comes out of it after 4 steps, then
 // creeps towards the player 1 pixel a tick on each axis. It kills on
@@ -23,6 +28,17 @@ type l11State struct {
 	// phase is byte 1: l11Stopped, l11Hatching, or once the chaser is out
 	// the step it came out at (l11HatchSteps).
 	phase byte
+
+	hatch, chaser data.YX // their positions (not in SPECIAL_STATE)
+}
+
+func (s *l11State) loadSprites(t *[32]os7.SpriteAttr) {
+	s.hatch, s.chaser = yxOf(t[l11HatchSprite]), yxOf(t[l11ChaserSprite])
+}
+
+func (s *l11State) drawSprites(t *[32]os7.SpriteAttr) {
+	setYX(&t[l11HatchSprite], s.hatch)
+	setYX(&t[l11ChaserSprite], s.chaser)
 }
 
 func (s *l11State) pack(b *[specialSize]byte)   { b[0], b[1] = byte(s.frame), s.phase }
@@ -33,9 +49,9 @@ func (g *Game) l11() *l11State { return specialState[l11State](g) }
 // L11_INIT: hatch and chaser hidden and stopped. Also run after each
 // death on level 11.
 func (g *Game) l11Init() {
-	g.SpriteAttrs[l11HatchSprite].Y = hiddenY
-	g.SpriteAttrs[l11ChaserSprite].Y = hiddenY
-	g.l11().phase = l11Stopped
+	s := g.l11()
+	s.hatch.Y, s.chaser.Y = hiddenY, hiddenY
+	s.phase = l11Stopped
 }
 
 // L11_HATCH_AT_BOMB: on each bomb taken: a hatch where the bomb was, the
@@ -43,12 +59,11 @@ func (g *Game) l11Init() {
 func l11HatchAtBomb(g *Game, bomb byte) {
 	pos := g.level().Bombs[bomb].Pos()
 	x, y := tileToPixel(pos)
-	hatch := &g.SpriteAttrs[l11HatchSprite]
-	hatch.Y, hatch.X = y-2, x-1
-	hatch.Pattern = l11HatchPattern
-	g.SpriteAttrs[l11ChaserSprite].Y = hiddenY
-	g.SpriteAttrs[l11ChaserSprite].Pattern = l11ChaserPattern
 	s := g.l11()
+	s.hatch = data.YX{Y: y - 2, X: x - 1}
+	g.SpriteAttrs[l11HatchSprite].Pattern = l11HatchPattern
+	s.chaser.Y = hiddenY
+	g.SpriteAttrs[l11ChaserSprite].Pattern = l11ChaserPattern
 	s.frame, s.phase = beforeFirst, l11Hatching
 	g.setTimer(15)
 }
@@ -65,8 +80,7 @@ func l11Hatch(g *Game) {
 		step := s.frame.next()
 		if step == l11HatchSteps {
 			s.phase = step
-			g.SpriteAttrs[l11ChaserSprite].Y = g.SpriteAttrs[l11HatchSprite].Y
-			g.SpriteAttrs[l11ChaserSprite].X = g.SpriteAttrs[l11HatchSprite].X
+			s.chaser = s.hatch
 		}
 		g.SpriteAttrs[l11HatchSprite].Pattern = l11HatchPattern + step
 	default:
@@ -78,10 +92,11 @@ func l11Hatch(g *Game) {
 // L11_CHASE: each tick, once out, the chaser moves 1 pixel towards the
 // player on each axis.
 func l11Chase(g *Game) {
-	if (g.l11().phase-1)&0x80 != 0 { // stopped or hatching
+	s := g.l11()
+	if (s.phase-1)&0x80 != 0 { // stopped or hatching
 		return
 	}
-	c := &g.SpriteAttrs[l11ChaserSprite]
+	c := &s.chaser
 	c.Y = towards(c.Y, g.Jumpman.Y)
 	c.X = towards(c.X, g.Jumpman.X)
 }

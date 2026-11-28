@@ -1,6 +1,9 @@
 package game
 
-import "jumpman/internal/data"
+import (
+	"jumpman/internal/data"
+	"jumpman/internal/os7"
+)
 
 // Level 6: up to six bars (sprites 20-25), one released at the left edge
 // with each bomb touched, sliding across the screen 2 pixels a tick
@@ -22,6 +25,19 @@ type l6State struct {
 	climb   phase
 	barsOut byte
 	speeds  [l6Bars]byte
+	barX    [l6Bars]byte // the bars' X (not in SPECIAL_STATE)
+}
+
+func (s *l6State) loadSprites(t *[32]os7.SpriteAttr) {
+	for i := range s.barX {
+		s.barX[i] = t[l6Bar+i].X
+	}
+}
+
+func (s *l6State) drawSprites(t *[32]os7.SpriteAttr) {
+	for i, x := range s.barX {
+		t[l6Bar+i].X = x
+	}
 }
 
 func (s *l6State) pack(b *[specialSize]byte) {
@@ -43,7 +59,7 @@ func l6Init(g *Game) {
 	s.climb.reset()
 	s.barsOut = 0
 	for i := range l6Bars {
-		g.SpriteAttrs[l6Bar+i].X = 0
+		s.barX[i] = 0
 		g.SpriteAttrs[l6Bar+i].Colour = earlyClock
 	}
 }
@@ -68,13 +84,12 @@ func l6BombTouched(g *Game) {
 	if g.bios.RandGen()&1 != 0 {
 		*speed = l6SpeedLeft
 	}
-	bar := &g.SpriteAttrs[l6Bar+int(n)]
-	bar.X = 0
+	s.barX[n] = 0
 	colour := g.random7()&0x0F + 2
 	for colour >= 0x0F {
 		colour = g.random7()&0x0F + 2
 	}
-	bar.Colour = colour
+	g.SpriteAttrs[l6Bar+int(n)].Colour = colour
 }
 
 // L6_MOVE_BARS: each tick the bars out move by their speeds. On a
@@ -87,7 +102,7 @@ func l6MoveBars(g *Game) {
 		return
 	}
 	for i := range n {
-		g.SpriteAttrs[l6Bar+i].X += s.speeds[i]
+		s.barX[i] += s.speeds[i]
 	}
 	if g.VDPStatus&0x20 == 0 {
 		return

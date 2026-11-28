@@ -41,16 +41,44 @@ func (g *Game) sprites() *[32]os7.SpriteAttr {
 	return &g.SpriteAttrs
 }
 
-// takeSprites: as a level starts, its sprites' owners take their slots
-// over, from what's in them.
-func (g *Game) takeSprites() {
-	g.sprites()
-	g.spriteOwners = nil
+// takeLevelSprites: as a level starts, the bullets (if it has any) and
+// its own state take their slots over.
+func (g *Game) takeLevelSprites() {
+	var owners []spriteOwner
 	if n := g.bulletCount(); n != 0 {
 		g.Bullets.n = n
-		g.spriteOwners = append(g.spriteOwners, &g.Bullets)
+		owners = append(owners, &g.Bullets)
 	}
+	if f := g.routines().sprites; f != nil {
+		owners = append(owners, f(g))
+	}
+	g.takeSprites(owners...)
+}
+
+// takeSprites: owners take their slots over, from what's in them. The
+// last owners are drawn in first.
+func (g *Game) takeSprites(owners ...spriteOwner) {
+	g.sprites()
+	g.spriteOwners = owners
 	g.loadOwners()
+}
+
+// yxOf is a sprite's position, and setYX moves it to p.
+func yxOf(s os7.SpriteAttr) data.YX      { return data.YX{Y: s.Y, X: s.X} }
+func setYX(s *os7.SpriteAttr, p data.YX) { s.Y, s.X = p.Y, p.X }
+
+// loadYX and drawYX take positions from, and draw them into, the sprites
+// from first.
+func loadYX(t *[32]os7.SpriteAttr, first int, ps []data.YX) {
+	for i := range ps {
+		ps[i] = yxOf(t[first+i])
+	}
+}
+
+func drawYX(t *[32]os7.SpriteAttr, first int, ps []data.YX) {
+	for i, p := range ps {
+		setYX(&t[first+i], p)
+	}
 }
 
 // editSprites runs f on the sprite table, owned slots and all, as the

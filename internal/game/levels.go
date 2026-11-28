@@ -15,23 +15,28 @@ type levelRoutines struct {
 	bombTouched func(g *Game)            // BOMB_TOUCH_HOOKS: a bomb is touched
 	bombTaken   func(g *Game, bomb byte) // BOMB_TAKEN_HOOKS: bomb (its index) is taken
 	special     func(g *Game)            // LEVEL_SPECIALS: each game-speed tick
+
+	// sprites is the level's state, when it keeps the positions of
+	// sprites of its own (not in the original, where they're only in the
+	// sprite table).
+	sprites func(g *Game) spriteOwner
 }
 
 // levels are the routines of levels 1-12, in the levels' own files.
 // Levels 1 and 5 have none.
 var levels = [12]levelRoutines{
 	{},
-	{init: l2Init, timer: l2Animate, bombTaken: l2MoveHazards},
-	{init: l3Init, bombTouched: l3Reverse, special: l3MoveLadders},
-	{init: l4Init, special: l4MoveDrops},
+	{init: l2Init, timer: l2Animate, bombTaken: l2MoveHazards, sprites: func(g *Game) spriteOwner { return g.l2() }},
+	{init: l3Init, bombTouched: l3Reverse, special: l3MoveLadders, sprites: func(g *Game) spriteOwner { return g.l3() }},
+	{init: l4Init, special: l4MoveDrops, sprites: func(g *Game) spriteOwner { return specialState[l4State](g) }},
 	{},
-	{init: l6Init, bombTouched: l6BombTouched, special: l6MoveBars},
+	{init: l6Init, bombTouched: l6BombTouched, special: l6MoveBars, sprites: func(g *Game) spriteOwner { return g.l6() }},
 	{special: weaveBullets},
 	{init: l8Init, bombTaken: l8AddLetter},
 	{init: l9Init, bombTouched: l9BombTouched},
-	{init: l10Init, timer: l10MoveMarker, bombTouched: l10Teleport},
-	{init: (*Game).l11Init, timer: l11Hatch, bombTaken: l11HatchAtBomb, special: l11Chase},
-	{init: l12Init, special: l12Wind},
+	{init: l10Init, timer: l10MoveMarker, bombTouched: l10Teleport, sprites: func(g *Game) spriteOwner { return g.l10() }},
+	{init: (*Game).l11Init, timer: l11Hatch, bombTaken: l11HatchAtBomb, special: l11Chase, sprites: func(g *Game) spriteOwner { return g.l11() }},
+	{init: l12Init, special: l12Wind, sprites: func(g *Game) spriteOwner { return g.l12() }},
 }
 
 func (g *Game) routines() levelRoutines { return levels[g.Level-1] }

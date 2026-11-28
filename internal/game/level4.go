@@ -2,6 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
+	"jumpman/internal/os7"
 )
 
 // Level 4: four objects (sprites 4-7) dropped from above the screen at
@@ -27,6 +28,7 @@ type l4State struct{ drops [l4Drops]drop }
 
 // drop is an object's state.
 type drop struct {
+	X, Y   byte // its sprite's position (not in SPECIAL_STATE)
 	dir    byte // l4Falling, l4BounceRight or l4BounceLeft
 	step   byte // its step along FALL_ARC
 	length byte // its bounce's length in steps
@@ -40,7 +42,20 @@ func (s *l4State) pack(b *[specialSize]byte) {
 
 func (s *l4State) unpack(b *[specialSize]byte) {
 	for i := range s.drops {
-		s.drops[i] = drop{b[i*3], b[i*3+1], b[i*3+2]}
+		d := &s.drops[i]
+		d.dir, d.step, d.length = b[i*3], b[i*3+1], b[i*3+2]
+	}
+}
+
+func (s *l4State) loadSprites(t *[32]os7.SpriteAttr) {
+	for i := range s.drops {
+		s.drops[i].X, s.drops[i].Y = t[l4FirstSprite+i].X, t[l4FirstSprite+i].Y
+	}
+}
+
+func (s *l4State) drawSprites(t *[32]os7.SpriteAttr) {
+	for i, d := range s.drops {
+		t[l4FirstSprite+i].X, t[l4FirstSprite+i].Y = d.X, d.Y
 	}
 }
 
@@ -62,12 +77,12 @@ func l4Init(g *Game) {
 // bottom of the play area it's dropped again and moves again.
 func l4MoveDrops(g *Game) {
 	for i := range l4Drops {
-		n := l4FirstSprite + i
-		if g.SpriteAttrs[n].Y == hiddenY {
+		d := g.l4Drop(i)
+		if d.Y == hiddenY {
 			g.l4DropAgain(i)
 		}
 		g.l4MoveDrop(i)
-		for y := g.SpriteAttrs[n].Y; y >= l4Bottom && y < l4AboveScreen; y = g.SpriteAttrs[n].Y {
+		for d.Y >= l4Bottom && d.Y < l4AboveScreen {
 			g.l4DropAgain(i)
 			g.l4MoveDrop(i)
 		}
@@ -79,27 +94,27 @@ func l4MoveDrops(g *Game) {
 // Falling, it drops 2 pixels, or on landing starts a bounce towards the
 // player, with a sound.
 func (g *Game) l4MoveDrop(i int) {
-	d, spr := g.l4Drop(i), &g.SpriteAttrs[l4FirstSprite+i]
+	d := g.l4Drop(i)
 	if d.dir != l4Falling {
 		step := d.step
 		d.step++
 		if step != d.length {
-			spr.Y += byte(data.FallArc[step])
+			d.Y += byte(data.FallArc[step])
 			if d.dir == l4BounceRight {
-				spr.X += 2
+				d.X += 2
 			} else {
-				spr.X -= 2
+				d.X -= 2
 			}
 			return
 		}
 		d.dir = l4Falling
 	}
 	if !g.l4Landed(i) {
-		spr.Y += 2
+		d.Y += 2
 		return
 	}
 	d.dir = l4BounceRight
-	if g.Jumpman.X < spr.X {
+	if g.Jumpman.X < d.X {
 		d.dir = l4BounceLeft
 	}
 	d.step = 0
@@ -109,18 +124,17 @@ func (g *Game) l4MoveDrop(i int) {
 // L4_DROP: object i above the top of the screen (at its L4_DROP_YS), at
 // the player's X, falling.
 func (g *Game) l4DropAgain(i int) {
-	spr := &g.SpriteAttrs[l4FirstSprite+i]
-	spr.Y = data.L4DropYs[i]
-	spr.X = g.Jumpman.X
-	g.l4Drop(i).dir = l4Falling
+	d := g.l4Drop(i)
+	d.Y, d.X = data.L4DropYs[i], g.Jumpman.X
+	d.dir = l4Falling
 }
 
 // L4_LANDED: whether object i stands on something: the 2 pixels of the
 // map under it (at Y+6, X+4) are on a green or dark blue part of a tile,
 // tested the way FindContact tests the player.
 func (g *Game) l4Landed(i int) bool {
-	spr := g.SpriteAttrs[l4FirstSprite+i]
-	pos, dx, dy := pixelToTile(spr.X+4, spr.Y+6)
+	d := g.l4Drop(i)
+	pos, dx, dy := pixelToTile(d.X+4, d.Y+6)
 	tile := g.readMapTile(int(pos))
 	if tile < data.FirstTile {
 		return false // not one of the game's tiles

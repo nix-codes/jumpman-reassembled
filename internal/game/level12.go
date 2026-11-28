@@ -2,6 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
+	"jumpman/internal/os7"
 )
 
 // Level 12, the wind: three birds (sprites 28-30) fly with the gust,
@@ -24,7 +25,12 @@ type l12State struct {
 	// 6). The first gust must differ from what an earlier level left.
 	gust byte
 	flap byte // 3: the birds' flap's step
+
+	birds [l12Birds]data.YX // their positions (not in SPECIAL_STATE)
 }
+
+func (s *l12State) loadSprites(t *[32]os7.SpriteAttr) { loadYX(t, l12Bird, s.birds[:]) }
+func (s *l12State) drawSprites(t *[32]os7.SpriteAttr) { drawYX(t, l12Bird, s.birds[:]) }
 
 func (s *l12State) pack(b *[specialSize]byte) {
 	b[0], b[1], b[2], b[3] = byte(s.push), s.gustTicks, s.gust, s.flap
@@ -49,7 +55,7 @@ func l12Init(g *Game) {
 // above the top. Also run after each death on level 12.
 func (g *Game) l12PlaceBirds() {
 	for i := range l12Birds {
-		g.l12PlaceBird(l12Bird + i)
+		g.l12PlaceBird(i)
 	}
 }
 
@@ -68,19 +74,19 @@ func l12Wind(g *Game) {
 	pattern := data.L12Flap[s.flap&7]
 
 	for i := range l12Birds {
-		b := &g.SpriteAttrs[l12Bird+i]
-		b.Pattern = pattern
+		b := &s.birds[i]
+		g.SpriteAttrs[l12Bird+i].Pattern = pattern
 		// Off the bottom ($AC-$DD) it is placed again; from $DE up it is
 		// still coming in from above the top.
 		y := b.Y + dy
 		if y >= 0xAC && y < 0xDE {
-			g.l12PlaceBird(l12Bird + i)
+			g.l12PlaceBird(i)
 			continue
 		}
 		b.Y = y
 		x := int(b.X) + int(dx)
 		if x > 0xFF { // off the right edge
-			g.l12PlaceBird(l12Bird + i)
+			g.l12PlaceBird(i)
 			continue
 		}
 		b.X = byte(x)
@@ -90,10 +96,10 @@ func l12Wind(g *Game) {
 	}
 }
 
-// L12_PLACE_BIRD: bird n at X 0 and a random Y below $A0, or at Y $EC
+// L12_PLACE_BIRD: bird i at X 0 and a random Y below $A0, or at Y $EC
 // (above the top) and a random X below $E0.
-func (g *Game) l12PlaceBird(n int) {
-	b := &g.SpriteAttrs[n]
+func (g *Game) l12PlaceBird(i int) {
+	b := &g.l12().birds[i]
 	if g.random7()&1 != 0 {
 		b.X = 0
 		y := g.random7()

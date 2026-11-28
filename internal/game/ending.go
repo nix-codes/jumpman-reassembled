@@ -20,6 +20,21 @@ type endingState struct {
 	danceClock byte     // 3: counts frames; the dance ticks every 4th
 	dancePlace uint16   // 4-5: the dance's place in ENDING_MOVES (see endingMovesAddr)
 	stepTicks  byte     // 6: the ticks left of the dance's step
+
+	// Not in SPECIAL_STATE: the positions of the birds (sprites 28-30)
+	// and the fires (18-19).
+	birds   [l12Birds]data.YX
+	firePos [2]data.YX
+}
+
+func (s *endingState) loadSprites(t *[32]os7.SpriteAttr) {
+	loadYX(t, l12Bird, s.birds[:])
+	loadYX(t, l2Fire, s.firePos[:])
+}
+
+func (s *endingState) drawSprites(t *[32]os7.SpriteAttr) {
+	drawYX(t, l12Bird, s.birds[:])
+	drawYX(t, l2Fire, s.firePos[:])
 }
 
 func (s *endingState) pack(b *[specialSize]byte) {
@@ -83,12 +98,12 @@ func (g *Game) congratulations() {
 	g.drawCommands(data.EndingScene)
 	g.bios.PlayIt(soundEnding1)
 	g.bios.PlayIt(soundEnding2)
-	g.copyYXs(data.EndingBirds[:], l12Bird)
-	g.copyYXs(data.EndingFires[:], l2Fire)
+	s := g.ending()
+	g.takeSprites(s)
+	s.birds, s.firePos = data.EndingBirds, data.EndingFires
 	g.SpriteAttrs[l2Fire].Colour = red
 	g.SpriteAttrs[l2Fire+1].Colour = red
 	g.Jumpman.X, g.Jumpman.Y = endingPlayerX, endingPlayerY
-	s := g.ending()
 	s.birdWait = 3
 	g.setDanceStep(-1) // the first tick moves on to step 0
 	g.Jumpman.Contact = 0
@@ -121,7 +136,7 @@ func (g *Game) endingFlyBirds() {
 	s.flap++
 	pattern := data.L12Flap[s.flap&7]
 	for i := range l12Birds {
-		g.SpriteAttrs[l12Bird+i].X--
+		s.birds[i].X--
 		g.SpriteAttrs[l12Bird+i].Pattern = pattern
 	}
 }
@@ -157,10 +172,3 @@ func (g *Game) danceStep() int {
 }
 
 func (g *Game) setDanceStep(i int) { g.ending().dancePlace = uint16(dancePlace(i)) }
-
-// COPY_Y_XS: puts sprites from first on at ps.
-func (g *Game) copyYXs(ps []data.YX, first int) {
-	for i, p := range ps {
-		g.copyYX(p, first+i)
-	}
-}
