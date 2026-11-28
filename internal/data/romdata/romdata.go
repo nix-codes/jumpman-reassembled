@@ -91,7 +91,7 @@ func Levels() [12]data.Level {
 			Bombs:         bombs(i),
 			LadderColumns: untilFF(rom.Word(sym.LadderColumns + i*2)),
 			WavyColumns:   untilFF(rom.Word(sym.WavyColumns + i*2)),
-			Hazards:       hazards(rom.Word(sym.LevelHazards + i*2)),
+			HitSprites:    hitSprites(rom.Word(sym.LevelHazards + i*2)),
 		}
 	}
 	return levels
@@ -331,10 +331,10 @@ func untilFF(addr int) []byte {
 	return b
 }
 
-// hazards reads a LEVEL_HAZARDS entry: 0 for none, or the address of the
+// hitSprites reads a LEVEL_HAZARDS entry: 0 for none, or the address of the
 // sprite count, the first sprite's offset in SPRITE_ATTRS, and the
 // hitbox.
-func hazards(addr int) *data.Hazards {
+func hitSprites(addr int) *data.HitSprites {
 	if addr == 0 {
 		return nil
 	}
@@ -342,7 +342,7 @@ func hazards(addr int) *data.Hazards {
 	if offset%4 != 0 {
 		panic("romdata: a hazard's sprite offset isn't a sprite's")
 	}
-	return &data.Hazards{
+	return &data.HitSprites{
 		Sprites: data.SpriteRange{First: offset / 4, Count: rom.Byte(addr)},
 		Hitbox:  Hitbox(addr + 2),
 	}

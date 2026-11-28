@@ -72,7 +72,7 @@ func (o originalRules) tick() {
 }
 
 func (o originalRules) hits() bool {
-	h := o.g.level().Hazards
+	h := o.g.level().HitSprites
 	return h != nil && o.g.hitTest(int(h.Sprites.Count), int(h.Sprites.First), h.Hitbox)
 }
 

@@ -45,7 +45,7 @@ func TestLevels(t *testing.T) {
 		if got.Name != want.Name || got.Map != want.Map || len(got.Bombs) != len(want.Bombs) || got.Bonus != want.Bonus {
 			t.Errorf("level %d isn't the original's level %d", i+1, r.n)
 		}
-		if got.Level.Hazards != nil || got.Sprites != (data.SpriteRange{}) {
+		if got.HitSprites != nil || got.Sprites != (data.SpriteRange{}) {
 			t.Errorf("level %d keeps the original's sprites or hazards", r.n)
 		}
 	}

@@ -47,7 +47,7 @@ func Levels() ([]cartridge.Level, error) {
 	for _, r := range remakes {
 		l := cartridge.Level{Level: data.Levels[r.n-1]}
 		// What the original's routines did is the hazards' now.
-		l.Sprites, l.Level.Hazards = data.SpriteRange{}, nil
+		l.Sprites, l.HitSprites = data.SpriteRange{}, nil
 		if r.rules != nil {
 			r.rules(&l)
 		}

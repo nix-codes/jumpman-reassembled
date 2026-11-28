@@ -97,8 +97,8 @@ func writeLevels(w *bytes.Buffer) {
 		if l.WavyColumns != nil {
 			fmt.Fprintf(w, "\t\tWavyColumns:   []byte{%s},\n", decBytes(l.WavyColumns))
 		}
-		if h := l.Hazards; h != nil {
-			fmt.Fprintf(w, "\t\tHazards: &Hazards{Sprites: SpriteRange{First: %d, Count: %d}, Hitbox: %s},\n",
+		if h := l.HitSprites; h != nil {
+			fmt.Fprintf(w, "\t\tHitSprites: &HitSprites{Sprites: SpriteRange{First: %d, Count: %d}, Hitbox: %s},\n",
 				h.Sprites.First, h.Sprites.Count, hitbox(h.Hitbox))
 		}
 		fmt.Fprintln(w, "\t\tBombs: []Bomb{")

@@ -92,7 +92,7 @@ var Levels = [12]Level{
 		},
 		LadderColumns: []byte{51, 123, 195},
 		WavyColumns:   []byte{23, 223},
-		Hazards:       &Hazards{Sprites: SpriteRange{First: 18, Count: 2}, Hitbox: Hitbox{Below: 10, Above: 8, Right: 6, Left: 6}},
+		HitSprites:    &HitSprites{Sprites: SpriteRange{First: 18, Count: 2}, Hitbox: Hitbox{Below: 10, Above: 8, Right: 6, Left: 6}},
 		Bombs: []Bomb{
 			{Row: 1, Col: 3},
 			{Row: 1, Col: 12},
@@ -189,7 +189,7 @@ var Levels = [12]Level{
 			"___##########______##########___", // 21
 		},
 		LadderColumns: []byte{43, 75, 123, 179, 203},
-		Hazards:       &Hazards{Sprites: SpriteRange{First: 4, Count: 4}, Hitbox: Hitbox{Below: 6, Above: 6, Right: 4, Left: 4}},
+		HitSprites:    &HitSprites{Sprites: SpriteRange{First: 4, Count: 4}, Hitbox: Hitbox{Below: 6, Above: 6, Right: 4, Left: 4}},
 		Bombs: []Bomb{
 			{Row: 1, Col: 12},
 			{Row: 1, Col: 19},
@@ -611,7 +611,7 @@ var Levels = [12]Level{
 		},
 		LadderColumns: []byte{35, 91, 131, 211},
 		WavyColumns:   []byte{159},
-		Hazards:       &Hazards{Sprites: SpriteRange{First: 27, Count: 1}, Hitbox: Hitbox{Below: 8, Above: 8, Right: 6, Left: 6}},
+		HitSprites:    &HitSprites{Sprites: SpriteRange{First: 27, Count: 1}, Hitbox: Hitbox{Below: 8, Above: 8, Right: 6, Left: 6}},
 		Bombs: []Bomb{
 			{Row: 1, Col: 3, Event: Drawing{
 				{Row: 7, Col: 15, Tiles: "  "},
@@ -690,7 +690,7 @@ var Levels = [12]Level{
 			"___####______######______####___", // 21
 		},
 		LadderColumns: []byte{35, 83, 123, 163, 211},
-		Hazards:       &Hazards{Sprites: SpriteRange{First: 28, Count: 3}, Hitbox: Hitbox{Below: 12, Above: 5, Right: 11, Left: 5}},
+		HitSprites:    &HitSprites{Sprites: SpriteRange{First: 28, Count: 3}, Hitbox: Hitbox{Below: 12, Above: 5, Right: 11, Left: 5}},
 		Bombs: []Bomb{
 			{Row: 1, Col: 3, Event: Drawing{
 				{Row: 15, Col: 23, Tiles: "  "},

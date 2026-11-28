@@ -49,14 +49,15 @@ type Level struct {
 	// which its wavy lines carry the player down (WAVY_COLUMNS).
 	LadderColumns, WavyColumns []byte
 
-	// Hazards are the level's sprites that kill on touch (LEVEL_HAZARDS),
-	// or nil.
-	Hazards *Hazards
+	// HitSprites are the level's sprites that kill on touch
+	// (LEVEL_HAZARDS), or nil. (A cartridge's hazards, package hazard,
+	// are something else: they test hits themselves.)
+	HitSprites *HitSprites
 }
 
-// Hazards are sprites that kill on touch, and the box around each in
+// HitSprites are sprites that kill on touch, and the box around each in
 // which the player is hit.
-type Hazards struct {
+type HitSprites struct {
 	Sprites SpriteRange
 	Hitbox  Hitbox
 }

@@ -74,6 +74,11 @@ About 4,000 lines in `game`, and 12,000 in all (half of it data).
   what the last one left. So each state type has `pack`/`unpack` for its
   bytes, and takes them over as they were left the first time its level
   uses it (`special.go`).
+- **Level rules.** What a level does beyond what every level does is
+  its `levelRules` (`rules.go`), made as it starts: `originalRules`,
+  the `levels` table and what the original does by level number, or
+  `cartridgeRules` (`hazards.go`), a cartridge level's hazards and
+  settings. Only `newRules` asks which cartridge is playing.
 - **The map.** `Game.Map` is the level's tiles, which the player's
   contact is worked out from (`contact.go`) to the pixel, against what's
   drawn. Bomb events draw into both the map and the screen.
