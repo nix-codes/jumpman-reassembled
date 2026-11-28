@@ -62,6 +62,14 @@ type BombTaker interface {
 	BombTaken(w World, row, col int)
 }
 
+// Ladder is a Hazard whose sprites are ladders the player can climb, at
+// columns (player X positions) that it gives as the level is read. While
+// the level has one, the video chip's sprite collision flag counts as
+// touching a ladder, as on level 3: so any two sprites touching do.
+type Ladder interface {
+	LadderColumns() []byte
+}
+
 // Framer is a Hazard that does something on every frame of play (60 a
 // second), whatever the game's speed: animations, mostly.
 type Framer interface {

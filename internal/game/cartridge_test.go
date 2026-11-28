@@ -63,12 +63,25 @@ func remadeLevel(t *testing.T, n int) cartridge.Level {
 	return cartridge.Level{}
 }
 
-// remadeAs is the original's levels with level n replaced by its remake:
-// a cartridge that isn't the original.
+// remadeAs is the original's levels with level n replaced by its remake,
+// and so are all the levels before it that have one: a cartridge that
+// isn't the original, for sessions that play level n.
 func remadeAs(t *testing.T, n int) *cartridge.Cartridge {
 	t.Helper()
 	levels := slices.Clone(cartridge.JumpmanJunior.Levels)
 	levels[n-1] = remadeLevel(t, n)
+	for _, c := range cartridge.Included() {
+		if c.Title != "JUMPMAN JUNIOR REMADE" {
+			continue
+		}
+		for _, l := range c.Levels {
+			for i := range n - 1 {
+				if l.Name == levels[i].Name {
+					levels[i] = l
+				}
+			}
+		}
+	}
 	return &cartridge.Cartridge{Title: "TEST", Levels: levels}
 }
 
@@ -209,7 +222,7 @@ func TestStop(t *testing.T) {
 // level with the original's: the player, score, lives and bombs left,
 // the tiles on screen, and the sprites on screen, as positions and
 // colours (their patterns, the frames of animations, can differ),
-// sorted.
+// sorted. Sprites parked below the screen aren't seen.
 type seen struct {
 	names        screen.Names
 	x, y         byte
@@ -226,6 +239,9 @@ func see(g *Game) seen {
 	for _, sp := range g.Screen.Sprites {
 		if sp.Y == screen.SpriteListEnd {
 			break
+		}
+		if sp.Y >= 0xBF && sp.Y < 0xE0 {
+			continue // below the screen: not seen
 		}
 		sp.Pattern = 0
 		s.sprites = append(s.sprites, sp)
@@ -322,6 +338,8 @@ func TestRemadeBehaviour(t *testing.T) {
 		bombs   bool // the session takes bombs
 	}{
 		{"20261126-230226", 2, true}, // played through levels 1-4
+		{"20261126-230226", 3, true},
+		{"20261126-230226", 4, true},
 		{"01-scripted-level04", 4, false},
 		{"01-scripted-level07", 7, true},
 		{"01-scripted-level09", 9, false},
@@ -333,7 +351,7 @@ func TestRemadeBehaviour(t *testing.T) {
 		{"06-scripted-level10-bomb", 10, true},
 	}
 	for _, tt := range tests {
-		t.Run(tt.session, func(t *testing.T) {
+		t.Run(fmt.Sprintf("%s/level%02d", tt.session, tt.level), func(t *testing.T) {
 			s, err := script.Load("testdata/sessions/" + tt.session + ".txt")
 			if err != nil {
 				t.Fatal(err)

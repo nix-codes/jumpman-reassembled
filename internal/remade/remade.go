@@ -29,6 +29,7 @@ var remakes = []struct {
 }{
 	{1, nil, nil},
 	{2, fires, nil},
+	{3, lifts, nil},
 	{4, stones, nil},
 	{5, nil, nil},
 	{7, nil, func(l *cartridge.Level) { l.Weave = true }}, // WEAVE_BULLETS
@@ -117,6 +118,24 @@ func spell(l *cartridge.Level) {
 		s.Letters[b.Pos()] = data.L8Letters[i]
 	}
 	l.Spell = s
+}
+
+// lifts: level 3's two ladders, from their sprites' X (INITIAL_SPRITES
+// 12 and 15) and their lowest sprites' Ys in L3_LADDER_YS; the left one
+// starts down.
+func lifts(data.Level) []any {
+	type ladder struct {
+		X    int  `json:"x"`
+		Y    int  `json:"y"`
+		Down bool `json:"down,omitempty"`
+	}
+	return []any{struct {
+		Kind    string   `json:"kind"`
+		Ladders []ladder `json:"ladders"`
+	}{"lifts", []ladder{
+		{int(data.InitialSprites[11].X), int(data.L3LadderYs[2]), true},
+		{int(data.InitialSprites[14].X), int(data.L3LadderYs[5]), false},
+	}}}
 }
 
 // stones: level 4's four falling objects.

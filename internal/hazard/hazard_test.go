@@ -2,6 +2,7 @@ package hazard
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -290,5 +291,51 @@ func TestStones(t *testing.T) {
 		if st.y >= stoneBottom && st.y < aboveScreen {
 			t.Fatalf("left at y %d, out of the play area", st.y)
 		}
+	}
+}
+
+// TestLifts: the ladders' settings are checked; they move 2 pixels a
+// tick between top and foot, turn round on a bomb touched unless they've
+// just turned at an end, and are climbed at x+3.
+func TestLifts(t *testing.T) {
+	for object, want := range map[string]string{
+		`{"kind": "lifts"}`: `"ladders" should have 1-4 ladders`,
+		`{"kind": "lifts", "ladders": [{"x": 10, "y": 16}]}`:              `ladder 1: y is 16`,
+		`{"kind": "lifts", "ladders": [{"x": 10, "y": 15}], "foot": 100}`: `"top" 15 and "foot" 100`,
+		`{"kind": "lifts", "ladders": [{"x": 300, "y": 15}]}`:             `ladder 1: x is 300`,
+	} {
+		if _, _, err := Parse([]byte(object), Level{}); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v, want an error with %q", object, err, want)
+		}
+	}
+	h := mustNew(t, `{"kind": "lifts", "ladders": [{"x": 108, "y": 31, "down": true}, {"x": 132, "y": 151}], "top": 15, "foot": 167}`)
+	l := h.(*lifts)
+	if cs := l.LadderColumns(); !slices.Equal(cs, []byte{111, 135}) || h.Sprites() != 6 {
+		t.Fatalf("columns %v, %d sprites", cs, h.Sprites())
+	}
+	w := &fakeWorld{}
+	h.Start(w)
+	h.Tick(w)
+	if l.ladders[0].y != 33 || l.ladders[1].y != 149 {
+		t.Fatalf("after a tick: %d, %d", l.ladders[0].y, l.ladders[1].y)
+	}
+	var s [6]screen.Sprite
+	h.Draw(s[:])
+	if s[0].Y != 1 || s[1].Y != 17 || s[2].Y != 33 || s[3].X != 132 || s[5].Y != 149 {
+		t.Fatalf("drawn as %+v", s)
+	}
+	for range 200 {
+		h.Tick(w)
+		for _, ld := range l.ladders {
+			if ld.y < 15 || ld.y > 167 {
+				t.Fatalf("a ladder at %d, outside its travel", ld.y)
+			}
+		}
+	}
+	l.ladders[0].y, l.ladders[0].speed = 99, liftDown
+	l.ladders[1].y, l.ladders[1].speed = 15, liftDown // just turned at the top: keeps going
+	h.(BombToucher).BombTouched(w)
+	if l.ladders[0].speed != liftUp || l.ladders[1].speed != liftDown {
+		t.Fatalf("after a bomb: speeds %#x, %#x", l.ladders[0].speed, l.ladders[1].speed)
 	}
 }

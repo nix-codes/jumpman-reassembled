@@ -282,7 +282,14 @@ func (fl fileLevel) level() (Level, error) {
 		}
 		l.Hazards = append(l.Hazards, c)
 		sprites += n
+		h, _ := c.New(l.HazardLevel())
+		if ld, ok := h.(hazard.Ladder); ok {
+			l.LadderColumns = append(l.LadderColumns, ld.LadderColumns()...)
+			l.SpriteLadders = true
+		}
 	}
+	slices.Sort(l.LadderColumns)
+	l.LadderColumns = slices.Compact(l.LadderColumns)
 	if sprites > HazardSprites {
 		return l, fmt.Errorf("the hazards show %d sprites: the most is %d", sprites, HazardSprites)
 	}

@@ -164,8 +164,14 @@ step 1 (saving comes with the editor):
    - Level 4: `stones`, which need to know where the map is solid (a
      new World method, Solid, the original's landing test shared).
      Parked as the player appears, as the original's are. Same as the
-     original on its scripted session; the long session, which plays it
-     for real, can be compared once level 3 is remade.
+     original on its scripted session, and on the long session, which
+     plays it for real (comparing only sprites on screen: the original
+     leaves a parked one's X from an earlier level).
+   - Level 3: `lifts`, ladders that slide up and down. A hazard can now
+     be a ladder (hazard.Ladder): its columns join the map's as the
+     level is read, and as on level 3 the sprite collision flag counts
+     as touching a ladder, so any two sprites touching do. Same as the
+     original on the long session, through all 12 bombs.
 4. **The hazard API.** Documentation and an example for writing a
    hazard in Go, compiled in. Loading hazards at run time (a scripting
    language such as Lua) only if it's wanted then.

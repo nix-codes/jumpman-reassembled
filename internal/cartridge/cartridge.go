@@ -41,6 +41,9 @@ type Level struct {
 	// level starts, as 8 of level 9's are. The level ends when the
 	// others are taken.
 	HiddenBombs int
+	// SpriteLadders is set when a hazard's sprites are ladders
+	// (hazard.Ladder): the sprite collision flag counts as touching one.
+	SpriteLadders bool
 	// Spell, if set, makes each bomb taken add its letter to a panel,
 	// and pays for the letters in their places at the end, as on level
 	// 8.

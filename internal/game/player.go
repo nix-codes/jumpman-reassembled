@@ -46,12 +46,12 @@ const (
 // one and on which side, or on a wavy line's), starts a fall at the
 // bottom of the screen, then goes on with the jump or the joystick. On
 // level 3 a sprite collision counts as touching a ladder: its ladders are
-// sprites.
+// sprites. So it does on other cartridges' levels with ladder hazards.
 func (g *Game) spriteLadders() {
 	if g.Jumpman.Fall.Falling {
 		return
 	}
-	if g.VDPStatus&0x20 != 0 && g.onOriginal(3) {
+	if g.VDPStatus&0x20 != 0 && (g.onOriginal(3) || g.cartLevel().SpriteLadders) {
 		g.Jumpman.Contact |= touchLadder
 	}
 	if g.Jumpman.Y == bottomY {
