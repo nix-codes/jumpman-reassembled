@@ -63,7 +63,7 @@ func Start(chip sound.Chip, controllers *[2]input.Controller) *Runner {
 // Frame ends the frame: the video chip sets its frame flag and, if its
 // interrupt is on, the interrupt handler (NMI_HANDLER) sets FRAME_FLAG.
 // Then the game runs until it next waits. It returns an error if the game
-// has stopped (a bug, or a part not ported yet).
+// has stopped (a bug: a panic in the game).
 func (r *Runner) Frame() error {
 	if r.err != nil {
 		return r.err
@@ -120,7 +120,7 @@ func (g *Game) waitForInterrupt() {
 	}
 }
 
-// WAIT_FRAME: waits for the frame interrupt, and keeps the VDP status in
+// WAIT_FRAME: waits for the frame interrupt, and keeps the screen's status in
 // VDPStatus. If the interrupt has already come (the game overran a
 // frame), it ticks the missed frame first and waits for the next.
 func (g *Game) waitFrame() {

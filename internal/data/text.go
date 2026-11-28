@@ -88,6 +88,7 @@ const GetReadyText = "PLAYER #  GET READY !"
 // InitialChars is INITIAL_CHARS.
 const InitialChars = " ABCDEFGHIJKLMNOPQRSTUVWXYZ./?-*"
 
-// GetReadyColours are, per player, the GET READY screen's colours: VDP
-// register 7, text colour then backdrop (GET_READY_COLOURS).
+// GetReadyColours are, per player, the GET READY screen's colours, as
+// the backdrop register takes them: text colour, then backdrop
+// (GET_READY_COLOURS).
 var GetReadyColours = [4]byte{0xF4, 0xFC, 0xF6, 0xFD}

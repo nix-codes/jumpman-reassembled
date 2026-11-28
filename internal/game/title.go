@@ -108,7 +108,7 @@ func (g *Game) textScreen() {
 	g.displayOn()
 }
 
-// SET_BACKDROP: sets the backdrop colour (VDP register 7), keeping a copy
+// SET_BACKDROP: sets the screen's backdrop colour, keeping a copy
 // in Backdrop.
 func (g *Game) setBackdrop(c byte) {
 	g.Backdrop = c

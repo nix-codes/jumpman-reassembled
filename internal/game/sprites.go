@@ -7,7 +7,7 @@ import (
 
 // The sprites. The game keeps all 32 sprites' attributes in SpriteAttrs,
 // and each frame builds a display list in SpriteOrder of the ones to
-// show, ending with sprite 0, whose Y ends the VDP's list.
+// show, ending with sprite 0, whose Y ends the chip's list.
 //
 // In the original the sprite table is also where the moving things keep
 // their positions. In the port they keep their own state, and are drawn

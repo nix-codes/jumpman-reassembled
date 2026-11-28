@@ -65,8 +65,9 @@ func writeText(w *bytes.Buffer) {
 		fmt.Fprintf(w, "\n// %s is %s.\nconst %s = %s\n", s.Name, s.Label, s.Name, chars(s.Chars, false))
 	}
 	c := romdata.GetReadyColours()
-	fmt.Fprintf(w, "\n// GetReadyColours are, per player, the GET READY screen's colours: VDP\n")
-	fmt.Fprintf(w, "// register 7, text colour then backdrop (GET_READY_COLOURS).\n")
+	fmt.Fprintf(w, "\n// GetReadyColours are, per player, the GET READY screen's colours, as\n")
+	fmt.Fprintf(w, "// the backdrop register takes them: text colour, then backdrop\n")
+	fmt.Fprintf(w, "// (GET_READY_COLOURS).\n")
 	fmt.Fprintf(w, "var GetReadyColours = [4]byte{%s}\n", hexBytes(c[:]))
 }
 

@@ -189,12 +189,8 @@ func TestTitle(t *testing.T) {
 	comparePort(t, o)
 }
 
-// notPortedYet are where the original goes into parts the port doesn't
-// have yet: the comparison stops there.
-var notPortedYet = map[int]string{}
-
 // TestSessions replays the recorded sessions in testdata/sessions through
-// both, up to the parts not ported yet. Their pokes (writes to RAM when
+// both, and 600 frames after each ends. Their pokes (writes to RAM when
 // the game reaches an address) are applied to both. They were
 // recorded with coleco-reveng: each is the controller input by frame.
 func TestSessions(t *testing.T) {
@@ -208,10 +204,7 @@ func TestSessions(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			o := runOriginal(t, s.At, s.Pokes, s.End()+600, notPortedYet)
-			if o.stopped != "" {
-				t.Logf("stopped at %s", o.stopped)
-			}
+			o := runOriginal(t, s.At, s.Pokes, s.End()+600, nil)
 			comparePort(t, o)
 		})
 	}

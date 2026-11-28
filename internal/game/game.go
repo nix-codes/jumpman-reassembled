@@ -1,91 +1,97 @@
 // Package game is Jumpman Junior, rewritten in Go from the annotated
-// disassembly. Each function is a routine of the original, named after
-// it (the original's label is given in capitals in its comment), and
-// Game's fields are its RAM variables.
+// disassembly of the ColecoVision original. Most functions are a routine
+// of the original, named after it (its label is given in capitals in the
+// comment), and keep its behaviour exactly, quirks that affect play
+// included. The state is the original's, in Go types: the players, the
+// level and its routines' state, the figure, the bullets, the clock.
 //
 // The original is one sequential program that waits for each frame's
 // interrupt in a busy loop. The port keeps that shape: the game runs on
 // its own goroutine, and each wait hands control back to the Runner until
 // the next frame ends (frames.go).
+//
+// The tests run the original on an emulator and compare it with the port
+// at every frame wait (compare_test.go). They see the port only through
+// projection_test.go, which rebuilds the original's RAM, video memory and
+// sound chip from the port's state.
 package game
 
 import (
+	"slices"
+
 	"jumpman/internal/data"
 	"jumpman/internal/input"
 	"jumpman/internal/rand"
-	"jumpman/internal/sound"
-	"slices"
-
 	"jumpman/internal/screen"
+	"jumpman/internal/sound"
 )
 
-// Game is the game's state: the original's RAM variables ($7050-$73B9),
-// with its names.
+// Game is the game's state. Where a field is one of the original's RAM
+// variables, its comment gives the variable's name.
 type Game struct {
-	// Sound is the BIOS's sound driver, Input the controllers (the
-	// machine's, which it sets each frame), and Rand the BIOS's random
-	// number (RAND_NUM).
-	Sound sound.Driver
-	Input *[2]input.Controller
-	Rand  rand.Rand
+	// The machine.
+
+	Screen screen.Screen        // what the game shows: the video chip's tables
+	Sound  sound.Driver         // the BIOS's sound driver
+	Input  *[2]input.Controller // the controllers: the machine's, which it sets each frame
+	Rand   rand.Rand            // the BIOS's random number (RAND_NUM)
 	// MuxSprites is the BIOS's MUX_SPRITES, which the game sets as play
 	// starts. It made the BIOS keep sprite attributes in RAM, as the port
 	// does anyway.
 	MuxSprites bool
+	// Sounds is the sound table the driver plays (SOUND_TABLE): the
+	// game's own copy of data.Sounds, in which it builds sound 32, the
+	// falling whistle, as the original builds it in RAM (FALL_NOTE).
+	Sounds []sound.Song
 
-	// Screen is what the game shows: the video chip's tables.
-	Screen screen.Screen
+	// The game: the players, and the level they're on.
 
-	// Debug turns on the debug tools (debug.go), and DebugLevel is the
-	// level they start games at. Neither is in the original.
-	Debug      bool
-	DebugLevel byte
+	Players    Players
+	Level      byte          // LEVEL: 1-12
+	Flags      flags         // GAME_FLAGS: whether to draw the level, and whether levels come at random
+	HighScores [20]highScore // HIGH_SCORE_TABLE
 
-	Level     byte // LEVEL: 1-12
-	Players   Players
-	Bonus     int  // BONUS: the level's bonus (2 BCD bytes)
-	BombsLeft byte // BOMBS_LEFT
+	// The level being played.
 
-	Jumpman Jumpman // the player's figure
-	Bullets bullets
-
-	// special is the state of the levels' own routines, which the
+	Bonus     int      // BONUS: the level's bonus (2 BCD bytes in the original)
+	BombsLeft byte     // BOMBS_LEFT
+	Map       *tileMap // LEVEL_MAP: nil from the time a text screen clears VRAM, where the original keeps it, to the next level
+	Jumpman   Jumpman  // the player's figure
+	Bullets   bullets
+	// special is the state of the level's own routines, which the
 	// original keeps in SPECIAL_STATE, and specialLeft the bytes it held
 	// when that state took it over (special.go).
 	special     levelState
 	specialLeft [specialSize]byte
 
+	// What the player touches (contact.go).
+
+	NearTiles [6]nearTile // NEAR_TILES: the tiles around the player
 	// Scratch2 is SCRATCH2, a byte several routines borrow: FindContact
 	// leaves a row's Y offset in it, and DrawBCDA the number it draws.
 	// It's kept because FindContact can read what an earlier frame left.
 	Scratch2 byte
 
-	// Map is the level's map (LEVEL_MAP), nil from the time a text
-	// screen clears VRAM, where the original keeps it, to the next level.
-	Map *tileMap
-
-	NearTiles [6]nearTile // NEAR_TILES: the tiles around the player
-	TextPos   int         // TEXT_POS: where PutText writes next
+	// Drawing.
 
 	SpriteCount int               // SPRITE_COUNT: sprites UpdateSprites sends
 	SpriteOrder [16]byte          // SPRITE_ORDER: the display list
-	SpriteAttrs [32]screen.Sprite // SPRITE_ATTRS: the RAM copy of the sprite table
-
-	// spriteOwners are what's drawn into the sprite table (sprites.go).
+	SpriteAttrs [32]screen.Sprite // SPRITE_ATTRS: the sprites' attributes, before they're sent
+	// spriteOwners are what's drawn into SpriteAttrs (sprites.go).
 	spriteOwners []spriteOwner
+	TextPos      int  // TEXT_POS: where PutText writes next
+	Backdrop     byte // BACKDROP: the backdrop colour the game set last
+
+	// Time.
 
 	Clock     Clock
-	Flags     flags // GAME_FLAGS
-	Backdrop  byte  // BACKDROP: copy of VDP register 7
-	FrameFlag bool  // FRAME_FLAG bit 7: set by the frame interrupt
-	VDPStatus byte  // VDP_STATUS: the VDP status read at the last frame
+	FrameFlag bool // FRAME_FLAG bit 7: set by the frame interrupt
+	VDPStatus byte // VDP_STATUS: the video chip's status, read at the last frame
 
-	HighScores [20]highScore // HIGH_SCORE_TABLE
-
-	// Sounds is the sound table the BIOS plays (SOUND_TABLE): the game's
-	// own copy of data.Sounds, in which it builds sound 32, the falling
-	// whistle, as the original builds it in RAM (FALL_NOTE).
-	Sounds []sound.Song
+	// Debug turns on the debug tools (debug.go), and DebugLevel is the
+	// level they start games at. Neither is in the original.
+	Debug      bool
+	DebugLevel byte
 
 	runner *Runner
 }

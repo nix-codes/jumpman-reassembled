@@ -15,18 +15,6 @@ const Clock = 3579545
 // FrameRate is how often the game runs a frame, and so writes the chip.
 const FrameRate = 60
 
-// Chip is anything taking the bytes the game writes to the sound port.
-type Chip interface {
-	Out(b byte)
-}
-
-// TurnOff silences all four channels, as the BIOS's TURN_OFF_SOUND does.
-func TurnOff(c Chip) {
-	for _, b := range []byte{0x9F, 0xBF, 0xDF, 0xFF} {
-		c.Out(b)
-	}
-}
-
 // Registers is the chip's state as the game sets it.
 type Registers struct {
 	Period [3]uint16 // tone periods (10 bits), in units of 16 clocks
