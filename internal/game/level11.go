@@ -1,10 +1,5 @@
 package game
 
-import (
-	"jumpman/internal/rom"
-	"jumpman/internal/sym"
-)
-
 // Level 11, HATCHLINGS: each bomb taken leaves a hatch (sprite 26) where
 // it was, and a chaser (sprite 27) comes out of it after 4 steps, then
 // creeps towards the player 1 pixel a tick on each axis. It kills on
@@ -35,7 +30,7 @@ func (g *Game) l11Init() {
 // L11_HATCH_AT_BOMB: on each bomb taken: a hatch where the bomb was, the
 // chaser hidden, and the timer every 15 frames.
 func l11HatchAtBomb(g *Game, bomb byte) {
-	pos := rom.Word(g.levelEntry(sym.BombLists) + 1 + int(bomb)*2)
+	pos := g.level().Bombs[bomb].Pos()
 	x, y := tileToPixel(pos)
 	hatch := &g.SpriteAttrs[l11HatchSprite]
 	hatch.Y, hatch.X = y-2, x-1

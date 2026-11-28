@@ -157,8 +157,10 @@ it's mechanical and makes the rest easier to read.)
    typed values; `internal/data/romdata` reads them from the ROM;
    `cmd/extract` writes `internal/data`'s source; `TestMatchesROM` checks
    it against the ROM). Done: text, the per-level tables (name, bonus,
-   backdrop, start, bullets, sprites), and the graphics (tiles with their
-   colours, sprites, title tiles, initial sprites). To do: text, bonuses, backdrops,
+   backdrop, start, bullets, sprites), the graphics (tiles with their
+   colours, sprites, title tiles, initial sprites), and the level maps (a
+   32×22 grid of map characters, `data.MapChars`), bombs and their events,
+   and the other draw lists (strokes, `data.Drawing`). To do: text, bonuses, backdrops,
    starts, names; tile shapes, colours, sprite patterns; level layouts
    (draw commands → a 32×22 tile map) and bomb lists (bomb events → lists
    of tile changes); sound data last (the driver follows pointers in it).

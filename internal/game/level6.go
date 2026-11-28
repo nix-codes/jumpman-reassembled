@@ -1,6 +1,6 @@
 package game
 
-import "jumpman/internal/sym"
+import "jumpman/internal/data"
 
 // Level 6: up to six bars (sprites 20-25), one released at the left edge
 // with each bomb touched, sliding across the screen 2 pixels a tick
@@ -34,9 +34,9 @@ func l6Init(g *Game) {
 // edge, with a random speed and colour (2-14).
 func l6BombTouched(g *Game) {
 	if g.phaseToggle() {
-		g.drawCommandsBoth(sym.L6Wavy)
+		g.drawCommandsBoth(data.L6Wavy)
 	} else {
-		g.drawCommandsBoth(sym.L6Dotted)
+		g.drawCommandsBoth(data.L6Dotted)
 	}
 	n := g.SpecialState[1]
 	if n == l6Bars {

@@ -54,7 +54,7 @@ func (g *Game) congratulations() {
 	g.clearNames()
 	g.displayOn()
 	g.printTexts(data.EndingText)
-	g.drawCommands(sym.EndingScene)
+	g.drawCommands(data.EndingScene)
 	g.bios.PlayIt(soundEnding1)
 	g.bios.PlayIt(soundEnding2)
 	g.copyYXs(sym.EndingBirds, l12Bird, l12Birds)

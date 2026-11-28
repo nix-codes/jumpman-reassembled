@@ -132,13 +132,13 @@ func (g *Game) putTileBoth(pos int, tile byte) {
 	g.putTile(pos, tile)
 }
 
-// DRAW_COMMANDS_BOTH: draws the list at list into both the level map and
-// the screen: how bomb events change the level.
-func (g *Game) drawCommandsBoth(list int) {
+// DRAW_COMMANDS_BOTH: draws d into both the level map and the screen:
+// how bomb events change the level.
+func (g *Game) drawCommandsBoth(d data.Drawing) {
 	g.setNameTable(levelMap)
-	g.drawCommands(list)
+	g.drawCommands(d)
 	g.setNameTable(screenNames)
-	g.drawCommands(list)
+	g.drawCommands(d)
 }
 
 // DRAW_LEVEL: builds the level's map in VRAM at LEVEL_MAP, then copies it
@@ -164,60 +164,35 @@ func (g *Game) drawLevel() {
 	}
 }
 
-// DRAW_LAYOUT: draws the floor under every level, then the level's own
-// layout.
+// DRAW_LAYOUT: draws the level's map (the floor under every level, then
+// the level's own layout) into the empty name table.
 func (g *Game) drawLayout() {
-	g.drawCommands(sym.CommonLayout)
-	g.drawCommands(g.levelEntry(sym.LevelLayouts))
+	for r, row := range g.level().Map {
+		for c := range len(row) {
+			g.putTile(r*32+c, data.MapTile(row[c]))
+		}
+	}
 }
 
-// Draw list commands (DRAW_COMMANDS).
-const (
-	drawRunAcross = 0x00
-	drawRunDown   = 0x01
-	drawEnd       = 0xFF
-)
-
-// DRAW_COMMANDS: draws a list into the name table. $00 and $01 are runs
-// across and down: position (2 bytes), count and tile. $FF ends the list.
-// Any other byte is a tile, put at the position after the last one.
-func (g *Game) drawCommands(list int) {
-	pos := 0 // the original starts from whatever DE holds; lists start with a run
-	for {
-		cmd := rom.Byte(list)
-		list++
-		switch cmd {
-		case drawEnd:
-			return
-		case drawRunAcross, drawRunDown:
-			pos = rom.Word(list)
-			count, tile := rom.Byte(list+2), rom.Byte(list+3)
-			list += 4
-			step := 1
-			if cmd == drawRunDown {
-				step = 32
-			}
-			for { // count 0 draws 256
-				g.putTile(pos, tile)
-				pos += step
-				if count--; count == 0 {
-					break
-				}
-			}
-		default:
-			g.putTile(pos, cmd)
-			pos++
+// DRAW_COMMANDS: draws d into the name table, a stroke at a time.
+func (g *Game) drawCommands(d data.Drawing) {
+	for _, s := range d {
+		pos, step := s.Row*32+s.Col, 1
+		if s.Down {
+			step = 32
+		}
+		for i := range len(s.Tiles) {
+			g.putTile(pos, data.MapTile(s.Tiles[i]))
+			pos += step
 		}
 	}
 }
 
 // PLACE_BOMBS: puts the level's bombs on the map and sets BombsLeft.
 func (g *Game) placeBombs() {
-	list := g.levelEntry(sym.BombLists)
-	n := rom.Byte(list)
-	g.BombsLeft = n
-	for i := range int(n) {
-		g.putTile(rom.Word(list+1+i*2), bombTile)
+	g.BombsLeft = byte(len(g.level().Bombs))
+	for _, b := range g.level().Bombs {
+		g.putTile(b.Pos(), bombTile)
 	}
 }
 

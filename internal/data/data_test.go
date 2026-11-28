@@ -66,6 +66,19 @@ func TestMatchesROM(t *testing.T) {
 		check(t, fmt.Sprintf("TileRowAt(%d)", i), data.TileRowAt(i), want)
 	}
 
+	drawings := map[string]data.Drawing{
+		"L6Wavy":      data.L6Wavy,
+		"L6Dotted":    data.L6Dotted,
+		"EndingScene": data.EndingScene,
+	}
+	for _, d := range romdata.Drawings {
+		check(t, d.Name, drawings[d.Name], d.Drawing)
+		delete(drawings, d.Name)
+	}
+	for name := range drawings {
+		t.Errorf("%s isn't checked against the ROM", name)
+	}
+
 	levels := romdata.Levels()
 	for i := range levels {
 		check(t, fmt.Sprintf("Levels[%d]", i), data.Levels[i], levels[i])

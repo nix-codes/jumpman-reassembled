@@ -30,6 +30,7 @@ func main() {
 		"tiles.go":       writeTiles,
 		"sprites.go":     writeSprites,
 		"title_tiles.go": writeTitleTiles,
+		"drawings.go":    writeDrawings,
 	} {
 		var b bytes.Buffer
 		b.WriteString("package data\n\n")
@@ -79,6 +80,20 @@ func writeLevels(w *bytes.Buffer) {
 		if l.Sprites != (data.SpriteRange{}) {
 			fmt.Fprintf(w, "\t\tSprites:  SpriteRange{First: %d, Count: %d},\n", l.Sprites.First, l.Sprites.Count)
 		}
+		fmt.Fprintln(w, "\t\tMap: [MapRows]string{")
+		for r, row := range l.Map {
+			fmt.Fprintf(w, "\t\t\t%q, // %d\n", row, r)
+		}
+		fmt.Fprintln(w, "\t\t},")
+		fmt.Fprintln(w, "\t\tBombs: []Bomb{")
+		for _, b := range l.Bombs {
+			if b.Event == nil {
+				fmt.Fprintf(w, "\t\t\t{Row: %d, Col: %d},\n", b.Row, b.Col)
+				continue
+			}
+			fmt.Fprintf(w, "\t\t\t{Row: %d, Col: %d, Event: %s},\n", b.Row, b.Col, drawing(b.Event, "\t\t\t"))
+		}
+		fmt.Fprintln(w, "\t\t},")
 		fmt.Fprintln(w, "\t},")
 	}
 	fmt.Fprintln(w, "}")
@@ -184,4 +199,25 @@ func writeTitleTiles(w *bytes.Buffer) {
 		fmt.Fprintln(w, "\t},")
 	}
 	fmt.Fprintln(w, "}")
+}
+
+func writeDrawings(w *bytes.Buffer) {
+	for _, d := range romdata.Drawings {
+		fmt.Fprintf(w, "\n// %s is %s.\nvar %s = %s\n", d.Name, d.Label, d.Name, drawing(d.Drawing, ""))
+	}
+}
+
+// drawing is d as a Go literal, its strokes indented by indent and a tab.
+func drawing(d data.Drawing, indent string) string {
+	var b strings.Builder
+	b.WriteString("Drawing{\n")
+	for _, s := range d {
+		down := ""
+		if s.Down {
+			down = " Down: true,"
+		}
+		fmt.Fprintf(&b, "%s\t{Row: %d, Col: %d,%s Tiles: %q},\n", indent, s.Row, s.Col, down, s.Tiles)
+	}
+	b.WriteString(indent + "}")
+	return b.String()
 }

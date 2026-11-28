@@ -1,10 +1,5 @@
 package game
 
-import (
-	"jumpman/internal/rom"
-	"jumpman/internal/sym"
-)
-
 // Each level can have routines of its own, run at five points: when it
 // starts, by a timer, when a bomb is touched, when a bomb is taken, and
 // on each game-speed tick. The original keeps a table of them per point
@@ -102,11 +97,10 @@ func (g *Game) collectBomb() (last bool) {
 	}
 	g.putTileBoth(pos, 0)
 
-	list := g.levelEntry(sym.BombLists)
-	n := int(rom.Byte(list))
+	bombs := g.level().Bombs
 	bomb := -1
-	for i := range n {
-		if rom.Word(list+1+i*2) == pos {
+	for i, b := range bombs {
+		if b.Pos() == pos {
 			bomb = i
 			break
 		}
@@ -117,9 +111,7 @@ func (g *Game) collectBomb() (last bool) {
 	if f := g.routines().bombTaken; f != nil { // BOMB_TAKEN
 		f(g, byte(bomb))
 	}
-	if events := g.levelEntry(sym.BombEvents); events != 0 {
-		g.drawCommandsBoth(rom.Word(events + bomb*2))
-	}
+	g.drawCommandsBoth(bombs[bomb].Event)
 	g.BombsLeft--
 	return g.BombsLeft == 0
 }

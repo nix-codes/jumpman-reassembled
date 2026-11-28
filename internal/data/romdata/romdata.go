@@ -5,6 +5,9 @@
 package romdata
 
 import (
+	"fmt"
+	"strings"
+
 	"jumpman/internal/data"
 	"jumpman/internal/rom"
 	"jumpman/internal/sym"
@@ -83,9 +86,153 @@ func Levels() [12]data.Level {
 				First: rom.Byte(sym.LevelSpriteList + i*2),
 				Count: rom.Byte(sym.LevelSpriteList + i*2 + 1),
 			},
+			Map:   levelMap(rom.Word(sym.LevelLayouts + i*2)),
+			Bombs: bombs(i),
 		}
 	}
 	return levels
+}
+
+// levelMap is the map DRAW_LAYOUT draws from layout: the common floor,
+// then the level's own, on an empty map.
+func levelMap(layout int) [data.MapRows]string {
+	var names [24 * 32]byte
+	Draw(sym.CommonLayout, names[:])
+	Draw(layout, names[:])
+	var m [data.MapRows]string
+	for r := range m {
+		row := make([]byte, 32)
+		for c := range row {
+			row[c] = mapChar(names[r*32+c])
+		}
+		m[r] = string(row)
+	}
+	for _, t := range names[data.MapRows*32:] {
+		if t != 0 {
+			panic("romdata: a layout draws below the play area")
+		}
+	}
+	return m
+}
+
+// bombs reads level i's BOMB_LISTS entry: a count, then each bomb's name
+// table position; and its BOMB_EVENTS entry, 0 for none, or the address
+// of a list of a DRAW_COMMANDS list per bomb.
+func bombs(i int) []data.Bomb {
+	list := rom.Word(sym.BombLists + i*2)
+	events := rom.Word(sym.BombEvents + i*2)
+	bombs := make([]data.Bomb, rom.Byte(list))
+	for b := range bombs {
+		pos := rom.Word(list + 1 + b*2)
+		bombs[b] = data.Bomb{Row: pos / 32, Col: pos % 32}
+		if events != 0 {
+			bombs[b].Event = Drawing(rom.Word(events + b*2))
+		}
+	}
+	return bombs
+}
+
+// Drawings are the DRAW_COMMANDS lists the game draws besides the levels'
+// layouts and bomb events, by their names in package data.
+var Drawings = []struct {
+	Name, Label string
+	Drawing     data.Drawing
+}{
+	{"L6Wavy", "L6_WAVY", Drawing(sym.L6Wavy)},
+	{"L6Dotted", "L6_DOTTED", Drawing(sym.L6Dotted)},
+	{"EndingScene", "ENDING_SCENE", Drawing(sym.EndingScene)},
+}
+
+// Draw list commands (DRAW_COMMANDS): $00 and $01 are runs across and
+// down: position (2 bytes), count (0 for 256) and tile. $FF ends the
+// list. Any other byte is a tile, put at the position after the last one.
+const (
+	drawRunAcross = 0x00
+	drawRunDown   = 0x01
+	drawEnd       = 0xFF
+)
+
+// Drawing reads the DRAW_COMMANDS list at list as strokes. A run is a
+// stroke; tiles after it are added to it if it runs across, or start a
+// stroke of their own. An empty list is nil.
+func Drawing(list int) data.Drawing {
+	var d data.Drawing
+	pos := -1
+	for {
+		cmd := rom.Byte(list)
+		list++
+		switch cmd {
+		case drawEnd:
+			return d
+		case drawRunAcross, drawRunDown:
+			pos = rom.Word(list)
+			n, tile := int(rom.Byte(list+2)), rom.Byte(list+3)
+			list += 4
+			if n == 0 {
+				n = 256
+			}
+			down := cmd == drawRunDown
+			d = append(d, data.Stroke{Row: pos / 32, Col: pos % 32, Down: down,
+				Tiles: strings.Repeat(string(mapChar(tile)), n)})
+			if down {
+				pos += n * 32
+			} else {
+				pos += n
+			}
+		default:
+			if pos < 0 {
+				panic("romdata: a draw list starts with a tile, not a run")
+			}
+			last := &d[len(d)-1]
+			if last.Down || last.Row*32+last.Col+len(last.Tiles) != pos {
+				d = append(d, data.Stroke{Row: pos / 32, Col: pos % 32})
+				last = &d[len(d)-1]
+			}
+			last.Tiles += string(mapChar(cmd))
+			pos++
+		}
+	}
+}
+
+// Draw draws the DRAW_COMMANDS list at list into names, a name table, as
+// the original does.
+func Draw(list int, names []byte) {
+	pos := 0
+	for {
+		cmd := rom.Byte(list)
+		list++
+		switch cmd {
+		case drawEnd:
+			return
+		case drawRunAcross, drawRunDown:
+			pos = rom.Word(list)
+			count, tile := rom.Byte(list+2), rom.Byte(list+3)
+			list += 4
+			step := 1
+			if cmd == drawRunDown {
+				step = 32
+			}
+			for {
+				names[pos] = tile
+				pos += step
+				if count--; count == 0 {
+					break
+				}
+			}
+		default:
+			names[pos] = cmd
+			pos++
+		}
+	}
+}
+
+// mapChar is tile t's map character.
+func mapChar(t byte) byte {
+	c, ok := data.MapChar(t)
+	if !ok {
+		panic(fmt.Sprintf("romdata: tile $%02X has no map character", t))
+	}
+	return c
 }
 
 // NoLevelBackdrop reads the byte before LEVEL_BACKDROPS (see
