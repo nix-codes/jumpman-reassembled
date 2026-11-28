@@ -8,13 +8,12 @@
 // numpad * = *, equals or numpad / = #. Jumping is a direction plus Z.
 // On the title screen * starts a game and # opens the selection menu.
 //
-//	jumpman [-scale 3] [-cartridge file.json] [-play session.txt] [-debug]
+//	jumpman [-scale N] [-fullscreen] [-cartridge file.json] [-play session.txt] [-debug]
 //	jumpman -headless -frames 600 [-cartridge file.json] [-screenshot out.png] [-wav out.wav]
 //
 // -play replays a session recorded with coleco-reveng (its input by
-// frame), then hands over to the keyboard. -debug adds a level picker at
-// the end of the selection menu (left and right pick the level, fire
-// starts), and a debug menu on F10 at any time, which pauses the game:
+// frame), then hands over to the keyboard. -debug adds a debug menu on
+// F10 at any time, which pauses the game:
 // up and down pick an item, left and right the level, Enter (or Z, X)
 // chooses, F10 or Escape closes it.
 package main
@@ -51,7 +50,7 @@ func main() {
 	screenshot := flag.String("screenshot", "", "with -headless, save the last frame as a PNG")
 	play := flag.String("play", "", "session script to replay")
 	wav := flag.String("wav", "", "with -headless, save the sound as a WAV file")
-	debug := flag.Bool("debug", false, "add a level picker to the selection menu (#), and a debug menu on F10")
+	debug := flag.Bool("debug", false, "add a debug menu on F10")
 	cartPath := flag.String("cartridge", "", "play the cartridge in this JSON file, without the cartridge menu")
 	flag.Parse()
 
@@ -152,7 +151,6 @@ func newMachine() *machine {
 // start powers the console on with cart in it (the original if nil).
 func (m *machine) start(cart *cartridge.Cartridge) {
 	m.game = game.Start(cart, m.psg, &m.input)
-	m.game.Game.Debug = m.debug
 	m.frames = 0
 	m.picking = false
 	m.muted.Store(false)

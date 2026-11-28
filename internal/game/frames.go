@@ -251,11 +251,3 @@ func (g *Game) screenSaver() {
 
 // IDLE_RESET: called on input.
 func (g *Game) idleReset() { g.Clock.Idle = 0 }
-
-// GoToLevel starts a new game at level (1 to the cartridge's last), keeping the players and
-// speeds, as * does: a debug tool (debug.go). Call it between frames.
-func (r *Runner) GoToLevel(level byte) {
-	r.Game.Debug = true
-	r.Game.DebugLevel = level
-	r.jumpTo = r.Game.playAgain
-}

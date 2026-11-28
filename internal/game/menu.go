@@ -42,9 +42,6 @@ func (g *Game) menu() {
 		g.keyClick()
 		g.Players.Current++
 	}
-	if g.Debug {
-		g.debugMenu()
-	}
 }
 
 // KEY_CLICK: the menu's click, then 15 frames.

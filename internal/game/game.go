@@ -109,9 +109,8 @@ type Game struct {
 	FrameFlag bool // FRAME_FLAG bit 7: set by the frame interrupt
 	VDPStatus byte // VDP_STATUS: the video chip's status, read at the last frame
 
-	// Debug turns on the debug tools (debug.go), and DebugLevel is the
-	// level they start games at. Neither is in the original.
-	Debug      bool
+	// DebugLevel, if not 0, is the level games start at: set by the
+	// debug menu (debug.go), not in the original.
 	DebugLevel byte
 
 	runner *Runner

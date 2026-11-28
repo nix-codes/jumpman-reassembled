@@ -41,7 +41,7 @@ func (g *Game) playAgain() {
 func (g *Game) newGame() {
 	g.Players.setAll(func(p *Player) { p.Lives = 4 })
 	g.Level = 1
-	if g.Debug && g.DebugLevel != 0 {
+	if g.DebugLevel != 0 {
 		g.Level = g.DebugLevel
 	}
 	g.at(NewGameLevelSet)

@@ -158,10 +158,9 @@ at once; the port gets the input the original had at the same wait.
       the Coleco's distinctive part, so it's a library with a small API).
    7. Tidying, and this file.
 
-Debug tools, outside the original (`-debug`): a level picker at the end
-of the selection menu (`internal/game/debug.go`), and a menu on F10 that
-pauses the game and can start a new game at any level
-(`cmd/jumpman/overlay.go`, `Runner.GoToLevel`).
+Debug tools, outside the original (`-debug`): a menu on F10 that pauses
+the game and can start a new game at any level (`cmd/jumpman/overlay.go`,
+`internal/game/debug.go`).
 
 ## Files not in git
 
@@ -180,7 +179,7 @@ Put these in the project's root; git ignores them:
 make rom      # after cloning, or changing jumpman-junior.asm
 make run      # play
 go run ./cmd/jumpman -play session.txt  # replay a recorded session
-go run ./cmd/jumpman -debug  # a level picker in the menu (#), and a debug menu on F10
+go run ./cmd/jumpman -debug  # a debug menu on F10
 go run ./cmd/jumpman -headless -frames 780 -wav title.wav  # record the sound
 go run ./cmd/jumpman -headless -frames 400 -screenshot title.png  # save a frame
 make test     # the tests: need the ROM (make rom) and coleco-bios.rom

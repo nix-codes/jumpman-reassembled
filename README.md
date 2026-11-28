@@ -48,8 +48,6 @@ In the game:
 
 ### Debug keys (`-debug`)
 
-- The selection menu gets a level picker at its end: left and right
-  pick the level, and fire starts it.
 - **F10** opens a debug menu at any time and pauses the game. Up and down
   pick an item, left and right change the level, Enter (or Z or X)
   chooses, and F10 or Escape closes it.
