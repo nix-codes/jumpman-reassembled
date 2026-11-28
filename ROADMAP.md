@@ -1,0 +1,119 @@
+# Roadmap: cartridges and a level editor
+
+The port is done (see `PLAN.md`). The next goal is to let people make
+and play their own levels. This file is the direction and the decisions
+taken so far. Each step should be usable when it's done, and the later
+ones are ideas more than commitments.
+
+## The idea
+
+- A **cartridge** is a named set of levels, played in order, like a
+  game of its own. *Jumpman Junior* is the built-in cartridge: the 12
+  original levels.
+- At start-up a menu picks the cartridge. Its levels are then played
+  with the usual title, players, lives, scores and sounds.
+- A **visual editor** makes cartridges: levels are drawn with the mouse
+  and test-played with a key.
+- A level can use **hazards**, reusable pieces with settings (birds, how
+  many and how fast, say), modelled on the original levels' own.
+- Later, a documented **hazard API**, so a developer can add a hazard of
+  their own and the editor offers it.
+
+## Decisions
+
+- **The built-in cartridge stays as it is.** It keeps running the
+  faithful code, quirks included, and the comparison tests keep checking
+  it against the original frame by frame. Cartridges made in the editor
+  run on a new, separate path, so nothing done there can break it.
+- **New levels start clean.** The original carries state left by earlier
+  levels into the next (shared sprite slots, `SPECIAL_STATE`). The new
+  path doesn't: each level, and each hazard in it, starts from its own
+  settings, so a level plays the same however it's reached. The built-in
+  cartridge keeps its carry-over.
+- **Cartridges are JSON files.** The editor writes them, but they stay
+  readable by people: diffs, small fixes by hand, sharing.
+- **Hazards are new code, not the original routines.** The original
+  levels' routines depend on their own layout, bomb order and sprite
+  slots. A hazard is a version with settings, modelled on the original's
+  behaviour, not checked against it.
+
+## The cartridge format
+
+One file per cartridge, `<name>.json`. A sketch, to be pinned down in
+step 1:
+
+```json
+{
+  "format": 1,
+  "title": "MY CARTRIDGE",
+  "levels": [
+    {
+      "name": "NOTHING TO IT",
+      "bonus": 1000,
+      "backdrop": 13,
+      "start": {"x": 123, "y": 125},
+      "bullets": 1,
+      "map": [
+        "                                ",
+        "        []  *  []  *  []        ",
+        "..."
+      ],
+      "events": [
+        {"bomb": {"row": 1, "col": 13},
+         "draw": [{"row": 2, "col": 19, "tiles": "  "}]}
+      ],
+      "hazards": [
+        {"kind": "birds", "count": 3, "speed": 2}
+      ]
+    }
+  ]
+}
+```
+
+- `format` is the file's version, so later versions can still read
+  older files.
+- `map` is the play area, 22 rows of 32 characters in `data.MapChars`
+  (as in `internal/data/levels.go`), with bombs drawn as `*`.
+- Ladder and wavy-line columns are worked out from the map, not stored,
+  so they can't disagree with it.
+- `events` are only for bombs that change the level when taken: the
+  tiles to draw.
+- `hazards` are the level's hazards by kind, with that kind's settings.
+
+## Steps
+
+1. **Cartridges.** The format, loading and saving it, and checks with
+   clear messages (map size, unknown characters, a start in a wall, no
+   bombs). Levels loaded this way are played on the new path. A menu at
+   start-up picks the cartridge (the built-in one first), and a
+   `-cartridge file.json` option skips it. Levels have only what level 1
+   has: map, bombs, events, bullets.
+2. **The editor.** Opened from the menu, on a cartridge. A tile palette
+   and painting with the mouse; pieces that come in pairs or sets
+   (ladders, girder ends, wavy lines) placed as one; the player start;
+   bombs and their events; the level's name, bonus, backdrop and
+   bullets; adding, removing and ordering levels; undo; test-playing
+   the level with a key and back; saving. Opening a built-in level as a
+   starting point copies its layout into the cartridge (not its
+   behaviour).
+3. **Hazards.** The interface a hazard implements (its settings, and
+   hooks: the level starts, each tick, a bomb touched or taken, touching
+   the player, drawing its sprites), a registry the editor reads, and a
+   first hazard (the birds of level 12, *Hurricane*), placed and set up
+   in the editor.
+4. **More hazards.** Modelled on the other levels: fires (2), moving
+   ladders (3), falling stones (4), sliding bars (6), weaving bullets
+   (7), the teleport marker (10), hatchlings and their chaser (11).
+   Some level rules may fit better as level settings than as hazards:
+   hidden bombs (9), letters (8).
+5. **The hazard API.** Documentation and an example for writing a
+   hazard in Go, compiled in. Loading hazards at run time (a scripting
+   language such as Lua) only if it's wanted then.
+
+## Open questions
+
+- Where cartridge files live (next to the program, or the user's config
+  directory), and whether the menu lists a folder of them.
+- Whether the editor works in the game's own 256x192 screen, scaled, or
+  in a bigger window with panels beside the level.
+- How sprite limits (4 on a line, 32 in all) are shown to the designer.
