@@ -90,13 +90,26 @@ step 1 (saving comes with the editor):
 
 ## Steps
 
-1. **Cartridges.** The format, loading it, and checks with clear
-   messages (map size, unknown characters, a start in a wall, no bombs).
-   Levels loaded this way are played on the new path. A menu at start-up
-   picks the cartridge (the built-in one first), and a
-   `-cartridge file.json` option skips it. Levels have only what level 1
-   has: map, bombs, events, bullets. First content: levels 1 and 5,
-   which have no routines of their own, in *Jumpman Junior Remade*.
+1. **Cartridges.** *Done (2026-11-28).* Package `cartridge`: the
+   format, read with checks and clear messages (map size, unknown
+   characters, no bombs, events on bombs that aren't there, values out
+   of range), and the cartridges that come with the game, embedded from
+   `internal/cartridge/cartridges/`. A menu at start-up picks the
+   cartridge, `-cartridge file.json` skips it, and Escape during play
+   goes back to it. Levels have only what level 1 has: map, bombs,
+   events, bullets. *Jumpman Junior Remade* has levels 1 and 5, which
+   have no routines of their own; a test plays each against the
+   original with recorded input, and the whole state matches at every
+   frame.
+
+   How it's built: the game takes a cartridge. On any but the original,
+   the levels' routines and what the original does by level number
+   (level 3's collision check, 8's letters, 9's darkness, 11 and 12 on a
+   death) are off, and the ending starts clean. After the last level
+   comes the ending, then the cartridge's levels at random, picked as
+   the original picks its 12. Not done: checking that the start isn't
+   in a wall, which needs a rule for what a wall is; it can come with
+   the editor.
 2. **Hazards.** The interface a hazard implements (its settings, and
    hooks: the level starts, each tick, a bomb touched or taken, touching
    the player, drawing its sprites), a registry of hazard kinds, and a
@@ -123,8 +136,10 @@ step 1 (saving comes with the editor):
 
 ## Open questions
 
-- Where cartridge files live (next to the program, or the user's config
-  directory), and whether the menu lists a folder of them.
+- Where the player's own cartridge files live (next to the program, or
+  the user's config directory), and whether the menu lists a folder of
+  them. For now the menu has the included ones, and `-cartridge` adds
+  one.
 - Whether the editor works in the game's own 256x192 screen, scaled, or
   in a bigger window with panels beside the level.
 - How sprite limits (4 on a line, 32 in all) are shown to the designer.

@@ -6,7 +6,7 @@ import (
 	"jumpman/internal/screen"
 )
 
-// The ending, after level 12, once: CONGRATULATIONS !!! between two
+// The ending, after the last level (the original's 12), once: CONGRATULATIONS !!! between two
 // towers topped with fires, the three level 12 birds flying across, and
 // the player dancing through ENDING_MOVES. The game then goes on at
 // random levels (NextPlayer).

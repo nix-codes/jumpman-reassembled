@@ -19,6 +19,7 @@ package game
 import (
 	"slices"
 
+	"jumpman/internal/cartridge"
 	"jumpman/internal/data"
 	"jumpman/internal/input"
 	"jumpman/internal/rand"
@@ -44,10 +45,14 @@ type Game struct {
 	// falling whistle, as the original builds it in RAM (FALL_NOTE).
 	Sounds []sound.Song
 
-	// The game: the players, and the level they're on.
+	// The game: the levels, the players, and the level they're on.
 
+	// Cartridge is the levels played (not in the original, which has
+	// only its own 12): cartridge.JumpmanJunior, the original, or one
+	// from a file, whose levels have no routines of their own.
+	Cartridge  *cartridge.Cartridge
 	Players    Players
-	Level      byte          // LEVEL: 1-12
+	Level      byte          // LEVEL: 1 to the cartridge's last level
 	Flags      flags         // GAME_FLAGS: whether to draw the level, and whether levels come at random
 	HighScores [20]highScore // HIGH_SCORE_TABLE
 
@@ -173,7 +178,7 @@ func (c *Clock) clearDue() {
 // flags are GAME_FLAGS bits 4-5 (Clock has bits 0-3, Jumpman.Fall 6-7).
 type flags struct {
 	DrawLevel    bool // bit 4: the level must be drawn
-	RandomLevels bool // bit 5: levels come at random (after level 12)
+	RandomLevels bool // bit 5: levels come at random (after the last level)
 }
 
 // contact is PLAYER_CONTACT: what the player touches, rebuilt each frame
@@ -212,10 +217,13 @@ type highScore struct {
 	Score    int // -1 when unused
 }
 
-// New returns the game, about to start, playing on chip and reading
-// controllers.
-func New(chip sound.Chip, controllers *[2]input.Controller) *Game {
-	g := &Game{Input: controllers, Sounds: slices.Clone(data.Sounds[:])}
+// New returns the game, about to start, playing cart (the original if
+// nil) on chip and reading controllers.
+func New(cart *cartridge.Cartridge, chip sound.Chip, controllers *[2]input.Controller) *Game {
+	if cart == nil {
+		cart = cartridge.JumpmanJunior
+	}
+	g := &Game{Cartridge: cart, Input: controllers, Sounds: slices.Clone(data.Sounds[:])}
 	g.Sound.PSG = chip
 	return g
 }

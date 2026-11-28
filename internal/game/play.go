@@ -117,10 +117,10 @@ func (g *Game) playerDied() bool {
 	}
 	g.spriteListReset()
 	g.updateSprites()
-	switch g.Level {
-	case 11:
+	switch {
+	case g.onOriginal(11):
 		g.l11Init()
-	case 12:
+	case g.onOriginal(12):
 		g.l12PlaceBirds()
 	}
 	if g.loseLife() {
@@ -156,8 +156,11 @@ func (g *Game) outOfLives() {
 }
 
 // LEVEL_COMPLETE: the bonus goes to the score, one of the four level-end
-// tunes plays, then the life bonus. After level 12 (the first time) comes
-// the ending.
+// tunes plays, then the life bonus. After the last level (the first
+// time) comes the ending.
+//
+// On a cartridge other than the original, the ending starts clean: the
+// original's starts from what level 12's routines left (special.go).
 func (g *Game) levelComplete() {
 	g.delay30()
 	g.soundReset()
@@ -170,26 +173,34 @@ func (g *Game) levelComplete() {
 	g.lifeBonus()
 	g.spriteListReset()
 	g.updateSprites()
-	if !g.Flags.RandomLevels && g.Level == 12 {
+	if !g.Flags.RandomLevels && g.Level == g.lastLevel() {
+		if !g.Cartridge.Original {
+			g.special, g.specialLeft = nil, [specialSize]byte{}
+		}
 		g.congratulations()
 	}
 }
 
 // NEXT_PLAYER: passes the turn to the next player with lives left. After
-// the last player, the level goes up (at random after level 12) and it's
-// the first player's turn again.
+// the last player, the level goes up (at random after the last level) and
+// it's the first player's turn again.
+//
+// The original picks a random level as a random number's low 4 bits, until
+// they're one of its 12 levels: a cartridge's levels are picked the same
+// way, with as many low bits as its levels need.
 func (g *Game) nextPlayer() {
 	for {
 		next := g.Players.Current + 1
 		if next == g.Players.Count {
 			level := g.Level + 1
-			if level == 13 {
+			if level > g.lastLevel() {
 				g.Flags.RandomLevels = true
 			}
 			if g.Flags.RandomLevels {
+				mask := levelMask(g.lastLevel())
 				for {
-					level = g.Rand.Next() & 0x0F
-					if level < 12 {
+					level = g.Rand.Next() & mask
+					if level < g.lastLevel() {
 						break
 					}
 				}
@@ -204,6 +215,16 @@ func (g *Game) nextPlayer() {
 			return
 		}
 	}
+}
+
+// levelMask is the low bits that numbers 0 to n-1 need: $0F for the
+// original's 12 levels.
+func levelMask(n byte) byte {
+	var mask byte
+	for mask < n-1 {
+		mask = mask<<1 | 1
+	}
+	return mask
 }
 
 // LEVEL_SETUP: sets up the level: its bonus, and when it's new, draws

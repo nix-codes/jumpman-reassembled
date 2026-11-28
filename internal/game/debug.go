@@ -13,10 +13,11 @@ import (
 // of up to 4 players, above the help.
 const debugRow = 15
 
-// debugMenu: picks the starting level, 1-12: left and right change it,
-// fire starts the game.
+// debugMenu: picks the starting level, from the cartridge's: left and
+// right change it, fire starts the game.
 func (g *Game) debugMenu() {
-	if g.DebugLevel == 0 {
+	n := g.lastLevel()
+	if g.DebugLevel == 0 || g.DebugLevel > n {
 		g.DebugLevel = 1
 	}
 	g.debugText(debugRow, "DEBUG: START AT LEVEL")
@@ -32,10 +33,10 @@ func (g *Game) debugMenu() {
 			g.keyClick()
 			return
 		case stick&input.StickLeft != 0:
-			g.DebugLevel = (g.DebugLevel+10)%12 + 1
+			g.DebugLevel = (g.DebugLevel+n-2)%n + 1
 			g.keyClick()
 		case stick&input.StickRight != 0:
-			g.DebugLevel = g.DebugLevel%12 + 1
+			g.DebugLevel = g.DebugLevel%n + 1
 			g.keyClick()
 		}
 	}

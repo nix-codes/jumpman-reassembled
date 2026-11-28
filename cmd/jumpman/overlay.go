@@ -1,8 +1,10 @@
 package main
 
 import (
+	"fmt"
 	"image/color"
 
+	"jumpman/internal/cartridge"
 	"jumpman/internal/font"
 	"jumpman/internal/screen"
 )
@@ -12,7 +14,8 @@ import (
 type overlay struct {
 	open  bool
 	item  int  // the selected item: itemLevel or itemResume
-	level byte // the level itemLevel shows, 1-12
+	level byte // the level itemLevel shows, 1 to levels
+	count byte // the cartridge's levels
 }
 
 const (
@@ -33,12 +36,13 @@ const (
 	keyClose
 )
 
-// show opens the overlay on the level being played.
-func (o *overlay) show(level byte) {
-	if level < 1 || level > 12 {
+// show opens the overlay on the level being played, of cart.
+func (o *overlay) show(level byte, cart *cartridge.Cartridge) {
+	n := byte(len(cart.Levels))
+	if level < 1 || level > n {
 		level = 1
 	}
-	*o = overlay{open: true, item: itemLevel, level: level}
+	*o = overlay{open: true, item: itemLevel, level: level, count: n}
 }
 
 // press answers a key. It returns the level to start a new game at, or 0.
@@ -50,11 +54,11 @@ func (o *overlay) press(k menuKey) (goTo byte) {
 		o.item = (o.item + 1) % numItems
 	case keyLeft:
 		if o.item == itemLevel {
-			o.level = (o.level+10)%12 + 1
+			o.level = (o.level+o.count-2)%o.count + 1
 		}
 	case keyRight:
 		if o.item == itemLevel {
-			o.level = o.level%12 + 1
+			o.level = o.level%o.count + 1
 		}
 	case keyOK:
 		o.open = false
@@ -112,12 +116,7 @@ func (o *overlay) draw(pix []byte) {
 	text(pix, boxCol+1, boxRow+6, "F10: CLOSE", textColour)
 }
 
-func levelText(n byte) string {
-	if n < 10 {
-		return " " + string('0'+rune(n))
-	}
-	return "1" + string('0'+rune(n-10))
-}
+func levelText(n byte) string { return fmt.Sprintf("%2d", n) }
 
 // text writes s at character cell col, row, in the game's font.
 func text(pix []byte, col, row int, s string, c color.RGBA) {

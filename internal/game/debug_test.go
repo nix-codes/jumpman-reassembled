@@ -10,7 +10,7 @@ import (
 // TestGoToLevel sends the game to level 7 from the title screen, and
 // then to level 2 in the middle of play.
 func TestGoToLevel(t *testing.T) {
-	r := Start(psg.NewPSG(), new([2]input.Controller))
+	r := Start(nil, psg.NewPSG(), new([2]input.Controller))
 	run := func(n int) {
 		for range n {
 			if err := r.Frame(); err != nil {

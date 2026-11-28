@@ -41,6 +41,7 @@ architecture cleanup that followed (stage 6) is done too.
 | `rand` | the BIOS's random numbers (`RAND_GEN`) |
 | `font` | the BIOS's font (Coleco's, as pixel art), and `LOAD_ASCII` |
 | `data` | the game's data as Go values: text, levels, graphics, sounds |
+| `cartridge` | sets of levels: the original, and others read from JSON files (see `ROADMAP.md`) |
 | `data/romdata` | reads that data out of the ROM (tests and `cmd/extract` only) |
 | `rom`, `sym` | the embedded ROM, and its labels as Go constants (tests and tools only) |
 | `reference` | coleco-reveng's ColecoVision emulator, copied unchanged: the tests' reference |

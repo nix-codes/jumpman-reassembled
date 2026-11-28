@@ -149,7 +149,7 @@ func comparePort(t *testing.T, o original) {
 		waits++
 	}
 	controllers[0] = o.input(0)
-	r = Start(chip, &controllers)
+	r = Start(nil, chip, &controllers)
 	r.AfterWait = check
 	r.At = func(c Checkpoint) {
 		for _, p := range o.pokes {

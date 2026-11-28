@@ -1,11 +1,15 @@
-// Command jumpman plays Jumpman Junior.
+// Command jumpman plays Jumpman Junior, or another cartridge of levels.
+//
+// It starts with a menu of the cartridges: Jumpman Junior, the original,
+// and those that come with the game. -cartridge plays a cartridge file
+// instead, without the menu. Escape during play goes back to the menu.
 //
 // Keys: arrows = joystick, Z/X = left/right fire, 0-9 = keypad, minus or
 // numpad * = *, equals or numpad / = #. Jumping is a direction plus Z.
 // On the title screen * starts a game and # opens the selection menu.
 //
-//	jumpman [-scale 3] [-play session.txt] [-debug]
-//	jumpman -headless -frames 600 [-screenshot out.png] [-wav out.wav]
+//	jumpman [-scale 3] [-cartridge file.json] [-play session.txt] [-debug]
+//	jumpman -headless -frames 600 [-cartridge file.json] [-screenshot out.png] [-wav out.wav]
 //
 // -play replays a session recorded with coleco-reveng (its input by
 // frame), then hands over to the keyboard. -debug adds a level picker at
@@ -30,6 +34,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/audio"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
+	"jumpman/internal/cartridge"
 	"jumpman/internal/game"
 	"jumpman/internal/input"
 	"jumpman/internal/psg"
@@ -46,17 +51,32 @@ func main() {
 	play := flag.String("play", "", "session script to replay")
 	wav := flag.String("wav", "", "with -headless, save the sound as a WAV file")
 	debug := flag.Bool("debug", false, "add a level picker to the selection menu (#), and a debug menu on F10")
+	cartPath := flag.String("cartridge", "", "play the cartridge in this JSON file, without the cartridge menu")
 	flag.Parse()
 
 	m := newMachine()
-	m.game.Game.Debug = *debug
 	m.debug = *debug
+	m.pick.carts = cartridge.Included()
+	var cart *cartridge.Cartridge
+	if *cartPath != "" {
+		c, err := cartridge.Load(*cartPath)
+		if err != nil {
+			log.Fatal(err)
+		}
+		cart = c
+		m.pick.carts = append(m.pick.carts, c)
+	}
 	if *play != "" {
 		s, err := script.Load(*play)
 		if err != nil {
 			log.Fatal(err)
 		}
 		m.script = &s
+	}
+	if *headless || cart != nil || m.script != nil {
+		m.start(cart)
+	} else {
+		m.picking = true
 	}
 	if *headless {
 		var sound []byte
@@ -105,13 +125,32 @@ type machine struct {
 
 	debug bool        // -debug: F10 opens the debug menu
 	menu  overlay     // the debug menu
-	muted atomic.Bool // the sound is off (while the menu is open)
+	muted atomic.Bool // the sound is off (while a menu is open)
+
+	pick    cartMenu // the cartridge menu
+	picking bool     // the cartridge menu is open, and no game is running
 }
 
 func newMachine() *machine {
-	m := &machine{psg: psg.NewPSG(), pixels: make([]byte, screen.Width*screen.Height*4)}
-	m.game = game.Start(m.psg, &m.input)
-	return m
+	return &machine{psg: psg.NewPSG(), pixels: make([]byte, screen.Width*screen.Height*4)}
+}
+
+// start powers the console on with cart in it (the original if nil).
+func (m *machine) start(cart *cartridge.Cartridge) {
+	m.game = game.Start(cart, m.psg, &m.input)
+	m.game.Game.Debug = m.debug
+	m.frames = 0
+	m.picking = false
+	m.muted.Store(false)
+}
+
+// stop powers the console off and opens the cartridge menu.
+func (m *machine) stop() {
+	m.game.Stop()
+	m.game = nil
+	m.script = nil // a session replays once, from power on
+	m.picking = true
+	m.muted.Store(true)
 }
 
 // frame runs one frame of the game, with the script's input while it
@@ -146,8 +185,24 @@ func fromScript(j coleco.Joystick) input.Controller {
 // Update runs a frame of the game, unless the debug menu is open: then
 // the game waits, silent, and the keys go to the menu.
 func (m *machine) Update() error {
+	if m.picking {
+		m.muted.Store(true)
+		for key, k := range menuKeys {
+			if inpututil.IsKeyJustPressed(key) {
+				if cart := m.pick.press(k); cart != nil {
+					m.start(cart)
+					return nil
+				}
+			}
+		}
+		return nil
+	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) && !m.menu.open {
+		m.stop()
+		return nil
+	}
 	if m.debug && inpututil.IsKeyJustPressed(ebiten.KeyF10) && !m.menu.open {
-		m.menu.show(m.game.Game.Level)
+		m.menu.show(m.game.Game.Level, m.game.Game.Cartridge)
 		m.muted.Store(true)
 		return nil
 	}
@@ -177,6 +232,11 @@ var menuKeys = map[ebiten.Key]menuKey{
 }
 
 func (m *machine) Draw(screen *ebiten.Image) {
+	if m.picking {
+		m.pick.draw(m.pixels)
+		screen.WritePixels(m.pixels)
+		return
+	}
 	m.game.Game.Screen.Render(m.pixels)
 	if m.menu.open {
 		m.menu.draw(m.pixels)

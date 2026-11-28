@@ -1,0 +1,149 @@
+package cartridge
+
+import (
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"jumpman/internal/data"
+)
+
+// sorted is a copy of b, sorted.
+func sorted(b []byte) []byte {
+	b = slices.Clone(b)
+	slices.Sort(b)
+	return b
+}
+
+// TestRoundTrip writes the original's 12 levels as a cartridge and reads
+// it back: what a file holds comes back as it was, and the ladder and
+// wavy-line columns worked out from the maps are the original's, for the
+// levels whose climbing is all in their maps (all but 3 and 6).
+func TestRoundTrip(t *testing.T) {
+	b, err := Encode("ROUND TRIP", data.Levels[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Parse(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, got := range c.Levels {
+		want := data.Levels[i]
+		if got.Name != want.Name || got.Bonus != want.Bonus || got.Backdrop != want.Backdrop ||
+			got.StartX != want.StartX || got.StartY != want.StartY || got.Bullets != want.Bullets {
+			t.Errorf("level %d: got %+v, want %+v", i+1, got, want)
+		}
+		if got.Map != want.Map {
+			t.Errorf("level %d: the map differs", i+1)
+		}
+		key := func(b data.Bomb) int { return b.Pos() }
+		gb, wb := slices.Clone(got.Bombs), slices.Clone(want.Bombs)
+		slices.SortFunc(gb, func(x, y data.Bomb) int { return key(x) - key(y) })
+		slices.SortFunc(wb, func(x, y data.Bomb) int { return key(x) - key(y) })
+		if !reflect.DeepEqual(gb, wb) {
+			t.Errorf("level %d: bombs %v, want %v", i+1, gb, wb)
+		}
+		// Level 3's ladders are sprites, which its routines move, and
+		// level 6's routine draws its wavy lines as bombs are touched:
+		// their columns aren't in the maps.
+		if i+1 == 3 || i+1 == 6 {
+			continue
+		}
+		if g, w := got.LadderColumns, sorted(want.LadderColumns); !slices.Equal(g, w) {
+			t.Errorf("level %d: ladder columns %v, want %v", i+1, g, w)
+		}
+		if g, w := got.WavyColumns, sorted(want.WavyColumns); !slices.Equal(g, w) {
+			t.Errorf("level %d: wavy columns %v, want %v", i+1, g, w)
+		}
+	}
+}
+
+// TestIncluded: the included cartridges read, the original first.
+func TestIncluded(t *testing.T) {
+	cs := Included()
+	if cs[0] != JumpmanJunior || len(cs) < 2 {
+		t.Fatalf("got %d cartridges, the first %q", len(cs), cs[0].Title)
+	}
+	for _, c := range cs[1:] {
+		if c.Original {
+			t.Errorf("%s is marked as the original", c.Title)
+		}
+	}
+}
+
+// TestRemade: Jumpman Junior Remade's levels are the original's levels 1
+// and 5, as a file holds them.
+func TestRemade(t *testing.T) {
+	var remade *Cartridge
+	for _, c := range Included() {
+		if c.Title == "JUMPMAN JUNIOR REMADE" {
+			remade = c
+		}
+	}
+	if remade == nil {
+		t.Fatal("no JUMPMAN JUNIOR REMADE")
+	}
+	for i, n := range []int{1, 5} {
+		got, want := remade.Levels[i], data.Levels[n-1]
+		if got.Name != want.Name || got.Map != want.Map || len(got.Bombs) != len(want.Bombs) {
+			t.Errorf("level %d isn't the original's level %d", i+1, n)
+		}
+	}
+}
+
+// level1 is a valid level's file text, for TestErrors to break.
+func level1(t *testing.T) string {
+	b, err := Encode("TEST", data.Levels[:1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// TestErrors: a broken file is refused with a message saying what's
+// wrong.
+func TestErrors(t *testing.T) {
+	good := level1(t)
+	if _, err := Parse([]byte(good)); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name, old, new, want string
+	}{
+		{"bad json", `"format": 1,`, `"format": 1`, "line 3"},
+		{"unknown field", `"bonus"`, `"bonnus"`, `unknown field "bonnus"`},
+		{"format", `"format": 1`, `"format": 2`, "format 1"},
+		{"no format", `"format": 1,`, ``, `"format" is missing`},
+		{"lower case", `"NOTHING TO IT"`, `"Nothing"`, `level 1 (Nothing): "name" has 'o'`},
+		{"bonus", `"bonus": 1000`, `"bonus": 10000`, `"bonus" is 10000`},
+		{"backdrop", `"backdrop": 13`, `"backdrop": 16`, `"backdrop" is 16`},
+		{"bullets", `"bullets": 1`, `"bullets": 4`, `"bullets" is 4`},
+		{"start", `"y": 125`, `"y": 200`, `"start" is x 123, y 200`},
+		{"short row", `"___#####___##########___#####___"`, `"___"`, "map row 21 is 3 characters long"},
+		{"bad char", `"___#####___##########___#####___"`, `"___#####___#######x##___#####___"`, `map row 21, column 18: 'x'`},
+		{"status char", `"___#####___##########___#####___"`, `"___#####___#######J##___#####___"`, `'J' isn't a map character`},
+		{"event bomb", `"row": 1,
+            "col": 13`, `"row": 1,
+            "col": 12`, "event 1: there's no bomb at row 1, column 12"},
+		{"event outside", `"row": 2,
+              "col": 19,`, `"row": 2,
+              "col": 31,`, "event 1, stroke 1: from row 2, column 31 it goes outside the map"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if !strings.Contains(good, tt.old) {
+				t.Fatalf("the test's file has no %q", tt.old)
+			}
+			_, err := Parse([]byte(strings.Replace(good, tt.old, tt.new, 1)))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("got %v, want an error with %q", err, tt.want)
+			}
+		})
+	}
+	noBombs := strings.ReplaceAll(good, "*", " ")
+	if _, err := Parse([]byte(noBombs)); err == nil || !strings.Contains(err.Error(), "no bombs") {
+		t.Errorf("no bombs: got %v", err)
+	}
+}

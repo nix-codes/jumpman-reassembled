@@ -1,0 +1,348 @@
+package cartridge
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+
+	"jumpman/internal/data"
+)
+
+// A cartridge file is JSON:
+//
+//	{
+//	  "format": 1,
+//	  "title": "MY CARTRIDGE",
+//	  "levels": [
+//	    {
+//	      "name": "NOTHING TO IT",
+//	      "bonus": 1000,
+//	      "backdrop": 13,
+//	      "start": {"x": 123, "y": 125},
+//	      "bullets": 1,
+//	      "map": ["...22 rows of 32 map characters..."],
+//	      "events": [
+//	        {"bomb": {"row": 1, "col": 13},
+//	         "draw": [{"row": 2, "col": 19, "tiles": "  "}]}
+//	      ]
+//	    }
+//	  ]
+//	}
+//
+// The map is the play area in the characters of data.MapChars (as in
+// internal/data/levels.go), with the bombs drawn as '*'. An event is what
+// taking a bomb changes in the level: strokes of tiles drawn from row, col
+// across, or down with "down": true. The columns at which ladders and wavy
+// lines can be used aren't in the file: they're worked out from the map
+// and the events' tiles.
+
+// Format is the version of the file format this package reads and writes.
+const Format = 1
+
+type file struct {
+	Format int         `json:"format"`
+	Title  string      `json:"title"`
+	Levels []fileLevel `json:"levels"`
+}
+
+type fileLevel struct {
+	Name     string   `json:"name"`
+	Bonus    int      `json:"bonus"`
+	Backdrop int      `json:"backdrop"`
+	Start    point    `json:"start"`
+	Bullets  int      `json:"bullets"`
+	Map      []string `json:"map"`
+	Events   []event  `json:"events,omitempty"`
+}
+
+// point is a sprite position.
+type point struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
+type event struct {
+	Bomb cell     `json:"bomb"`
+	Draw []stroke `json:"draw"`
+}
+
+type cell struct {
+	Row int `json:"row"`
+	Col int `json:"col"`
+}
+
+type stroke struct {
+	Row   int    `json:"row"`
+	Col   int    `json:"col"`
+	Down  bool   `json:"down,omitempty"`
+	Tiles string `json:"tiles"`
+}
+
+// Limits of a cartridge's values.
+const (
+	maxTitle   = 28   // characters: the cartridge menu's width
+	maxName    = 31   // characters: a row, less the block before the name
+	maxBonus   = 9999 // the status panel's 4 digits
+	maxBullets = 3    // the game's bullet sprites
+	maxStartY  = 175  // sprite Y: the bottom of the play area
+	maxBombs   = 255
+	nameRow    = 22 // the row level names are shown on, centred
+	nameBlock  = "\x75"
+)
+
+// Parse reads a cartridge from its JSON file's contents.
+func Parse(b []byte) (*Cartridge, error) {
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	var f file
+	if err := d.Decode(&f); err != nil {
+		return nil, jsonError(b, err)
+	}
+	if _, err := d.Token(); err != io.EOF {
+		return nil, errors.New("there's more after the cartridge's closing }")
+	}
+	if f.Format != Format {
+		if f.Format == 0 {
+			return nil, fmt.Errorf(`"format" is missing: it should be %d`, Format)
+		}
+		return nil, fmt.Errorf(`"format" is %d: this game reads format %d`, f.Format, Format)
+	}
+	if err := checkText("title", f.Title, maxTitle); err != nil {
+		return nil, err
+	}
+	if len(f.Levels) == 0 || len(f.Levels) > MaxLevels {
+		return nil, fmt.Errorf("a cartridge has 1-%d levels, this one %d", MaxLevels, len(f.Levels))
+	}
+	c := &Cartridge{Title: f.Title}
+	for i, fl := range f.Levels {
+		l, err := fl.level()
+		if err != nil {
+			if fl.Name != "" {
+				return nil, fmt.Errorf("level %d (%s): %w", i+1, fl.Name, err)
+			}
+			return nil, fmt.Errorf("level %d: %w", i+1, err)
+		}
+		c.Levels = append(c.Levels, l)
+	}
+	return c, nil
+}
+
+// jsonError adds the line to a JSON error that has an offset.
+func jsonError(b []byte, err error) error {
+	var offset int64
+	var syntax *json.SyntaxError
+	var typ *json.UnmarshalTypeError
+	switch {
+	case errors.As(err, &syntax):
+		offset = syntax.Offset
+	case errors.As(err, &typ):
+		offset = typ.Offset
+	default:
+		return err
+	}
+	line := 1 + bytes.Count(b[:min(int(offset), len(b))], []byte("\n"))
+	return fmt.Errorf("line %d: %w", line, err)
+}
+
+// checkText checks that s, the value of field, has 1 to max characters,
+// all of them in the game's font: space to '_', which is capitals,
+// digits and punctuation.
+func checkText(field, s string, max int) error {
+	if s == "" {
+		return fmt.Errorf("%q is missing", field)
+	}
+	if len(s) > max {
+		return fmt.Errorf("%q is %d characters long: the most is %d", field, len(s), max)
+	}
+	for i := range len(s) {
+		if s[i] < ' ' || s[i] > '_' {
+			return fmt.Errorf("%q has %q, which the game's font doesn't have (it has capitals, digits and punctuation)", field, s[i])
+		}
+	}
+	return nil
+}
+
+// level checks a level of the file and converts it.
+func (fl fileLevel) level() (data.Level, error) {
+	var l data.Level
+	if err := checkText("name", fl.Name, maxName); err != nil {
+		return l, err
+	}
+	switch {
+	case fl.Bonus < 0 || fl.Bonus > maxBonus:
+		return l, fmt.Errorf(`"bonus" is %d: it should be 0-%d`, fl.Bonus, maxBonus)
+	case fl.Backdrop < 0 || fl.Backdrop > 15:
+		return l, fmt.Errorf(`"backdrop" is %d: it should be a colour, 0-15`, fl.Backdrop)
+	case fl.Bullets < 0 || fl.Bullets > maxBullets:
+		return l, fmt.Errorf(`"bullets" is %d: it should be 0-%d`, fl.Bullets, maxBullets)
+	case fl.Start.X < 0 || fl.Start.X > 255 || fl.Start.Y < 0 || fl.Start.Y > maxStartY:
+		return l, fmt.Errorf(`"start" is x %d, y %d: x should be 0-255 and y 0-%d`, fl.Start.X, fl.Start.Y, maxStartY)
+	}
+	chars := []byte(nameBlock + fl.Name)
+	l.Name = data.Text{Row: nameRow, Col: (32 - len(chars)) / 2, Chars: string(chars)}
+	l.Bonus, l.Backdrop, l.Bullets = fl.Bonus, byte(fl.Backdrop), fl.Bullets
+	l.StartX, l.StartY = byte(fl.Start.X), byte(fl.Start.Y)
+
+	if len(fl.Map) != data.MapRows {
+		return l, fmt.Errorf(`"map" has %d rows: it should have %d`, len(fl.Map), data.MapRows)
+	}
+	for r, row := range fl.Map {
+		if len(row) != 32 {
+			return l, fmt.Errorf("map row %d is %d characters long: it should be 32", r, len(row))
+		}
+		var clean strings.Builder
+		for c := range len(row) {
+			ch := row[c]
+			if ch == bomb {
+				l.Bombs = append(l.Bombs, data.Bomb{Row: r, Col: c})
+				ch = ' '
+			} else if !isMapChar(ch) {
+				return l, fmt.Errorf("map row %d, column %d: %q isn't a map character", r, c, ch)
+			}
+			clean.WriteByte(ch)
+		}
+		l.Map[r] = clean.String()
+	}
+	if len(l.Bombs) == 0 {
+		return l, errors.New("the map has no bombs ('*'): the level could never end")
+	}
+	if len(l.Bombs) > maxBombs {
+		return l, fmt.Errorf("the map has %d bombs: the most is %d", len(l.Bombs), maxBombs)
+	}
+
+	for i, e := range fl.Events {
+		b := slices.IndexFunc(l.Bombs, func(b data.Bomb) bool { return b.Row == e.Bomb.Row && b.Col == e.Bomb.Col })
+		if b < 0 {
+			return l, fmt.Errorf("event %d: there's no bomb at row %d, column %d", i+1, e.Bomb.Row, e.Bomb.Col)
+		}
+		if l.Bombs[b].Event != nil {
+			return l, fmt.Errorf("event %d: the bomb at row %d, column %d already has an event", i+1, e.Bomb.Row, e.Bomb.Col)
+		}
+		if len(e.Draw) == 0 {
+			return l, fmt.Errorf(`event %d: "draw" is empty`, i+1)
+		}
+		for j, s := range e.Draw {
+			if err := s.check(); err != nil {
+				return l, fmt.Errorf("event %d, stroke %d: %w", i+1, j+1, err)
+			}
+			l.Bombs[b].Event = append(l.Bombs[b].Event, data.Stroke(s))
+		}
+	}
+	l.LadderColumns, l.WavyColumns = columns(l)
+	return l, nil
+}
+
+const bomb = '*'
+
+// isMapChar reports whether c can be in a map: a space, or one of the
+// MapChars that are level tiles (not J | < - %, the status panel's).
+func isMapChar(c byte) bool {
+	return c == ' ' || c != bomb && strings.IndexByte(data.MapChars, c) >= 0 && strings.IndexByte("J|<-%", c) < 0
+}
+
+// check checks that a stroke's tiles are map characters, and inside the
+// play area.
+func (s stroke) check() error {
+	if s.Tiles == "" {
+		return errors.New(`"tiles" is empty`)
+	}
+	for i := range len(s.Tiles) {
+		if !isMapChar(s.Tiles[i]) {
+			return fmt.Errorf("%q isn't a map character (bombs can't be drawn)", s.Tiles[i])
+		}
+	}
+	endRow, endCol := s.Row, s.Col+len(s.Tiles)-1
+	if s.Down {
+		endRow, endCol = s.Row+len(s.Tiles)-1, s.Col
+	}
+	if s.Row < 0 || s.Col < 0 || endRow >= data.MapRows || endCol >= 32 {
+		return fmt.Errorf("from row %d, column %d it goes outside the map", s.Row, s.Col)
+	}
+	return nil
+}
+
+// Map characters for the columns the player can climb at.
+const (
+	ladderLefts = "[{"  // a ladder's left half, and where it crosses a girder
+	wavyLines   = "SZ'" // a wavy line, where it crosses a girder, its foot
+)
+
+// columns works out the player X positions at which the level's ladders
+// can be climbed, and its wavy lines carry the player down, from the
+// tiles of its map and its events: a ladder whose left half is in column
+// c at 8c+3, a wavy line in column c at 8c-1.
+func columns(l data.Level) (ladders, wavy []byte) {
+	add := func(ch byte, c int) {
+		switch {
+		case strings.IndexByte(ladderLefts, ch) >= 0:
+			ladders = append(ladders, byte(8*c+3))
+		case strings.IndexByte(wavyLines, ch) >= 0:
+			wavy = append(wavy, byte(8*c-1))
+		}
+	}
+	for _, row := range l.Map {
+		for c := range len(row) {
+			add(row[c], c)
+		}
+	}
+	for _, b := range l.Bombs {
+		for _, s := range b.Event {
+			for i := range len(s.Tiles) {
+				c := s.Col
+				if !s.Down {
+					c += i
+				}
+				add(s.Tiles[i], c)
+			}
+		}
+	}
+	slices.Sort(ladders)
+	slices.Sort(wavy)
+	return slices.Compact(ladders), slices.Compact(wavy)
+}
+
+// Encode writes levels as a cartridge file, titled title. Only what the
+// file holds is kept: a level's routines, sprites and hazards aren't.
+func Encode(title string, levels []data.Level) ([]byte, error) {
+	f := file{Format: Format, Title: title}
+	for _, l := range levels {
+		fl := fileLevel{
+			Name:     strings.TrimPrefix(l.Name.Chars, nameBlock),
+			Bonus:    l.Bonus,
+			Backdrop: int(l.Backdrop),
+			Start:    point{X: int(l.StartX), Y: int(l.StartY)},
+			Bullets:  l.Bullets,
+		}
+		rows := make([][]byte, len(l.Map))
+		for r, row := range l.Map {
+			rows[r] = []byte(row)
+		}
+		for _, b := range l.Bombs {
+			rows[b.Row][b.Col] = bomb
+			if len(b.Event) == 0 {
+				continue
+			}
+			e := event{Bomb: cell{Row: b.Row, Col: b.Col}}
+			for _, s := range b.Event {
+				e.Draw = append(e.Draw, stroke(s))
+			}
+			fl.Events = append(fl.Events, e)
+		}
+		for _, row := range rows {
+			fl.Map = append(fl.Map, string(row))
+		}
+		f.Levels = append(f.Levels, fl)
+	}
+	var buf bytes.Buffer
+	e := json.NewEncoder(&buf)
+	e.SetEscapeHTML(false)
+	e.SetIndent("", "  ")
+	if err := e.Encode(f); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}

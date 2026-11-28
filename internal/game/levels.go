@@ -39,7 +39,14 @@ var levels = [12]levelRoutines{
 	{init: l12Init, special: l12Wind, sprites: func(g *Game) spriteOwner { return g.l12() }},
 }
 
-func (g *Game) routines() levelRoutines { return levels[g.Level-1] }
+// routines are the level's routines: none on a cartridge other than the
+// original.
+func (g *Game) routines() levelRoutines {
+	if !g.Cartridge.Original {
+		return levelRoutines{}
+	}
+	return levels[g.Level-1]
+}
 
 // LEVEL_INIT: the level's start routine.
 func (g *Game) levelInit() {

@@ -1,7 +1,9 @@
 package game
 
 import (
+	"errors"
 	"fmt"
+	"jumpman/internal/cartridge"
 	"jumpman/internal/input"
 	"jumpman/internal/sound"
 	"runtime/debug"
@@ -34,13 +36,21 @@ type Runner struct {
 	// jumpTo, if set, is where the game jumps at its next frame wait: a
 	// restart asked for from outside (GoToLevel).
 	jumpTo func()
+
+	stopping bool // Stop was called: the game unwinds and ends
 }
 
-// Start starts the game, playing on chip and reading controllers, and
-// runs it to its first wait.
-func Start(chip sound.Chip, controllers *[2]input.Controller) *Runner {
+// stopped is what the game panics with to end when Stop is called.
+type stopped struct{}
+
+// errStopped is Frame's error once the game has been stopped.
+var errStopped = errors.New("the game was stopped")
+
+// Start starts the game, playing cart (the original if nil) on chip and
+// reading controllers, and runs it to its first wait.
+func Start(cart *cartridge.Cartridge, chip sound.Chip, controllers *[2]input.Controller) *Runner {
 	r := &Runner{
-		Game:   New(chip, controllers),
+		Game:   New(cart, chip, controllers),
 		resume: make(chan struct{}),
 		parked: make(chan struct{}),
 	}
@@ -48,7 +58,11 @@ func Start(chip sound.Chip, controllers *[2]input.Controller) *Runner {
 	go func() {
 		defer func() {
 			if p := recover(); p != nil {
-				r.err = fmt.Errorf("the game stopped: %v\n%s", p, debug.Stack())
+				if _, ok := p.(stopped); ok {
+					r.err = errStopped
+				} else {
+					r.err = fmt.Errorf("the game stopped: %v\n%s", p, debug.Stack())
+				}
 				close(r.parked)
 			}
 		}()
@@ -97,6 +111,21 @@ func (g *Game) at(c Checkpoint) {
 func (r *Runner) park() {
 	r.parked <- struct{}{}
 	<-r.resume
+	if r.stopping {
+		panic(stopped{})
+	}
+}
+
+// Stop ends the game, which is waiting for a frame: its goroutine
+// unwinds and exits. Call it between frames; the Runner can't be used
+// after.
+func (r *Runner) Stop() {
+	if r.err != nil {
+		return // already ended
+	}
+	r.stopping = true
+	r.resume <- struct{}{}
+	<-r.parked
 }
 
 // spin lets a frame pass while the game loops without waiting (see
@@ -223,7 +252,7 @@ func (g *Game) screenSaver() {
 // IDLE_RESET: called on input.
 func (g *Game) idleReset() { g.Clock.Idle = 0 }
 
-// GoToLevel starts a new game at level (1-12), keeping the players and
+// GoToLevel starts a new game at level (1 to the cartridge's last), keeping the players and
 // speeds, as * does: a debug tool (debug.go). Call it between frames.
 func (r *Runner) GoToLevel(level byte) {
 	r.Game.Debug = true

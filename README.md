@@ -10,9 +10,14 @@ how it's built.
     make linux               # build/jumpman
     make windows             # build/jumpman.exe
 
-Options: `-scale N` sets the window scale (default 3), `-play session.txt`
-replays a recorded session and then hands over to the keyboard, and
-`-debug` adds the debug menus (see below).
+The game starts with a menu of cartridges: *Jumpman Junior*, the
+original, and *Jumpman Junior Remade*, levels rebuilt from cartridge
+files (see `ROADMAP.md`). Escape during play goes back to the menu.
+
+Options: `-scale N` sets the window scale (default 3),
+`-cartridge file.json` plays a cartridge file without the menu,
+`-play session.txt` replays a recorded session and then hands over to
+the keyboard, and `-debug` adds the debug menus (see below).
 
 ## Keys
 
