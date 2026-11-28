@@ -3,10 +3,14 @@ package game
 import (
 	"errors"
 	"fmt"
+	"runtime"
+	"runtime/debug"
+	"strings"
+	"time"
+
 	"jumpman/internal/cartridge"
 	"jumpman/internal/input"
 	"jumpman/internal/sound"
-	"runtime/debug"
 )
 
 // Runner runs the game on its own goroutine, a frame at a time. The game
@@ -38,7 +42,22 @@ type Runner struct {
 	jumpTo func()
 
 	stopping bool // Stop was called: the game unwinds and ends
+
+	// hung is set when the game ran longer than frameTimeout without
+	// waiting for a frame. Its goroutine is still running, so Runner
+	// leaves err, which that goroutine sets, alone from then on.
+	hung  error
+	timer *time.Timer // for frameTimeout
+	// goroutine is how the game's goroutine's stack starts
+	// ("goroutine 7 "), to find it among the others.
+	goroutine string
 }
+
+// frameTimeout, if not 0, is how long the Runner waits for the game to
+// reach its next frame wait. The tests set it (TestMain): a bug that
+// makes the game loop without waiting then fails the test at once,
+// saying so, rather than when the test run times out.
+var frameTimeout time.Duration
 
 // stopped is what the game panics with to end when Stop is called.
 type stopped struct{}
@@ -72,11 +91,12 @@ func run(g *Game, entry func()) *Runner {
 				close(r.parked)
 			}
 		}()
+		r.goroutine = goroutineHeader()
 		<-r.resume
 		g.main(entry)
 	}()
 	r.resume <- struct{}{}
-	<-r.parked
+	r.waitParked()
 	return r
 }
 
@@ -85,6 +105,9 @@ func run(g *Game, entry func()) *Runner {
 // Then the game runs until it next waits. It returns an error if the game
 // has stopped (a bug: a panic in the game).
 func (r *Runner) Frame() error {
+	if r.hung != nil {
+		return r.hung
+	}
 	if r.err != nil {
 		return r.err
 	}
@@ -92,8 +115,54 @@ func (r *Runner) Frame() error {
 		r.Game.FrameFlag = true
 	}
 	r.resume <- struct{}{}
-	<-r.parked
-	return r.err
+	return r.waitParked()
+}
+
+// waitParked waits for the game to reach its next frame wait, or to
+// stop, and returns why it stopped if it did. With frameTimeout set, it
+// gives up after that long: the game is looping without waiting.
+func (r *Runner) waitParked() error {
+	if frameTimeout == 0 {
+		<-r.parked
+		return r.err
+	}
+	if r.timer == nil {
+		r.timer = time.NewTimer(frameTimeout)
+	} else {
+		r.timer.Reset(frameTimeout)
+	}
+	select {
+	case <-r.parked:
+		r.timer.Stop()
+		return r.err
+	case <-r.timer.C:
+		r.hung = fmt.Errorf("the game ran %v without waiting for a frame: it's looping\n%s", frameTimeout, r.gameStack())
+		return r.hung
+	}
+}
+
+// gameStack is the stack of the game's goroutine (or of all of them, if
+// it isn't found).
+func (r *Runner) gameStack() string {
+	buf := make([]byte, 1<<20)
+	all := string(buf[:runtime.Stack(buf, true)])
+	for _, g := range strings.Split(all, "\n\n") {
+		if r.goroutine != "" && strings.HasPrefix(g, r.goroutine) {
+			return g
+		}
+	}
+	return all
+}
+
+// goroutineHeader is the start of the calling goroutine's stack trace,
+// "goroutine 7 ", which names it.
+func goroutineHeader() string {
+	buf := make([]byte, 64)
+	s := string(buf[:runtime.Stack(buf, false)])
+	if i := strings.IndexByte(s, '['); i > 0 {
+		return s[:i]
+	}
+	return ""
 }
 
 // Checkpoint is a point in the game that Runner.At is told about: where
@@ -126,12 +195,12 @@ func (r *Runner) park() {
 // unwinds and exits. Call it between frames; the Runner can't be used
 // after.
 func (r *Runner) Stop() {
-	if r.err != nil {
-		return // already ended
+	if r.hung != nil || r.err != nil {
+		return // already ended, or can't be
 	}
 	r.stopping = true
 	r.resume <- struct{}{}
-	<-r.parked
+	r.waitParked()
 }
 
 // spin lets a frame pass while the game loops without waiting (see

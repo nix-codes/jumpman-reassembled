@@ -133,6 +133,10 @@ at once; the port gets the input the original had at the same wait.
   (see `ramVars` for why).
 - **Data.** `TestMatchesROM` checks `internal/data` against the ROM, and
   `TestFontMatchesBIOS` the font against the BIOS dump.
+- **A game that loops.** In the tests (`TestMain`), `Runner.Frame` gives
+  the game 10 seconds to reach its next frame wait; a game that loops
+  without waiting fails its test with the game's stack, rather than
+  hanging the run.
 - **Mutation checks.** After a change, break the new code on purpose a
   couple of ways to check the sessions exercise it, and say in the commit
   message what they don't cover.
