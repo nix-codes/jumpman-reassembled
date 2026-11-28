@@ -144,11 +144,7 @@ func (g *Game) bonusTick() {
 // score: 25 x LEVEL points for each life, one life at a time, counted up
 // in the bonus field.
 func (g *Game) lifeBonus() {
-	if g.onOriginal(8) {
-		g.l8LetterBonus()
-	} else if s := g.cartLevel().Spell; s != nil {
-		g.letterBonus(s.Word, s.Top+1)
-	}
+	g.rules.letterBonus()
 	g.clearBonus()
 	g.printTexts(data.LifeBonusText)
 	for range g.Level {

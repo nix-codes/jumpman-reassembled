@@ -51,7 +51,7 @@ func (g *Game) spriteLadders() {
 	if g.Jumpman.Fall.Falling {
 		return
 	}
-	if g.VDPStatus&0x20 != 0 && (g.onOriginal(3) || g.cartLevel().SpriteLadders) {
+	if g.VDPStatus&0x20 != 0 && g.rules.spriteLadders() {
 		g.Jumpman.Contact |= touchLadder
 	}
 	if g.Jumpman.Y == bottomY {

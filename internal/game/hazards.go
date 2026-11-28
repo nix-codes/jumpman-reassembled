@@ -6,152 +6,174 @@ import (
 	"jumpman/internal/screen"
 )
 
-// The hazards of a cartridge's levels (package hazard), on cartridges
-// other than the original. They're made afresh each time a level starts,
-// and called at the points where the original's levels have routines:
-// the start, each game-speed tick, a death. Their sprites are drawn into
-// slots from cartridge.FirstHazardSprite, which the level's Sprites
-// range adds to the display list.
+// cartridgeRules are the rules of a level of a cartridge other than the
+// original: its hazards (package hazard) and its settings (weave, dark,
+// hidden_bombs, spell, touch_draws). They're made afresh each time the
+// level starts, so it plays the same however it's reached. The hazards'
+// sprites are drawn into slots from cartridge.FirstHazardSprite, which
+// the level's Sprites range adds to the display list.
+type cartridgeRules struct {
+	g       *Game
+	level   *cartridge.Level
+	hazards []hazard.Hazard
 
-// newHazards makes the level's hazards, as it starts, and returns what
-// draws their sprites.
-func (g *Game) newHazards() spriteOwner {
-	g.hazards = g.hazards[:0]
-	g.weaveSteps = [3]byte{}
-	g.touchDraw = 0
-	l := &g.Cartridge.Levels[g.Level-1]
-	for _, c := range l.Hazards {
-		h, err := c.New(l.HazardLevel())
+	// weaveSteps are the bullets' steps along WEAVE_TABLE, when they
+	// weave (as level 7's do).
+	weaveSteps [3]byte
+	// hiddenUncounted are the bombs hidden_bombs took off the map,
+	// until they're taken off BombsLeft: at the first bomb touched, as
+	// level 9's are.
+	hiddenUncounted byte
+	// panelPos is where a spelling level's next letter goes (as level
+	// 8's L8_PANEL_POS).
+	panelPos uint16
+	// touchDraw is the next of the level's touch_draws.
+	touchDraw int
+}
+
+// newCartridgeRules makes the level's hazards, as it starts.
+func newCartridgeRules(g *Game) *cartridgeRules {
+	c := &cartridgeRules{g: g, level: g.cartLevel()}
+	for _, hc := range c.level.Hazards {
+		h, err := hc.New(c.level.HazardLevel())
 		if err != nil {
 			panic(err) // checked when the cartridge was read
 		}
-		g.hazards = append(g.hazards, h)
+		c.hazards = append(c.hazards, h)
 	}
-	return hazardSprites{g}
+	return c
 }
 
-// startHazards: the level starts.
-func (g *Game) startHazards() {
-	for _, h := range g.hazards {
-		h.Start(world{g})
+func (c *cartridgeRules) owners() []spriteOwner { return []spriteOwner{hazardSprites{c}} }
+
+// start: the hidden bombs are hidden, a spelling level's panel starts at
+// the bottom, and the hazards start.
+func (c *cartridgeRules) start() {
+	c.hideBombs()
+	if s := c.level.Spell; s != nil {
+		c.panelPos = uint16(s.Bottom()) // L8_INIT
+	}
+	for _, h := range c.hazards {
+		h.Start(world{c.g})
 	}
 }
 
-// hideBombs: as the level starts, its hidden_bombs bombs, picked at
-// random, are taken off the map, as L9_INIT takes 8 of level 9's 16.
-func (g *Game) hideBombs() {
-	n := g.cartLevel().HiddenBombs
-	g.hiddenUncounted = byte(n)
-	bombs := g.level().Bombs
+// hideBombs: hidden_bombs bombs, picked at random, are taken off the
+// map, as L9_INIT takes 8 of level 9's 16.
+func (c *cartridgeRules) hideBombs() {
+	n := c.level.HiddenBombs
+	c.hiddenUncounted = byte(n)
+	bombs := c.level.Bombs
 	hidden := make([]bool, len(bombs))
 	mask := lowBits(byte(len(bombs)))
 	for range n {
-		i := g.random7() & mask
+		i := c.g.random7() & mask
 		for int(i) >= len(bombs) || hidden[i] {
-			i = g.random7() & mask
+			i = c.g.random7() & mask
 		}
 		hidden[i] = true
 	}
 	for i, h := range hidden {
 		if h {
-			g.putTileBoth(bombs[i].Pos(), 0)
+			c.g.putTileBoth(bombs[i].Pos(), 0)
 		}
 	}
 }
 
-// touchDrawing: on a level with touch_draws, a bomb touched draws the
-// next of them (as L6_BOMB_TOUCHED turns level 6's centre climb wavy or
-// dotted).
-func (g *Game) touchDrawing() {
-	ds := g.cartLevel().TouchDraws
-	if len(ds) == 0 {
-		return
-	}
-	g.drawCommandsBoth(ds[g.touchDraw])
-	g.touchDraw = (g.touchDraw + 1) % len(ds)
-}
-
-// startSpell: a spelling level's panel starts at the bottom (L8_INIT).
-func (g *Game) startSpell() {
-	if s := g.cartLevel().Spell; s != nil {
-		g.panelPos = uint16(s.Bottom())
-	}
-}
-
-// spellBomb: on a spelling level, the bomb taken at pos adds its letter
-// (L8_ADD_LETTER).
-func (g *Game) spellBomb(pos int) {
-	if s := g.cartLevel().Spell; s != nil {
-		g.addLetter(&g.panelPos, s.Letters[pos])
-	}
-}
-
-// tickHazards: a game-speed tick. Weaving bullets weave first, as level
-// 7's do.
-func (g *Game) tickHazards() {
-	if !g.Cartridge.Original && g.Cartridge.Levels[g.Level-1].Weave {
-		g.weave(&g.weaveSteps)
-	}
-	for _, h := range g.hazards {
-		h.Tick(world{g})
-	}
-}
-
-// restartHazards: the player starts again after a death.
-func (g *Game) restartHazards() {
-	for _, h := range g.hazards {
-		if r, ok := h.(hazard.Restarter); ok {
-			r.Restart(world{g})
-		}
-	}
-}
-
-// frameHazards: a frame of play.
-func (g *Game) frameHazards() {
-	for _, h := range g.hazards {
+func (c *cartridgeRules) frame() {
+	for _, h := range c.hazards {
 		if f, ok := h.(hazard.Framer); ok {
-			f.Frame(world{g})
+			f.Frame(world{c.g})
 		}
 	}
 }
 
-// bombTouchedHazards: the player has touched a bomb.
-func (g *Game) bombTouchedHazards() {
-	for _, h := range g.hazards {
-		if b, ok := h.(hazard.BombToucher); ok {
-			b.BombTouched(world{g})
-		}
+func (c *cartridgeRules) timer() {}
+
+// tick: weaving bullets weave first, as level 7's do, then the hazards
+// tick.
+func (c *cartridgeRules) tick() {
+	if c.level.Weave {
+		c.g.weave(&c.weaveSteps)
+	}
+	for _, h := range c.hazards {
+		h.Tick(world{c.g})
 	}
 }
 
-// bombTakenHazards: the player has taken the bomb at row, col.
-func (g *Game) bombTakenHazards(row, col int) {
-	for _, h := range g.hazards {
-		if b, ok := h.(hazard.BombTaker); ok {
-			b.BombTaken(world{g}, row, col)
-		}
-	}
-}
-
-// hazardHits reports whether a hazard touches the player.
-func (g *Game) hazardHits() bool {
-	for _, h := range g.hazards {
-		if h.Touches(g.Jumpman.X, g.Jumpman.Y) {
+func (c *cartridgeRules) hits() bool {
+	x, y := c.g.Jumpman.X, c.g.Jumpman.Y
+	for _, h := range c.hazards {
+		if h.Touches(x, y) {
 			return true
 		}
 	}
 	return false
 }
 
+// bombTouched: the next of the touch_draws is drawn (as L6_BOMB_TOUCHED
+// turns level 6's centre climb wavy or dotted), the hazards are told,
+// and at the first touch the hidden bombs come off BombsLeft.
+func (c *cartridgeRules) bombTouched() {
+	if ds := c.level.TouchDraws; len(ds) != 0 {
+		c.g.drawCommandsBoth(ds[c.touchDraw])
+		c.touchDraw = (c.touchDraw + 1) % len(ds)
+	}
+	for _, h := range c.hazards {
+		if b, ok := h.(hazard.BombToucher); ok {
+			b.BombTouched(world{c.g})
+		}
+	}
+	c.g.BombsLeft -= c.hiddenUncounted
+	c.hiddenUncounted = 0
+}
+
+// bombTaken: on a spelling level the bomb adds its letter
+// (L8_ADD_LETTER), and the hazards are told.
+func (c *cartridgeRules) bombTaken(bomb int) {
+	b := c.level.Bombs[bomb]
+	if s := c.level.Spell; s != nil {
+		c.g.addLetter(&c.panelPos, s.Letters[b.Pos()])
+	}
+	for _, h := range c.hazards {
+		if t, ok := h.(hazard.BombTaker); ok {
+			t.BombTaken(world{c.g}, b.Row, b.Col)
+		}
+	}
+}
+
+func (c *cartridgeRules) died() {
+	for _, h := range c.hazards {
+		if r, ok := h.(hazard.Restarter); ok {
+			r.Restart(world{c.g})
+		}
+	}
+}
+
+func (c *cartridgeRules) letterBonus() {
+	if s := c.level.Spell; s != nil {
+		c.g.letterBonus(s.Word, s.Top+1)
+	}
+}
+
+// ending: the ending starts clean, not from what the levels' routines
+// left in SPECIAL_STATE.
+func (c *cartridgeRules) ending() {
+	c.g.special, c.g.specialLeft = nil, [specialSize]byte{}
+}
+
+func (c *cartridgeRules) dark() bool          { return c.level.Dark }
+func (c *cartridgeRules) spriteLadders() bool { return c.level.SpriteLadders }
+
 // hazardSprites draws the hazards into their slots. They keep their own
 // state, so there's nothing to take from the slots.
-type hazardSprites struct{ g *Game }
+type hazardSprites struct{ c *cartridgeRules }
 
 func (h hazardSprites) loadSprites(*[32]screen.Sprite) {}
 
 func (h hazardSprites) drawSprites(t *[32]screen.Sprite) {
 	slot := cartridge.FirstHazardSprite
-	for _, hz := range h.g.hazards {
+	for _, hz := range h.c.hazards {
 		n := hz.Sprites()
 		hz.Draw(t[slot : slot+n])
 		slot += n

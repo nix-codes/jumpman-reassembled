@@ -117,13 +117,7 @@ func (g *Game) playerDied() bool {
 	}
 	g.spriteListReset()
 	g.updateSprites()
-	switch {
-	case g.onOriginal(11):
-		g.l11Init()
-	case g.onOriginal(12):
-		g.l12PlaceBirds()
-	}
-	g.restartHazards()
+	g.rules.died()
 	if g.loseLife() {
 		return false
 	}
@@ -159,9 +153,6 @@ func (g *Game) outOfLives() {
 // LEVEL_COMPLETE: the bonus goes to the score, one of the four level-end
 // tunes plays, then the life bonus. After the last level (the first
 // time) comes the ending.
-//
-// On a cartridge other than the original, the ending starts clean: the
-// original's starts from what level 12's routines left (special.go).
 func (g *Game) levelComplete() {
 	g.delay30()
 	g.soundReset()
@@ -175,9 +166,7 @@ func (g *Game) levelComplete() {
 	g.spriteListReset()
 	g.updateSprites()
 	if !g.Flags.RandomLevels && g.Level == g.lastLevel() {
-		if !g.Cartridge.Original {
-			g.special, g.specialLeft = nil, [specialSize]byte{}
-		}
+		g.rules.ending()
 		g.congratulations()
 	}
 }

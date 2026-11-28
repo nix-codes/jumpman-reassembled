@@ -39,46 +39,22 @@ var levels = [12]levelRoutines{
 	{init: l12Init, special: l12Wind, sprites: func(g *Game) spriteOwner { return g.l12() }},
 }
 
-// routines are the level's routines: none on a cartridge other than the
-// original.
-func (g *Game) routines() levelRoutines {
-	if !g.Cartridge.Original {
-		return levelRoutines{}
-	}
-	return levels[g.Level-1]
-}
+// LEVEL_INIT: the level's start routine.
+func (g *Game) levelInit() { g.rules.start() }
 
-// LEVEL_INIT: the level's start routine, and its hazards'.
-func (g *Game) levelInit() {
-	if f := g.routines().init; f != nil {
-		f(g)
-	}
-	g.hideBombs()
-	g.startSpell()
-	g.startHazards()
-}
-
-// LEVEL_SPECIAL: the level's routine for each game-speed tick, and its
-// hazards'.
-func (g *Game) levelSpecial() {
-	if f := g.routines().special; f != nil {
-		f(g)
-	}
-	g.tickHazards()
-}
+// LEVEL_SPECIAL: the level's routine for each game-speed tick.
+func (g *Game) levelSpecial() { g.rules.tick() }
 
 // LEVEL_TIMER: every frame: counts TimerCount down, and when it runs out
 // runs the level's timer routine and starts the count again. And the
-// hazards' frame.
+// level's frame, before.
 func (g *Game) levelTimer() {
-	g.frameHazards()
+	g.rules.frame()
 	g.Clock.TimerCount--
 	if g.Clock.TimerCount != 0 {
 		return
 	}
-	if f := g.routines().timer; f != nil {
-		f(g)
-	}
+	g.rules.timer()
 	g.Clock.TimerCount = g.Clock.TimerPeriod
 }
 
@@ -97,13 +73,7 @@ func (g *Game) collectBomb() (last bool) {
 		return false
 	}
 	g.Sound.Play(soundBombTake)
-	if f := g.routines().bombTouched; f != nil { // BOMB_TOUCHED
-		f(g)
-	}
-	g.touchDrawing()
-	g.bombTouchedHazards()
-	g.BombsLeft -= g.hiddenUncounted
-	g.hiddenUncounted = 0
+	g.rules.bombTouched() // BOMB_TOUCHED
 	g.addScore(100)
 	g.drawScore()
 
@@ -131,11 +101,7 @@ func (g *Game) collectBomb() (last bool) {
 	if bomb < 0 {
 		g.reset()
 	}
-	if f := g.routines().bombTaken; f != nil { // BOMB_TAKEN
-		f(g, byte(bomb))
-	}
-	g.spellBomb(bombs[bomb].Pos())
-	g.bombTakenHazards(bombs[bomb].Row, bombs[bomb].Col)
+	g.rules.bombTaken(bomb) // BOMB_TAKEN
 	g.drawCommandsBoth(bombs[bomb].Event)
 	g.BombsLeft--
 	return g.BombsLeft == 0

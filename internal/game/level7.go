@@ -20,7 +20,7 @@ func (s *l7State) unpack(b *[specialSize]byte) { copy(s.steps[:], b[0:3]) }
 func weaveBullets(g *Game) { g.weave(&specialState[l7State](g).steps) }
 
 // WEAVE_BULLETS, with the bullets' steps along WEAVE_TABLE in steps:
-// level 7's state, or on other cartridges the game's (Game.weaveSteps).
+// level 7's state, or on other cartridges the rules' (cartridgeRules.weaveSteps).
 func (g *Game) weave(steps *[3]byte) {
 	for i := range 3 {
 		b := &g.Bullets.list[i]

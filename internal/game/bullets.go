@@ -219,22 +219,14 @@ func (g *Game) random7() byte {
 }
 
 // CHECK_HITS: tests the player against the bullets, then the level's
-// hazards (LEVEL_HAZARDS, and on other cartridges package hazard's). A
+// hazards (the level's rules: LEVEL_HAZARDS, or package hazard's). A
 // hit starts a fall.
 func (g *Game) checkHits() {
 	if n := g.bulletCount(); n != 0 && g.hitTest(n, bulletSprite, data.BulletHitbox) {
 		g.startFall()
 		return
 	}
-	if g.hazardHits() {
-		g.startFall()
-		return
-	}
-	h := g.level().Hazards
-	if h == nil {
-		return
-	}
-	if g.hitTest(int(h.Sprites.Count), int(h.Sprites.First), h.Hitbox) {
+	if g.rules.hits() {
 		g.startFall()
 	}
 }

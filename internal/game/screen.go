@@ -172,7 +172,7 @@ func (g *Game) drawLevel() {
 	g.drawLayout()
 	g.placeBombs()
 	g.displayOn()
-	if g.onOriginal(9) || g.cartLevel().Dark {
+	if g.rules.dark() {
 		return
 	}
 	copy(g.Screen.PlayNames[:], g.Map[:playRows*32])
@@ -222,7 +222,3 @@ func (g *Game) cartLevel() *cartridge.Level { return &g.Cartridge.Levels[g.Level
 
 // lastLevel is the cartridge's last level.
 func (g *Game) lastLevel() byte { return byte(len(g.Cartridge.Levels)) }
-
-// onOriginal reports whether the level being played is the original's
-// level n, for what the original does on its levels by number.
-func (g *Game) onOriginal(n byte) bool { return g.Cartridge.Original && g.Level == n }
