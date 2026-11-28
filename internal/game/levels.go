@@ -54,6 +54,7 @@ func (g *Game) levelInit() {
 		f(g)
 	}
 	g.hideBombs()
+	g.startSpell()
 	g.startHazards()
 }
 
@@ -132,6 +133,7 @@ func (g *Game) collectBomb() (last bool) {
 	if f := g.routines().bombTaken; f != nil { // BOMB_TAKEN
 		f(g, byte(bomb))
 	}
+	g.spellBomb(bombs[bomb].Pos())
 	g.bombTakenHazards(bombs[bomb].Row, bombs[bomb].Col)
 	g.drawCommandsBoth(bombs[bomb].Event)
 	g.BombsLeft--

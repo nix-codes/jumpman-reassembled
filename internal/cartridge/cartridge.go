@@ -41,7 +41,25 @@ type Level struct {
 	// level starts, as 8 of level 9's are. The level ends when the
 	// others are taken.
 	HiddenBombs int
+	// Spell, if set, makes each bomb taken add its letter to a panel,
+	// and pays for the letters in their places at the end, as on level
+	// 8.
+	Spell *Spell
 }
+
+// Spell is a spelling level's panel: each bomb taken adds its letter to
+// the panel, from the bottom up, and at the end of the level each letter
+// in its place in Word, reading the panel downwards, is worth 250
+// points.
+type Spell struct {
+	Word    string
+	Top     int          // the name table position of the panel's top row (its first column, before the letter)
+	Letters map[int]byte // each bomb's letter, by its name table position
+}
+
+// Bottom is the position of the panel's bottom row: where the first
+// letter goes.
+func (s *Spell) Bottom() int { return s.Top + (len(s.Word)-1)*32 }
 
 // HazardLevel is what the level's hazards are told of it.
 func (l *Level) HazardLevel() hazard.Level {

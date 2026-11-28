@@ -146,6 +146,8 @@ func (g *Game) bonusTick() {
 func (g *Game) lifeBonus() {
 	if g.onOriginal(8) {
 		g.l8LetterBonus()
+	} else if s := g.cartLevel().Spell; s != nil {
+		g.letterBonus(s.Word, s.Top+1)
 	}
 	g.clearBonus()
 	g.printTexts(data.LifeBonusText)

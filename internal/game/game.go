@@ -79,6 +79,9 @@ type Game struct {
 	// map, until they're taken off BombsLeft: at the first bomb touched,
 	// as level 9's are.
 	hiddenUncounted byte
+	// panelPos is where a spelling level's next letter goes (as level
+	// 8's L8_PANEL_POS).
+	panelPos uint16
 
 	// What the player touches (contact.go).
 

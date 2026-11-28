@@ -30,7 +30,8 @@ var remakes = []struct {
 	{1, nil, nil},
 	{2, fires, nil},
 	{5, nil, nil},
-	{7, nil, func(l *cartridge.Level) { l.Weave = true }},                  // WEAVE_BULLETS
+	{7, nil, func(l *cartridge.Level) { l.Weave = true }}, // WEAVE_BULLETS
+	{8, nil, spell},
 	{9, nil, func(l *cartridge.Level) { l.Dark, l.HiddenBombs = true, 8 }}, // L9_INIT
 	{10, teleporter, nil},
 	{12, hurricane, nil},
@@ -105,6 +106,16 @@ func fires(l data.Level) []any {
 		v.Moves = append(v.Moves, m)
 	}
 	return []any{v}
+}
+
+// spell: level 8's letters, EPYX JUMPMAN (L8_LETTERS, by bomb), on the
+// panel from row 6, column 15 down.
+func spell(l *cartridge.Level) {
+	s := &cartridge.Spell{Word: data.L8Letters, Top: 6*32 + 15, Letters: map[int]byte{}}
+	for i, b := range l.Bombs {
+		s.Letters[b.Pos()] = data.L8Letters[i]
+	}
+	l.Spell = s
 }
 
 // teleporter: level 10's marker, in its places in L10_MARKER_SPOTS.

@@ -908,6 +908,133 @@
       ]
     },
     {
+      "name": "SPELLBOUND",
+      "bonus": 1500,
+      "backdrop": 2,
+      "start": {
+        "x": 123,
+        "y": 5
+      },
+      "bullets": 2,
+      "spell": {
+        "word": "EPYX JUMPMAN",
+        "panel": {
+          "row": 6,
+          "col": 15
+        },
+        "letters": [
+          {
+            "bomb": {
+              "row": 16,
+              "col": 3
+            },
+            "letter": "E"
+          },
+          {
+            "bomb": {
+              "row": 16,
+              "col": 28
+            },
+            "letter": "P"
+          },
+          {
+            "bomb": {
+              "row": 9,
+              "col": 3
+            },
+            "letter": "Y"
+          },
+          {
+            "bomb": {
+              "row": 20,
+              "col": 28
+            },
+            "letter": "X"
+          },
+          {
+            "bomb": {
+              "row": 13,
+              "col": 25
+            },
+            "letter": " "
+          },
+          {
+            "bomb": {
+              "row": 13,
+              "col": 6
+            },
+            "letter": "J"
+          },
+          {
+            "bomb": {
+              "row": 1,
+              "col": 28
+            },
+            "letter": "U"
+          },
+          {
+            "bomb": {
+              "row": 20,
+              "col": 12
+            },
+            "letter": "M"
+          },
+          {
+            "bomb": {
+              "row": 1,
+              "col": 3
+            },
+            "letter": "P"
+          },
+          {
+            "bomb": {
+              "row": 20,
+              "col": 19
+            },
+            "letter": "M"
+          },
+          {
+            "bomb": {
+              "row": 9,
+              "col": 28
+            },
+            "letter": "A"
+          },
+          {
+            "bomb": {
+              "row": 20,
+              "col": 3
+            },
+            "letter": "N"
+          }
+        ]
+      },
+      "map": [
+        "                                ",
+        "   *         S    S         *   ",
+        "   =73       Z====Z       15=   ",
+        "    84   =y  S    S  y=   26    ",
+        "          :  S    S  :          ",
+        "          :  S    S  :          ",
+        "          :  S    S  :          ",
+        "             S    S             ",
+        "             S    S             ",
+        "   *[] 15==  S    S  ==73 []*   ",
+        "   ={}=26    S    S    84={}=   ",
+        "    []       S    S       []    ",
+        "    []       S    S       []    ",
+        "    []*      S    S      *[]    ",
+        "    []       S    S       []    ",
+        "    []       '    '       []    ",
+        "   *[]    []        []    []*   ",
+        "   ======={}==    =={}=======   ",
+        "          []        []          ",
+        "          []        []          ",
+        "   *      []*      *[]      *   ",
+        "___####___###______###___####___"
+      ]
+    },
+    {
       "name": "BLACKOUT",
       "bonus": 2000,
       "backdrop": 6,

@@ -151,3 +151,41 @@ func TestErrors(t *testing.T) {
 		t.Errorf("no bombs: got %v", err)
 	}
 }
+
+// TestSpell: a spelling level reads back as written, and its panel is
+// checked against the level's bombs.
+func TestSpell(t *testing.T) {
+	l := Levels(data.Levels[:1])
+	s := &Spell{Word: "NOTHING TO I", Top: 6*32 + 15, Letters: map[int]byte{}}
+	for i, b := range l[0].Bombs {
+		s.Letters[b.Pos()] = s.Word[i]
+	}
+	l[0].Spell = s
+	b, err := Encode("SPELL", l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Parse(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Levels[0].Spell; !reflect.DeepEqual(got, s) || got.Bottom() != 17*32+15 {
+		t.Fatalf("read back as %+v", got)
+	}
+	good := string(b)
+	for _, tt := range []struct{ old, new, want string }{
+		{`"word": "NOTHING TO I"`, `"word": "NOTHING TO"`, `the word has 10 letters, the level 12 bombs`},
+		{`"word": "NOTHING TO I"`, `"word": "NOTHING TO X"`, `can't spell "NOTHING TO X"`},
+		{`"row": 6,`, `"row": 11,`, `a panel of 12 rows from row 11`},
+		{`"letter": "N"`, `"letter": "NN"`, `letter 1 is "NN"`},
+		{`"letter": "N"`, `"letter": "n"`, `letter 1 is "n"`},
+	} {
+		if !strings.Contains(good, tt.old) {
+			t.Fatalf("no %q in %s", tt.old, good)
+		}
+		_, err := Parse([]byte(strings.Replace(good, tt.old, tt.new, 1)))
+		if err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: got %v, want an error with %q", tt.new, err, tt.want)
+		}
+	}
+}

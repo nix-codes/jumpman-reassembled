@@ -58,6 +58,21 @@ func (g *Game) hideBombs() {
 	}
 }
 
+// startSpell: a spelling level's panel starts at the bottom (L8_INIT).
+func (g *Game) startSpell() {
+	if s := g.cartLevel().Spell; s != nil {
+		g.panelPos = uint16(s.Bottom())
+	}
+}
+
+// spellBomb: on a spelling level, the bomb taken at pos adds its letter
+// (L8_ADD_LETTER).
+func (g *Game) spellBomb(pos int) {
+	if s := g.cartLevel().Spell; s != nil {
+		g.addLetter(&g.panelPos, s.Letters[pos])
+	}
+}
+
 // tickHazards: a game-speed tick. Weaving bullets weave first, as level
 // 7's do.
 func (g *Game) tickHazards() {

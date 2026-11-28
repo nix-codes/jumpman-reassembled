@@ -44,11 +44,20 @@ import (
 // map and the events' tiles. Hazards are by kind, with that kind's
 // settings (package hazard).
 //
-// Three settings change the level's rules, and can be left out: "weave":
+// Some settings change the level's rules, and can be left out: "weave":
 // true makes the bullets weave as they fly, as level 7's do; "dark": true
 // keeps the map off the screen, so the player sees only what's around
 // them, and "hidden_bombs": n takes n bombs, picked at random, off the
-// map as the level starts, both as on level 9.
+// map as the level starts, both as on level 9. And "spell" makes a
+// spelling level, as level 8 is:
+//
+//	"spell": {"word": "EPYX JUMPMAN", "panel": {"row": 6, "col": 15},
+//	  "letters": [{"bomb": {"row": 1, "col": 3}, "letter": "E"}, ...]}
+//
+// Each bomb taken adds its letter to the panel, from the bottom up; at
+// the end each letter in its place in the word, reading the panel
+// downwards, is worth 250 points. The panel's top row starts at column
+// col with a block, the letter after it.
 
 // Format is the version of the file format this package reads and writes.
 const Format = 1
@@ -68,6 +77,7 @@ type fileLevel struct {
 	Weave    bool     `json:"weave,omitempty"`
 	Dark     bool     `json:"dark,omitempty"`
 	Hidden   int      `json:"hidden_bombs,omitempty"`
+	Spell    *spell   `json:"spell,omitempty"`
 	Map      []string `json:"map"`
 	Events   []event  `json:"events,omitempty"`
 	// Hazards are each a JSON object, read by package hazard.
@@ -255,6 +265,13 @@ func (fl fileLevel) level() (Level, error) {
 		return l, fmt.Errorf(`"hidden_bombs" is %d: it should be less than the level's %d bombs`, fl.Hidden, len(l.Bombs))
 	}
 	l.HiddenBombs = fl.Hidden
+	if fl.Spell != nil {
+		s, err := fl.Spell.check(l.Bombs)
+		if err != nil {
+			return l, fmt.Errorf(`"spell": %w`, err)
+		}
+		l.Spell = s
+	}
 	l.LadderColumns, l.WavyColumns = columns(l.Level)
 
 	sprites := 0
@@ -276,6 +293,60 @@ func (fl fileLevel) level() (Level, error) {
 }
 
 const bomb = '*'
+
+// spell is a spelling level's panel, as the file has it: the word, the
+// panel's top row (the column before the letters), and each bomb's
+// letter.
+type spell struct {
+	Word    string   `json:"word"`
+	Panel   cell     `json:"panel"`
+	Letters []letter `json:"letters"`
+}
+
+type letter struct {
+	Bomb   cell   `json:"bomb"`
+	Letter string `json:"letter"`
+}
+
+// check checks a spell against the level's bombs: a letter for each, the
+// word made of the same letters, and the panel in the play area.
+func (s *spell) check(bombs []data.Bomb) (*Spell, error) {
+	if err := checkText("word", s.Word, data.MapRows); err != nil {
+		return nil, err
+	}
+	if len(s.Word) != len(bombs) {
+		return nil, fmt.Errorf("the word has %d letters, the level %d bombs: there should be one for each", len(s.Word), len(bombs))
+	}
+	if s.Panel.Row < 0 || s.Panel.Row+len(s.Word) > data.MapRows || s.Panel.Col < 0 || s.Panel.Col > 30 {
+		return nil, fmt.Errorf("a panel of %d rows from row %d, column %d goes outside the map", len(s.Word), s.Panel.Row, s.Panel.Col)
+	}
+	out := &Spell{Word: s.Word, Top: s.Panel.Row*32 + s.Panel.Col, Letters: map[int]byte{}}
+	var have []byte
+	for i, l := range s.Letters {
+		if len(l.Letter) != 1 || checkText("letter", l.Letter, 1) != nil {
+			return nil, fmt.Errorf("letter %d is %q: it should be one character of the game's font", i+1, l.Letter)
+		}
+		pos := l.Bomb.Row*32 + l.Bomb.Col
+		if !slices.ContainsFunc(bombs, func(b data.Bomb) bool { return b.Pos() == pos }) {
+			return nil, fmt.Errorf("letter %d: there's no bomb at row %d, column %d", i+1, l.Bomb.Row, l.Bomb.Col)
+		}
+		if _, ok := out.Letters[pos]; ok {
+			return nil, fmt.Errorf("letter %d: the bomb at row %d, column %d already has a letter", i+1, l.Bomb.Row, l.Bomb.Col)
+		}
+		out.Letters[pos] = l.Letter[0]
+		have = append(have, l.Letter[0])
+	}
+	if len(have) != len(bombs) {
+		return nil, fmt.Errorf("%d bombs have letters, of the level's %d", len(have), len(bombs))
+	}
+	want := []byte(s.Word)
+	slices.Sort(have)
+	slices.Sort(want)
+	if !slices.Equal(have, want) {
+		return nil, fmt.Errorf("the bombs' letters %q can't spell %q", have, s.Word)
+	}
+	return out, nil
+}
 
 // isMapChar reports whether c can be in a map: a space, or one of the
 // MapChars that are level tiles (not J | < - %, the status panel's).
@@ -359,6 +430,13 @@ func Encode(title string, levels []Level) ([]byte, error) {
 			Weave:    l.Weave,
 			Dark:     l.Dark,
 			Hidden:   l.HiddenBombs,
+		}
+		if s := l.Spell; s != nil {
+			fs := &spell{Word: s.Word, Panel: cell{Row: s.Top / 32, Col: s.Top % 32}}
+			for _, b := range l.Bombs {
+				fs.Letters = append(fs.Letters, letter{Bomb: cell{b.Row, b.Col}, Letter: string(s.Letters[b.Pos()])})
+			}
+			fl.Spell = fs
 		}
 		rows := make([][]byte, len(l.Map))
 		for r, row := range l.Map {

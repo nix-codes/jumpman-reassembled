@@ -156,6 +156,11 @@ step 1 (saving comes with the editor):
    - Level 10: `teleporter`, a marker moving through its spots, which
      takes the player to it when a bomb is touched (a new hook,
      BombToucher). Same as the original on both its sessions.
+   - Level 8: a level setting, `"spell"`: the word, the panel's place,
+     and each bomb's letter (by its place, since a file's bombs don't
+     keep the original's order). The end-of-level letter bonus is the
+     original's, shared. Same as the original on its three sessions,
+     the letter bonus included.
 4. **The hazard API.** Documentation and an example for writing a
    hazard in Go, compiled in. Loading hazards at run time (a scripting
    language such as Lua) only if it's wanted then.

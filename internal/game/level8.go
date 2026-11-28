@@ -34,24 +34,31 @@ func l8Init(g *Game) { g.l8().panelPos = l8PanelBottom }
 
 // L8_ADD_LETTER: on each bomb taken: tile $75 and the bomb's letter at
 // the panel position, which moves a row up.
-func l8AddLetter(g *Game, bomb byte) {
-	s := g.l8()
-	pos := int(s.panelPos)
+func l8AddLetter(g *Game, bomb byte) { g.addLetter(&g.l8().panelPos, data.L8Letters[bomb]) }
+
+// L8_ADD_LETTER, for level 8 and other cartridges' spelling levels: tile
+// $75 and letter at *panelPos, which moves a row up.
+func (g *Game) addLetter(panelPos *uint16, letter byte) {
+	pos := int(*panelPos)
 	g.putTileBoth(pos, l8Bullet)
-	g.putTileBoth(pos+1, data.L8Letters[bomb])
-	s.panelPos -= 32
+	g.putTileBoth(pos+1, letter)
+	*panelPos -= 32
 }
 
 // L8_LETTER_BONUS: at the end of level 8, before the life bonus: shows
 // EACH LETTER=250, then reads the panel from the top, and for each
 // letter in its place in EPYX JUMPMAN marks it while it adds 250 points.
-func (g *Game) l8LetterBonus() {
+func (g *Game) l8LetterBonus() { g.letterBonus(data.L8Letters, l8PanelTop) }
+
+// L8_LETTER_BONUS, for level 8 and other cartridges' spelling levels:
+// the panel read from its top letter, at top, against word.
+func (g *Game) letterBonus(word string, top int) {
 	g.clearBonus()
 	g.printTexts(data.LetterBonusText)
 	g.delay30()
-	for i := range l8Letters {
-		names, pos := &g.Screen.PlayNames, l8PanelTop+i*32
-		if names[pos] != data.L8Letters[i] {
+	for i := range len(word) {
+		names, pos := &g.Screen.PlayNames, top+i*32
+		if names[pos] != word[i] {
 			continue
 		}
 		names[pos+1] = l8Tick
