@@ -46,6 +46,7 @@ architecture cleanup that followed (stage 6) is done too.
 | `data/romdata` | reads that data out of the ROM (tests and `cmd/extract` only) |
 | `rom`, `sym` | the embedded ROM, and its labels as Go constants (tests and tools only) |
 | `reference` | coleco-reveng's ColecoVision emulator, copied unchanged: the tests' reference |
+| `session` | a recorded session's input by frame, for `jumpman -play` (pokes are the tests') |
 | `cmd/jumpman` | the Ebitengine frontend |
 | `cmd/extract` | writes `data`'s source from the ROM |
 | `cmd/symbols` | writes `sym` from the assembler's symbol table |

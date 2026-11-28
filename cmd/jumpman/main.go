@@ -42,9 +42,8 @@ import (
 	"jumpman/internal/game"
 	"jumpman/internal/input"
 	"jumpman/internal/psg"
-	"jumpman/internal/reference/coleco"
-	"jumpman/internal/reference/script"
 	"jumpman/internal/screen"
+	"jumpman/internal/session"
 )
 
 func main() {
@@ -74,7 +73,7 @@ func main() {
 		m.pick.carts = append(m.pick.carts, c)
 	}
 	if *play != "" {
-		s, err := script.Load(*play)
+		s, err := session.Load(*play)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -145,7 +144,7 @@ type machine struct {
 	input  [2]input.Controller // the controllers
 	game   *game.Runner
 	pixels []byte
-	script *script.Script // input to replay, if any
+	script *session.Session // input to replay, if any
 	frames int
 
 	debug bool        // -debug: F10 opens the debug menu
@@ -195,7 +194,7 @@ func (m *machine) stop() {
 func (m *machine) frame(live func() input.Controller) error {
 	switch {
 	case m.script != nil && m.frames < m.script.End():
-		m.input[0] = fromScript(m.script.At(m.frames))
+		m.input[0] = m.script.At(m.frames)
 	case live != nil:
 		m.input[0] = live()
 	default:
@@ -205,18 +204,6 @@ func (m *machine) frame(live func() input.Controller) error {
 	err := m.game.Frame()
 	m.psg.EndFrame()
 	return err
-}
-
-// fromScript converts a session script's input.
-func fromScript(j coleco.Joystick) input.Controller {
-	c := input.Controller{
-		Up: j.Up, Down: j.Down, Left: j.Left, Right: j.Right,
-		FireLeft: j.FireLeft, FireRight: j.FireRight,
-	}
-	if j.Key >= 0 {
-		c.Keys[j.Key] = true
-	}
-	return c
 }
 
 // Update runs a frame of the game, unless the debug menu is open: then
