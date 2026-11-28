@@ -99,7 +99,7 @@ func (g *Game) l4MoveDrop(i int) {
 		return
 	}
 	d.dir = l4BounceRight
-	if g.PlayerX < spr.X {
+	if g.Jumpman.X < spr.X {
 		d.dir = l4BounceLeft
 	}
 	d.step = 0
@@ -111,7 +111,7 @@ func (g *Game) l4MoveDrop(i int) {
 func (g *Game) l4DropAgain(i int) {
 	spr := &g.SpriteAttrs[l4FirstSprite+i]
 	spr.Y = data.L4DropYs[i]
-	spr.X = g.PlayerX
+	spr.X = g.Jumpman.X
 	g.l4Drop(i).dir = l4Falling
 }
 

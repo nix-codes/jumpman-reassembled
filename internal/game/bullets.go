@@ -95,16 +95,16 @@ func (g *Game) moveBullet(b *bullet) (gone bool) {
 	speed := byte(speedFired)
 	if !b.Fired {
 		switch {
-		case g.PlayerY == b.Y: // MOVE_BULLETS.fire_across
+		case g.Jumpman.Y == b.Y: // MOVE_BULLETS.fire_across
 			b.Dir = bulletRight
-			if cmpPlayerX(g.PlayerX, b) < 0 {
+			if cmpPlayerX(g.Jumpman.X, b) < 0 {
 				b.Dir = bulletLeft
 			}
 			b.Fired = true
 			g.bulletFires()
-		case cmpPlayerX(g.PlayerX, b) == 0: // MOVE_BULLETS.fire_up_down
+		case cmpPlayerX(g.Jumpman.X, b) == 0: // MOVE_BULLETS.fire_up_down
 			b.Dir = bulletUp
-			if g.PlayerY+0x10 >= b.Y+0x10 {
+			if g.Jumpman.Y+0x10 >= b.Y+0x10 {
 				b.Dir = bulletDown
 			}
 			b.Fired = true
@@ -242,18 +242,18 @@ func (g *Game) hitTest(n, first int, hitbox data.Hitbox) bool {
 		if s.Colour&earlyClock != 0 {
 			continue
 		}
-		if g.PlayerY >= s.Y {
-			if g.PlayerY-s.Y >= below {
+		if g.Jumpman.Y >= s.Y {
+			if g.Jumpman.Y-s.Y >= below {
 				continue
 			}
-		} else if s.Y-g.PlayerY >= above {
+		} else if s.Y-g.Jumpman.Y >= above {
 			continue
 		}
-		if g.PlayerX >= s.X {
-			if g.PlayerX-s.X < right {
+		if g.Jumpman.X >= s.X {
+			if g.Jumpman.X-s.X < right {
 				return true
 			}
-		} else if s.X-g.PlayerX < left {
+		} else if s.X-g.Jumpman.X < left {
 			return true
 		}
 	}

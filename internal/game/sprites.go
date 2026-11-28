@@ -125,7 +125,7 @@ func (g *Game) setPlayerFrame(p byte) {
 // them to the display list.
 func (g *Game) addPlayer() {
 	for _, n := range []int{playerSprite1, playerSprite2} {
-		g.SpriteAttrs[n].Y, g.SpriteAttrs[n].X = g.PlayerY, g.PlayerX
+		g.SpriteAttrs[n].Y, g.SpriteAttrs[n].X = g.Jumpman.Y, g.Jumpman.X
 	}
 	g.addSprites(2, playerSprite1)
 }
@@ -133,10 +133,10 @@ func (g *Game) addPlayer() {
 // STEP_FRAME: shows the frame of the four at frames that StepCount picks,
 // and on odd steps plays sound (unless it's 0).
 func (g *Game) stepFrame(frames [4]byte, sound int) {
-	if g.StepCount&1 != 0 && sound != 0 {
+	if g.Jumpman.Steps&1 != 0 && sound != 0 {
 		g.bios.PlayIt(sound)
 	}
-	g.pickFrame(frames, g.StepCount)
+	g.pickFrame(frames, g.Jumpman.Steps)
 }
 
 // PICK_FRAME: shows frame n (of 4, n AND 3) of frames.

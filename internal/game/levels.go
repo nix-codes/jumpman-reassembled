@@ -74,7 +74,7 @@ func (g *Game) setTimer(n byte) {
 // level has events) changes the level, and BombsLeft counts down. It
 // returns true for the last bomb, which ends the level.
 func (g *Game) collectBomb() (last bool) {
-	if !g.Contact.has(touchBomb) {
+	if !g.Jumpman.Contact.has(touchBomb) {
 		return false
 	}
 	g.bios.PlayIt(soundBombTake)

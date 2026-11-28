@@ -39,14 +39,14 @@ func (g *Game) start() {
 	g.bios.PlayIt(soundTitle1)
 	g.bios.PlayIt(soundTitle2)
 	g.bios.PlayIt(soundTitle3)
-	g.PlayerX, g.PlayerY = titleWalkX, titleWalkY
+	g.Jumpman.X, g.Jumpman.Y = titleWalkX, titleWalkY
 	g.setPlayerFrame(patternStanding)
 	g.spriteListReset()
 	g.addPlayer()
 	g.updateSprites()
 	g.waitFrames(228)
 	for range 4 {
-		g.PlayerX, g.PlayerY = titleWalkX, titleWalkY
+		g.Jumpman.X, g.Jumpman.Y = titleWalkX, titleWalkY
 		g.titleWalk(68)
 	}
 	g.selectionMenu()
@@ -56,8 +56,8 @@ func (g *Game) start() {
 // still answering * and #.
 func (g *Game) titleWalk(n int) {
 	for range n {
-		g.StepCount++
-		g.walkRight(&g.PlayerX)
+		g.Jumpman.Steps++
+		g.walkRight(&g.Jumpman.X)
 		g.spriteListReset()
 		g.addPlayer()
 		g.updateSprites()

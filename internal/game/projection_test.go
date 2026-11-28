@@ -112,10 +112,10 @@ func perPlayer(g *Game, f func(p Player) []byte) []byte {
 	return b
 }
 
-func flagsByte(c Clock, f flags) byte {
+func flagsByte(c Clock, f flags, j fall) byte {
 	var b byte
 	for i, on := range []bool{c.FrameTicked, c.SpeedTick, c.BonusTick, c.OddFrame,
-		f.DrawLevel, f.RandomLevels, f.SteppedOffEdge, f.Falling} {
+		f.DrawLevel, f.RandomLevels, j.SteppedOffEdge, j.Falling} {
 		if on {
 			b |= 1 << i
 		}
@@ -138,16 +138,16 @@ var ramVars = []ramVar{
 	}},
 	{"BONUS", sym.Bonus, 2, func(g *Game) []byte { return bcdBytes(g.Bonus, 2) }},
 	{"BOMBS_LEFT", sym.BombsLeft, 1, func(g *Game) []byte { return one(g.BombsLeft) }},
-	{"PLAYER_X", sym.PlayerX, 1, func(g *Game) []byte { return one(g.PlayerX) }},
-	{"PLAYER_Y", sym.PlayerY, 1, func(g *Game) []byte { return one(g.PlayerY) }},
-	{"PLAYER_CONTACT", sym.PlayerContact, 1, func(g *Game) []byte { return one(byte(g.Contact)) }},
-	{"nudge side", sym.PlayerContact + 1, 1, func(g *Game) []byte { return one(byte(g.NudgeSide)) }},
-	{"JUMP_DIR", sym.JumpDir, 1, func(g *Game) []byte { return one(g.JumpDir) }},
-	{"JUMP_POS", sym.JumpPos, 1, func(g *Game) []byte { return one(g.JumpPos) }},
-	{"BOUNCE_DIR", sym.BounceDir, 1, func(g *Game) []byte { return one(g.BounceDir) }},
-	{"ARC_STEP", sym.ArcStep, 1, func(g *Game) []byte { return one(g.ArcStep) }},
-	{"STEP_COUNT", sym.StepCount, 1, func(g *Game) []byte { return one(g.StepCount) }},
-	{"FALL_FRAME", sym.FallFrame, 1, func(g *Game) []byte { return one(g.FallFrame) }},
+	{"PLAYER_X", sym.PlayerX, 1, func(g *Game) []byte { return one(g.Jumpman.X) }},
+	{"PLAYER_Y", sym.PlayerY, 1, func(g *Game) []byte { return one(g.Jumpman.Y) }},
+	{"PLAYER_CONTACT", sym.PlayerContact, 1, func(g *Game) []byte { return one(byte(g.Jumpman.Contact)) }},
+	{"nudge side", sym.PlayerContact + 1, 1, func(g *Game) []byte { return one(byte(g.Jumpman.NudgeSide)) }},
+	{"JUMP_DIR", sym.JumpDir, 1, func(g *Game) []byte { return one(g.Jumpman.Jump.Dir) }},
+	{"JUMP_POS", sym.JumpPos, 1, func(g *Game) []byte { return one(g.Jumpman.Jump.Pos) }},
+	{"BOUNCE_DIR", sym.BounceDir, 1, func(g *Game) []byte { return one(g.Jumpman.Fall.BounceDir) }},
+	{"ARC_STEP", sym.ArcStep, 1, func(g *Game) []byte { return one(g.Jumpman.Fall.ArcStep) }},
+	{"STEP_COUNT", sym.StepCount, 1, func(g *Game) []byte { return one(g.Jumpman.Steps) }},
+	{"FALL_FRAME", sym.FallFrame, 1, func(g *Game) []byte { return one(g.Jumpman.Fall.Frame) }},
 	{"BULLET_STATE", sym.BulletState, 3, func(g *Game) []byte {
 		var b []byte
 		for _, l := range g.Bullets.list {
@@ -185,7 +185,7 @@ var ramVars = []ramVar{
 	{"SPEED_COUNTDOWN", sym.SpeedCountdown, 1, func(g *Game) []byte { return one(g.Clock.SpeedCountdown) }},
 	{"TIMER_PERIOD", sym.TimerPeriod, 1, func(g *Game) []byte { return one(g.Clock.TimerPeriod) }},
 	{"TIMER_COUNT", sym.TimerCount, 1, func(g *Game) []byte { return one(g.Clock.TimerCount) }},
-	{"GAME_FLAGS", sym.GameFlags, 1, func(g *Game) []byte { return one(flagsByte(g.Clock, g.Flags)) }},
+	{"GAME_FLAGS", sym.GameFlags, 1, func(g *Game) []byte { return one(flagsByte(g.Clock, g.Flags, g.Jumpman.Fall)) }},
 	{"BACKDROP", sym.Backdrop, 1, func(g *Game) []byte { return one(g.Backdrop) }},
 	{"VDP_STATUS", sym.VdpStatus, 1, func(g *Game) []byte { return one(g.VDPStatus) }},
 	{"IDLE_COUNT", sym.IdleCount, 2, func(g *Game) []byte { return word(g.Clock.Idle) }},
@@ -275,9 +275,9 @@ func pokePort(g *Game, addr int, value byte) {
 	case sym.BombsLeft:
 		g.BombsLeft = value
 	case sym.PlayerX:
-		g.PlayerX = value
+		g.Jumpman.X = value
 	case sym.PlayerY:
-		g.PlayerY = value
+		g.Jumpman.Y = value
 	case sym.PlayerScores + 1: // player 1's hundreds and thousands
 		s := g.Players.All[0].Score
 		g.Players.All[0].Score = s/10000*10000 + bcd(int(value))*100 + s%100

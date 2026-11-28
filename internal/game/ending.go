@@ -49,8 +49,8 @@ var danceMoves = map[data.DanceMove]func(g *Game){
 	data.DanceJumpRight:   func(g *Game) { g.setJump(os7.StickRight) }, // DANCE_JUMP
 	data.DanceJumpLeft:    func(g *Game) { g.setJump(os7.StickLeft) },
 	data.DanceJumpStep:    (*Game).jumpStep,
-	data.DanceWalkRight:   func(g *Game) { g.walkRight(&g.PlayerX) },
-	data.DanceWalkLeft:    func(g *Game) { g.walkLeft(&g.PlayerX) },
+	data.DanceWalkRight:   func(g *Game) { g.walkRight(&g.Jumpman.X) },
+	data.DanceWalkLeft:    func(g *Game) { g.walkLeft(&g.Jumpman.X) },
 	data.DanceBounceRight: func(g *Game) { g.bounceInDir(1) }, // DANCE_BOUNCE
 	data.DanceBounceLeft:  func(g *Game) { g.bounceInDir(2) },
 	data.DanceBounceDown:  func(g *Game) { g.bounceInDir(3) },
@@ -87,11 +87,11 @@ func (g *Game) congratulations() {
 	g.copyYXs(data.EndingFires[:], l2Fire)
 	g.SpriteAttrs[l2Fire].Colour = red
 	g.SpriteAttrs[l2Fire+1].Colour = red
-	g.PlayerX, g.PlayerY = endingPlayerX, endingPlayerY
+	g.Jumpman.X, g.Jumpman.Y = endingPlayerX, endingPlayerY
 	s := g.ending()
 	s.birdWait = 3
 	g.setDanceStep(-1) // the first tick moves on to step 0
-	g.Contact = 0
+	g.Jumpman.Contact = 0
 	s.stepTicks = 1
 
 	for range endingFrames {
@@ -135,7 +135,7 @@ func (g *Game) endingDanceTick() {
 	if s.danceClock&3 != 0 {
 		return
 	}
-	g.StepCount++
+	g.Jumpman.Steps++
 	s.stepTicks--
 	var move data.DanceMove
 	if s.stepTicks == 0 {

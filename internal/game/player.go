@@ -46,31 +46,31 @@ const (
 // level 3 a sprite collision counts as touching a ladder: its ladders are
 // sprites.
 func (g *Game) spriteLadders() {
-	if g.Flags.Falling {
+	if g.Jumpman.Fall.Falling {
 		return
 	}
 	if g.VDPStatus&0x20 != 0 && g.Level == 3 {
-		g.Contact |= touchLadder
+		g.Jumpman.Contact |= touchLadder
 	}
-	if g.PlayerY == bottomY {
+	if g.Jumpman.Y == bottomY {
 		g.startFall()
 		return
 	}
 	if g.xInList(g.level().LadderColumns, 0) {
-		g.Contact |= atLadderColumn
+		g.Jumpman.Contact |= atLadderColumn
 	}
 	if g.xInList(g.level().LadderColumns, 0xFE) { // a ladder 2 pixels to the right
-		g.Contact |= atLadderColumn | nearLadderColumn
-		g.NudgeSide &^= nudgeLeft
+		g.Jumpman.Contact |= atLadderColumn | nearLadderColumn
+		g.Jumpman.NudgeSide &^= nudgeLeft
 	}
 	if g.xInList(g.level().LadderColumns, 2) { // a ladder 2 pixels to the left
-		g.Contact |= atLadderColumn | nearLadderColumn
-		g.NudgeSide |= nudgeLeft
+		g.Jumpman.Contact |= atLadderColumn | nearLadderColumn
+		g.Jumpman.NudgeSide |= nudgeLeft
 	}
 	if g.xInList(g.level().WavyColumns, 0) {
-		g.Contact |= atWavyColumn
+		g.Jumpman.Contact |= atWavyColumn
 	}
-	if g.JumpDir != 0 {
+	if g.Jumpman.Jump.Dir != 0 {
 		g.jumpStep()
 		return
 	}
@@ -80,7 +80,7 @@ func (g *Game) spriteLadders() {
 // X_IN_LIST: whether PlayerX is one of xs, plus offset.
 func (g *Game) xInList(xs []byte, offset byte) bool {
 	for _, x := range xs {
-		if x+offset == g.PlayerX {
+		if x+offset == g.Jumpman.X {
 			return true
 		}
 	}
@@ -107,51 +107,51 @@ func (g *Game) readJoystick() {
 // up, they step off: down 2 pixels the first time, a fall the second.
 func (g *Game) stickMove(stick byte) {
 	g.standFrame()
-	c := g.Contact
+	c := g.Jumpman.Contact
 	if stick != 0 || c.has(touchDotted) || c.has(touchWavy|atWavyColumn) {
-		g.StepCount++
+		g.Jumpman.Steps++
 	}
 
 	// What CHECK_FOOTING tests: Contact, except after a nudge onto a
 	// ladder, when the original's pointer has moved on to NudgeSide.
-	footing := &g.Contact
+	footing := &g.Jumpman.Contact
 
 	climb := false
 	switch {
 	case stick&os7.StickUp != 0 && c.has(onLadder):
-		g.PlayerY -= 2
+		g.Jumpman.Y -= 2
 		climb = true
 	case stick&os7.StickDown != 0 && c.has(onLadder) &&
-		!(c.has(standing) && g.PlayerY == ladderFoot):
-		g.PlayerY += 2
+		!(c.has(standing) && g.Jumpman.Y == ladderFoot):
+		g.Jumpman.Y += 2
 		climb = true
 	}
 	if climb {
 		if c.has(nearLadderColumn) {
-			footing = &g.NudgeSide
-			if g.NudgeSide.has(nudgeLeft) {
-				g.PlayerX -= 2
+			footing = &g.Jumpman.NudgeSide
+			if g.Jumpman.NudgeSide.has(nudgeLeft) {
+				g.Jumpman.X -= 2
 			} else {
-				g.PlayerX += 2
+				g.Jumpman.X += 2
 			}
 		}
 		g.stepFrame(data.ClimbFrames, soundClimb)
 	} else {
 		switch {
 		case c.has(touchWavy | atWavyColumn):
-			g.PlayerY += 2
+			g.Jumpman.Y += 2
 			g.lineFrame()
 		case c.has(touchDotted) && !c.has(touchLadder):
-			g.PlayerY -= 2
+			g.Jumpman.Y -= 2
 			g.lineFrame()
 		}
 		footed := c.has(touchDotted) || c.has(standing)
 		switch {
 		case stick&os7.StickLeft != 0 && footed:
-			g.PlayerX -= 2
+			g.Jumpman.X -= 2
 			g.stepFrame(data.WalkLeftFrames, soundWalk)
 		case stick&os7.StickRight != 0 && footed:
-			g.PlayerX += 2
+			g.Jumpman.X += 2
 			g.stepFrame(data.WalkRightFrames, soundWalk)
 		}
 	}
@@ -159,21 +159,21 @@ func (g *Game) stickMove(stick byte) {
 	// STICK_MOVE.check_footing
 	f := *footing
 	if f.has(touchDotted) || f.has(touchWavy) || f.has(standing) || f.has(onLadder) {
-		g.Flags.SteppedOffEdge = false
+		g.Jumpman.Fall.SteppedOffEdge = false
 		return
 	}
 	// STICK_MOVE.step_off_edge
-	if g.Flags.SteppedOffEdge {
+	if g.Jumpman.Fall.SteppedOffEdge {
 		g.startFall()
 		return
 	}
-	g.Flags.SteppedOffEdge = true
-	g.PlayerY += 2
+	g.Jumpman.Fall.SteppedOffEdge = true
+	g.Jumpman.Y += 2
 }
 
 // STAND_FRAME: the player standing, or facing the ladder when on one.
 func (g *Game) standFrame() {
-	if g.Contact.has(onLadder) {
+	if g.Jumpman.Contact.has(onLadder) {
 		g.setPlayerFrame(patternOnLadder)
 		return
 	}
@@ -184,12 +184,12 @@ func (g *Game) standFrame() {
 func (g *Game) lineFrame() { g.stepFrame(data.LineFrames, 0) }
 
 // TUMBLE_FRAME: the next frame of the falling player's tumble.
-func (g *Game) tumbleFrame() { g.pickFrame(data.TumbleFrames, g.FallFrame) }
+func (g *Game) tumbleFrame() { g.pickFrame(data.TumbleFrames, g.Jumpman.Fall.Frame) }
 
 // END_JUMP: the jump has landed: the player stands, and the joystick
 // takes over again at once.
 func (g *Game) endJump() {
-	g.JumpDir = 0
+	g.Jumpman.Jump.Dir = 0
 	g.setPlayerFrame(patternStanding)
 	g.readJoystick()
 }
@@ -209,7 +209,7 @@ func (g *Game) startJump(stick byte) {
 // SET_JUMP: starts a jump in direction dir: its frame, and the start of
 // the arc.
 func (g *Game) setJump(dir byte) {
-	g.JumpDir = dir
+	g.Jumpman.Jump.Dir = dir
 	switch {
 	case dir&os7.StickRight != 0:
 		g.setPlayerFrame(patternJumpRight)
@@ -218,7 +218,7 @@ func (g *Game) setJump(dir byte) {
 	default:
 		g.setPlayerFrame(patternOnLadder)
 	}
-	g.JumpPos = 0
+	g.Jumpman.Jump.Pos = 0
 	g.jumpStep()
 }
 
@@ -226,25 +226,25 @@ func (g *Game) setJump(dir byte) {
 // left or right. From the 8th step on, landing on something, a ladder or
 // a line ends the jump. Past the end of the arc the player falls.
 func (g *Game) jumpStep() {
-	if g.JumpPos >= 8 {
-		c := g.Contact
+	if g.Jumpman.Jump.Pos >= 8 {
+		c := g.Jumpman.Contact
 		if c.has(standing) || c.has(touchDotted) || c.has(onLadder) || c.has(onWavyLine) {
 			g.endJump()
 			return
 		}
 	}
-	dy, end := arcStep(data.JumpArc, g.JumpPos)
-	g.JumpPos++
+	dy, end := arcStep(data.JumpArc, g.Jumpman.Jump.Pos)
+	g.Jumpman.Jump.Pos++
 	if end {
 		g.startFall()
 		return
 	}
-	g.PlayerY += dy
-	if g.JumpDir&os7.StickRight != 0 {
-		g.PlayerX += 2
+	g.Jumpman.Y += dy
+	if g.Jumpman.Jump.Dir&os7.StickRight != 0 {
+		g.Jumpman.X += 2
 	}
-	if g.JumpDir&os7.StickLeft != 0 {
-		g.PlayerX -= 2
+	if g.Jumpman.Jump.Dir&os7.StickLeft != 0 {
+		g.Jumpman.X -= 2
 	}
 }
 
@@ -252,10 +252,10 @@ func (g *Game) jumpStep() {
 // edge, a hit, or the bottom of the screen), with the falling whistle,
 // sound 32, which the game builds in its sound table (fallNotes).
 func (g *Game) startFall() {
-	if g.Flags.Falling {
+	if g.Jumpman.Fall.Falling {
 		return
 	}
-	g.Flags.Falling = true
+	g.Jumpman.Fall.Falling = true
 	g.tumbleFrame()
 	g.Sounds[data.FallSound-1].Notes = slices.Clone(data.FallNoteTemplate)
 	g.fallPitch()
@@ -267,7 +267,7 @@ func (g *Game) startFall() {
 // down the level. It returns true when the fall reaches the bottom: every
 // death ends this way.
 func (g *Game) fallStep() (died bool) {
-	if !g.Flags.Falling {
+	if !g.Jumpman.Fall.Falling {
 		return false
 	}
 	odd := g.Clock.OddFrame
@@ -275,7 +275,7 @@ func (g *Game) fallStep() (died bool) {
 	if !odd {
 		return false
 	}
-	if g.BounceDir != 0 {
+	if g.Jumpman.Fall.BounceDir != 0 {
 		return g.bounceStep()
 	}
 	return g.fallDrop()
@@ -285,13 +285,13 @@ func (g *Game) fallStep() (died bool) {
 // the fall ends, on landing the player bounces, else drops 2 pixels.
 func (g *Game) fallDrop() (died bool) {
 	g.fallPitch()
-	if g.PlayerY == bottomY {
+	if g.Jumpman.Y == bottomY {
 		return g.reachedBottom()
 	}
-	if g.Contact.has(standing) {
+	if g.Jumpman.Contact.has(standing) {
 		return g.startBounce()
 	}
-	g.PlayerY += 2
+	g.Jumpman.Y += 2
 	return false
 }
 
@@ -315,30 +315,30 @@ func (g *Game) startBounce() (died bool) {
 
 // BOUNCE_IN_DIR: starts a FALL_ARC bounce in direction dir.
 func (g *Game) bounceInDir(dir byte) (died bool) {
-	g.BounceDir = dir
-	g.ArcStep = 0
+	g.Jumpman.Fall.BounceDir = dir
+	g.Jumpman.Fall.ArcStep = 0
 	return g.bounceStep()
 }
 
 // BOUNCE_STEP: one step of a bounce along FALL_ARC, tumbling. At the end
 // of the arc the fall goes on straight down.
 func (g *Game) bounceStep() (died bool) {
-	g.FallFrame++
-	dy, end := arcStep(data.FallArc, g.ArcStep)
-	g.ArcStep++
+	g.Jumpman.Fall.Frame++
+	dy, end := arcStep(data.FallArc, g.Jumpman.Fall.ArcStep)
+	g.Jumpman.Fall.ArcStep++
 	if end {
-		g.BounceDir = 0
+		g.Jumpman.Fall.BounceDir = 0
 		return g.fallDrop()
 	}
-	g.PlayerY += dy
-	if g.PlayerY == bottomY {
+	g.Jumpman.Y += dy
+	if g.Jumpman.Y == bottomY {
 		return g.reachedBottom()
 	}
-	switch g.BounceDir {
+	switch g.Jumpman.Fall.BounceDir {
 	case 1:
-		g.PlayerX += 2
+		g.Jumpman.X += 2
 	case 2:
-		g.PlayerX -= 2
+		g.Jumpman.X -= 2
 	}
 	g.tumbleFrame()
 	return false
@@ -357,7 +357,7 @@ func arcStep(arc []int8, i byte) (dy byte, end bool) {
 // FALL_PITCH: the falling whistle's tone period, from PlayerY: the lower
 // the player, the lower the note.
 func (g *Game) fallPitch() {
-	period := 0x5000 + int(g.PlayerY+0x10)*4 + 0x50
+	period := 0x5000 + int(g.Jumpman.Y+0x10)*4 + 0x50
 	g.fallNotes()[0].Tone = uint16(period)
 }
 
@@ -372,12 +372,12 @@ func (g *Game) playerAppears() {
 	g.at(PlayerAppears)
 	g.findNearTiles()
 	g.findContact()
-	g.Contact |= atLadderColumn
+	g.Jumpman.Contact |= atLadderColumn
 	g.standFrame()
 	g.bios.PlayIt(soundAppear)
 	masks := g.SpriteAttrs[maskSprite : maskSprite+4]
 	for i := range masks {
-		masks[i].Y = g.PlayerY - 6
+		masks[i].Y = g.Jumpman.Y - 6
 	}
 	g.spriteListReset()
 	g.addLevelSprites()

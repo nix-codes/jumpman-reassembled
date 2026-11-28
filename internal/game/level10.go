@@ -65,7 +65,7 @@ func l10MoveMarker(g *Game) {
 // L10_TELEPORT: on each bomb touched, the player goes to the marker,
 // with a sound.
 func l10Teleport(g *Game) {
-	g.PlayerX = g.SpriteAttrs[l10Marker].X
-	g.PlayerY = g.SpriteAttrs[l10Marker].Y
+	g.Jumpman.X = g.SpriteAttrs[l10Marker].X
+	g.Jumpman.Y = g.SpriteAttrs[l10Marker].Y
 	g.bios.PlayIt(soundTeleport)
 }

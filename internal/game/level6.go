@@ -94,8 +94,8 @@ func l6MoveBars(g *Game) {
 	}
 	// The collision may be with any sprite, and the band's bar need not
 	// be out yet: its speed is then whatever an earlier level left.
-	band := ((g.PlayerY - 5) >> 3) / l6BandHeight
-	g.PlayerX += g.l6BandSpeed(int(band))
+	band := ((g.Jumpman.Y - 5) >> 3) / l6BandHeight
+	g.Jumpman.X += g.l6BandSpeed(int(band))
 }
 
 // l6BandSpeed is the speed L6_MOVE_BARS reads for band: the speed of its

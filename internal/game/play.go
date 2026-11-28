@@ -26,8 +26,10 @@ func (g *Game) playAgain() {
 	g.keypadCommands() // * still held restarts it again
 	g.bios.FillVRAM(0, 0x4000, 0)
 	g.bios.MuxSprites = true
+	// GAME_FLAGS: all clear but DrawLevel.
 	g.Flags = flags{DrawLevel: true}
 	g.Clock.clearDue()
+	g.Jumpman.Fall.Falling, g.Jumpman.Fall.SteppedOffEdge = false, false
 	g.loadGameTiles()
 	g.loadSpritePatterns()
 	g.initSprites()
@@ -219,7 +221,7 @@ func (g *Game) levelSetup() {
 		g.showLevelName()
 		g.bios.PlayIt(soundLevelOpen1)
 		g.bios.PlayIt(soundLevelOpen2)
-		g.PlayerX, g.PlayerY = 0x00, 0xB5
+		g.Jumpman.X, g.Jumpman.Y = 0x00, 0xB5
 		g.titleWalk(128)
 		g.spriteListReset()
 		g.updateSprites()
@@ -237,10 +239,10 @@ func (g *Game) levelSetup() {
 // appears at the level's start, not jumping or falling, with the bullets
 // parked.
 func (g *Game) playerStart() {
-	g.PlayerX, g.PlayerY = g.level().StartX, g.level().StartY
-	g.JumpDir = 0
-	g.BounceDir = 0
-	g.Flags.Falling = false
+	g.Jumpman.X, g.Jumpman.Y = g.level().StartX, g.level().StartY
+	g.Jumpman.Jump.Dir = 0
+	g.Jumpman.Fall.BounceDir = 0
+	g.Jumpman.Fall.Falling = false
 	g.hideObjects()
 	g.playerAppears()
 }

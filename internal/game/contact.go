@@ -35,7 +35,7 @@ func offPlayArea(pos uint16) bool { return pos > playRows*32-1 }
 // the level map: 3 rows (head, body, feet) of up to 2 columns. The second
 // column is left out (zeroed) when the player fits in the first.
 func (g *Game) findNearTiles() {
-	pos, dx, dy := pixelToTile(g.PlayerX+2, g.PlayerY)
+	pos, dx, dy := pixelToTile(g.Jumpman.X+2, g.Jumpman.Y)
 	g.nearTileRow(0, pos, dx, dy)
 	g.nearTileRow(2, pos+32, dx, 0xFE-dy)
 	g.nearTileRow(4, pos+64, dx, 8)
@@ -86,7 +86,7 @@ func (g *Game) revealNearTiles() {
 // dotted line underfoot). The feet tiles are only tested when the body
 // row ends at offset $F8.
 func (g *Game) findContact() {
-	g.Contact = 0
+	g.Jumpman.Contact = 0
 	var feet contact // SCRATCH
 	g.contactRow(0, &feet)
 	feet = 0 // the head row's lowest line doesn't count
@@ -96,7 +96,7 @@ func (g *Game) findContact() {
 		g.contactRow(4, &feet)
 	}
 	if feet&touchDotted != 0 {
-		g.Contact |= standing
+		g.Jumpman.Contact |= standing
 	}
 }
 
@@ -133,7 +133,7 @@ func (g *Game) contactRow(i int, feet *contact) {
 			mask = 0xFC >> t.DX
 		}
 		for range rows {
-			g.Contact |= g.contactPixels(&row, &mask, &maskRows)
+			g.Jumpman.Contact |= g.contactPixels(&row, &mask, &maskRows)
 		}
 		*feet |= g.contactPixels(&row, &mask, &maskRows)
 	}
@@ -156,7 +156,7 @@ func (g *Game) contactPixels(row *tileRow, mask *byte, maskRows *byte) contact {
 // out to the side it touches, or 4 pixels wide in the middle.
 func (g *Game) reshapeMask(mask byte) byte {
 	switch {
-	case g.Flags.Falling:
+	case g.Jumpman.Fall.Falling:
 		return mask
 	case mask&0x80 != 0:
 		return mask << 1

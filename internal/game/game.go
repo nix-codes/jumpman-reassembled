@@ -33,20 +33,8 @@ type Game struct {
 	Bonus     int  // BONUS: the level's bonus (2 BCD bytes)
 	BombsLeft byte // BOMBS_LEFT
 
-	PlayerX, PlayerY byte    // PLAYER_X, PLAYER_Y: the player's sprite position
-	Contact          contact // PLAYER_CONTACT: what the player touches
-	// NudgeSide is the byte after PLAYER_CONTACT: bit 0 is the side
-	// SpriteLadders found a ladder 2 pixels off on (1 left of the
-	// player, 0 right).
-	NudgeSide contact
-
-	JumpDir   byte // JUMP_DIR: the jump's direction bits, 0 when not jumping
-	JumpPos   byte // JUMP_POS: position in JUMP_ARC
-	BounceDir byte // BOUNCE_DIR: 1 right, 2 left, 3 down, 0 between bounces
-	ArcStep   byte // ARC_STEP: position in FALL_ARC
-	StepCount byte // STEP_COUNT: the player's steps, for StepFrame
-	FallFrame byte // FALL_FRAME: the fall's steps, for TumbleFrame
-	Bullets   bullets
+	Jumpman Jumpman // the player's figure
+	Bullets bullets
 
 	// special is the state of the levels' own routines, which the
 	// original keeps in SPECIAL_STATE, and specialLeft the bytes it held
@@ -87,6 +75,34 @@ type Game struct {
 	Sounds []os7.Song
 
 	runner *Runner
+}
+
+// Jumpman is the figure the player moves.
+type Jumpman struct {
+	X, Y    byte    // PLAYER_X, PLAYER_Y: its sprite position
+	Contact contact // PLAYER_CONTACT: what it touches
+	// NudgeSide is the byte after PLAYER_CONTACT: bit 0 is the side
+	// SpriteLadders found a ladder 2 pixels off on (1 left of the
+	// player, 0 right).
+	NudgeSide contact
+	Steps     byte // STEP_COUNT: its steps, for StepFrame
+	Jump      jump
+	Fall      fall
+}
+
+// jump is a jump under way.
+type jump struct {
+	Dir byte // JUMP_DIR: the jump's direction bits, 0 when not jumping
+	Pos byte // JUMP_POS: position in JUMP_ARC
+}
+
+// fall is a fall: down a gap, or after a hit, bouncing along FALL_ARC.
+type fall struct {
+	Falling        bool // GAME_FLAGS bit 7: the player is falling
+	SteppedOffEdge bool // GAME_FLAGS bit 6: the player stepped off an edge once
+	BounceDir      byte // BOUNCE_DIR: 1 right, 2 left, 3 down, 0 between bounces
+	ArcStep        byte // ARC_STEP: position in FALL_ARC
+	Frame          byte // FALL_FRAME: the fall's steps, for TumbleFrame
 }
 
 // Players are the people playing, who take turns.
@@ -135,12 +151,10 @@ func (c *Clock) clearDue() {
 	c.FrameTicked, c.SpeedTick, c.BonusTick, c.OddFrame = false, false, false, false
 }
 
-// flags are GAME_FLAGS bits 4-7 (Clock has bits 0-3).
+// flags are GAME_FLAGS bits 4-5 (Clock has bits 0-3, Jumpman.Fall 6-7).
 type flags struct {
-	DrawLevel      bool // bit 4: the level must be drawn
-	RandomLevels   bool // bit 5: levels come at random (after level 12)
-	SteppedOffEdge bool // bit 6: the player stepped off an edge once
-	Falling        bool // bit 7: the player is falling
+	DrawLevel    bool // bit 4: the level must be drawn
+	RandomLevels bool // bit 5: levels come at random (after level 12)
 }
 
 // contact is PLAYER_CONTACT: what the player touches, rebuilt each frame

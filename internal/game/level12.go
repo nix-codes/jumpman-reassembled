@@ -86,7 +86,7 @@ func l12Wind(g *Game) {
 		b.X = byte(x)
 	}
 	if s.push.toggle() {
-		g.PlayerX += 2
+		g.Jumpman.X += 2
 	}
 }
 

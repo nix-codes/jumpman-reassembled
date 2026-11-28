@@ -82,8 +82,8 @@ func l11Chase(g *Game) {
 		return
 	}
 	c := &g.SpriteAttrs[l11ChaserSprite]
-	c.Y = towards(c.Y, g.PlayerY)
-	c.X = towards(c.X, g.PlayerX)
+	c.Y = towards(c.Y, g.Jumpman.Y)
+	c.X = towards(c.X, g.Jumpman.X)
 }
 
 // towards: v a step closer to target.
