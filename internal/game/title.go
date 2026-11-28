@@ -98,6 +98,7 @@ const (
 // BIOS font, white text and yellow graphics on dark blue.
 func (g *Game) textScreen() {
 	g.bios.FillVRAM(0, 0x4000, 0)
+	g.Map = nil
 	g.bios.Mode1()
 	g.bios.LoadASCII()
 	colours := g.bios.TableAddr[os7.ColourTable]

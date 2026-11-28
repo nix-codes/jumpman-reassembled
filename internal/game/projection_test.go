@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"jumpman/internal/data"
@@ -32,8 +33,11 @@ func project(g *Game) machineState {
 	s := machineState{
 		ram:  map[int]byte{},
 		regs: g.vdp.Reg,
-		vram: g.vdp.VRAM[:],
+		vram: slices.Clone(g.vdp.VRAM[:]),
 		psg:  g.bios.PSG.(*psg.PSG).Registers(),
+	}
+	if g.Map != nil {
+		copy(s.vram[levelMapAddr:], g.Map[:])
 	}
 	for _, v := range ramVars {
 		b := v.get(g)
@@ -71,6 +75,10 @@ func diff(got, want machineState) string {
 	}
 	return ""
 }
+
+// levelMapAddr is where the original keeps the level's map in VRAM
+// (LEVEL_MAP).
+const levelMapAddr = 0x0400
 
 // ramVar is a RAM variable of the original, and how to read it from the
 // port, laid out as the original has it.
@@ -285,7 +293,7 @@ func TestConstants(t *testing.T) {
 		got, want int
 	}{
 		{"screenNames", screenNames, sym.ScreenNames},
-		{"levelMap", levelMap, sym.LevelMap},
+		{"levelMapAddr", levelMapAddr, sym.LevelMap},
 		{"textNames", textNames, sym.TextNames},
 		{"textColours", textColours, sym.TextColours},
 		{"bombTile", bombTile, sym.BombTile},

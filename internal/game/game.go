@@ -61,6 +61,10 @@ type Game struct {
 	// It's kept because FindContact can read what an earlier frame left.
 	Scratch2 byte
 
+	// Map is the level's map (LEVEL_MAP), nil from the time a text
+	// screen clears VRAM, where the original keeps it, to the next level.
+	Map *tileMap
+
 	NearTiles [6]nearTile // NEAR_TILES: the tiles around the player
 	TextPos   int         // TEXT_POS: where PutText writes next
 

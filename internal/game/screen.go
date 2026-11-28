@@ -8,7 +8,6 @@ import (
 // VRAM layout of the play screen (Graphics II) and the text screens.
 const (
 	screenNames = 0x1800       // the play screen's name table (SCREEN_NAMES)
-	levelMap    = 0x0400       // the level's tile map, kept in VRAM (LEVEL_MAP)
 	textNames   = 0x1C00       // the text screens' name table (TEXT_NAMES)
 	textColours = 0x1F00       // their colour tables, one per player (TEXT_COLOURS)
 	bombTile    = 0x74         // BOMB_TILE: '*' in the level maps
@@ -16,12 +15,8 @@ const (
 )
 
 // nameTable is the name table the drawing routines write to: the BIOS's
-// NAME_TABLE_ADDR, which the game points at the level map or the screen.
+// NAME_TABLE_ADDR.
 func (g *Game) nameTable() int { return g.bios.TableAddr[os7.NameTable] }
-
-// setNameTable points the drawing routines at another name table
-// (without moving the VDP's).
-func (g *Game) setNameTable(addr int) { g.bios.TableAddr[os7.NameTable] = addr }
 
 // PUT_TILE: writes tile at name table position pos.
 func (g *Game) putTile(pos int, tile byte) { g.vdp.Write(g.nameTable()+pos, tile) }
@@ -29,8 +24,21 @@ func (g *Game) putTile(pos int, tile byte) { g.vdp.Write(g.nameTable()+pos, tile
 // PUT_DIGIT: writes digit d at pos.
 func (g *Game) putDigit(pos int, d byte) { g.putTile(pos, '0'+d) }
 
+// tileMap is the level's map: the tile at each name table position, the
+// status panel's rows left empty. The original keeps it in VRAM
+// (LEVEL_MAP), where the screen's drawing routines can draw into it.
+type tileMap [24 * 32]byte
+
 // READ_MAP_TILE: the tile at name table position pos of the level map.
-func (g *Game) readMapTile(pos int) byte { return g.vdp.Read(levelMap + pos) }
+// Level 4's drops read it below the screen, as they fall off it (pos up
+// to 1023): the original then reads the VRAM after the map, which nothing
+// writes to, so those positions read 0.
+func (g *Game) readMapTile(pos int) byte {
+	if pos >= len(g.Map) {
+		return 0
+	}
+	return g.Map[pos]
+}
 
 // LOAD_GAME_TILES: sets up the play screen's tiles for a new game: the
 // font in each third of the Graphics II screen, white on dark blue, the
@@ -123,63 +131,55 @@ func (g *Game) drawStatus() {
 
 // PUT_TILE_BOTH: puts tile at pos in both the level map and the screen.
 func (g *Game) putTileBoth(pos int, tile byte) {
-	g.setNameTable(levelMap)
-	g.putTile(pos, tile)
-	g.setNameTable(screenNames)
+	g.Map[pos] = tile
 	g.putTile(pos, tile)
 }
 
 // DRAW_COMMANDS_BOTH: draws d into both the level map and the screen:
 // how bomb events change the level.
 func (g *Game) drawCommandsBoth(d data.Drawing) {
-	g.setNameTable(levelMap)
-	g.drawCommands(d)
-	g.setNameTable(screenNames)
+	drawStrokes(d, func(pos int, tile byte) { g.Map[pos] = tile })
 	g.drawCommands(d)
 }
 
-// DRAW_LEVEL: builds the level's map in VRAM at LEVEL_MAP, then copies it
-// to the screen row by row. Level 9 (BLACKOUT) isn't copied: it stays
-// dark, apart from what RevealNearTiles shows around the player.
+// DRAW_LEVEL: builds the level's map, then copies it to the screen.
+// Level 9 (BLACKOUT) isn't copied: it stays dark, apart from what
+// RevealNearTiles shows around the player.
 func (g *Game) drawLevel() {
 	g.levelScreen()
 	g.clearNames()
-	g.bios.InitTable(os7.NameTable, levelMap)
-	g.clearNames()
+	g.Map = new(tileMap)
 	g.drawLayout()
 	g.placeBombs()
-	g.bios.InitTable(os7.NameTable, screenNames)
 	g.displayOn()
 	if g.Level == 9 {
 		return
 	}
-	// The original copies through NEAR_TILES, as a 32-byte buffer.
-	var row [32]byte
-	for r := range playRows {
-		g.bios.ReadVRAM(levelMap+r*32, row[:], 32)
-		g.bios.WriteVRAM(screenNames+r*32, row[:], 32)
-	}
+	g.vdp.Copy(screenNames, g.Map[:playRows*32])
 }
 
 // DRAW_LAYOUT: draws the level's map (the floor under every level, then
-// the level's own layout) into the empty name table.
+// the level's own layout) into the empty map.
 func (g *Game) drawLayout() {
 	for r, row := range g.level().Map {
 		for c := range len(row) {
-			g.putTile(r*32+c, data.MapTile(row[c]))
+			g.Map[r*32+c] = data.MapTile(row[c])
 		}
 	}
 }
 
 // DRAW_COMMANDS: draws d into the name table, a stroke at a time.
-func (g *Game) drawCommands(d data.Drawing) {
+func (g *Game) drawCommands(d data.Drawing) { drawStrokes(d, g.putTile) }
+
+// drawStrokes draws d with put, a tile at a time.
+func drawStrokes(d data.Drawing, put func(pos int, tile byte)) {
 	for _, s := range d {
 		pos, step := s.Row*32+s.Col, 1
 		if s.Down {
 			step = 32
 		}
 		for i := range len(s.Tiles) {
-			g.putTile(pos, data.MapTile(s.Tiles[i]))
+			put(pos, data.MapTile(s.Tiles[i]))
 			pos += step
 		}
 	}
@@ -189,7 +189,7 @@ func (g *Game) drawCommands(d data.Drawing) {
 func (g *Game) placeBombs() {
 	g.BombsLeft = byte(len(g.level().Bombs))
 	for _, b := range g.level().Bombs {
-		g.putTile(b.Pos(), bombTile)
+		g.Map[b.Pos()] = bombTile
 	}
 }
 

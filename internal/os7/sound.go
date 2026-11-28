@@ -59,7 +59,7 @@ const (
 	listEnd    = 0x00 // SoundArea.Song: past the last area
 	effectSong = 0x3E // SoundArea.Song: an effect (a cartridge routine)
 	noiseOff   = 0xFF // the noise's last control byte: none yet
-	AreaSize   = 10 // a sound area's bytes in RAM
+	AreaSize   = 10   // a sound area's bytes in RAM
 )
 
 // Sound is the driver's state ($7020-$702A), and the areas it was given.
