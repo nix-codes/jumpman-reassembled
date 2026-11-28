@@ -399,8 +399,10 @@ func (g *Game) playerAppears() {
 // HIDE_OBJECTS: parks sprites 4-7 (the bullets, or level 4's falling
 // objects) off screen.
 func (g *Game) hideObjects() {
-	for i := 4; i < 8; i++ {
-		g.SpriteAttrs[i].Y = hiddenY
-		g.SpriteAttrs[i].Colour &^= 0x80
-	}
+	g.editSprites(func(t *[32]os7.SpriteAttr) {
+		for i := 4; i < 8; i++ {
+			t[i].Y = hiddenY
+			t[i].Colour &^= earlyClock
+		}
+	})
 }

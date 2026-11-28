@@ -13,7 +13,6 @@ import (
 const (
 	bulletSprite  = 4
 	earlyClock    = 0x80 // sprite colour bit: drawn 32 pixels further left
-	bulletFired   = 0x80 // BULLET_STATE bit 7
 	soundBullet1  = 22
 	soundBullet2  = 23
 	speedCreeping = 1
@@ -27,6 +26,43 @@ const (
 	bulletDown
 	bulletLeft
 )
+
+// bullet is a bullet: its sprite's position, and BULLET_STATE.
+type bullet struct {
+	X, Y  byte
+	Dir   byte // bulletUp, bulletRight, bulletDown or bulletLeft
+	Fired bool // fired at the player, rather than creeping in
+
+	// FromLeft is its sprite's early clock bit: a bullet coming in from
+	// the left edge is drawn 32 pixels left of its X, so that it can
+	// start off the screen. Hits don't count while it's set (HitTest).
+	FromLeft bool
+}
+
+// bullets are the 3 bullets, and the number the level has (BULLET_COUNT),
+// which own sprites 4 on.
+type bullets struct {
+	list [3]bullet
+	n    int
+}
+
+func (b *bullets) loadSprites(t *[32]os7.SpriteAttr) {
+	for i := range b.n {
+		s, l := &t[bulletSprite+i], &b.list[i]
+		l.X, l.Y, l.FromLeft = s.X, s.Y, s.Colour&earlyClock != 0
+	}
+}
+
+func (b *bullets) drawSprites(t *[32]os7.SpriteAttr) {
+	for i, l := range b.list[:b.n] {
+		s := &t[bulletSprite+i]
+		s.X, s.Y = l.X, l.Y
+		s.Colour &^= earlyClock
+		if l.FromLeft {
+			s.Colour |= earlyClock
+		}
+	}
+}
 
 // BULLET_COUNT: how many bullets the current level has. (The table has
 // 10 entries; levels 11 and 12 read the 0s that follow.)
@@ -46,65 +82,64 @@ func (g *Game) addBullets() {
 // that have left the screen (or are parked, as at the level's start).
 func (g *Game) moveBullets() {
 	for i := range g.bulletCount() {
-		s := &g.SpriteAttrs[bulletSprite+i]
-		state := &g.BulletState[i]
-		if s.Y == hiddenY || g.moveBullet(s, state) {
-			g.newBullet(s, state)
+		b := &g.Bullets.list[i]
+		if b.Y == hiddenY || g.moveBullet(b) {
+			g.newBullet(b)
 		}
 	}
 }
 
 // MOVE_BULLETS.move: moves one bullet. It returns true when the bullet
 // has left the screen.
-func (g *Game) moveBullet(s *os7.SpriteAttr, state *byte) (gone bool) {
+func (g *Game) moveBullet(b *bullet) (gone bool) {
 	speed := byte(speedFired)
-	if *state&bulletFired == 0 {
+	if !b.Fired {
 		switch {
-		case g.PlayerY == s.Y: // MOVE_BULLETS.fire_across
-			if cmp := cmpPlayerX(g.PlayerX, s); cmp < 0 {
-				*state = bulletFired | bulletLeft
-			} else {
-				*state = bulletFired | bulletRight
+		case g.PlayerY == b.Y: // MOVE_BULLETS.fire_across
+			b.Dir = bulletRight
+			if cmpPlayerX(g.PlayerX, b) < 0 {
+				b.Dir = bulletLeft
 			}
+			b.Fired = true
 			g.bulletFires()
-		case cmpPlayerX(g.PlayerX, s) == 0: // MOVE_BULLETS.fire_up_down
-			if g.PlayerY+0x10 >= s.Y+0x10 {
-				*state = bulletFired | bulletDown
-			} else {
-				*state = bulletFired | bulletUp
+		case cmpPlayerX(g.PlayerX, b) == 0: // MOVE_BULLETS.fire_up_down
+			b.Dir = bulletUp
+			if g.PlayerY+0x10 >= b.Y+0x10 {
+				b.Dir = bulletDown
 			}
+			b.Fired = true
 			g.bulletFires()
 		default:
 			speed = speedCreeping
 		}
 	}
-	switch *state &^ bulletFired {
+	switch b.Dir {
 	case bulletUp:
-		return moveY(s, -speed)
+		return b.moveY(-speed)
 	case bulletRight:
-		return moveX(s, speed)
+		return b.moveX(speed)
 	case bulletDown:
-		return moveY(s, speed)
+		return b.moveY(speed)
 	default:
-		return moveX(s, -speed)
+		return b.moveX(-speed)
 	}
 }
 
 // moveX moves a bullet across, first taking off the early clock bit if
 // it can: the bullets that start at the left edge use it.
-func moveX(s *os7.SpriteAttr, d byte) (gone bool) {
-	if s.Colour&earlyClock != 0 && s.X >= 0x20 {
-		s.X -= 0x20
-		s.Colour &^= earlyClock
+func (b *bullet) moveX(d byte) (gone bool) {
+	if b.FromLeft && b.X >= 0x20 {
+		b.X -= 0x20
+		b.FromLeft = false
 	}
-	return moveCoord(&s.X, d)
+	return moveCoord(&b.X, d)
 }
 
 // moveY moves a bullet up or down: below the play area (Y $A8-$F7), it's
 // gone.
-func moveY(s *os7.SpriteAttr, d byte) (gone bool) {
-	moveCoord(&s.Y, d)
-	return s.Y >= 0xA8 && s.Y < 0xF8
+func (b *bullet) moveY(d byte) (gone bool) {
+	moveCoord(&b.Y, d)
+	return b.Y >= 0xA8 && b.Y < 0xF8
 }
 
 // MOVE_BULLETS.bullet_fires
@@ -116,14 +151,14 @@ func (g *Game) bulletFires() {
 // CMP_PLAYER_X: compares PlayerX with the bullet's X, allowing for its
 // early clock bit: -1 if the player is to the left, 0 in line, 1 to the
 // right.
-func cmpPlayerX(x byte, s *os7.SpriteAttr) int {
-	if s.Colour&earlyClock != 0 && x&0x80 == 0 {
+func cmpPlayerX(x byte, b *bullet) int {
+	if b.FromLeft && x&0x80 == 0 {
 		x += 0x20
 	}
 	switch {
-	case x < s.X:
+	case x < b.X:
 		return -1
-	case x == s.X:
+	case x == b.X:
 		return 0
 	}
 	return 1
@@ -144,33 +179,33 @@ func moveCoord(c *byte, d byte) (crossed bool) {
 // NEW_BULLET: puts a bullet back on screen, creeping in a random
 // direction from a random place just off the top, the right edge or the
 // left edge.
-func (g *Game) newBullet(s *os7.SpriteAttr, state *byte) {
-	*state = g.random7() & 3
-	s.Colour &^= earlyClock
+func (g *Game) newBullet(b *bullet) {
+	b.Dir, b.Fired = g.random7()&3, false
+	b.FromLeft = false
 	var edge byte
 	for edge == 0 {
 		edge = g.random7() & 3
 	}
 	switch edge {
 	case 3: // the top
-		s.Y = 0xF8
+		b.Y = 0xF8
 		x := g.random7()
 		for x >= 0xF7 {
 			x = g.random7()
 		}
-		s.X = x
+		b.X = x
 		return
 	case 1: // the right
-		s.X = 0xFE
+		b.X = 0xFE
 	default: // the left: X -8
-		s.X = 0x18
-		s.Colour |= earlyClock
+		b.X = 0x18
+		b.FromLeft = true
 	}
 	y := g.random7()
 	for y >= 0x9F {
 		y = g.random7()
 	}
-	s.Y = y
+	b.Y = y
 }
 
 // RANDOM_7: a random number: the BIOS's, stepped 7 times.
@@ -203,7 +238,7 @@ func (g *Game) checkHits() {
 func (g *Game) hitTest(n, first int, hitbox data.Hitbox) bool {
 	below, above := hitbox.Below, hitbox.Above
 	right, left := hitbox.Right, hitbox.Left
-	for _, s := range g.SpriteAttrs[first : first+n] {
+	for _, s := range g.sprites()[first : first+n] {
 		if s.Colour&earlyClock != 0 {
 			continue
 		}

@@ -40,13 +40,13 @@ type Game struct {
 	// player, 0 right).
 	NudgeSide contact
 
-	JumpDir     byte    // JUMP_DIR: the jump's direction bits, 0 when not jumping
-	JumpPos     byte    // JUMP_POS: position in JUMP_ARC
-	BounceDir   byte    // BOUNCE_DIR: 1 right, 2 left, 3 down, 0 between bounces
-	ArcStep     byte    // ARC_STEP: position in FALL_ARC
-	StepCount   byte    // STEP_COUNT: the player's steps, for StepFrame
-	FallFrame   byte    // FALL_FRAME: the fall's steps, for TumbleFrame
-	BulletState [3]byte // BULLET_STATE: per bullet, direction (bits 0-1) and fired (bit 7)
+	JumpDir   byte // JUMP_DIR: the jump's direction bits, 0 when not jumping
+	JumpPos   byte // JUMP_POS: position in JUMP_ARC
+	BounceDir byte // BOUNCE_DIR: 1 right, 2 left, 3 down, 0 between bounces
+	ArcStep   byte // ARC_STEP: position in FALL_ARC
+	StepCount byte // STEP_COUNT: the player's steps, for StepFrame
+	FallFrame byte // FALL_FRAME: the fall's steps, for TumbleFrame
+	Bullets   bullets
 
 	// special is the state of the levels' own routines, which the
 	// original keeps in SPECIAL_STATE, and specialLeft the bytes it held
@@ -69,6 +69,9 @@ type Game struct {
 	SpriteCount int                // SPRITE_COUNT: sprites UpdateSprites sends
 	SpriteOrder [16]byte           // SPRITE_ORDER: the display list
 	SpriteAttrs [32]os7.SpriteAttr // SPRITE_ATTRS: the RAM copy of the sprite table
+
+	// spriteOwners are what's drawn into the sprite table (sprites.go).
+	spriteOwners []spriteOwner
 
 	Clock     Clock
 	Flags     flags // GAME_FLAGS

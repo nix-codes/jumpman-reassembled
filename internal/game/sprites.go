@@ -9,6 +9,62 @@ import (
 // The sprites. The game keeps all 32 sprites' attributes in SpriteAttrs,
 // and each frame builds a display list in SpriteOrder of the ones to
 // show, ending with sprite 0, whose Y ends the VDP's list.
+//
+// In the original the sprite table is also where the moving things keep
+// their positions. In the port they keep their own state, and are drawn
+// into their slots of the table whenever it's used (sprites): sent to
+// the chip, tested for hits, or compared by the tests. The slots are
+// shared between levels (sprites 4-7 are the bullets, or level 4's
+// falling objects), and the original never clears them, so as a level
+// starts, its owners take their slots over as the last level left them
+// (takeSprites).
+
+// spriteOwner is something on screen that keeps its own state, drawn in
+// slots of the sprite table.
+type spriteOwner interface {
+	loadSprites(t *[32]os7.SpriteAttr) // takes its state from its slots
+	drawSprites(t *[32]os7.SpriteAttr) // writes its state into them
+}
+
+// spriteTable is the sprite table with the owners drawn in.
+func (g *Game) spriteTable() [32]os7.SpriteAttr {
+	t := g.SpriteAttrs
+	for _, o := range g.spriteOwners {
+		o.drawSprites(&t)
+	}
+	return t
+}
+
+// sprites draws the owners into SpriteAttrs, and returns it.
+func (g *Game) sprites() *[32]os7.SpriteAttr {
+	g.SpriteAttrs = g.spriteTable()
+	return &g.SpriteAttrs
+}
+
+// takeSprites: as a level starts, its sprites' owners take their slots
+// over, from what's in them.
+func (g *Game) takeSprites() {
+	g.sprites()
+	g.spriteOwners = nil
+	if n := g.bulletCount(); n != 0 {
+		g.Bullets.n = n
+		g.spriteOwners = append(g.spriteOwners, &g.Bullets)
+	}
+	g.loadOwners()
+}
+
+// editSprites runs f on the sprite table, owned slots and all, as the
+// original writes to it, and the owners take their slots back after.
+func (g *Game) editSprites(f func(t *[32]os7.SpriteAttr)) {
+	f(g.sprites())
+	g.loadOwners()
+}
+
+func (g *Game) loadOwners() {
+	for _, o := range g.spriteOwners {
+		o.loadSprites(&g.SpriteAttrs)
+	}
+}
 
 // Sprites the player is drawn with: two, one over the other, the second's
 // pattern 4 after the first's.
@@ -40,13 +96,18 @@ func (g *Game) addSprite(n byte) {
 }
 
 // UPDATE_SPRITES: sends the display list's sprites to VRAM.
-func (g *Game) updateSprites() { g.bios.WriteSpriteTable(g.SpriteCount) }
+func (g *Game) updateSprites() {
+	g.sprites()
+	g.bios.WriteSpriteTable(g.SpriteCount)
+}
 
 // INIT_SPRITES: sets sprites 1-31 to their starting attributes.
 func (g *Game) initSprites() {
-	for i, a := range data.InitialSprites {
-		g.SpriteAttrs[1+i] = os7.SpriteAttr(a)
-	}
+	g.editSprites(func(t *[32]os7.SpriteAttr) {
+		for i, a := range data.InitialSprites {
+			t[1+i] = os7.SpriteAttr(a)
+		}
+	})
 }
 
 // LOAD_SPRITE_PATTERNS: loads the 256 sprite patterns into VRAM.

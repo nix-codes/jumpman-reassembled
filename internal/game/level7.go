@@ -19,22 +19,22 @@ func (s *l7State) unpack(b *[specialSize]byte) { copy(s.steps[:], b[0:3]) }
 // creeping in has its step set back to 0.
 func weaveBullets(g *Game) {
 	for i := range 3 {
-		s := &g.SpriteAttrs[bulletSprite+i]
-		if s.Y == hiddenY {
+		b := &g.Bullets.list[i]
+		if b.Y == hiddenY {
 			continue
 		}
-		state, step := g.BulletState[i], &specialState[l7State](g).steps[i]
-		if state&bulletFired == 0 {
+		step := &specialState[l7State](g).steps[i]
+		if !b.Fired {
 			*step = 0
 			continue
 		}
 		offset := byte(data.WeaveTable[*step&0x0F])
 		*step++
-		switch state &^ bulletFired {
+		switch b.Dir {
 		case bulletUp, bulletDown:
-			s.X += offset
+			b.X += offset
 		default:
-			s.Y += offset
+			b.Y += offset
 		}
 	}
 }

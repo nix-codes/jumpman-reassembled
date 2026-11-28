@@ -148,7 +148,17 @@ var ramVars = []ramVar{
 	{"ARC_STEP", sym.ArcStep, 1, func(g *Game) []byte { return one(g.ArcStep) }},
 	{"STEP_COUNT", sym.StepCount, 1, func(g *Game) []byte { return one(g.StepCount) }},
 	{"FALL_FRAME", sym.FallFrame, 1, func(g *Game) []byte { return one(g.FallFrame) }},
-	{"BULLET_STATE", sym.BulletState, 3, func(g *Game) []byte { return g.BulletState[:] }},
+	{"BULLET_STATE", sym.BulletState, 3, func(g *Game) []byte {
+		var b []byte
+		for _, l := range g.Bullets.list {
+			s := l.Dir
+			if l.Fired {
+				s |= 0x80
+			}
+			b = append(b, s)
+		}
+		return b
+	}},
 	{"SPECIAL_STATE", sym.SpecialState, 12, func(g *Game) []byte { b := g.specialBytes(); return b[:] }},
 	{"SCRATCH2", sym.Scratch2, 1, func(g *Game) []byte { return one(g.Scratch2) }},
 	{"TEXT_POS", sym.TextPos, 2, func(g *Game) []byte { return word(uint16(g.TextPos)) }},
@@ -166,7 +176,7 @@ var ramVars = []ramVar{
 	{"SPRITE_ORDER", sym.SpriteOrder, 16, func(g *Game) []byte { return g.SpriteOrder[:] }},
 	{"SPRITE_ATTRS", sym.SpriteAttrs, 128, func(g *Game) []byte {
 		var b []byte
-		for _, s := range g.SpriteAttrs {
+		for _, s := range g.spriteTable() {
 			b = append(b, s.Y, s.X, s.Pattern, s.Colour)
 		}
 		return b
