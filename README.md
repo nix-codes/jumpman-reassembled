@@ -1,0 +1,45 @@
+# Jumpman Junior in Go
+
+A readable Go port of the ColecoVision game Jumpman Junior. It runs on
+Linux and Windows and doesn't need the ROM or the BIOS. See `PLAN.md` for
+how it's built.
+
+## Running
+
+    make run                 # or: go run ./cmd/jumpman
+    make linux               # build/jumpman
+    make windows             # build/jumpman.exe
+
+Options: `-scale N` sets the window scale (default 3), `-play session.txt`
+replays a recorded session and then hands over to the keyboard, and
+`-debug` adds the debug menus (see below).
+
+## Keys
+
+The keyboard is controller 1.
+
+| ColecoVision | Keyboard |
+|---|---|
+| Joystick | Arrow keys |
+| Left fire (jump) | Z |
+| Right fire | X |
+| Keypad 0-9 | 0-9 (number row or numpad) |
+| Keypad * | `-` (minus) or numpad `*` |
+| Keypad # | `=` (equals) or numpad `/` |
+
+To jump, press a direction and Z together.
+
+In the game:
+
+- **\*** starts a game from the title screen, or plays again.
+- **#** opens the selection menu.
+- **0** pauses. Any of 1-9 resumes. The screen says to press 8, but any
+  of them works.
+
+### Debug keys (`-debug`)
+
+- The selection menu gets a level picker at its end: left and right
+  pick the level, and fire starts it.
+- **F10** opens a debug menu at any time and pauses the game. Up and down
+  pick an item, left and right change the level, Enter (or Z or X)
+  chooses, and F10 or Escape closes it.
