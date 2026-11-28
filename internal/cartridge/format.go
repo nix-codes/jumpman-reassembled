@@ -25,6 +25,7 @@ import (
 //	      "backdrop": 13,
 //	      "start": {"x": 123, "y": 125},
 //	      "bullets": 1,
+//	      "weave": false,
 //	      "map": ["...22 rows of 32 map characters..."],
 //	      "events": [
 //	        {"bomb": {"row": 1, "col": 13},
@@ -37,11 +38,12 @@ import (
 //
 // The map is the play area in the characters of data.MapChars (as in
 // internal/data/levels.go), with the bombs drawn as '*'. An event is what
-// taking a bomb changes in the level: strokes of tiles drawn from row, col
-// across, or down with "down": true. The columns at which ladders and wavy
-// lines can be used aren't in the file: they're worked out from the map
-// and the events' tiles. Hazards are by kind, with that kind's settings
-// (package hazard).
+// taking a bomb changes in the level: strokes of tiles drawn from row,
+// col across, or down with "down": true. The columns at which ladders and
+// wavy lines can be used aren't in the file: they're worked out from the
+// map and the events' tiles. "weave" makes the bullets weave as they fly,
+// as level 7's do; it can be left out. Hazards are by kind, with that
+// kind's settings (package hazard).
 
 // Format is the version of the file format this package reads and writes.
 const Format = 1
@@ -58,6 +60,7 @@ type fileLevel struct {
 	Backdrop int      `json:"backdrop"`
 	Start    point    `json:"start"`
 	Bullets  int      `json:"bullets"`
+	Weave    bool     `json:"weave,omitempty"`
 	Map      []string `json:"map"`
 	Events   []event  `json:"events,omitempty"`
 	// Hazards are each a JSON object, read by package hazard.
@@ -191,6 +194,10 @@ func (fl fileLevel) level() (Level, error) {
 	l.Name = data.Text{Row: nameRow, Col: (32 - len(chars)) / 2, Chars: string(chars)}
 	l.Bonus, l.Backdrop, l.Bullets = fl.Bonus, byte(fl.Backdrop), fl.Bullets
 	l.StartX, l.StartY = byte(fl.Start.X), byte(fl.Start.Y)
+	if fl.Weave && fl.Bullets == 0 {
+		return l, errors.New(`"weave" is set, but the level has no bullets`)
+	}
+	l.Weave = fl.Weave
 
 	if len(fl.Map) != data.MapRows {
 		return l, fmt.Errorf(`"map" has %d rows: it should have %d`, len(fl.Map), data.MapRows)
@@ -338,6 +345,7 @@ func Encode(title string, levels []Level) ([]byte, error) {
 			Backdrop: int(l.Backdrop),
 			Start:    point{X: int(l.StartX), Y: int(l.StartY)},
 			Bullets:  l.Bullets,
+			Weave:    l.Weave,
 		}
 		rows := make([][]byte, len(l.Map))
 		for r, row := range l.Map {

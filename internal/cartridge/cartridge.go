@@ -32,6 +32,8 @@ type Level struct {
 	// Hazards are made afresh as the level starts. The original's
 	// levels have none: their routines are in the game.
 	Hazards []hazard.Config
+	// Weave makes the bullets weave as they fly, as level 7's do.
+	Weave bool
 }
 
 // HazardLevel is what the level's hazards are told of it.

@@ -72,6 +72,9 @@ type Game struct {
 	// hazards are the level's hazards, on a cartridge other than the
 	// original (hazards.go).
 	hazards []hazard.Hazard
+	// weaveSteps are the bullets' steps along WEAVE_TABLE on a level of
+	// another cartridge whose bullets weave (as level 7's do).
+	weaveSteps [3]byte
 
 	// What the player touches (contact.go).
 

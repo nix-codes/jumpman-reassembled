@@ -17,13 +17,17 @@ func (s *l7State) unpack(b *[specialSize]byte) { copy(s.steps[:], b[0:3]) }
 // WEAVE_BULLETS: each tick, each of the 3 bullets on screen: a fired one
 // takes its next weave step, sideways to its direction; one still
 // creeping in has its step set back to 0.
-func weaveBullets(g *Game) {
+func weaveBullets(g *Game) { g.weave(&specialState[l7State](g).steps) }
+
+// WEAVE_BULLETS, with the bullets' steps along WEAVE_TABLE in steps:
+// level 7's state, or on other cartridges the game's (Game.weaveSteps).
+func (g *Game) weave(steps *[3]byte) {
 	for i := range 3 {
 		b := &g.Bullets.list[i]
 		if b.Y == hiddenY {
 			continue
 		}
-		step := &specialState[l7State](g).steps[i]
+		step := &steps[i]
 		if !b.Fired {
 			*step = 0
 			continue

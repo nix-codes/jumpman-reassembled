@@ -17,6 +17,7 @@ import (
 // draws their sprites.
 func (g *Game) newHazards() spriteOwner {
 	g.hazards = g.hazards[:0]
+	g.weaveSteps = [3]byte{}
 	l := &g.Cartridge.Levels[g.Level-1]
 	for _, c := range l.Hazards {
 		h, err := c.New(l.HazardLevel())
@@ -35,8 +36,12 @@ func (g *Game) startHazards() {
 	}
 }
 
-// tickHazards: a game-speed tick.
+// tickHazards: a game-speed tick. Weaving bullets weave first, as level
+// 7's do.
 func (g *Game) tickHazards() {
+	if !g.Cartridge.Original && g.Cartridge.Levels[g.Level-1].Weave {
+		g.weave(&g.weaveSteps)
+	}
 	for _, h := range g.hazards {
 		h.Tick(world{g})
 	}

@@ -284,6 +284,7 @@ func TestRemadeBehaviour(t *testing.T) {
 		level   int
 	}{
 		{"20261126-230226", 2}, // played through levels 1-4
+		{"01-scripted-level07", 7},
 	}
 	for _, tt := range tests {
 		t.Run(fmt.Sprintf("level%02d", tt.level), func(t *testing.T) {

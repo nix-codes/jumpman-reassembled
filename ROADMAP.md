@@ -145,6 +145,9 @@ step 1 (saving comes with the editor):
      recorded long session, the remade level shows the same as the
      original (player, score, lives, bombs, every sprite's place and
      colour) at all 5,412 frame waits, through all 16 bombs.
+   - Level 7: a level setting, `"weave": true`, rather than a hazard: it
+     changes the bullets, which are the level's already. Same as the
+     original at all 3,157 frame waits of its scripted session.
 4. **The hazard API.** Documentation and an example for writing a
    hazard in Go, compiled in. Loading hazards at run time (a scripting
    language such as Lua) only if it's wanted then.
