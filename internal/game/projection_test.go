@@ -2,11 +2,11 @@ package game
 
 import (
 	"fmt"
-	"slices"
 	"testing"
 
 	"jumpman/internal/data"
 	"jumpman/internal/rom"
+	"jumpman/internal/screen"
 
 	"jumpman/internal/psg"
 	"jumpman/internal/sym"
@@ -32,8 +32,8 @@ type machineState struct {
 func project(g *Game) machineState {
 	s := machineState{
 		ram:  map[int]byte{},
-		regs: g.vdp.Reg,
-		vram: slices.Clone(g.vdp.VRAM[:]),
+		regs: g.Screen.Registers(),
+		vram: g.Screen.VRAM(),
 		psg:  g.bios.PSG.(*psg.PSG).Registers(),
 	}
 	if g.Map != nil {
@@ -206,7 +206,7 @@ var ramVars = []ramVar{
 	}},
 	// The BIOS's variables.
 	{"RAND_NUM", sym.RandNum, 2, func(g *Game) []byte { return word(g.bios.Rand) }},
-	{"VDP_REG1", sym.VdpReg1, 1, func(g *Game) []byte { return one(g.bios.Reg1) }},
+	{"VDP_REG1", sym.VdpReg1, 1, func(g *Game) []byte { return one(g.Screen.Registers()[1]) }},
 	{"MUX_SPRITES", sym.MuxSprites, 1, func(g *Game) []byte {
 		if g.bios.MuxSprites {
 			return one(1)
@@ -238,7 +238,10 @@ var ramVars = []ramVar{
 	{"last noise", 0x702A, 1, func(g *Game) []byte { return one(g.bios.Sound.LastNoise()) }},
 	{"table addresses", 0x73F2, 10, func(g *Game) []byte {
 		var b []byte
-		for _, a := range g.bios.TableAddr {
+		s := &g.Screen
+		// INIT_TABLE's addresses, in its order: sprite attributes, sprite
+		// patterns, names, patterns, colours.
+		for _, a := range []int{screen.SpritesAddr, screen.SpritePatternsAddr, s.NameAddr(), s.PatternAddr(), s.ColourAddr()} {
 			b = append(b, word(uint16(a))...)
 		}
 		return b
@@ -304,10 +307,10 @@ func TestConstants(t *testing.T) {
 		name      string
 		got, want int
 	}{
-		{"screenNames", screenNames, sym.ScreenNames},
+		{"screen.PlayNamesAddr", screen.PlayNamesAddr, sym.ScreenNames},
 		{"levelMapAddr", levelMapAddr, sym.LevelMap},
-		{"textNames", textNames, sym.TextNames},
-		{"textColours", textColours, sym.TextColours},
+		{"screen.TextNamesAddr", screen.TextNamesAddr, sym.TextNames},
+		{"screen.TextColoursAddr", screen.TextColoursAddr, sym.TextColours},
 		{"bombTile", bombTile, sym.BombTile},
 		{"bombTile's map character", int(data.MapTile('*')), sym.BombTile},
 		{"bottomY", bottomY, sym.BottomY},

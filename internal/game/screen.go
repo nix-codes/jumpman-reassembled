@@ -3,23 +3,38 @@ package game
 import (
 	"jumpman/internal/data"
 	"jumpman/internal/os7"
+	"jumpman/internal/screen"
 )
 
-// VRAM layout of the play screen (Graphics II) and the text screens.
 const (
-	screenNames = 0x1800       // the play screen's name table (SCREEN_NAMES)
-	textNames   = 0x1C00       // the text screens' name table (TEXT_NAMES)
-	textColours = 0x1F00       // their colour tables, one per player (TEXT_COLOURS)
-	bombTile    = 0x74         // BOMB_TILE: '*' in the level maps
-	playRows    = data.MapRows // rows 0-21 are the play area, 22-23 the status panel
+	bombTile = 0x74         // BOMB_TILE: '*' in the level maps
+	playRows = data.MapRows // rows 0-21 are the play area, 22-23 the status panel
 )
 
-// nameTable is the name table the drawing routines write to: the BIOS's
-// NAME_TABLE_ADDR.
-func (g *Game) nameTable() int { return g.bios.TableAddr[os7.NameTable] }
+// The game draws into its Screen, as the original draws into the video
+// chip's VRAM through the BIOS.
+
+// names is the name table on show, which the drawing routines write to:
+// the original's NAME_TABLE_ADDR.
+func (g *Game) names() *screen.Names { return g.Screen.Names() }
+
+// fill sets b to v: the BIOS's FILL_VRAM ($1F82), which then reads the
+// video chip's status, clearing its flags.
+func (g *Game) fill(b []byte, v byte) {
+	for i := range b {
+		b[i] = v
+	}
+	g.Screen.ReadStatus()
+}
+
+// clearScreen empties all of VRAM (FILL_VRAM from $0000, $4000 bytes).
+func (g *Game) clearScreen() {
+	g.Screen.Clear()
+	g.Screen.ReadStatus()
+}
 
 // PUT_TILE: writes tile at name table position pos.
-func (g *Game) putTile(pos int, tile byte) { g.vdp.Write(g.nameTable()+pos, tile) }
+func (g *Game) putTile(pos int, tile byte) { g.names()[pos] = tile }
 
 // PUT_DIGIT: writes digit d at pos.
 func (g *Game) putDigit(pos int, d byte) { g.putTile(pos, '0'+d) }
@@ -45,62 +60,64 @@ func (g *Game) readMapTile(pos int) byte {
 // game's tiles $60-$7F, and the GET READY screens' colours.
 func (g *Game) loadGameTiles() {
 	g.levelScreen()
-	patterns := g.bios.TableAddr[os7.PatternTable]
+	s := &g.Screen
 	for third := range 3 {
-		g.bios.TableAddr[os7.PatternTable] = patterns + third*0x800
-		g.bios.LoadASCII()
+		os7.LoadASCII(&s.Patterns[third])
 	}
-	g.bios.TableAddr[os7.PatternTable] = patterns
-	colours := g.bios.TableAddr[os7.ColourTable]
 	for third := range 3 {
 		// Characters $20-$5F: white on dark blue.
-		g.bios.FillVRAM(colours+third*0x800+0x100, 0x200, 0xF4)
+		g.fill(s.Colours[third][0x20*8:0x60*8], 0xF4)
 	}
-	g.putTiles3(os7.PatternTable, data.TilePatterns())
-	g.putTiles3(os7.ColourTable, data.TileColours())
+	putTiles3(&s.Patterns, data.TilePatterns())
+	putTiles3(&s.Colours, data.TileColours())
 	for third := range 3 {
-		g.bios.FillVRAM(colours+third*0x800, 8, 0x11) // tile 0: black
+		g.fill(s.Colours[third].Tile(0), 0x11) // tile 0: black
 	}
 	for p := range 4 {
-		g.bios.FillVRAM(textColours+p*0x40, 0x40, data.GetReadyColours[p])
+		g.fill(s.TextColours[p][:], data.GetReadyColours[p])
 	}
 	g.clearNames()
 }
 
-// PUT_TILES_3: writes 32 entries of table (patterns or colours) from src
-// to tiles $60-$7F in each third of the screen.
-func (g *Game) putTiles3(table int, src []byte) {
-	for third := range 3 {
-		g.bios.PutVRAM(table, data.FirstTile+third*0x100, 0x20, src)
+// PUT_TILES_3: writes 32 tiles' patterns or colours from src to tiles
+// $60-$7F in each third of the screen.
+func putTiles3(tables *[3]screen.Table, src []byte) {
+	for third := range tables {
+		copy(tables[third][data.FirstTile*8:], src[:0x20*8])
 	}
 }
 
 // CLEAR_NAMES: fills the name table with tile 0.
-func (g *Game) clearNames() { g.bios.FillVRAM(g.nameTable(), 24*32, 0) }
+func (g *Game) clearNames() { g.fill(g.names()[:], 0) }
 
 // GET_READY: with more than one player, before each turn: PLAYER n GET
 // READY ! for 3 seconds, in the player's colours. Then sets up the play
 // screen again (it runs on into LEVEL_SCREEN).
 func (g *Game) getReady() {
-	g.bios.Mode1()
-	g.bios.InitTable(os7.NameTable, textNames)
-	g.bios.WriteRegister(7, data.GetReadyColours[g.Players.Current])
-	g.bios.InitTable(os7.ColourTable, textColours+int(g.Players.Current)*0x40)
+	p := g.Players.Current
+	g.textNamesScreen(int(p))
+	g.Screen.Backdrop = data.GetReadyColours[p] // not kept in BACKDROP
 	g.clearNames()
-	g.bios.WriteVRAM(textNames+11*32+6, []byte(data.GetReadyText), len(data.GetReadyText))
-	g.vdp.Write(textNames+11*32+14, '1'+g.Players.Current)
+	copy(g.names()[11*32+6:], data.GetReadyText)
+	g.names()[11*32+14] = '1' + p
 	g.displayOn()
 	g.delayFrames(180)
 	g.levelScreen()
 }
 
+// textNamesScreen sets up a text screen on the text name table, in
+// player p's colours (MODE_1, then the name and colour tables moved).
+func (g *Game) textNamesScreen(p int) {
+	g.Screen.Reset()
+	g.Screen.UseTextNames = true
+	g.Screen.ColourSet = p
+}
+
 // LEVEL_SCREEN: sets up the play screen: Graphics II, and the level's
 // backdrop colour.
 func (g *Game) levelScreen() {
-	g.bios.Mode1()
-	g.bios.WriteRegister(0, 0x02) // Graphics II
-	g.bios.InitTable(os7.PatternTable, g.bios.TableAddr[os7.PatternTable])
-	g.bios.InitTable(os7.ColourTable, g.bios.TableAddr[os7.ColourTable])
+	g.Screen.Reset()
+	g.Screen.Mode = screen.Play
 	if g.Level == 0 {
 		g.setBackdrop(data.NoLevelBackdrop)
 	} else {
@@ -109,7 +126,9 @@ func (g *Game) levelScreen() {
 }
 
 // DISPLAY_ON: display on, frame interrupt on, 16x16 sprites.
-func (g *Game) displayOn() { g.bios.WriteRegister(1, 0xE2) }
+func (g *Game) displayOn() {
+	g.Screen.On, g.Screen.Interrupts, g.Screen.BigSprites = true, true, true
+}
 
 // SHOW_LEVEL_NAME: prints the level's name at the bottom of the screen.
 func (g *Game) showLevelName() {
@@ -119,7 +138,7 @@ func (g *Game) showLevelName() {
 // DRAW_STATUS: draws the status panel (rows 22-23): labels, player
 // number, speed, score, bonus, level and lives.
 func (g *Game) drawStatus() {
-	g.bios.FillVRAM(g.nameTable()+22*32, 2*32, ' ')
+	g.fill(g.names()[22*32:24*32], ' ')
 	g.printTexts(data.StatusLabels)
 	g.drawPlayerNum()
 	g.drawSpeed()
@@ -155,7 +174,7 @@ func (g *Game) drawLevel() {
 	if g.Level == 9 {
 		return
 	}
-	g.vdp.Copy(screenNames, g.Map[:playRows*32])
+	copy(g.Screen.PlayNames[:], g.Map[:playRows*32])
 }
 
 // DRAW_LAYOUT: draws the level's map (the floor under every level, then

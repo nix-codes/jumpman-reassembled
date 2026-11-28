@@ -67,7 +67,7 @@ func (r *Runner) Frame() error {
 	if r.err != nil {
 		return r.err
 	}
-	if r.Game.vdp.EndFrame() {
+	if r.Game.Screen.EndFrame() {
 		r.Game.FrameFlag = true
 	}
 	r.resume <- struct{}{}
@@ -126,10 +126,10 @@ func (g *Game) waitFrame() {
 	if g.FrameFlag {
 		g.frameTick()
 		g.FrameFlag = false
-		g.bios.ReadRegister()
+		g.Screen.ReadStatus()
 	}
 	g.waitForInterrupt()
-	g.VDPStatus = g.bios.ReadRegister()
+	g.VDPStatus = g.Screen.ReadStatus()
 }
 
 // FRAME_SERVICE: once a frame in play: the frame counters, the sound,
@@ -166,7 +166,7 @@ func (g *Game) delayFrames(b byte) {
 		g.bios.PlaySongs()
 		g.bios.SoundMan()
 		g.waitForInterrupt()
-		g.bios.ReadRegister()
+		g.Screen.ReadStatus()
 		if b--; b == 0 {
 			return
 		}
@@ -205,8 +205,8 @@ func (g *Game) idleTick() {
 // IDLE_TICK.screen_saver: blanks the screen and silences the sound until
 // a joystick direction is pressed.
 func (g *Game) screenSaver() {
-	g.bios.WriteRegister(1, g.bios.Reg1&^0x40)
-	g.bios.WriteRegister(7, 0x01)
+	g.Screen.On = false
+	g.Screen.Backdrop = 0x01 // not kept in BACKDROP
 	g.soundReset()
 	for {
 		g.delay1()
@@ -214,7 +214,7 @@ func (g *Game) screenSaver() {
 			break
 		}
 	}
-	g.bios.WriteRegister(1, g.bios.Reg1|0x40)
+	g.Screen.On = true
 	g.setBackdrop(g.Backdrop)
 	g.idleReset()
 }

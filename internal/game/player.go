@@ -5,6 +5,7 @@ import (
 
 	"jumpman/internal/data"
 	"jumpman/internal/os7"
+	"jumpman/internal/screen"
 )
 
 // The player's movement, on each game-speed tick: SpriteLadders looks at
@@ -399,7 +400,7 @@ func (g *Game) playerAppears() {
 // HIDE_OBJECTS: parks sprites 4-7 (the bullets, or level 4's falling
 // objects) off screen.
 func (g *Game) hideObjects() {
-	g.editSprites(func(t *[32]os7.SpriteAttr) {
+	g.editSprites(func(t *[32]screen.Sprite) {
 		for i := 4; i < 8; i++ {
 			t[i].Y = hiddenY
 			t[i].Colour &^= earlyClock

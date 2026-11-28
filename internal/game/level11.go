@@ -2,7 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
-	"jumpman/internal/os7"
+	"jumpman/internal/screen"
 )
 
 // Level 11, HATCHLINGS: each bomb taken leaves a hatch (sprite 26) where
@@ -32,11 +32,11 @@ type l11State struct {
 	hatch, chaser data.YX // their positions (not in SPECIAL_STATE)
 }
 
-func (s *l11State) loadSprites(t *[32]os7.SpriteAttr) {
+func (s *l11State) loadSprites(t *[32]screen.Sprite) {
 	s.hatch, s.chaser = yxOf(t[l11HatchSprite]), yxOf(t[l11ChaserSprite])
 }
 
-func (s *l11State) drawSprites(t *[32]os7.SpriteAttr) {
+func (s *l11State) drawSprites(t *[32]screen.Sprite) {
 	setYX(&t[l11HatchSprite], s.hatch)
 	setYX(&t[l11ChaserSprite], s.chaser)
 }

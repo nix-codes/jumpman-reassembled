@@ -50,12 +50,12 @@ func (g *Game) l8LetterBonus() {
 	g.printTexts(data.LetterBonusText)
 	g.delay30()
 	for i := range l8Letters {
-		pos := screenNames + l8PanelTop + i*32
-		if g.vdp.Read(pos) != data.L8Letters[i] {
+		names, pos := &g.Screen.PlayNames, l8PanelTop+i*32
+		if names[pos] != data.L8Letters[i] {
 			continue
 		}
-		g.vdp.Write(pos+1, l8Tick)
+		names[pos+1] = l8Tick
 		g.lifeBonusStep(l8LetterPrize)
-		g.vdp.Write(pos+1, 0)
+		names[pos+1] = 0
 	}
 }

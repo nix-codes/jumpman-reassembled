@@ -13,7 +13,6 @@ import (
 	"jumpman/internal/reference/script"
 	"jumpman/internal/rom"
 	"jumpman/internal/sym"
-	"jumpman/internal/vdp"
 )
 
 // The comparison tests run the original cartridge on the reference
@@ -132,9 +131,8 @@ func comparePort(t *testing.T, o original) {
 	if len(want) == 0 {
 		t.Fatal("the original never waited for a frame")
 	}
-	var v vdp.VDP
 	chip := psg.NewPSG()
-	bios := &os7.BIOS{VDP: &v, PSG: chip}
+	bios := &os7.BIOS{PSG: chip}
 	waits := 0
 	sinceWait := 0
 	var r *Runner

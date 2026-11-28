@@ -1,5 +1,7 @@
 package os7
 
+import "jumpman/internal/screen"
+
 // The BIOS font covers character codes $1D-$7C: $1D is the copyright
 // sign, $1E-$1F the two halves of a trademark sign, then ASCII from the
 // space. It's Coleco's, drawn in font_coleco.go.
@@ -13,15 +15,13 @@ const (
 // highest.
 var Font = encodeFont()
 
-// LoadASCII ($1F7F) puts the font in the pattern table at the
+// LoadASCII ($1F7F) puts the font in the pattern table t at the
 // characters' codes, and a blank pattern at 0.
-func (b *BIOS) LoadASCII() {
-	var src []byte
+func LoadASCII(t *screen.Table) {
 	for c := fontFirst; c < fontFirst+fontChars; c++ {
-		src = append(src, Font[c][:]...)
+		copy(t.Tile(c), Font[c][:])
 	}
-	b.PutVRAM(PatternTable, fontFirst, fontChars, src)
-	b.PutVRAM(PatternTable, 0, 1, Font[' '][:])
+	copy(t.Tile(0), Font[' '][:])
 }
 
 // encodeFont turns colecoFont's pixel rows into the bytes the video chip

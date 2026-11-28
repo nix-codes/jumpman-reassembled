@@ -2,7 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
-	"jumpman/internal/os7"
+	"jumpman/internal/screen"
 )
 
 // Level 2, FIRE! FIRE!: two fires (sprites 18-19) that move to a new
@@ -17,8 +17,8 @@ type l2State struct {
 	firePos [2]data.YX
 }
 
-func (s *l2State) loadSprites(t *[32]os7.SpriteAttr) { loadYX(t, l2Fire, s.firePos[:]) }
-func (s *l2State) drawSprites(t *[32]os7.SpriteAttr) { drawYX(t, l2Fire, s.firePos[:]) }
+func (s *l2State) loadSprites(t *[32]screen.Sprite) { loadYX(t, l2Fire, s.firePos[:]) }
+func (s *l2State) drawSprites(t *[32]screen.Sprite) { drawYX(t, l2Fire, s.firePos[:]) }
 
 func (s *l2State) pack(b *[specialSize]byte)   { b[0] = byte(s.fires) }
 func (s *l2State) unpack(b *[specialSize]byte) { s.fires = animStep(b[0]) }

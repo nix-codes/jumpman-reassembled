@@ -3,6 +3,7 @@ package game
 import (
 	"jumpman/internal/data"
 	"jumpman/internal/os7"
+	"jumpman/internal/screen"
 )
 
 // The ending, after level 12, once: CONGRATULATIONS !!! between two
@@ -27,12 +28,12 @@ type endingState struct {
 	firePos [2]data.YX
 }
 
-func (s *endingState) loadSprites(t *[32]os7.SpriteAttr) {
+func (s *endingState) loadSprites(t *[32]screen.Sprite) {
 	loadYX(t, l12Bird, s.birds[:])
 	loadYX(t, l2Fire, s.firePos[:])
 }
 
-func (s *endingState) drawSprites(t *[32]os7.SpriteAttr) {
+func (s *endingState) drawSprites(t *[32]screen.Sprite) {
 	drawYX(t, l12Bird, s.birds[:])
 	drawYX(t, l2Fire, s.firePos[:])
 }
@@ -88,10 +89,8 @@ func dancePlace(i int) int { return endingMovesAddr + i*5 + 3 }
 // every 3rd the birds fly a pixel left, flapping, and the fires step;
 // every 4th the dance ticks.
 func (g *Game) congratulations() {
-	g.bios.Mode1()
-	g.bios.InitTable(os7.NameTable, textNames)
+	g.textNamesScreen(0) // in player 1's colours
 	g.setBackdrop(endingBackdrop)
-	g.bios.InitTable(os7.ColourTable, textColours)
 	g.clearNames()
 	g.displayOn()
 	g.printTexts(data.EndingText)

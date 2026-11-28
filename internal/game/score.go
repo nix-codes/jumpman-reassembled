@@ -65,14 +65,14 @@ const (
 // DRAW_LIVES: a life tile for each of the current player's lives but the
 // one in play, up to 12.
 func (g *Game) drawLives() {
-	at := g.nameTable() + livesPos
-	g.bios.FillVRAM(at, 12, ' ')
+	lives := g.names()[livesPos : livesPos+12]
+	g.fill(lives, ' ')
 	spare := g.Players.Cur().Lives - 1 // 255 with no lives: drawn as 12
 	if spare == 0 {
 		return
 	}
 	for i := range min(spare, 12) {
-		g.vdp.Write(at+int(i), lifeTile)
+		lives[i] = lifeTile
 	}
 }
 

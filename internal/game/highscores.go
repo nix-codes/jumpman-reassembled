@@ -28,10 +28,8 @@ func emptyHighScores() (t [20]highScore) {
 // letter. Each player's letters are kept as the starting point for next
 // time.
 func (g *Game) highScores() {
-	g.bios.Mode1()
-	g.bios.InitTable(os7.NameTable, textNames)
+	g.textNamesScreen(1) // in player 2's colours
 	g.setBackdrop(0x0C)
-	g.bios.InitTable(os7.ColourTable, textColours+0x40)
 	g.clearNames()
 	g.displayOn()
 	g.printTexts(data.TotalScoreText)
@@ -41,7 +39,7 @@ func (g *Game) highScores() {
 	g.waitFrames(280)
 
 	g.setBackdrop(0x0D)
-	g.bios.InitTable(os7.ColourTable, textColours+0xC0)
+	g.Screen.ColourSet = 3 // player 4's
 	g.clearNames()
 	g.printTexts(data.HighScoresText)
 

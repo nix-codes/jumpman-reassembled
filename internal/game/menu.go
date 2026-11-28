@@ -2,7 +2,6 @@ package game
 
 import (
 	"jumpman/internal/data"
-	"jumpman/internal/os7"
 )
 
 const soundKeyClick = 25
@@ -12,7 +11,7 @@ const soundKeyClick = 25
 // ignored.
 func (g *Game) menu() {
 	g.textScreen()
-	g.bios.FillVRAM(g.nameTable()+17*32, 32, '_')
+	g.fill(g.names()[17*32:18*32], '_')
 	g.printTexts(data.MenuHelp)
 	g.printTexts(data.KeysHelp) // MENU_HELP runs on into KEYS_HELP
 	g.TextPos = 3*32 + 4
@@ -57,7 +56,7 @@ func (g *Game) keyClick() {
 // PUT_TEXT: writes text to the name table at TextPos, and moves TextPos
 // past it.
 func (g *Game) putText(text string) {
-	g.bios.PutVRAM(os7.NameTable, g.TextPos, len(text), []byte(text))
+	copy(g.names()[g.TextPos:], text)
 	g.TextPos += len(text)
 }
 

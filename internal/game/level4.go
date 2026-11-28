@@ -2,7 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
-	"jumpman/internal/os7"
+	"jumpman/internal/screen"
 )
 
 // Level 4: four objects (sprites 4-7) dropped from above the screen at
@@ -47,13 +47,13 @@ func (s *l4State) unpack(b *[specialSize]byte) {
 	}
 }
 
-func (s *l4State) loadSprites(t *[32]os7.SpriteAttr) {
+func (s *l4State) loadSprites(t *[32]screen.Sprite) {
 	for i := range s.drops {
 		s.drops[i].X, s.drops[i].Y = t[l4FirstSprite+i].X, t[l4FirstSprite+i].Y
 	}
 }
 
-func (s *l4State) drawSprites(t *[32]os7.SpriteAttr) {
+func (s *l4State) drawSprites(t *[32]screen.Sprite) {
 	for i, d := range s.drops {
 		t[l4FirstSprite+i].X, t[l4FirstSprite+i].Y = d.X, d.Y
 	}

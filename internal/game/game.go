@@ -14,14 +14,16 @@ import (
 	"slices"
 
 	"jumpman/internal/os7"
-	"jumpman/internal/vdp"
+	"jumpman/internal/screen"
 )
 
 // Game is the game's state: the original's RAM variables ($7050-$73B9),
 // with its names.
 type Game struct {
 	bios *os7.BIOS
-	vdp  *vdp.VDP
+
+	// Screen is what the game shows: the video chip's tables.
+	Screen screen.Screen
 
 	// Debug turns on the debug tools (debug.go), and DebugLevel is the
 	// level they start games at. Neither is in the original.
@@ -54,9 +56,9 @@ type Game struct {
 	NearTiles [6]nearTile // NEAR_TILES: the tiles around the player
 	TextPos   int         // TEXT_POS: where PutText writes next
 
-	SpriteCount int                // SPRITE_COUNT: sprites UpdateSprites sends
-	SpriteOrder [16]byte           // SPRITE_ORDER: the display list
-	SpriteAttrs [32]os7.SpriteAttr // SPRITE_ATTRS: the RAM copy of the sprite table
+	SpriteCount int               // SPRITE_COUNT: sprites UpdateSprites sends
+	SpriteOrder [16]byte          // SPRITE_ORDER: the display list
+	SpriteAttrs [32]screen.Sprite // SPRITE_ATTRS: the RAM copy of the sprite table
 
 	// spriteOwners are what's drawn into the sprite table (sprites.go).
 	spriteOwners []spriteOwner
@@ -195,11 +197,7 @@ type highScore struct {
 
 // New returns the game, about to start, on the machine's BIOS.
 func New(bios *os7.BIOS) *Game {
-	g := &Game{bios: bios, vdp: bios.VDP, Sounds: slices.Clone(data.Sounds[:])}
-	// The cartridge header points the BIOS at the game's sprite tables.
-	bios.LocalSprites = &g.SpriteAttrs
-	bios.SpriteOrder = g.SpriteOrder[:]
-	return g
+	return &Game{bios: bios, Sounds: slices.Clone(data.Sounds[:])}
 }
 
 // main is the game from power on: START, which runs on into the

@@ -56,5 +56,5 @@ func (g *Game) waitStickReleased() {
 
 // debugText writes s at column 2 of row.
 func (g *Game) debugText(row int, s string) {
-	g.bios.PutVRAM(os7.NameTable, row*32+2, len(s), []byte(s))
+	copy(g.names()[row*32+2:], s)
 }

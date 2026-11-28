@@ -2,7 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
-	"jumpman/internal/os7"
+	"jumpman/internal/screen"
 )
 
 // Level 6: up to six bars (sprites 20-25), one released at the left edge
@@ -28,13 +28,13 @@ type l6State struct {
 	barX    [l6Bars]byte // the bars' X (not in SPECIAL_STATE)
 }
 
-func (s *l6State) loadSprites(t *[32]os7.SpriteAttr) {
+func (s *l6State) loadSprites(t *[32]screen.Sprite) {
 	for i := range s.barX {
 		s.barX[i] = t[l6Bar+i].X
 	}
 }
 
-func (s *l6State) drawSprites(t *[32]os7.SpriteAttr) {
+func (s *l6State) drawSprites(t *[32]screen.Sprite) {
 	for i, x := range s.barX {
 		t[l6Bar+i].X = x
 	}

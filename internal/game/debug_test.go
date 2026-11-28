@@ -5,14 +5,12 @@ import (
 
 	"jumpman/internal/os7"
 	"jumpman/internal/psg"
-	"jumpman/internal/vdp"
 )
 
 // TestGoToLevel sends the game to level 7 from the title screen, and
 // then to level 2 in the middle of play.
 func TestGoToLevel(t *testing.T) {
-	var v vdp.VDP
-	r := Start(&os7.BIOS{VDP: &v, PSG: psg.NewPSG()})
+	r := Start(&os7.BIOS{PSG: psg.NewPSG()})
 	run := func(n int) {
 		for range n {
 			if err := r.Frame(); err != nil {

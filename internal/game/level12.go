@@ -2,7 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
-	"jumpman/internal/os7"
+	"jumpman/internal/screen"
 )
 
 // Level 12, the wind: three birds (sprites 28-30) fly with the gust,
@@ -29,8 +29,8 @@ type l12State struct {
 	birds [l12Birds]data.YX // their positions (not in SPECIAL_STATE)
 }
 
-func (s *l12State) loadSprites(t *[32]os7.SpriteAttr) { loadYX(t, l12Bird, s.birds[:]) }
-func (s *l12State) drawSprites(t *[32]os7.SpriteAttr) { drawYX(t, l12Bird, s.birds[:]) }
+func (s *l12State) loadSprites(t *[32]screen.Sprite) { loadYX(t, l12Bird, s.birds[:]) }
+func (s *l12State) drawSprites(t *[32]screen.Sprite) { drawYX(t, l12Bird, s.birds[:]) }
 
 func (s *l12State) pack(b *[specialSize]byte) {
 	b[0], b[1], b[2], b[3] = byte(s.push), s.gustTicks, s.gust, s.flap

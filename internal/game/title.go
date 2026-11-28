@@ -74,14 +74,14 @@ func (g *Game) soundReset() { g.bios.SoundInit(7, g.Sounds) }
 // and its 15 strings.
 func (g *Game) titleScreen() {
 	g.textScreen()
-	g.bios.PutVRAM(os7.PatternTable, 0x80, 0x40, data.TitleTileBytes())
+	copy(g.Screen.Patterns[0][0x80*8:], data.TitleTileBytes()[:0x40*8])
 	g.printTexts(data.TitleStrings)
 }
 
 // PRINT_STRINGS: writes texts to the name table.
 func (g *Game) printTexts(texts []data.Text) {
 	for _, t := range texts {
-		g.bios.PutVRAM(os7.NameTable, t.Pos(), len(t.Chars), []byte(t.Chars))
+		copy(g.names()[t.Pos():], t.Chars)
 	}
 }
 
@@ -97,21 +97,20 @@ const (
 // TEXT_SCREEN: clears VRAM and sets up a text screen: Graphics I, the
 // BIOS font, white text and yellow graphics on dark blue.
 func (g *Game) textScreen() {
-	g.bios.FillVRAM(0, 0x4000, 0)
+	g.clearScreen()
 	g.Map = nil
-	g.bios.Mode1()
-	g.bios.LoadASCII()
-	colours := g.bios.TableAddr[os7.ColourTable]
-	g.bios.FillVRAM(colours, textColourGroups, textYellow)
-	g.bios.FillVRAM(colours, whiteGroups, textWhite)
+	g.Screen.Reset()
+	os7.LoadASCII(&g.Screen.Patterns[0])
+	colours := g.Screen.Colours[0][:] // a byte for each 8 characters
+	g.fill(colours[:textColourGroups], textYellow)
+	g.fill(colours[:whiteGroups], textWhite)
 	g.setBackdrop(textBackdrop)
-	// 16 KB, display and interrupt on, 16x16 sprites.
-	g.bios.WriteRegister(1, 0xE2)
+	g.displayOn()
 }
 
 // SET_BACKDROP: sets the backdrop colour (VDP register 7), keeping a copy
 // in Backdrop.
 func (g *Game) setBackdrop(c byte) {
 	g.Backdrop = c
-	g.bios.WriteRegister(7, c)
+	g.Screen.Backdrop = c
 }

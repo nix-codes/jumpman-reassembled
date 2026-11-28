@@ -2,8 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
-	"jumpman/internal/os7"
-	"jumpman/internal/vdp"
+	"jumpman/internal/screen"
 )
 
 // The sprites. The game keeps all 32 sprites' attributes in SpriteAttrs,
@@ -22,12 +21,12 @@ import (
 // spriteOwner is something on screen that keeps its own state, drawn in
 // slots of the sprite table.
 type spriteOwner interface {
-	loadSprites(t *[32]os7.SpriteAttr) // takes its state from its slots
-	drawSprites(t *[32]os7.SpriteAttr) // writes its state into them
+	loadSprites(t *[32]screen.Sprite) // takes its state from its slots
+	drawSprites(t *[32]screen.Sprite) // writes its state into them
 }
 
 // spriteTable is the sprite table with the owners drawn in.
-func (g *Game) spriteTable() [32]os7.SpriteAttr {
+func (g *Game) spriteTable() [32]screen.Sprite {
 	t := g.SpriteAttrs
 	for _, o := range g.spriteOwners {
 		o.drawSprites(&t)
@@ -36,7 +35,7 @@ func (g *Game) spriteTable() [32]os7.SpriteAttr {
 }
 
 // sprites draws the owners into SpriteAttrs, and returns it.
-func (g *Game) sprites() *[32]os7.SpriteAttr {
+func (g *Game) sprites() *[32]screen.Sprite {
 	g.SpriteAttrs = g.spriteTable()
 	return &g.SpriteAttrs
 }
@@ -64,18 +63,18 @@ func (g *Game) takeSprites(owners ...spriteOwner) {
 }
 
 // yxOf is a sprite's position, and setYX moves it to p.
-func yxOf(s os7.SpriteAttr) data.YX      { return data.YX{Y: s.Y, X: s.X} }
-func setYX(s *os7.SpriteAttr, p data.YX) { s.Y, s.X = p.Y, p.X }
+func yxOf(s screen.Sprite) data.YX      { return data.YX{Y: s.Y, X: s.X} }
+func setYX(s *screen.Sprite, p data.YX) { s.Y, s.X = p.Y, p.X }
 
 // loadYX and drawYX take positions from, and draw them into, the sprites
 // from first.
-func loadYX(t *[32]os7.SpriteAttr, first int, ps []data.YX) {
+func loadYX(t *[32]screen.Sprite, first int, ps []data.YX) {
 	for i := range ps {
 		ps[i] = yxOf(t[first+i])
 	}
 }
 
-func drawYX(t *[32]os7.SpriteAttr, first int, ps []data.YX) {
+func drawYX(t *[32]screen.Sprite, first int, ps []data.YX) {
 	for i, p := range ps {
 		setYX(&t[first+i], p)
 	}
@@ -83,7 +82,7 @@ func drawYX(t *[32]os7.SpriteAttr, first int, ps []data.YX) {
 
 // editSprites runs f on the sprite table, owned slots and all, as the
 // original writes to it, and the owners take their slots back after.
-func (g *Game) editSprites(f func(t *[32]os7.SpriteAttr)) {
+func (g *Game) editSprites(f func(t *[32]screen.Sprite)) {
 	f(g.sprites())
 	g.loadOwners()
 }
@@ -106,7 +105,7 @@ const (
 func (g *Game) spriteListReset() {
 	g.SpriteCount = 1
 	g.SpriteOrder[0] = 0
-	g.SpriteAttrs[0].Y = vdp.SpriteListEnd
+	g.SpriteAttrs[0].Y = screen.SpriteListEnd
 }
 
 // ADD_SPRITES: adds n sprites, numbered from first, to the display list.
@@ -126,21 +125,24 @@ func (g *Game) addSprite(n byte) {
 // UPDATE_SPRITES: sends the display list's sprites to VRAM.
 func (g *Game) updateSprites() {
 	g.sprites()
-	g.bios.WriteSpriteTable(g.SpriteCount)
+	// WR_SPR_NM_TBL ($1FC4): the display list's sprites, in its order.
+	for i, n := range g.SpriteOrder[:g.SpriteCount] {
+		g.Screen.Sprites[i] = g.SpriteAttrs[n]
+	}
 }
 
 // INIT_SPRITES: sets sprites 1-31 to their starting attributes.
 func (g *Game) initSprites() {
-	g.editSprites(func(t *[32]os7.SpriteAttr) {
+	g.editSprites(func(t *[32]screen.Sprite) {
 		for i, a := range data.InitialSprites {
-			t[1+i] = os7.SpriteAttr(a)
+			t[1+i] = screen.Sprite(a)
 		}
 	})
 }
 
 // LOAD_SPRITE_PATTERNS: loads the 256 sprite patterns into VRAM.
 func (g *Game) loadSpritePatterns() {
-	g.bios.PutVRAM(os7.SpritePatternTable, 0, 256, data.SpritePatternBytes())
+	copy(g.Screen.SpritePatterns[:], data.SpritePatternBytes())
 }
 
 // SET_PLAYER_FRAME: shows the player with patterns p (top) and p+4.

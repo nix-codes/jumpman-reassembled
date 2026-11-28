@@ -35,7 +35,7 @@ import (
 	"jumpman/internal/psg"
 	"jumpman/internal/reference/coleco"
 	"jumpman/internal/reference/script"
-	"jumpman/internal/vdp"
+	"jumpman/internal/screen"
 )
 
 func main() {
@@ -86,7 +86,7 @@ func main() {
 	if err := m.playSound(); err != nil {
 		log.Fatal(err)
 	}
-	ebiten.SetWindowSize(vdp.Width**scale, vdp.Height**scale)
+	ebiten.SetWindowSize(screen.Width**scale, screen.Height**scale)
 	ebiten.SetWindowTitle("Jumpman Junior")
 	if err := ebiten.RunGame(m); err != nil {
 		log.Fatal(err)
@@ -96,7 +96,6 @@ func main() {
 // machine is the console: the video and sound chips, the BIOS and the
 // game running on them.
 type machine struct {
-	vdp    vdp.VDP
 	psg    *psg.PSG
 	bios   os7.BIOS
 	game   *game.Runner
@@ -110,8 +109,7 @@ type machine struct {
 }
 
 func newMachine() *machine {
-	m := &machine{psg: psg.NewPSG(), pixels: make([]byte, vdp.Width*vdp.Height*4)}
-	m.bios.VDP = &m.vdp
+	m := &machine{psg: psg.NewPSG(), pixels: make([]byte, screen.Width*screen.Height*4)}
 	m.bios.PSG = m.psg
 	m.game = game.Start(&m.bios)
 	return m
@@ -180,14 +178,14 @@ var menuKeys = map[ebiten.Key]menuKey{
 }
 
 func (m *machine) Draw(screen *ebiten.Image) {
-	m.vdp.Render(m.pixels)
+	m.game.Game.Screen.Render(m.pixels)
 	if m.menu.open {
 		m.menu.draw(m.pixels)
 	}
 	screen.WritePixels(m.pixels)
 }
 
-func (m *machine) Layout(int, int) (int, int) { return vdp.Width, vdp.Height }
+func (m *machine) Layout(int, int) (int, int) { return screen.Width, screen.Height }
 
 // keypadKeys maps keyboard keys to keypad keys.
 var keypadKeys = map[ebiten.Key]int{
@@ -250,8 +248,8 @@ func (s mutable) Read(buf []byte) (int, error) {
 }
 
 func (m *machine) savePNG(path string) error {
-	img := image.NewRGBA(image.Rect(0, 0, vdp.Width, vdp.Height))
-	m.vdp.Render(img.Pix)
+	img := image.NewRGBA(image.Rect(0, 0, screen.Width, screen.Height))
+	m.game.Game.Screen.Render(img.Pix)
 	f, err := os.Create(path)
 	if err != nil {
 		return err

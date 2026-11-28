@@ -4,7 +4,7 @@ import (
 	"image/color"
 
 	"jumpman/internal/os7"
-	"jumpman/internal/vdp"
+	"jumpman/internal/screen"
 )
 
 // overlay is the debug menu (F10, with -debug): drawn by the frontend on
@@ -74,13 +74,13 @@ const (
 )
 
 var (
-	boxColour      = vdp.Palette[1] // black
-	borderColour   = vdp.Palette[15]
-	textColour     = vdp.Palette[15]
-	selectedColour = vdp.Palette[11] // light yellow
+	boxColour      = screen.Palette[1] // black
+	borderColour   = screen.Palette[15]
+	textColour     = screen.Palette[15]
+	selectedColour = screen.Palette[11] // light yellow
 )
 
-// draw paints the overlay onto the screen's pixels (RGBA, vdp.Width
+// draw paints the overlay onto the screen's pixels (RGBA, screen.Width
 // wide): the screen dimmed, and the menu in a box over it.
 func (o *overlay) draw(pix []byte) {
 	for i := 0; i < len(pix); i += 4 {
@@ -134,9 +134,9 @@ func text(pix []byte, col, row int, s string, c color.RGBA) {
 }
 
 func setPixel(pix []byte, x, y int, c color.RGBA) {
-	if x < 0 || y < 0 || x >= vdp.Width || y >= vdp.Height {
+	if x < 0 || y < 0 || x >= screen.Width || y >= screen.Height {
 		return
 	}
-	i := (y*vdp.Width + x) * 4
+	i := (y*screen.Width + x) * 4
 	pix[i], pix[i+1], pix[i+2], pix[i+3] = c.R, c.G, c.B, 255
 }

@@ -24,7 +24,7 @@ func (g *Game) selectionMenu() {
 func (g *Game) playAgain() {
 	g.soundReset()
 	g.keypadCommands() // * still held restarts it again
-	g.bios.FillVRAM(0, 0x4000, 0)
+	g.clearScreen()
 	g.bios.MuxSprites = true
 	// GAME_FLAGS: all clear but DrawLevel.
 	g.Flags = flags{DrawLevel: true}

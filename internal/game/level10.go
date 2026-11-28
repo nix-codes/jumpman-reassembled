@@ -2,7 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
-	"jumpman/internal/os7"
+	"jumpman/internal/screen"
 )
 
 // Level 10, HERE THERE EVERYWHERE: a marker (sprite 18) stays 2 seconds
@@ -26,8 +26,8 @@ type l10State struct {
 	marker data.YX // the marker's position (not in SPECIAL_STATE)
 }
 
-func (s *l10State) loadSprites(t *[32]os7.SpriteAttr) { s.marker = yxOf(t[l10Marker]) }
-func (s *l10State) drawSprites(t *[32]os7.SpriteAttr) { setYX(&t[l10Marker], s.marker) }
+func (s *l10State) loadSprites(t *[32]screen.Sprite) { s.marker = yxOf(t[l10Marker]) }
+func (s *l10State) drawSprites(t *[32]screen.Sprite) { setYX(&t[l10Marker], s.marker) }
 
 func (s *l10State) pack(b *[specialSize]byte) {
 	b[0], b[1], b[2] = byte(s.frame), s.stay, s.spot

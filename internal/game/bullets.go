@@ -2,7 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
-	"jumpman/internal/os7"
+	"jumpman/internal/screen"
 )
 
 // The bullets: up to 3 (BULLET_COUNTS per level), sprites 4-6. A bullet
@@ -46,14 +46,14 @@ type bullets struct {
 	n    int
 }
 
-func (b *bullets) loadSprites(t *[32]os7.SpriteAttr) {
+func (b *bullets) loadSprites(t *[32]screen.Sprite) {
 	for i := range b.n {
 		s, l := &t[bulletSprite+i], &b.list[i]
 		l.X, l.Y, l.FromLeft = s.X, s.Y, s.Colour&earlyClock != 0
 	}
 }
 
-func (b *bullets) drawSprites(t *[32]os7.SpriteAttr) {
+func (b *bullets) drawSprites(t *[32]screen.Sprite) {
 	for i, l := range b.list[:b.n] {
 		s := &t[bulletSprite+i]
 		s.X, s.Y = l.X, l.Y

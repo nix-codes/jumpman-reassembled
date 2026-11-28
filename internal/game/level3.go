@@ -2,7 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
-	"jumpman/internal/os7"
+	"jumpman/internal/screen"
 )
 
 // Level 3, SREDDAL: two moving ladders, each three sprites (12-14 on the
@@ -27,7 +27,7 @@ type l3State struct {
 	ys     [2][l3LadderParts]byte
 }
 
-func (s *l3State) loadSprites(t *[32]os7.SpriteAttr) {
+func (s *l3State) loadSprites(t *[32]screen.Sprite) {
 	for i := range s.ys {
 		for j := range s.ys[i] {
 			s.ys[i][j] = t[l3Ladder+i*l3LadderParts+j].Y
@@ -35,7 +35,7 @@ func (s *l3State) loadSprites(t *[32]os7.SpriteAttr) {
 	}
 }
 
-func (s *l3State) drawSprites(t *[32]os7.SpriteAttr) {
+func (s *l3State) drawSprites(t *[32]screen.Sprite) {
 	for i := range s.ys {
 		for j, y := range s.ys[i] {
 			t[l3Ladder+i*l3LadderParts+j].Y = y
