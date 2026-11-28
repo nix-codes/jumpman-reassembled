@@ -49,12 +49,18 @@ var errStopped = errors.New("the game was stopped")
 // Start starts the game, playing cart (the original if nil) on chip and
 // reading controllers, and runs it to its first wait.
 func Start(cart *cartridge.Cartridge, chip sound.Chip, controllers *[2]input.Controller) *Runner {
+	g := New(cart, chip, controllers)
+	return run(g, g.start)
+}
+
+// run runs g from entry on its own goroutine, to its first wait.
+func run(g *Game, entry func()) *Runner {
 	r := &Runner{
-		Game:   New(cart, chip, controllers),
+		Game:   g,
 		resume: make(chan struct{}),
 		parked: make(chan struct{}),
 	}
-	r.Game.runner = r
+	g.runner = r
 	go func() {
 		defer func() {
 			if p := recover(); p != nil {
@@ -67,7 +73,7 @@ func Start(cart *cartridge.Cartridge, chip sound.Chip, controllers *[2]input.Con
 			}
 		}()
 		<-r.resume
-		r.Game.main()
+		g.main(entry)
 	}()
 	r.resume <- struct{}{}
 	<-r.parked

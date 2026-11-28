@@ -8,8 +8,13 @@
 // numpad * = *, equals or numpad / = #. Jumping is a direction plus Z.
 // On the title screen * starts a game and # opens the selection menu.
 //
-//	jumpman [-scale N] [-fullscreen] [-cartridge file.json] [-play session.txt] [-debug]
+//	jumpman [-scale N] [-fullscreen] [-cartridge file.json] [-level N [-speed N]] [-play session.txt] [-debug]
 //	jumpman -headless -frames 600 [-cartridge file.json] [-screenshot out.png] [-wav out.wav]
+//
+// -level plays one level of the cartridge (the original's, without
+// -cartridge), for one player at -speed, without the title or the menus,
+// as an editor tries a level out: when the last bomb is taken or the
+// last life lost, * (or #) plays it again.
 //
 // -play replays a session recorded with coleco-reveng (its input by
 // frame), then hands over to the keyboard. -debug adds a debug menu on
@@ -52,6 +57,8 @@ func main() {
 	wav := flag.String("wav", "", "with -headless, save the sound as a WAV file")
 	debug := flag.Bool("debug", false, "add a debug menu on F10")
 	cartPath := flag.String("cartridge", "", "play the cartridge in this JSON file, without the cartridge menu")
+	level := flag.Int("level", 0, "play only this level of the cartridge, for one player")
+	speed := flag.Int("speed", 3, "with -level, the player's speed, 1-8 (frames between game-speed ticks)")
 	flag.Parse()
 
 	m := newMachine()
@@ -73,8 +80,13 @@ func main() {
 		}
 		m.script = &s
 	}
-	if *headless || cart != nil || m.script != nil {
-		m.start(cart)
+	if *level != 0 {
+		m.levelPlay = &game.LevelPlay{Level: byte(*level), Speed: byte(*speed), Lives: 4}
+	}
+	if *headless || cart != nil || m.script != nil || m.levelPlay != nil {
+		if err := m.start(cart); err != nil {
+			log.Fatal(err)
+		}
 	} else {
 		m.picking = true
 	}
@@ -142,25 +154,38 @@ type machine struct {
 
 	pick    cartMenu // the cartridge menu
 	picking bool     // the cartridge menu is open, and no game is running
+
+	levelPlay *game.LevelPlay // -level: the first game is a level play
 }
 
 func newMachine() *machine {
 	return &machine{psg: psg.NewPSG(), pixels: make([]byte, screen.Width*screen.Height*4)}
 }
 
-// start powers the console on with cart in it (the original if nil).
-func (m *machine) start(cart *cartridge.Cartridge) {
-	m.game = game.Start(cart, m.psg, &m.input)
+// start powers the console on with cart in it (the original if nil): a
+// level play of it with -level, else a game.
+func (m *machine) start(cart *cartridge.Cartridge) error {
+	if m.levelPlay != nil {
+		r, err := game.StartLevel(cart, m.psg, &m.input, *m.levelPlay)
+		if err != nil {
+			return err
+		}
+		m.game = r
+	} else {
+		m.game = game.Start(cart, m.psg, &m.input)
+	}
 	m.frames = 0
 	m.picking = false
 	m.muted.Store(false)
+	return nil
 }
 
 // stop powers the console off and opens the cartridge menu.
 func (m *machine) stop() {
 	m.game.Stop()
 	m.game = nil
-	m.script = nil // a session replays once, from power on
+	m.script = nil    // a session replays once, from power on
+	m.levelPlay = nil // the menu's cartridges are played as games
 	m.picking = true
 	m.muted.Store(true)
 }
@@ -207,8 +232,7 @@ func (m *machine) Update() error {
 		for key, k := range menuKeys {
 			if inpututil.IsKeyJustPressed(key) {
 				if cart := m.pick.press(k); cart != nil {
-					m.start(cart)
-					return nil
+					return m.start(cart)
 				}
 			}
 		}

@@ -24,6 +24,14 @@ func (g *Game) selectionMenu() {
 func (g *Game) playAgain() {
 	g.soundReset()
 	g.keypadCommands() // * still held restarts it again
+	g.setUpPlay()
+	g.newGame()
+	g.playLevel()
+}
+
+// setUpPlay is PLAY_AGAIN's setting up, before the game: VRAM cleared,
+// the tiles and sprites loaded, the flags cleared but DrawLevel.
+func (g *Game) setUpPlay() {
 	g.clearScreen()
 	g.MuxSprites = true
 	// GAME_FLAGS: all clear but DrawLevel.
@@ -33,8 +41,6 @@ func (g *Game) playAgain() {
 	g.loadGameTiles()
 	g.loadSpritePatterns()
 	g.initSprites()
-	g.newGame()
-	g.playLevel()
 }
 
 // NEW_GAME: every player gets 4 lives and a score of 0; level 1, player 1.
@@ -51,21 +57,23 @@ func (g *Game) newGame() {
 }
 
 // PLAY_LEVEL: the game, one turn after another: sets up the level for
-// the current player and plays it, then passes the turn on.
+// the current player and plays it, then passes the turn on. (When nobody
+// has lives left, OutOfLives waits for * or # and never returns.)
 func (g *Game) playLevel() {
 	for {
 		g.levelSetup()
 		if g.playTurn() {
 			g.levelComplete()
+		} else {
+			g.outOfLives()
 		}
 		g.nextPlayer()
 	}
 }
 
 // PLAY_LEVEL.main_loop: one pass per frame. It returns true when the
-// player has taken the last bomb, and false when they're out of lives
-// and another player has some. (When nobody has, OutOfLives waits for *
-// or # and never returns.)
+// player has taken the last bomb, and false when they've lost their last
+// life.
 func (g *Game) playTurn() (completed bool) {
 	for {
 		if g.keypadCommands() == 0 {
@@ -84,7 +92,6 @@ func (g *Game) playTurn() (completed bool) {
 		}
 		if g.fallStep() {
 			if !g.playerDied() {
-				g.outOfLives()
 				return false
 			}
 			continue

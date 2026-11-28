@@ -21,12 +21,16 @@ const (
 	titleWalkY = 0x55
 )
 
+// randSeed is what START sets the random number to. (At 0 it would stay
+// 0.)
+const randSeed = 0x0033
+
 // START: the entry point. Empties the high-score table, sets 1 player
 // and speed 3 for all, then the title screen: the title tune and the
 // player walking across it 4 times. Then the selection menu.
 func (g *Game) start() {
 	g.soundReset()
-	g.Rand = 0x0033
+	g.Rand = randSeed
 	g.Clock.Idle = 0x0033
 	g.HighScores = emptyHighScores()
 	g.Players.setAll(func(p *Player) { p.Initials = [3]byte{} })

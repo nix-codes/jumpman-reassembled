@@ -101,6 +101,14 @@ type Game struct {
 	// debug menu (debug.go), not in the original.
 	DebugLevel byte
 
+	// star and hash are where * and # restart the game (StarHash):
+	// PLAY_AGAIN and SELECTION_MENU, or in a level play its start.
+	star, hash func()
+	// levelPlay is what the game plays if it's a level play (StartLevel),
+	// and outcome how it has gone.
+	levelPlay *LevelPlay
+	outcome   Outcome
+
 	runner *Runner
 }
 
@@ -228,15 +236,16 @@ func New(cart *cartridge.Cartridge, chip sound.Chip, controllers *[2]input.Contr
 	}
 	g := &Game{Cartridge: cart, Input: controllers, Sounds: slices.Clone(data.Sounds[:])}
 	g.Sound.PSG = chip
+	g.star, g.hash = g.playAgain, g.selectionMenu
 	return g
 }
 
-// main is the game from power on: START, which runs on into the
-// selection menu and the game. Pressing * or # jumps back to PLAY_AGAIN
-// or SELECTION_MENU from wherever the game is (StarHash); the original
-// resets its stack and jumps there, the port unwinds to here.
-func (g *Game) main() {
-	entry := g.start
+// main runs the game from entry: START, the game from power on, which
+// runs on into the selection menu and the game. Pressing * or # jumps
+// back to PLAY_AGAIN or SELECTION_MENU from wherever the game is
+// (StarHash); the original resets its stack and jumps there, the port
+// unwinds to here.
+func (g *Game) main(entry func()) {
 	for {
 		entry = g.runUntilRestart(entry)
 	}

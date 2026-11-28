@@ -13,13 +13,14 @@ func (g *Game) keypadCommands() byte {
 }
 
 // STAR_HASH: * (KEY_STAR) restarts at PLAY_AGAIN, # (KEY_HASH) at
-// SELECTION_MENU; other keys are returned.
+// SELECTION_MENU (in a level play, both at its start); other keys are
+// returned.
 func (g *Game) starHash(key byte) byte {
 	switch key {
 	case input.KeyStar:
-		g.jump(g.playAgain)
+		g.jump(g.star)
 	case input.KeyHash:
-		g.jump(g.selectionMenu)
+		g.jump(g.hash)
 	}
 	return key
 }
