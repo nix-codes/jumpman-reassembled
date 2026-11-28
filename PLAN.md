@@ -81,7 +81,10 @@ comparison tests (`internal/play/compare_test.go`) carries over.
 | `rom` | the embedded ROM, for the tests and `cmd/extract` only |
 | `screen` | the video chip's tables, rendering, sprite rules and status |
 | `psg` | the sound chip |
-| `os7` | the BIOS sound driver, `RAND_GEN`, `DECODER`, the font |
+| `sound` | the BIOS's sound driver, and the sounds' note format |
+| `input` | the controllers, read as the BIOS's `DECODER` reads them |
+| `rand` | the BIOS's random numbers (`RAND_GEN`) |
+| `font` | the BIOS's font, and `LOAD_ASCII` |
 | `game` | state, main loop, player movement, scoring |
 | `levels` | the 12 levels' special routines |
 | `screens` | title, menu, get ready, high scores |
@@ -205,9 +208,14 @@ it's mechanical and makes the rest easier to read.)
    flags) and gives the registers and VRAM for the tests. The BIOS's
    video routines and `internal/vdp` are gone; `os7.LoadASCII` loads the
    font into a pattern table.
-6. **Sound over typed songs.** The OS7 driver's logic, reading typed
-   songs instead of addresses; the PSG stays. `os7` splits into `sound`,
-   `input` and `rand`.
+6. **Done. Sound over typed songs.** The driver already played typed
+   songs (step 2); its areas' packed bytes are now typed too (`Playing`,
+   `Sound`, `Channel`; `Timer` and `VolSweep` for the nibble pairs), the
+   tone kept as one word since a sweep carries into the volume. `os7` is
+   split into `sound` (the driver: `Init`, `Play`, `Tick`, `Send`, and
+   the note format), `input` (`Controller.Decode`), `rand` (`Rand.Next`)
+   and `font` (the BIOS font, `LoadASCII`); the BIOS struct is gone.
+   `game.Start` takes the sound chip and the machine's controllers.
 7. **Tidy up,** and bring this file up to date.
 
 ## Testing
@@ -233,7 +241,7 @@ the frame and the variable.
   `internal/sym` (`TITLE_STRINGS.logo_1` is `sym.TitleStringsLogo1`), so
   the Go code names data by its labels, never by bare addresses.
 - **Font.** `LOAD_ASCII` uses the BIOS's own font (Coleco's), embedded
-  as pixel rows in `internal/os7/font_coleco.go`, generated once from the
+  as pixel rows in `internal/font/font_coleco.go`, generated once from the
   dump. `TestFontMatchesBIOS` checks it against the dump when there is
   one. It's the one part of the BIOS in git (see the repo rules).
 - **Comparison tests.** `internal/reference` is an unchanged copy of
@@ -286,7 +294,7 @@ make windows  # build/jumpman.exe
   then commit it at once (no need to ask).
 - **Repo rules.** Never commit `jumpman-junior.asm`, the ROM or
   `coleco-bios.rom` (all in `.gitignore`). The one exception, by the
-  user's choice: the BIOS font, embedded in `internal/os7/font_coleco.go`. Never refer to directories
+  user's choice: the BIOS font, embedded in `internal/font/font_coleco.go`. Never refer to directories
   outside the project; copy files in instead.
 - **Porting a level:**
   1. Read its routines in `jumpman-junior.asm`: its entries in
