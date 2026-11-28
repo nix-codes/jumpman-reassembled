@@ -25,15 +25,20 @@ func TestFileUpToDate(t *testing.T) {
 	}
 }
 
-// TestLevels: each remade level is the original's, as a file holds it,
-// with no sprites but its hazards'.
+// TestLevels: Jumpman Junior Remade has the original's 12 levels, in
+// order, each as a file holds it, with no sprites but its hazards'.
 func TestLevels(t *testing.T) {
 	ls, err := Levels()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ls) != len(remakes) {
-		t.Fatalf("%d levels", len(ls))
+	if len(ls) != len(data.Levels) {
+		t.Fatalf("%d levels, want the original's %d", len(ls), len(data.Levels))
+	}
+	for i, r := range remakes {
+		if r.n != i+1 {
+			t.Fatalf("level %d is the original's %d", i+1, r.n)
+		}
 	}
 	for i, r := range remakes {
 		got, want := ls[i], data.Levels[r.n-1]

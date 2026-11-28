@@ -396,3 +396,52 @@ func TestBars(t *testing.T) {
 		t.Fatal("a bar kills")
 	}
 }
+
+// TestHatchlings: nothing until a bomb is taken; then a hatch where it
+// was, whose chaser comes out after 4 steps of 15 frames and creeps
+// towards the player, killing on touch; a death takes them away.
+func TestHatchlings(t *testing.T) {
+	h := mustNew(t, `{"kind": "hatchlings"}`)
+	hl := h.(*hatchlings)
+	w := &fakeWorld{x: 100, y: 100}
+	h.Start(w)
+	frames := func(n int) {
+		for range n {
+			h.(Framer).Frame(w)
+		}
+	}
+	frames(100)
+	h.Tick(w)
+	if hl.hatch.Y != hiddenY || hl.chaser.Y != hiddenY || h.Touches(w.x, w.y) {
+		t.Fatal("something before a bomb is taken")
+	}
+	h.(BombTaker).BombTaken(w, 5, 10)
+	if hl.hatch != (point{X: 79, Y: 37}) {
+		t.Fatalf("hatch at %+v, want 79, 37", hl.hatch)
+	}
+	frames(15 * 3)
+	if hl.chaser.Y != hiddenY {
+		t.Fatal("out after 3 steps")
+	}
+	frames(15)
+	if hl.chaser != hl.hatch {
+		t.Fatalf("chaser at %+v after 4 steps", hl.chaser)
+	}
+	for range 10 {
+		h.Tick(w)
+	}
+	if hl.chaser != (point{X: 89, Y: 47}) {
+		t.Fatalf("chaser at %+v after 10 ticks", hl.chaser)
+	}
+	if !h.Touches(byte(hl.chaser.X), byte(hl.chaser.Y)) || h.Touches(byte(hl.hatch.X), byte(hl.hatch.Y)) {
+		t.Fatal("touches wrong")
+	}
+	frames(15)
+	if len(w.sounds) != 1 {
+		t.Fatalf("sounds %v", w.sounds)
+	}
+	h.(Restarter).Restart(w)
+	if hl.hatch.Y != hiddenY || hl.chaser.Y != hiddenY {
+		t.Fatal("still there after a death")
+	}
+}

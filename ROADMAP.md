@@ -134,7 +134,16 @@ step 1 (saving comes with the editor):
    level is played side by side with the original to see how close it
    is; one that can't be rebuilt shows what the format lacks.
 
-   *In progress.* Jumpman Junior Remade is now written by `cmd/remade`
+   *Done (2026-11-28).* Jumpman Junior Remade has all 12 levels, in
+   order. Hazard kinds: `birds`, `wind`, `fires`, `lifts`, `stones`,
+   `bars`, `teleporter`, `hatchlings`. Level settings: `weave`, `dark`,
+   `hidden_bombs`, `spell`, `touch_draws`. Driven by the original's
+   input on the recorded sessions, every remade level but 12 shows the
+   same as the original's at every frame wait (12's birds fly their own
+   random paths). Each kind and setting has a test that fails when it's
+   broken.
+
+   Jumpman Junior Remade is written by `cmd/remade`
    (`make remade`) from the original's data, with each level's hazards
    converted from its tables (package `remade`); a test checks the file
    is up to date. Hazards can now react to a bomb being taken and run
@@ -178,6 +187,9 @@ step 1 (saving comes with the editor):
      bomb touched and shove the player. Hazards can now read the sprite
      collision flag and the original's one-step random number. Same as
      the original on both its sessions.
+   - Level 11: `hatchlings`, a hatch where each bomb was taken, whose
+     chaser comes out and creeps towards the player. Same as the
+     original on both its sessions.
 4. **The hazard API.** Documentation and an example for writing a
    hazard in Go, compiled in. Loading hazards at run time (a scripting
    language such as Lua) only if it's wanted then.

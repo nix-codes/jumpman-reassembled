@@ -351,6 +351,8 @@ func TestRemadeBehaviour(t *testing.T) {
 		{"06-scripted-level08-letter-bonus", 8, true},
 		{"01-scripted-level10", 10, false},
 		{"06-scripted-level10-bomb", 10, true},
+		{"01-scripted-level11", 11, false},
+		{"06-scripted-level11-bomb", 11, true},
 	}
 	for _, tt := range tests {
 		t.Run(fmt.Sprintf("%s/level%02d", tt.session, tt.level), func(t *testing.T) {

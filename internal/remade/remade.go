@@ -37,6 +37,7 @@ var remakes = []struct {
 	{8, nil, spell},
 	{9, nil, func(l *cartridge.Level) { l.Dark, l.HiddenBombs = true, 8 }}, // L9_INIT
 	{10, teleporter, nil},
+	{11, hatchlings, nil},
 	{12, hurricane, nil},
 }
 
@@ -170,6 +171,13 @@ func teleporter(data.Level) []any {
 		v.Spots = append(v.Spots, point{int(p.X), int(p.Y)})
 	}
 	return []any{v}
+}
+
+// hatchlings: level 11's hatch and chaser.
+func hatchlings(data.Level) []any {
+	return []any{struct {
+		Kind string `json:"kind"`
+	}{"hatchlings"}}
 }
 
 // hurricane: level 12's birds and wind.
