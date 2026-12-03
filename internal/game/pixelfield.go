@@ -118,5 +118,22 @@ func (p *pixelField) solid(x, y byte) bool {
 	return false
 }
 
+// ladderFoot: standing, with no ladder (dark blue) under the feet across
+// a ladder's width, rail to rail (X to X+9, the column being the left
+// rail's, as the tiles' 8c+3). Pixel levels' ladders end on a girder at
+// any height; one going on past a girder has its rails drawn over it.
+func (p *pixelField) ladderFoot() bool {
+	j := &p.g.Jumpman
+	if !j.Contact.has(standing) {
+		return false
+	}
+	for dx := range 10 {
+		if p.at(int(j.X)+dx, int(j.Y)+11) == 4 {
+			return false
+		}
+	}
+	return true
+}
+
 func (p *pixelField) ladderColumns() []byte { return p.level.LadderColumns }
 func (p *pixelField) wavyColumns() []byte   { return p.level.WavyColumns }

@@ -123,8 +123,7 @@ func (g *Game) stickMove(stick byte) {
 	case stick&input.StickUp != 0 && c.has(onLadder):
 		g.Jumpman.Y -= 2
 		climb = true
-	case stick&input.StickDown != 0 && c.has(onLadder) &&
-		!(c.has(standing) && g.Jumpman.Y == ladderFoot):
+	case stick&input.StickDown != 0 && c.has(onLadder) && !g.field.ladderFoot():
 		g.Jumpman.Y += 2
 		climb = true
 	}

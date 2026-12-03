@@ -39,6 +39,9 @@ type playfield interface {
 	// one to its right, is green or dark blue: what a falling object
 	// lands on.
 	solid(x, y byte) bool
+	// ladderFoot reports whether the player, on a ladder, is at its
+	// foot: climbing down stops there.
+	ladderFoot() bool
 	// ladderColumns and wavyColumns are the sprite X positions at which
 	// the player is on a ladder's or a wavy line's column.
 	ladderColumns() []byte
@@ -88,6 +91,13 @@ type tileMap [24 * 32]byte
 func (t *tileField) build() {
 	t.drawLayout()
 	t.placeBombs()
+}
+
+// ladderFoot: as the original, standing at the bottom floor's height.
+// Its ladders end there or cross a girder (a '{}' row), which the player
+// doesn't stand on.
+func (t *tileField) ladderFoot() bool {
+	return t.g.Jumpman.Contact.has(standing) && t.g.Jumpman.Y == ladderFoot
 }
 
 func (t *tileField) show() { copy(t.g.Screen.PlayNames[:], t.Map[:playRows*32]) }

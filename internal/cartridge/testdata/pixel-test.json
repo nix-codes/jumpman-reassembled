@@ -49,8 +49,8 @@
         },
         "draw": [
           {"shape": "girder", "x": 0, "y": 170, "count": 32, "dx": 8},
-          {"shape": "ladder", "x": 120, "y": 106, "count": 8, "dy": 8},
           {"shape": "girder", "x": 64, "y": 114, "count": 16, "dx": 8},
+          {"shape": "ladder", "x": 120, "y": 106, "count": 8, "dy": 8},
           {"shape": "wavy", "x": 64, "y": 112, "count": 6, "dy": 8}
         ],
         "bomb": "bomb",

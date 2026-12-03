@@ -219,35 +219,42 @@ func TestPixelHazards(t *testing.T) {
 
 // TestFaithfulLevels: JM's levels 1 and 2 converted from their draw
 // scripts (the JM LEVELS FAITHFUL cartridge) can be finished: each route
-// takes every bomb in one life, level 2's around its robots. And a fall
-// with nothing below ends.
+// takes every bomb in one life, level 2's around its robots. A fall with
+// nothing below ends, and a ladder's foot stops the climb down.
 func TestFaithfulLevels(t *testing.T) {
-	routes := map[int]string{
-		1: "L27 D159 L15 R111 jl R131 R135 jr R231 L219 U127 L159 R183 ju w60 ju R187 jr U47 R231 ju " +
-			"L219 U7 R235 L211 jl L141 L139 jl L75 D39 R123 D79 L99 D111 L65 ju w60 ju L61 jl U47 L15 ju R27 U7 L11",
-		2: "R231 U129 L177 U97 R195 R231 U19 L209 ju L123 U1 L90 R157 w120 L123 D33 R153 D65 R200 L140 " +
+	routes := []struct {
+		level       int
+		steps, want string
+	}{
+		{1, "L27 D159 L15 R111 jl R131 R135 jr R231 L219 U127 L159 R183 ju w60 ju R187 jr U47 R231 ju " +
+			"L219 U7 R235 L211 jl L141 L139 jl L75 D39 R123 D79 L99 D111 L65 ju w60 ju L61 jl U47 L15 ju R27 U7 L11", "over"},
+		{2, "R231 U129 L177 U97 R195 R231 U19 L209 ju L123 U1 L90 R157 w120 L123 D33 R153 D65 R200 L140 " +
 			"R231 D97 L177 D161 L160 R177 U97 R231 U65 L64 w30 L51 D97 L15 D161 R41 L15 U129 R50 w150 L15 U97 " +
-			"R51 U65 L41 jl U21 R41 ju L15 D65 R19 jr D97 R77 jr",
+			"R51 U65 L41 jl U21 R41 ju L15 D65 R19 jr D97 R77 jr", "over"},
 		// Off the floor's left end: the fall ends at the bottom, a life
 		// lost (with an even Y, standing, it would wrap round forever).
-		-1: "L27 D159 L5",
+		{1, "L27 D159 L5", "died"},
+		// Down at a ladder's foot, on the floor or a girder, the player
+		// stays standing: the step never gets there.
+		{1, "L27 D159 D161", "stuck"},
+		{1, "R147 U79 D111 D113", "stuck"},
+		// A ladder crossing a girder is climbed down through it.
+		{1, "R147 U79 L123 U47 D79", "D79 X=123 Y=79 bombs=12"},
 	}
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for level, steps := range routes {
-		want := "over"
-		if level < 0 {
-			level, want = -level, "died"
-		}
-		t.Run(fmt.Sprint("level ", level, " ", want), func(t *testing.T) {
+	for i, tt := range routes {
+		level, steps, want := tt.level, tt.steps, tt.want
+		t.Run(fmt.Sprint(i+1, " level ", level, " ", strings.Fields(want)[0]), func(t *testing.T) {
 			c.Levels[level-1].Bullets = 0
 			var in [2]input.Controller
 			r := startLevel(t, c, &in, LevelPlay{Level: byte(level), Speed: 3, Lives: 4})
 			frames(t, r, 300)
 			lines := route(t, r, &in, steps, nil)
-			if got := lines[len(lines)-1]; got != want || want == "over" && r.Outcome() != Completed {
+			if got := lines[len(lines)-1]; got != want || want == "over" && r.Outcome() != Completed ||
+				want == "stuck" && r.Game.Players.Cur().Lives != 4 {
 				t.Fatalf("the route ends %q, outcome %v, want %q:\n%s", got, r.Outcome(), want, strings.Join(lines, "\n"))
 			}
 		})
