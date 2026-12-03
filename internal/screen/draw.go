@@ -164,6 +164,16 @@ func (s *Screen) Render(pix []byte) {
 		}
 	}
 
+	if s.Pixels != nil && s.Mode == Play && !s.UseTextNames {
+		for y := range PlayHeight {
+			for x, c := range s.Pixels[y] {
+				if c != 0 {
+					set(x, y, Palette[c&0x0F])
+				}
+			}
+		}
+	}
+
 	// Lowest priority first, so sprite 0 ends up on top.
 	ss := s.shownSprites()
 	lines, _ := s.spriteLines(ss)

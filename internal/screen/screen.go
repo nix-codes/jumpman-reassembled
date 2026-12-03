@@ -79,8 +79,22 @@ type Screen struct {
 	BigSprites bool // sprites are 16x16 (else 8x8)
 	Backdrop   byte // the colour behind everything, and of colour 0
 
+	// Pixels, when set, is drawn over the play screen's tiles: a colour
+	// per pixel of the play area, 0 letting the tile beneath show. The
+	// chip has nothing like it: it's for levels drawn in pixels, which
+	// aren't bound by its 2 colours per row of a tile (see package
+	// pixel). Only the PC shows them.
+	Pixels *Bitmap
+
 	status byte
 }
+
+// PlayHeight is the play area's height in pixels: the 22 rows of tiles
+// above the status panel.
+const PlayHeight = 22 * 8
+
+// Bitmap is a colour (0-15) for each pixel of the play area.
+type Bitmap [PlayHeight][Width]byte
 
 // Status register flags.
 const (
@@ -98,6 +112,7 @@ func (s *Screen) Reset() {
 	s.ColourSet = -1
 	s.On, s.Interrupts, s.BigSprites = false, false, false
 	s.Backdrop = 0
+	s.Pixels = nil
 }
 
 // Clear empties all the tables.
