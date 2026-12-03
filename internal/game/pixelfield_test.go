@@ -228,9 +228,9 @@ func TestFaithfulLevels(t *testing.T) {
 	}{
 		{1, "L27 D159 L15 R111 jl R131 R135 jr R231 L219 U127 L159 R183 ju w60 ju R187 jr U47 R231 ju " +
 			"L219 U7 R235 L211 jl L141 L139 jl L75 D39 R123 D79 L99 D111 L65 ju w60 ju L61 jl U47 L15 ju R27 U7 L11", "over"},
-		{2, "R231 U129 L177 U97 R195 R231 U19 L209 ju L123 U1 L90 R157 w120 L123 D33 R153 D65 R200 L140 " +
-			"R231 D97 L177 D161 L160 R177 U97 R231 U65 L64 w30 L51 D97 L15 D161 R41 L15 U129 R50 w150 L15 U97 " +
-			"R51 U65 L41 jl U21 R41 ju L15 D65 R19 jr D97 R77 jr", "over"},
+		{2, "R231 U127 L177 U95 R195 R231 U17 L209 ju L123 U1 L90 R157 w120 L123 D31 R153 D63 R200 L140 " +
+			"R231 D95 L177 D159 L160 R177 U95 R231 U63 L64 w30 L51 D95 L15 D159 R41 L15 U127 R50 w150 L15 U95 " +
+			"R51 U63 L41 jl U19 R41 ju L15 D63 R19 jr D95 R77 jr", "over"},
 		// Off the floor's left end: the fall ends at the bottom, a life
 		// lost (with an even Y, standing, it would wrap round forever).
 		{1, "L27 D159 L5", "died"},
