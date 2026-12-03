@@ -509,6 +509,7 @@ func TestRobots(t *testing.T) {
 		`{"kind": "robots", "robots": [{"x": 10, "y": 10, "groups": [[[2, 0, 1], [-4, 0, 4]]]}]}`:    `group 1, leg 2 goes to x -4, y 10`,
 		`{"kind": "robots", "robots": [{"x": 10, "y": 206, "groups": [[[0, -2, 1]], [[0, 2, 2]]]}]}`: `robot 1: it starts at x 10, y 206`,
 		`{"kind": "robots", "robots": [{"x": 10, "y": 186, "groups": [[[0, 2, 11]]]}]}`:              `goes to x 10, y 194`,
+		`{"kind": "robots", "robots": [{"x": 10, "y": 1, "groups": [[[0, -2, 1]]]}]}`:                `goes to x 10, y -1`,
 		`{"kind": "robots", "robots": [{"x": 10, "y": 10, "colour": 1, "groups": [[[2, 0, 1]]]}]}`:   `robot 1: "colour" is 1`,
 		`{"kind": "robots", "robots": [{"x": 10, "y": 10, "groups": [[[2, 0, 1]]], "speed": 1}]}`:    `unknown field "speed"`,
 	} {
@@ -595,6 +596,13 @@ func TestRobotFrames(t *testing.T) {
 		if !slices.Contains(kinds["robots"].Slots, slot) {
 			t.Fatalf("its sprite in $%02X isn't one of its slots", slot)
 		}
+	}
+	// As high as the player stands, Y 0: its sprite at 254, which the chip
+	// draws a line higher, from line -1.
+	h = mustNew(t, `{"kind": "robots", "robots": [{"x": 50, "y": 0, "groups": [[[2, 0, 2]]]}]}`)
+	h.Start(w)
+	if h.Draw(s[:]); s[0].Y != 254 {
+		t.Fatalf("at Y 0, its sprite's Y is %d, want 254", s[0].Y)
 	}
 	if len(kinds["robots"].Sprites) != 6 {
 		t.Fatalf("%d frames", len(kinds["robots"].Sprites))

@@ -251,10 +251,12 @@ func newRobots(settings []byte, _ Level) (Hazard, error) {
 }
 
 // checkRobotPlace: a robot's sprite, drawn robotRaise lines up, stays on
-// the screen (so never at Y 208).
+// the screen (so never at Y 208). It can stand as high as the player, at
+// Y 0: its sprite's Y is then 254, which the chip draws from line -1, its
+// top line off the screen.
 func checkRobotPlace(x, y int) error {
-	if x < 0 || x > 255 || y < robotRaise || y > maxSpriteY+robotRaise {
-		return fmt.Errorf("x %d, y %d: x should be 0-255 and y %d-%d", x, y, robotRaise, maxSpriteY+robotRaise)
+	if x < 0 || x > 255 || y < 0 || y > maxSpriteY+robotRaise {
+		return fmt.Errorf("x %d, y %d: x should be 0-255 and y 0-%d", x, y, maxSpriteY+robotRaise)
 	}
 	return nil
 }
