@@ -491,3 +491,85 @@ func TestPatrol(t *testing.T) {
 		t.Fatalf("after a death: at %d, forward %v", p.x, p.forward)
 	}
 }
+
+// TestRobots: idle from the start; each bomb releases every waiting
+// robot's next group, but not a robot still walking; after the last group
+// a robot starts its first again; they kill on touch, and keep their
+// place when the player dies.
+func TestRobots(t *testing.T) {
+	for object, want := range map[string]string{
+		`{"kind": "robots", "robots": []}`: `"robots" has 0`,
+		`{"kind": "robots", "robots": [{"x": 10, "y": 10, "groups": [[[2, 0, 1]]]}, {"x": 10, "y": 10, "groups": [[[2, 0, 1]]]}, {"x": 10, "y": 10, "groups": [[[2, 0, 1]]]}, {"x": 10, "y": 10, "groups": [[[2, 0, 1]]]}, {"x": 10, "y": 10, "groups": [[[2, 0, 1]]]}]}`: `"robots" has 5`,
+		`{"kind": "robots", "robots": [{"x": 10, "y": 200, "groups": [[[2, 0, 1]]]}]}`:               `robot 1: it starts at x 10, y 200`,
+		`{"kind": "robots", "robots": [{"x": 10, "y": 10}]}`:                                         `robot 1: "groups" is missing`,
+		`{"kind": "robots", "robots": [{"x": 10, "y": 10, "groups": [[[2, 0, 1]], []]}]}`:            `robot 1: group 2 has no legs`,
+		`{"kind": "robots", "robots": [{"x": 10, "y": 10, "groups": [[[5, 0, 1]]]}]}`:                `group 1, leg 1: it moves 5, 0`,
+		`{"kind": "robots", "robots": [{"x": 10, "y": 10, "groups": [[[0, 0, 1]]]}]}`:                `it moves 0, 0`,
+		`{"kind": "robots", "robots": [{"x": 10, "y": 10, "groups": [[[2, 0, 0]]]}]}`:                `0 steps`,
+		`{"kind": "robots", "robots": [{"x": 10, "y": 10, "groups": [[[2, 0, 1], [-4, 0, 4]]]}]}`:    `group 1, leg 2 goes to x -4, y 10`,
+		`{"kind": "robots", "robots": [{"x": 10, "y": 206, "groups": [[[0, -2, 1]], [[0, 2, 2]]]}]}`: `robot 1: it starts at x 10, y 206`,
+		`{"kind": "robots", "robots": [{"x": 10, "y": 186, "groups": [[[0, 2, 11]]]}]}`:              `goes to x 10, y 192`,
+		`{"kind": "robots", "robots": [{"x": 10, "y": 10, "colour": 1, "groups": [[[2, 0, 1]]]}]}`:   `robot 1: "colour" is 1`,
+		`{"kind": "robots", "robots": [{"x": 10, "y": 10, "groups": [[[2, 0, 1]]], "speed": 1}]}`:    `unknown field "speed"`,
+	} {
+		if _, _, err := Parse([]byte(object), Level{}); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v, want an error with %q", object, err, want)
+		}
+	}
+	h := mustNew(t, `{"kind": "robots", "robots": [
+		{"x": 100, "y": 50, "groups": [[[2, 0, 2], [0, -4, 1]], [[-2, 0, 2], [0, 4, 1]]]},
+		{"x": 20, "y": 90, "colour": 9, "groups": [[[2, 2, 6]]]}]}`)
+	r := h.(*robots)
+	if h.Sprites() != 2 {
+		t.Fatalf("%d sprites", h.Sprites())
+	}
+	w := &fakeWorld{}
+	h.Start(w)
+	at := func() [2][2]byte { return [2][2]byte{{r.r[0].x, r.r[0].y}, {r.r[1].x, r.r[1].y}} }
+	ticks := func(n int) {
+		for range n {
+			h.Tick(w)
+		}
+	}
+	ticks(10)
+	if want := [2][2]byte{{100, 50}, {20, 90}}; at() != want {
+		t.Fatalf("idle: at %v, want %v", at(), want)
+	}
+	h.(BombTaker).BombTaken(w, 1, 1)
+	if len(w.sounds) != 2 {
+		t.Fatalf("sounds %v as they set off", w.sounds)
+	}
+	ticks(3) // robot 1's group done; robot 2 walking
+	if want := [2][2]byte{{104, 46}, {26, 96}}; at() != want {
+		t.Fatalf("after the first group: at %v, want %v", at(), want)
+	}
+	h.(BombTaker).BombTaken(w, 1, 1) // robot 2 still walking: only robot 1 goes
+	ticks(10)
+	if want := [2][2]byte{{100, 50}, {32, 102}}; at() != want {
+		t.Fatalf("after the second group: at %v, want %v", at(), want)
+	}
+	h.(BombTaker).BombTaken(w, 1, 1) // robot 1 back to its first group, robot 2 its only one
+	ticks(3)
+	if want := [2][2]byte{{104, 46}, {38, 108}}; at() != want {
+		t.Fatalf("round again: at %v, want %v", at(), want)
+	}
+	var s [2]screen.Sprite
+	for i := range 24 {
+		h.Draw(s[:])
+		if want := byte(robotPattern + 4*(i/8%2)); s[0].Pattern != want || s[1].Pattern != want ||
+			s[0] != (screen.Sprite{Y: 46, X: 104, Pattern: want, Colour: 15}) || s[1].Colour != 9 {
+			t.Fatalf("frame %d: drawn as %+v", i, s)
+		}
+		h.(Framer).Frame(w)
+	}
+	if !h.Touches(104, 46) || !h.Touches(109, 53) || h.Touches(110, 46) || !h.Touches(38, 108) || h.Touches(60, 60) {
+		t.Fatal("touches wrong")
+	}
+	if _, ok := h.(Restarter); ok {
+		t.Fatal("robots go back to their start after a death")
+	}
+	h.Start(w)
+	if want := [2][2]byte{{100, 50}, {20, 90}}; at() != want || r.r[0].next != 0 || r.r[0].steps != 0 {
+		t.Fatalf("started again: at %v, next %d", at(), r.r[0].next)
+	}
+}

@@ -201,4 +201,5 @@ input and compares what the player sees at every frame.
 | `bars` | `ys` | slide out one per bomb touched; shove the player (level 6) |
 | `teleporter` | `spots` | a marker a touched bomb takes the player to (level 10) |
 | `hatchlings` | | a chaser hatches where each bomb is taken; kills (level 11) |
+| `robots` | `robots`: `x`, `y`, `groups` of legs `[dx, dy, steps]`, `colour` | walk their paths a group of legs per bomb taken; kill (JM's level 2, ROBOTS I) |
 | `patrol` | `from`, `to`, `y`, `speed`, `colour` | paces between two points; kills (this guide's example) |

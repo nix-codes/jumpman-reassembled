@@ -172,3 +172,28 @@ func TestPatrolInPlay(t *testing.T) {
 		t.Fatalf("%d lives: the patrol killed nobody", lives)
 	}
 }
+
+// TestRobotsInPlay: a robot idling at the player's start kills them, and
+// stays there after the death.
+func TestRobotsInPlay(t *testing.T) {
+	l := standingLevel() // starts at 123, 157
+	c, n, err := hazard.Parse([]byte(`{"kind": "robots", "robots": [{"x": 123, "y": 157, "groups": [[[2, 0, 4]]]}]}`), hazard.Level{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cl := cartridge.Level{Level: l, Hazards: []hazard.Config{c}}
+	cl.Sprites = data.SpriteRange{First: cartridge.FirstHazardSprite, Count: byte(n)}
+	r := playLevel(t, &cartridge.Cartridge{Title: "ROBOTS", Levels: []cartridge.Level{cl}})
+	for range 800 {
+		if err := r.Frame(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if lives := r.Game.Players.All[0].Lives; lives >= 4 {
+		t.Fatalf("%d lives: the robot killed nobody", lives)
+	}
+	s := r.Game.SpriteAttrs[cartridge.FirstHazardSprite]
+	if s.X != 123 || s.Y != 157 {
+		t.Fatalf("the robot is at %d, %d, not where it waited", s.X, s.Y)
+	}
+}
