@@ -283,7 +283,7 @@ func (g *Game) fallStep() (died bool) {
 }
 
 // FALL_DROP: falling straight down: the whistle drops, then at the bottom
-// the fall ends (or where the playfield says it does), on landing the
+// the fall ends (where the playfield says it does), on landing the
 // player bounces, else drops 2 pixels.
 func (g *Game) fallDrop() (died bool) {
 	g.fallPitch()
@@ -333,7 +333,7 @@ func (g *Game) bounceStep() (died bool) {
 		return g.fallDrop()
 	}
 	g.Jumpman.Y += dy
-	if g.Jumpman.Y == bottomY {
+	if g.Jumpman.Y == g.field.bottom() {
 		return g.reachedBottom()
 	}
 	switch g.Jumpman.Fall.BounceDir {

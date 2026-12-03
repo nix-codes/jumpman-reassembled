@@ -127,7 +127,7 @@ func (p *pixelField) ladderFoot() bool {
 	return p.g.Jumpman.Contact.has(standing) && p.g.Jumpman.Y >= ladderFoot
 }
 
-// fallEnds: at the bottom of the screen, as on tiles, or as the player
+// fallEnds: at the bottom of the play area (bottom), or as the player
 // lands on top of the bottom floor (standing at Y 157 or lower, as
 // ladderFoot, with no green in their outline's last line), without
 // bouncing: pixel levels' floors are girders, higher than the original's
@@ -135,7 +135,7 @@ func (p *pixelField) ladderFoot() bool {
 // past a floor's end, touching its side, isn't landing on it.
 func (p *pixelField) fallEnds() bool {
 	j := &p.g.Jumpman
-	if j.Y == bottomY {
+	if j.Y == p.bottom() {
 		return true
 	}
 	if !j.Contact.has(standing) || j.Y < ladderFoot {
@@ -148,6 +148,11 @@ func (p *pixelField) fallEnds() bool {
 	}
 	return true
 }
+
+// bottom: 2 lines lower than the original's BOTTOM_Y, where the player
+// lies dead on the status panel's top: pixel levels have no floor line
+// ('_') in their pits, as JM has none.
+func (p *pixelField) bottom() byte { return bottomY + 2 }
 
 func (p *pixelField) ladderColumns() []byte { return p.level.LadderColumns }
 func (p *pixelField) wavyColumns() []byte   { return p.level.WavyColumns }

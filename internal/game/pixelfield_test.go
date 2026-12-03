@@ -269,9 +269,9 @@ func TestFaithfulLevels(t *testing.T) {
 }
 
 // TestFaithfulDeathPlace: a deadly fall ends where the player lies on
-// something: in a pit, on JMJ's floor line at the bottom (Y 163), even
-// past a floor's end, touching its side; on the bottom floor, a girder
-// higher than that line, on top of it (level 2's, Y 159), not sunk in it.
+// something: in a pit, on the status panel's top (Y 165), even past a
+// floor's end, touching its side; on the bottom floor, a girder, on top
+// of it (level 2's, Y 159), not sunk in it.
 func TestFaithfulDeathPlace(t *testing.T) {
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
 	if err != nil {
@@ -281,7 +281,7 @@ func TestFaithfulDeathPlace(t *testing.T) {
 		steps string
 		want  byte
 	}{
-		{"L211", 163},           // into the pit left of the start
+		{"L211", 165},           // into the pit left of the start
 		{"R231 U127 L150", 159}, // off the y69 girder's end onto the floor
 	} {
 		c.Levels[1].Bullets = 0

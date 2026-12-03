@@ -45,6 +45,9 @@ type playfield interface {
 	// fallEnds reports whether a falling player's fall ends where they
 	// are, a life lost: they lie there dead.
 	fallEnds() bool
+	// bottom is the Y at which a fall ends with nothing under the player,
+	// at the bottom of the play area.
+	bottom() byte
 	// ladderColumns and wavyColumns are the sprite X positions at which
 	// the player is on a ladder's or a wavy line's column.
 	ladderColumns() []byte
@@ -107,6 +110,8 @@ func (t *tileField) ladderFoot() bool {
 // whatever is there: its levels' floor lines ('_') are drawn so the player
 // lies on them.
 func (t *tileField) fallEnds() bool { return t.g.Jumpman.Y == bottomY }
+
+func (t *tileField) bottom() byte { return bottomY }
 
 func (t *tileField) show() { copy(t.g.Screen.PlayNames[:], t.Map[:playRows*32]) }
 
