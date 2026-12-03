@@ -117,3 +117,31 @@ func TestShapesErrors(t *testing.T) {
 		t.Errorf("neither map nor shapes: got %v", err)
 	}
 }
+
+// TestReport: the hardware report measures the levels drawn in pixels,
+// and only warns: the test level's ladder and wavy line cross its
+// platform in 3 colours, as JM's ladders cross its girders, and it reads
+// all the same.
+func TestReport(t *testing.T) {
+	c, err := Parse([]byte(pixelTest(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, ok := c.Levels[0].Hardware()
+	if !ok || r.Clash != 6 || r.Sprites != 1 {
+		t.Errorf("report %+v, %v: want 6 clashing rows (2 lines of 3 tiles), 1 sprite", r, ok)
+	}
+	w := c.Warnings()
+	if len(w) != 1 || !strings.HasPrefix(w[0], "level 1: 6 rows of tiles have more than 2 colours (x 64, y 116;") {
+		t.Errorf("warnings %q", w)
+	}
+	if !strings.Contains(c.Report(), "level 1, PIXELS:\n  colours: 6 rows") {
+		t.Errorf("report:\n%s", c.Report())
+	}
+	if _, ok := JumpmanJunior.Levels[0].Hardware(); ok {
+		t.Error("a tile map is reported")
+	}
+	if got := JumpmanJunior.Report(); !strings.HasPrefix(got, "no level is drawn in pixels") {
+		t.Errorf("the original's report: %q", got)
+	}
+}

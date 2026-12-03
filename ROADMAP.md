@@ -224,3 +224,7 @@ step 1 (saving comes with the editor):
   kind's default images in its Go code, which a cartridge file can
   override with named pixel art (the user's choice). The built-in
   cartridge keeps the chip's limits exactly either way.
+  Levels drawn in pixels (`"shapes"`, 2026-12-03, for the faithful JM
+  levels) are the first content past the chip: colours per row of a
+  tile, tiles per third and sprites on a line are reported per level
+  (`-report`), never enforced.

@@ -58,6 +58,7 @@ func main() {
 	cartPath := flag.String("cartridge", "", "play the cartridge in this JSON file, without the cartridge menu")
 	level := flag.Int("level", 0, "play only this level of the cartridge, for one player")
 	speed := flag.Int("speed", 3, "with -level, the player's speed, 1-8 (frames between game-speed ticks)")
+	report := flag.Bool("report", false, "with -cartridge, print how its levels drawn in pixels fit the ColecoVision, and exit")
 	flag.Parse()
 
 	m := newMachine()
@@ -71,6 +72,17 @@ func main() {
 		}
 		cart = c
 		m.pick.carts = append(m.pick.carts, c)
+		if *report {
+			fmt.Print(c.Report())
+			return
+		}
+		// Levels drawn in pixels may go past the machine's limits: the
+		// game plays them anyway, and says so.
+		for _, w := range c.Warnings() {
+			log.Printf("%s: %s (more with -report)", *cartPath, w)
+		}
+	} else if *report {
+		log.Fatal("-report needs -cartridge")
 	}
 	if *play != "" {
 		s, err := session.Load(*play)

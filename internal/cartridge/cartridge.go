@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"strings"
 
 	"jumpman/internal/data"
 	"jumpman/internal/hazard"
@@ -79,6 +80,52 @@ func (l *Level) HazardLevel() hazard.Level {
 		h.Bombs = append(h.Bombs, hazard.Cell{Row: b.Row, Col: b.Col})
 	}
 	return h
+}
+
+// Hardware is how the level, if it's drawn in pixels, measures against
+// the ColecoVision's limits (pixel.Check): ok is false for a tile map,
+// which is the original's own tiles. The sprites that could share a line
+// are the player, the bullets and the hazards'.
+func (l *Level) Hardware() (r pixel.Report, ok bool) {
+	if l.Shapes == nil {
+		return r, false
+	}
+	return pixel.Check(l.Shapes, 1+l.Bullets+int(l.Sprites.Count)), true
+}
+
+// Report is the cartridge's hardware report: each level drawn in pixels,
+// how it measures against the ColecoVision's limits. It warns, and
+// refuses nothing.
+func (c *Cartridge) Report() string {
+	var b strings.Builder
+	for i, l := range c.Levels {
+		r, ok := l.Hardware()
+		if !ok {
+			continue
+		}
+		fmt.Fprintf(&b, "level %d, %s:\n", i+1, strings.TrimPrefix(l.Name.Chars, nameBlock))
+		for _, line := range strings.Split(strings.TrimSuffix(r.String(), "\n"), "\n") {
+			fmt.Fprintf(&b, "  %s\n", line)
+		}
+	}
+	if b.Len() == 0 {
+		return "no level is drawn in pixels: the tile maps are the original's own tiles\n"
+	}
+	return b.String()
+}
+
+// Warnings are the limits the cartridge's levels drawn in pixels go
+// past, a line each, saying which level.
+func (c *Cartridge) Warnings() []string {
+	var out []string
+	for i, l := range c.Levels {
+		if r, ok := l.Hardware(); ok {
+			for _, w := range r.Warnings() {
+				out = append(out, fmt.Sprintf("level %d: %s", i+1, w))
+			}
+		}
+	}
+	return out
 }
 
 // MaxLevels is how many levels a cartridge can have: the status panel
