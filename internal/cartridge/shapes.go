@@ -40,9 +40,9 @@ import (
 // drawn with the shape named by "bomb", each at its x, y, and taking one
 // draws its own "draw": its event.
 //
-// The tile-only settings ("events", "spell", "touch_draws", "dark") and
-// hazards, which are told the level as a tile map, can't be used on a
-// level drawn in pixels yet.
+// The tile-only settings ("events", "spell", "touch_draws", "dark")
+// can't be used on a level drawn in pixels yet. Hazards can: they're told
+// the level in pixels (hazard.Level's Pixels) instead of its map.
 type fileShapes struct {
 	Art   map[string]fileShape `json:"art"`
 	Draw  []fileStamp          `json:"draw"`

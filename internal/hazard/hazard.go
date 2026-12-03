@@ -25,6 +25,7 @@ import (
 	"sort"
 
 	"jumpman/internal/data"
+	"jumpman/internal/pixel"
 	"jumpman/internal/screen"
 )
 
@@ -77,11 +78,15 @@ type Framer interface {
 	Frame(w World)
 }
 
-// Level is what a hazard is told of its level as it's made: its map, the
-// play area in data.MapChars, and where its bombs are.
+// Level is what a hazard is told of its level as it's made: its
+// playfield, and where its bombs are. A level drawn as a map has Map, the
+// play area in data.MapChars, and Pixels nil. A level drawn in pixels has
+// Pixels, its shapes and where they're stamped, and Map blank. Bombs are
+// the map cells their tiles are in, or their shapes' centres are.
 type Level struct {
-	Map   [data.MapRows]string
-	Bombs []Cell
+	Map    [data.MapRows]string
+	Pixels *pixel.Level
+	Bombs  []Cell
 }
 
 // Cell is a place on the map.

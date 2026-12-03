@@ -61,8 +61,8 @@ func newPatrol(settings []byte, _ Level) (Hazard, error) {
 }
 ```
 
-`New` gets the hazard's JSON object and the level (its map and where its
-bombs are, `hazard.Level`). `Decode` reads the object into a struct and
+`New` gets the hazard's JSON object and the level (where its bombs are,
+and its map, or its pixels for a level drawn in shapes: `hazard.Level`). `Decode` reads the object into a struct and
 refuses fields the struct doesn't have, so a misspelt setting is an
 error, not ignored. A pointer field tells a setting that's left out from
 one set to 0, so it can have a default.

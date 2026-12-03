@@ -75,7 +75,7 @@ func (s *Spell) Bottom() int { return s.Top + (len(s.Word)-1)*32 }
 
 // HazardLevel is what the level's hazards are told of it.
 func (l *Level) HazardLevel() hazard.Level {
-	h := hazard.Level{Map: l.Map}
+	h := hazard.Level{Map: l.Map, Pixels: l.Shapes}
 	for _, b := range l.Bombs {
 		h.Bombs = append(h.Bombs, hazard.Cell{Row: b.Row, Col: b.Col})
 	}

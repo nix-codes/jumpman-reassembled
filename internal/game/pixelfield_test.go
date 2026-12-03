@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"jumpman/internal/cartridge"
+	"jumpman/internal/hazard"
 	"jumpman/internal/input"
 )
 
@@ -186,6 +187,33 @@ func TestPixelLevel(t *testing.T) {
 				tt.check(t, r.Game)
 			}
 		})
+	}
+}
+
+// TestPixelHazards: hazards play on a level drawn in pixels. A robot
+// waiting on the test level's floor sets off when the first bomb is
+// taken, and kills the player it walks into.
+func TestPixelHazards(t *testing.T) {
+	c := pixelTest(t)
+	h, _, err := hazard.Parse([]byte(`{"kind": "robots", "robots": [{"x": 201, "y": 159, "groups": [[[-2, 0, 90]]]}]}`), c.Levels[0].HazardLevel())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Levels[0].Hazards = []hazard.Config{h}
+	c.Levels[0].Sprites = data.SpriteRange{First: cartridge.FirstHazardSprite, Count: 1}
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 1, Speed: 3, Lives: 4})
+	frames(t, r, 300)
+	robot := func() int { return int(r.Game.SpriteAttrs[cartridge.FirstHazardSprite].X) }
+	if robot() != 201 {
+		t.Fatalf("the robot is at X %d before any bomb, want 201", robot())
+	}
+	lines := route(t, r, &in, "L11 R41 w600", nil)
+	if got := lines[len(lines)-1]; got != "died" {
+		t.Errorf("the route ends %q, want the robot to kill the player:\n%s", got, strings.Join(lines, "\n"))
+	}
+	if robot() >= 201 {
+		t.Errorf("the robot is at X %d: it didn't set off", robot())
 	}
 }
 

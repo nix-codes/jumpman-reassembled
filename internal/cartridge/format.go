@@ -305,11 +305,22 @@ func (fl fileLevel) level() (Level, error) {
 	}
 	l.LadderColumns, l.WavyColumns = columns(l.Level, l.TouchDraws)
 
+	if err := fl.hazards(&l); err != nil {
+		return l, err
+	}
+	return l, nil
+}
+
+const bomb = '*'
+
+// hazards reads the level's hazards, after its playfield: some kinds add
+// ladder columns, and they show sprites.
+func (fl fileLevel) hazards(l *Level) error {
 	sprites := 0
 	for i, raw := range fl.Hazards {
 		c, n, err := hazard.Parse(raw, l.HazardLevel())
 		if err != nil {
-			return l, fmt.Errorf("hazard %d: %w", i+1, err)
+			return fmt.Errorf("hazard %d: %w", i+1, err)
 		}
 		l.Hazards = append(l.Hazards, c)
 		sprites += n
@@ -320,20 +331,18 @@ func (fl fileLevel) level() (Level, error) {
 		}
 	}
 	if err := hazard.CheckSprites(l.Hazards); err != nil {
-		return l, err
+		return err
 	}
 	slices.Sort(l.LadderColumns)
 	l.LadderColumns = slices.Compact(l.LadderColumns)
 	if sprites > HazardSprites {
-		return l, fmt.Errorf("the hazards show %d sprites: the most is %d", sprites, HazardSprites)
+		return fmt.Errorf("the hazards show %d sprites: the most is %d", sprites, HazardSprites)
 	}
 	if sprites > 0 {
 		l.Sprites = data.SpriteRange{First: FirstHazardSprite, Count: byte(sprites)}
 	}
-	return l, nil
+	return nil
 }
-
-const bomb = '*'
 
 // spell is a spelling level's panel, as the file has it: the word, the
 // panel's top row (the column before the letters), and each bomb's
@@ -390,15 +399,15 @@ func (s *spell) check(bombs []data.Bomb) (*Spell, error) {
 }
 
 // shapesLevel converts the rest of a level drawn in pixels: its shapes,
-// hidden bombs and bullets. The tile-only settings, and hazards, are
-// refused.
+// hidden bombs, bullets and hazards (told the level in pixels). The
+// tile-only settings are refused.
 func (fl fileLevel) shapesLevel(l Level) (Level, error) {
 	for _, f := range []struct {
 		name string
 		set  bool
 	}{
 		{"events", fl.Events != nil}, {"spell", fl.Spell != nil}, {"touch_draws", fl.Touch != nil},
-		{"dark", fl.Dark}, {"hazards", fl.Hazards != nil},
+		{"dark", fl.Dark},
 	} {
 		if f.set {
 			return l, fmt.Errorf(`%q can't be used with "shapes" yet (bomb events are in "shapes", in each bomb's "draw")`, f.name)
@@ -412,6 +421,9 @@ func (fl fileLevel) shapesLevel(l Level) (Level, error) {
 		return l, fmt.Errorf(`"hidden_bombs" is %d: it should be less than the level's %d bombs`, fl.Hidden, len(l.Bombs))
 	}
 	l.HiddenBombs = fl.Hidden
+	if err := fl.hazards(&l); err != nil {
+		return l, err
+	}
 	return l, nil
 }
 

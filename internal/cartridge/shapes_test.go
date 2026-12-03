@@ -87,7 +87,6 @@ func TestShapesErrors(t *testing.T) {
 	}{
 		{"map too", `"shapes": {`, `"map": [], "shapes": {`, `both "map" and "shapes"`},
 		{"events", `"bullets": 0,`, `"bullets": 0, "events": [],`, `"events" can't be used with "shapes"`},
-		{"hazards", `"bullets": 0,`, `"bullets": 0, "hazards": [],`, `"hazards" can't be used with "shapes"`},
 		{"dark", `"bullets": 0,`, `"bullets": 0, "dark": true,`, `"dark" can't be used with "shapes"`},
 		{"bad colour", `".22..22.",`, `".22..2G.",`, `shape "girder": row 3, pixel 7: 'G' isn't a colour`},
 		{"ragged", `".22..22.",`, `".22..22",`, `shape "girder": row 3 is 7 pixels wide, row 1 8`},
@@ -115,6 +114,43 @@ func TestShapesErrors(t *testing.T) {
 	neither := `{"format": 1, "title": "T", "levels": [{"name": "N", "start": {"x": 1, "y": 1}}]}`
 	if _, err := Parse([]byte(neither)); err == nil || !strings.Contains(err.Error(), `no "map" or "shapes"`) {
 		t.Errorf("neither map nor shapes: got %v", err)
+	}
+}
+
+// TestShapesHazards: a level drawn in pixels can have hazards. They're
+// told the level in pixels, not as a map, and their sprites count in the
+// hardware report.
+func TestShapesHazards(t *testing.T) {
+	robot := `"hazards": [{"kind": "robots", "robots": [{"x": 200, "y": 159, "groups": [[[-2, 0, 10]]]}]}],`
+	c, err := Parse([]byte(strings.Replace(pixelTest(t), `"bullets": 0,`, `"bullets": 0, `+robot, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := &c.Levels[0]
+	if len(l.Hazards) != 1 || l.Sprites.Count != 1 {
+		t.Fatalf("hazards %v, sprites %+v: want the robot, 1 sprite", l.Hazards, l.Sprites)
+	}
+	h := l.HazardLevel()
+	if h.Pixels != l.Shapes || h.Pixels == nil {
+		t.Error("the hazards aren't told the level's pixels")
+	}
+	for r, row := range h.Map {
+		if strings.TrimSpace(row) != "" {
+			t.Errorf("map row %d isn't blank: %q", r, row)
+		}
+	}
+	if len(h.Bombs) != 4 {
+		t.Errorf("the hazards are told %d bombs, want 4", len(h.Bombs))
+	}
+	if r, _ := l.Hardware(); r.Sprites != 2 {
+		t.Errorf("the report counts %d sprites on a line, want 2: the player and the robot", r.Sprites)
+	}
+	tiles, err := Load("cartridges/jm-levels-draft.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tiles.Levels[1].HazardLevel().Pixels != nil {
+		t.Error("a level drawn as a map tells its hazards of pixels")
 	}
 }
 
