@@ -102,7 +102,7 @@ const (
 // BIOS font, white text and yellow graphics on dark blue.
 func (g *Game) textScreen() {
 	g.clearScreen()
-	g.Map = nil
+	g.field = nil
 	g.Screen.Reset()
 	font.LoadASCII(&g.Screen.Patterns[0])
 	colours := g.Screen.Colours[0][:] // a byte for each 8 characters

@@ -89,7 +89,7 @@ func (c *cartridgeRules) hideBombs() {
 	}
 	for i, h := range hidden {
 		if h {
-			c.g.putTileBoth(bombs[i].Pos(), 0)
+			c.g.field.removeBomb(i)
 		}
 	}
 }
@@ -130,7 +130,7 @@ func (c *cartridgeRules) hits() bool {
 // and at the first touch the hidden bombs come off BombsLeft.
 func (c *cartridgeRules) bombTouched() {
 	if ds := c.level.TouchDraws; len(ds) != 0 {
-		c.g.drawCommandsBoth(ds[c.touchDraw])
+		c.g.tiles().drawBoth(ds[c.touchDraw])
 		c.touchDraw = (c.touchDraw + 1) % len(ds)
 	}
 	for _, h := range c.hazards {
@@ -205,7 +205,7 @@ func (w world) SpritesTouching() bool { return w.g.VDPStatus&0x20 != 0 }
 func (w world) Player() (x, y byte)   { return w.g.Jumpman.X, w.g.Jumpman.Y }
 func (w world) PlaySound(n int)       { w.g.Sound.Play(n) }
 func (w world) PlacePlayer(x, y byte) { w.g.Jumpman.X, w.g.Jumpman.Y = x, y }
-func (w world) Solid(x, y byte) bool  { return w.g.solid(x, y) }
+func (w world) Solid(x, y byte) bool  { return w.g.field.solid(x, y) }
 func (w world) MovePlayer(dx, dy int) {
 	w.g.Jumpman.X += byte(dx)
 	w.g.Jumpman.Y += byte(dy)

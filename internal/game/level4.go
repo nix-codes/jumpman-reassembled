@@ -133,20 +133,5 @@ func (g *Game) l4DropAgain(i int) {
 // map under it (at Y+6, X+4) are solid.
 func (g *Game) l4Landed(i int) bool {
 	d := g.l4Drop(i)
-	return g.solid(d.X+4, d.Y+6)
-}
-
-// L4_LANDED's test: whether the map's pixels at x and x+1 of line y (as
-// sprite positions) are on a green or dark blue part of a tile, tested
-// the way FindContact tests the player.
-func (g *Game) solid(x, y byte) bool {
-	pos, dx, dy := pixelToTile(x, y)
-	tile := g.readMapTile(int(pos))
-	if tile < data.FirstTile {
-		return false // not one of the game's tiles
-	}
-	// The row's offset is a byte, as in the original, so it would wrap
-	// round for tiles past the game's 32.
-	row := tileRow((tile-data.FirstTile)*8 + dy)
-	return testRowPixels(&row, 0xC0>>dx)&(touchDotted|touchLadder) != 0
+	return g.field.solid(d.X+4, d.Y+6)
 }

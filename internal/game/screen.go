@@ -40,22 +40,6 @@ func (g *Game) putTile(pos int, tile byte) { g.names()[pos] = tile }
 // PUT_DIGIT: writes digit d at pos.
 func (g *Game) putDigit(pos int, d byte) { g.putTile(pos, '0'+d) }
 
-// tileMap is the level's map: the tile at each name table position, the
-// status panel's rows left empty. The original keeps it in VRAM
-// (LEVEL_MAP), where the screen's drawing routines can draw into it.
-type tileMap [24 * 32]byte
-
-// READ_MAP_TILE: the tile at name table position pos of the level map.
-// Level 4's drops read it below the screen, as they fall off it (pos up
-// to 1023): the original then reads the VRAM after the map, which nothing
-// writes to, so those positions read 0.
-func (g *Game) readMapTile(pos int) byte {
-	if pos >= len(g.Map) {
-		return 0
-	}
-	return g.Map[pos]
-}
-
 // LOAD_GAME_TILES: sets up the play screen's tiles for a new game: the
 // font in each third of the Graphics II screen, white on dark blue, the
 // game's tiles $60-$7F, and the GET READY screens' colours.
@@ -149,43 +133,19 @@ func (g *Game) drawStatus() {
 	g.drawLives()
 }
 
-// PUT_TILE_BOTH: puts tile at pos in both the level map and the screen.
-func (g *Game) putTileBoth(pos int, tile byte) {
-	g.Map[pos] = tile
-	g.putTile(pos, tile)
-}
-
-// DRAW_COMMANDS_BOTH: draws d into both the level map and the screen:
-// how bomb events change the level.
-func (g *Game) drawCommandsBoth(d data.Drawing) {
-	drawStrokes(d, func(pos int, tile byte) { g.Map[pos] = tile })
-	g.drawCommands(d)
-}
-
-// DRAW_LEVEL: builds the level's map, then copies it to the screen.
+// DRAW_LEVEL: builds the level's playfield, then shows it.
 // Level 9 (BLACKOUT) isn't copied: it stays dark, apart from what
 // RevealNearTiles shows around the player.
 func (g *Game) drawLevel() {
 	g.levelScreen()
 	g.clearNames()
-	g.Map = new(tileMap)
-	g.drawLayout()
-	g.placeBombs()
+	g.field = g.newPlayfield()
+	g.field.build()
 	g.displayOn()
 	if g.rules.dark() {
 		return
 	}
-	copy(g.Screen.PlayNames[:], g.Map[:playRows*32])
-}
-
-// DRAW_LAYOUT: draws the level's map (the floor under every level, then
-// the level's own layout) into the empty map.
-func (g *Game) drawLayout() {
-	for r, row := range g.level().Map {
-		for c := range len(row) {
-			g.Map[r*32+c] = data.MapTile(row[c])
-		}
-	}
+	g.field.show()
 }
 
 // DRAW_COMMANDS: draws d into the name table, a stroke at a time.
@@ -202,14 +162,6 @@ func drawStrokes(d data.Drawing, put func(pos int, tile byte)) {
 			put(pos, data.MapTile(s.Tiles[i]))
 			pos += step
 		}
-	}
-}
-
-// PLACE_BOMBS: puts the level's bombs on the map and sets BombsLeft.
-func (g *Game) placeBombs() {
-	g.BombsLeft = byte(len(g.level().Bombs))
-	for _, b := range g.level().Bombs {
-		g.Map[b.Pos()] = bombTile
 	}
 }
 

@@ -70,9 +70,9 @@ func l6Init(g *Game) {
 func l6BombTouched(g *Game) {
 	s := g.l6()
 	if s.climb.toggle() {
-		g.drawCommandsBoth(data.L6Wavy)
+		g.tiles().drawBoth(data.L6Wavy)
 	} else {
-		g.drawCommandsBoth(data.L6Dotted)
+		g.tiles().drawBoth(data.L6Dotted)
 	}
 	n := s.barsOut
 	if n == l6Bars {

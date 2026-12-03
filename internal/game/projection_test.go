@@ -37,8 +37,8 @@ func project(g *Game) machineState {
 		vram: g.Screen.VRAM(),
 		psg:  g.Sound.PSG.(*psg.PSG).Registers(),
 	}
-	if g.Map != nil {
-		copy(s.vram[levelMapAddr:], g.Map[:])
+	if m := g.levelMap(); m != nil {
+		copy(s.vram[levelMapAddr:], m[:])
 	}
 	for _, v := range ramVars {
 		b := v.get(g)

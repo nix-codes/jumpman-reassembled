@@ -77,32 +77,9 @@ func (g *Game) collectBomb() (last bool) {
 	g.addScore(100)
 	g.drawScore()
 
-	// The bomb is in the head or body rows of the near tiles.
-	pos := -1
-	for _, t := range g.NearTiles[:4] {
-		if t.Tile == bombTile {
-			pos = int(t.Pos)
-			break
-		}
-	}
-	if pos < 0 {
-		g.reset()
-	}
-	g.putTileBoth(pos, 0)
-
-	bombs := g.level().Bombs
-	bomb := -1
-	for i, b := range bombs {
-		if b.Pos() == pos {
-			bomb = i
-			break
-		}
-	}
-	if bomb < 0 {
-		g.reset()
-	}
+	bomb := g.field.takeBomb()
 	g.rules.bombTaken(bomb) // BOMB_TAKEN
-	g.drawCommandsBoth(bombs[bomb].Event)
+	g.field.drawEvent(bomb)
 	g.BombsLeft--
 	return g.BombsLeft == 0
 }

@@ -6,7 +6,7 @@ import (
 
 // How the game knows what the player touches. Each frame FindNearTiles
 // reads the map tiles around the player (head, body and feet rows, two
-// columns each) into NearTiles, and FindContact overlays each tile's
+// columns each) into the tile field's Near, and FindContact overlays each tile's
 // pattern on the player's outline. Where the player covers drawn pixels
 // the tile's foreground colour counts, where they cover blank pixels its
 // background colour: green, dark blue, dark red and red stand for dotted
@@ -31,48 +31,48 @@ func tileToPixel(pos int) (x, y byte) {
 // past the end of the name table's 16-bit range wrapping round.
 func offPlayArea(pos uint16) bool { return pos > playRows*32-1 }
 
-// FIND_NEAR_TILES: fills NearTiles with the tiles around the player, from
+// FIND_NEAR_TILES: fills Near with the tiles around the player, from
 // the level map: 3 rows (head, body, feet) of up to 2 columns. The second
 // column is left out (zeroed) when the player fits in the first.
-func (g *Game) findNearTiles() {
-	pos, dx, dy := pixelToTile(g.Jumpman.X+2, g.Jumpman.Y)
-	g.nearTileRow(0, pos, dx, dy)
-	g.nearTileRow(2, pos+32, dx, 0xFE-dy)
-	g.nearTileRow(4, pos+64, dx, 8)
+func (t *tileField) findNearTiles() {
+	pos, dx, dy := pixelToTile(t.g.Jumpman.X+2, t.g.Jumpman.Y)
+	t.nearTileRow(0, pos, dx, dy)
+	t.nearTileRow(2, pos+32, dx, 0xFE-dy)
+	t.nearTileRow(4, pos+64, dx, 8)
 }
 
 // FIND_NEAR_TILES.row: entries i and i+1, for the tile at pos and the one
 // to its right.
-func (g *Game) nearTileRow(i int, pos uint16, dx, dy byte) {
-	g.nearTile(i, pos, dx, dy)
+func (t *tileField) nearTileRow(i int, pos uint16, dx, dy byte) {
+	t.nearTile(i, pos, dx, dy)
 	pos++
 	if dx <= 2 || pos&0x1F == 0 { // fits in one column, or at the right edge
-		g.NearTiles[i+1] = nearTile{}
+		t.Near[i+1] = nearTile{}
 		return
 	}
-	g.nearTile(i+1, pos, 2-dx, dy)
+	t.nearTile(i+1, pos, 2-dx, dy)
 }
 
 // FIND_NEAR_TILES.entry: entry i, for the tile at pos with the player's
 // offsets dx, dy; zeroed off the play area (CLEAR_NEAR_ENTRY).
-func (g *Game) nearTile(i int, pos uint16, dx, dy byte) {
+func (t *tileField) nearTile(i int, pos uint16, dx, dy byte) {
 	if offPlayArea(pos) {
-		g.NearTiles[i] = nearTile{}
+		t.Near[i] = nearTile{}
 		return
 	}
-	g.NearTiles[i] = nearTile{Pos: pos, DX: dx, DY: dy, Tile: g.readMapTile(int(pos))}
+	t.Near[i] = nearTile{Pos: pos, DX: dx, DY: dy, Tile: t.read(int(pos))}
 }
 
 // REVEAL_NEAR_TILES: copies the map tiles around the player (4 wide, 3
 // high) to the screen. Only BLACKOUT (level 9) shows it: its map isn't on
 // the screen otherwise. A tile off the play area doesn't move the
 // position on, so the rest of that row lands one column further left.
-func (g *Game) revealNearTiles() {
-	pos := g.NearTiles[0].Pos - 1
+func (t *tileField) revealNearTiles() {
+	pos := t.Near[0].Pos - 1
 	for range 3 {
 		for range 4 {
 			if !offPlayArea(pos) {
-				g.putTile(int(pos), g.readMapTile(int(pos)))
+				t.g.putTile(int(pos), t.read(int(pos)))
 				pos++
 			}
 		}
@@ -85,15 +85,16 @@ func (g *Game) revealNearTiles() {
 // decides whether the player stands on something (a green girder or
 // dotted line underfoot). The feet tiles are only tested when the body
 // row ends at offset $F8.
-func (g *Game) findContact() {
+func (t *tileField) findContact() {
+	g := t.g
 	g.Jumpman.Contact = 0
 	var feet contact // SCRATCH
-	g.contactRow(0, &feet)
+	t.contactRow(0, &feet)
 	feet = 0 // the head row's lowest line doesn't count
-	g.contactRow(2, &feet)
+	t.contactRow(2, &feet)
 	if g.Scratch2 == 0xF8 {
 		feet = 0xF8
-		g.contactRow(4, &feet)
+		t.contactRow(4, &feet)
 	}
 	if feet&touchDotted != 0 {
 		g.Jumpman.Contact |= standing
@@ -103,8 +104,9 @@ func (g *Game) findContact() {
 // CONTACT_ROW: tests the two near tiles from i against the player's
 // outline, a pixel row at a time. Contacts go into Contact, except the
 // last row's, which go into feet.
-func (g *Game) contactRow(i int, feet *contact) {
-	for _, t := range g.NearTiles[i : i+2] {
+func (tf *tileField) contactRow(i int, feet *contact) {
+	g := tf.g
+	for _, t := range tf.Near[i : i+2] {
 		if t.Pos == 0 {
 			continue
 		}

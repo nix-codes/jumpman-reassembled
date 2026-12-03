@@ -125,7 +125,7 @@ func TestRemadeHurricane(t *testing.T) {
 					}
 				}
 				// In play (not walking in along the bottom), before the first hit.
-				playing := g.Map != nil && g.Jumpman.Y == g.level().StartY
+				playing := g.field != nil && g.Jumpman.Y == g.level().StartY
 				if playing && g.Players.All[0].Lives == 4 && !g.Jumpman.Fall.Falling && g.Jumpman.X != g.level().StartX {
 					moved = true
 					if g.Jumpman.X > g.level().StartX+20 {

@@ -84,9 +84,7 @@ func (g *Game) playTurn() (completed bool) {
 		g.spriteListReset()
 		g.levelTimer()
 		g.bonusTick()
-		g.findNearTiles()
-		g.revealNearTiles()
-		g.findContact()
+		g.field.look(true)
 		if g.collectBomb() {
 			return true
 		}

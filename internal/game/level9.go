@@ -23,7 +23,7 @@ func l9Init(g *Game) {
 	}
 	for i, r := range removed {
 		if r {
-			g.putTileBoth(g.level().Bombs[i].Pos(), 0)
+			g.field.removeBomb(i)
 		}
 	}
 }

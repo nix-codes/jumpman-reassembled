@@ -114,7 +114,7 @@ func TestRemadeLevels(t *testing.T) {
 				if g.Level != 0 && g.Level != byte(tt.level) {
 					break // the level is over
 				}
-				if g.Level == byte(tt.level) && g.Map != nil {
+				if g.Level == byte(tt.level) && g.field != nil {
 					played++
 				}
 				if msg := diff(project(file.r.Game), project(g)); msg != "" {

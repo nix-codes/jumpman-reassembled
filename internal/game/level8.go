@@ -40,8 +40,8 @@ func l8AddLetter(g *Game, bomb byte) { g.addLetter(&g.l8().panelPos, data.L8Lett
 // $75 and letter at *panelPos, which moves a row up.
 func (g *Game) addLetter(panelPos *uint16, letter byte) {
 	pos := int(*panelPos)
-	g.putTileBoth(pos, l8Bullet)
-	g.putTileBoth(pos+1, letter)
+	g.tiles().putBoth(pos, l8Bullet)
+	g.tiles().putBoth(pos+1, letter)
 	*panelPos -= 32
 }
 

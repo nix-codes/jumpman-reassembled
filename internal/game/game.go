@@ -58,11 +58,14 @@ type Game struct {
 
 	// The level being played.
 
-	Bonus     int      // BONUS: the level's bonus (2 BCD bytes in the original)
-	BombsLeft byte     // BOMBS_LEFT
-	Map       *tileMap // LEVEL_MAP: nil from the time a text screen clears VRAM, where the original keeps it, to the next level
-	Jumpman   Jumpman  // the player's figure
-	Bullets   bullets
+	Bonus     int     // BONUS: the level's bonus (2 BCD bytes in the original)
+	BombsLeft byte    // BOMBS_LEFT
+	Jumpman   Jumpman // the player's figure
+	// field is the level's playfield (playfield.go): nil from the time a
+	// text screen clears VRAM, where the original keeps its map, to the
+	// next level.
+	field   playfield
+	Bullets bullets
 	// special is the state of the level's own routines, which the
 	// original keeps in SPECIAL_STATE, and specialLeft the bytes it held
 	// when that state took it over (special.go).
@@ -75,7 +78,6 @@ type Game struct {
 
 	// What the player touches (contact.go).
 
-	NearTiles [6]nearTile // NEAR_TILES: the tiles around the player
 	// Scratch2 is SCRATCH2, a byte several routines borrow: FindContact
 	// leaves a row's Y offset in it, and DrawBCDA the number it draws.
 	// It's kept because FindContact can read what an earlier frame left.

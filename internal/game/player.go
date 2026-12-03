@@ -58,18 +58,18 @@ func (g *Game) spriteLadders() {
 		g.startFall()
 		return
 	}
-	if g.xInList(g.level().LadderColumns, 0) {
+	if g.xInList(g.field.ladderColumns(), 0) {
 		g.Jumpman.Contact |= atLadderColumn
 	}
-	if g.xInList(g.level().LadderColumns, 0xFE) { // a ladder 2 pixels to the right
+	if g.xInList(g.field.ladderColumns(), 0xFE) { // a ladder 2 pixels to the right
 		g.Jumpman.Contact |= atLadderColumn | nearLadderColumn
 		g.Jumpman.NudgeSide &^= nudgeLeft
 	}
-	if g.xInList(g.level().LadderColumns, 2) { // a ladder 2 pixels to the left
+	if g.xInList(g.field.ladderColumns(), 2) { // a ladder 2 pixels to the left
 		g.Jumpman.Contact |= atLadderColumn | nearLadderColumn
 		g.Jumpman.NudgeSide |= nudgeLeft
 	}
-	if g.xInList(g.level().WavyColumns, 0) {
+	if g.xInList(g.field.wavyColumns(), 0) {
 		g.Jumpman.Contact |= atWavyColumn
 	}
 	if g.Jumpman.Jump.Dir != 0 {
@@ -372,8 +372,7 @@ func (g *Game) fallNotes() []sound.Note { return g.Sounds[data.FallSound-1].Note
 // hiding the lines they cover. Then they're parked over the status panel.
 func (g *Game) playerAppears() {
 	g.at(PlayerAppears)
-	g.findNearTiles()
-	g.findContact()
+	g.field.look(false)
 	g.Jumpman.Contact |= atLadderColumn
 	g.standFrame()
 	g.Sound.Play(soundAppear)
