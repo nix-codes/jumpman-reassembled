@@ -127,5 +127,27 @@ func (p *pixelField) ladderFoot() bool {
 	return p.g.Jumpman.Contact.has(standing) && p.g.Jumpman.Y >= ladderFoot
 }
 
+// fallEnds: at the bottom of the screen, as on tiles, or as the player
+// lands on top of the bottom floor (standing at Y 157 or lower, as
+// ladderFoot, with no green in their outline's last line), without
+// bouncing: pixel levels' floors are girders, higher than the original's
+// floor lines, and the player would end up lying sunk in them. Falling
+// past a floor's end, touching its side, isn't landing on it.
+func (p *pixelField) fallEnds() bool {
+	j := &p.g.Jumpman
+	if j.Y == bottomY {
+		return true
+	}
+	if !j.Contact.has(standing) || j.Y < ladderFoot {
+		return false
+	}
+	for dx := range 6 {
+		if colourContact(p.at(int(j.X)+2+dx, int(j.Y)+10))&touchDotted != 0 {
+			return false
+		}
+	}
+	return true
+}
+
 func (p *pixelField) ladderColumns() []byte { return p.level.LadderColumns }
 func (p *pixelField) wavyColumns() []byte   { return p.level.WavyColumns }

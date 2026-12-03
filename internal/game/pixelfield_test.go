@@ -268,6 +268,42 @@ func TestFaithfulLevels(t *testing.T) {
 	}
 }
 
+// TestFaithfulDeathPlace: a deadly fall ends where the player lies on
+// something: in a pit, on JMJ's floor line at the bottom (Y 163), even
+// past a floor's end, touching its side; on the bottom floor, a girder
+// higher than that line, on top of it (level 2's, Y 159), not sunk in it.
+func TestFaithfulDeathPlace(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		steps string
+		want  byte
+	}{
+		{"L211", 163},           // into the pit left of the start
+		{"R231 U127 L150", 159}, // off the y69 girder's end onto the floor
+	} {
+		c.Levels[1].Bullets = 0
+		var in [2]input.Controller
+		r := startLevel(t, c, &in, LevelPlay{Level: 2, Speed: 3, Lives: 4})
+		frames(t, r, 300)
+		lines := route(t, r, &in, tt.steps, nil)
+		if lines[len(lines)-1] != "falling" {
+			t.Fatalf("%s: no fall: %v", tt.steps, lines)
+		}
+		g := r.Game
+		var y byte
+		for i := 0; i < 1000 && g.Players.Cur().Lives == 4; i++ {
+			y = g.Jumpman.Y
+			frames(t, r, 1)
+		}
+		if g.Players.Cur().Lives != 3 || y != tt.want {
+			t.Errorf("%s: lies dead at Y %d (lives %d), want %d", tt.steps, y, g.Players.Cur().Lives, tt.want)
+		}
+	}
+}
+
 // TestPixelsPlayAsTiles: the pixel playfield reads the same colours the
 // same way as the tile map. The JM LEVELS DRAFT's levels, drawn in
 // pixels from their tiles, play exactly as on their maps: the same

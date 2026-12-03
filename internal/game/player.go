@@ -283,10 +283,11 @@ func (g *Game) fallStep() (died bool) {
 }
 
 // FALL_DROP: falling straight down: the whistle drops, then at the bottom
-// the fall ends, on landing the player bounces, else drops 2 pixels.
+// the fall ends (or where the playfield says it does), on landing the
+// player bounces, else drops 2 pixels.
 func (g *Game) fallDrop() (died bool) {
 	g.fallPitch()
-	if g.Jumpman.Y == bottomY {
+	if g.field.fallEnds() {
 		return g.reachedBottom()
 	}
 	if g.Jumpman.Contact.has(standing) {

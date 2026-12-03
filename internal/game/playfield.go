@@ -42,6 +42,9 @@ type playfield interface {
 	// ladderFoot reports whether the player, on a ladder, is at its
 	// foot: climbing down stops there.
 	ladderFoot() bool
+	// fallEnds reports whether a falling player's fall ends where they
+	// are, a life lost: they lie there dead.
+	fallEnds() bool
 	// ladderColumns and wavyColumns are the sprite X positions at which
 	// the player is on a ladder's or a wavy line's column.
 	ladderColumns() []byte
@@ -99,6 +102,11 @@ func (t *tileField) build() {
 func (t *tileField) ladderFoot() bool {
 	return t.g.Jumpman.Contact.has(standing) && t.g.Jumpman.Y == ladderFoot
 }
+
+// fallEnds: as the original, only at the bottom of the screen (BOTTOM_Y),
+// whatever is there: its levels' floor lines ('_') are drawn so the player
+// lies on them.
+func (t *tileField) fallEnds() bool { return t.g.Jumpman.Y == bottomY }
 
 func (t *tileField) show() { copy(t.g.Screen.PlayNames[:], t.Map[:playRows*32]) }
 
