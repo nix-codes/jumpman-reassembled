@@ -7,7 +7,9 @@ import "jumpman/internal/data"
 // it what it needs through playfield, and doesn't know how it's made.
 //
 //   - tileField: the original's way, a map of tiles on the 8×8 grid.
-//     Every level so far has one.
+//     The original's levels, and cartridge levels with a "map".
+//   - pixelField: shapes stamped at any pixel, a colour per pixel
+//     (pixelfield.go), for cartridge levels with "shapes".
 //
 // Colour is what things mean, on any playfield: green is what the player
 // stands on (and the dotted lines), dark blue ladders, dark red wavy
@@ -45,6 +47,9 @@ type playfield interface {
 
 // newPlayfield is the current level's playfield, empty.
 func (g *Game) newPlayfield() playfield {
+	if s := g.cartLevel().Shapes; s != nil {
+		return &pixelField{g: g, level: g.level(), shapes: s}
+	}
 	return &tileField{g: g, level: g.level()}
 }
 

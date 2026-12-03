@@ -1,0 +1,246 @@
+package game
+
+import (
+	"fmt"
+	"jumpman/internal/data"
+	"jumpman/internal/pixel"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"jumpman/internal/cartridge"
+	"jumpman/internal/input"
+)
+
+// route plays steps on r's level with in, as a player would, running
+// each frame with frame (by default, just r's): L19, R123,
+// U45, D157 hold a direction until X or Y gets there; ju, jl, jr jump
+// (held until Y changes); wN waits N frames. Each step then lets 12
+// frames pass (70 after a jump). It returns a line per step, X, Y and
+// the bombs left after it, and stops at a death, a fall or a step that
+// doesn't get there.
+func route(t *testing.T, r *Runner, in *[2]input.Controller, steps string, frame func()) []string {
+	t.Helper()
+	if frame == nil {
+		frame = func() { frames(t, r, 1) }
+	}
+	g := r.Game
+	lives := g.Players.Cur().Lives
+	var out []string
+	for _, s := range strings.Fields(steps) {
+		in[0] = input.Controller{}
+		c := &in[0]
+		n, _ := strconv.Atoi(s[1:])
+		y0 := g.Jumpman.Y
+		done := func() bool { return false }
+		max := 600
+		switch s[0] {
+		case 'L':
+			c.Left, done = true, func() bool { return int(g.Jumpman.X) <= n }
+		case 'R':
+			c.Right, done = true, func() bool { return int(g.Jumpman.X) >= n }
+		case 'U':
+			c.Up, done = true, func() bool { return int(g.Jumpman.Y) <= n }
+		case 'D':
+			c.Down, done = true, func() bool { return int(g.Jumpman.Y) >= n }
+		case 'w':
+			max = n
+		case 'j':
+			c.FireLeft = true
+			c.Up, c.Left, c.Right = s[1] == 'u', s[1] == 'l', s[1] == 'r'
+			done = func() bool { return g.Jumpman.Y != y0 }
+		}
+		i := 0
+		for ; i < max && !done() && g.Players.Cur().Lives == lives && r.Outcome() == Playing; i++ {
+			frame()
+		}
+		in[0] = input.Controller{}
+		settle := 12
+		if s[0] == 'j' {
+			settle = 70
+		}
+		for k := 0; k < settle && r.Outcome() == Playing; k++ {
+			frame()
+		}
+		line := fmt.Sprintf("%s X=%d Y=%d bombs=%d", s, g.Jumpman.X, g.Jumpman.Y, g.BombsLeft)
+		out = append(out, line)
+		switch {
+		case g.Players.Cur().Lives != lives:
+			return append(out, "died")
+		case g.Jumpman.Fall.Falling:
+			return append(out, "falling")
+		case i == 600:
+			return append(out, "stuck")
+		case r.Outcome() != Playing:
+			return append(out, "over")
+		}
+	}
+	return out
+}
+
+// pixelTest is the hand-written test cartridge drawn in pixels.
+func pixelTest(t *testing.T) *cartridge.Cartridge {
+	t.Helper()
+	c, err := cartridge.Load("../cartridge/testdata/pixel-test.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// tilesAsPixels is level l's tile map drawn in pixels: each tile a shape
+// of its pixels in its colours, stamped in its cell, and the bombs as the
+// bomb tile. Events become stamps of their tiles too.
+func tilesAsPixels(l data.Level) *pixel.Level {
+	shapes := map[byte]*pixel.Shape{}
+	shape := func(tile byte) *pixel.Shape {
+		if sh, ok := shapes[tile]; ok {
+			return sh
+		}
+		sh := &pixel.Shape{Name: fmt.Sprint(tile)}
+		for r := range 8 {
+			row := make([]byte, 8)
+			if tile >= data.FirstTile {
+				raw := data.TileRowAt(int(tile-data.FirstTile)*8 + r)
+				for c := range 8 {
+					if raw.Pattern&(0x80>>c) != 0 {
+						row[c] = raw.Colour >> 4
+					} else {
+						row[c] = raw.Colour & 0x0F
+					}
+				}
+			}
+			sh.Rows = append(sh.Rows, row)
+		}
+		shapes[tile] = sh
+		return sh
+	}
+	at := func(row, col int, ch byte) pixel.Stamp {
+		return pixel.Stamp{Shape: shape(data.MapTile(ch)), X: col * 8, Y: row * 8, Count: 1}
+	}
+	p := &pixel.Level{Bomb: shape(bombTile)}
+	for r, row := range l.Map {
+		for c := range len(row) {
+			p.Draw = append(p.Draw, at(r, c, row[c]))
+		}
+	}
+	for _, b := range l.Bombs {
+		pb := pixel.Bomb{X: b.Col * 8, Y: b.Row * 8}
+		for _, s := range b.Event {
+			for i := range len(s.Tiles) {
+				r, c := s.Row, s.Col+i
+				if s.Down {
+					r, c = s.Row+i, s.Col
+				}
+				pb.Event = append(pb.Event, at(r, c, s.Tiles[i]))
+			}
+		}
+		p.Bombs = append(p.Bombs, pb)
+	}
+	return p
+}
+
+// TestPixelLevel: the hand-written pixel level plays: the player walks,
+// climbs its ladder, rides its wavy line down, takes every bomb (one by
+// jumping) and their events change the pixels: a ledge drawn, the
+// platform's end erased, which is then fatal to walk off.
+func TestPixelLevel(t *testing.T) {
+	tests := []struct {
+		name, steps string
+		want        string // the last line of the route
+		check       func(t *testing.T, g *Game)
+	}{
+		{"all bombs", "L11 R123 U103 L77 R157 L123 D159 R215 ju", "over", func(t *testing.T, g *Game) {
+			if g.BombsLeft != 0 {
+				t.Errorf("%d bombs left", g.BombsLeft)
+			}
+			f := g.field.(*pixelField)
+			if f.at(16, 140) != 2 {
+				t.Error("the first bomb's ledge isn't drawn")
+			}
+			if f.at(176, 114) != 0 || f.at(191, 114) != 0 || f.at(175, 114) != 2 {
+				t.Error("the third bomb didn't erase the platform's end, and only that")
+			}
+			if g.Screen.Pixels != f.pix {
+				t.Error("the screen doesn't show the playfield's pixels")
+			}
+		}},
+		{"wavy line", "R123 U103 L63 w80 R123", "R123 X=123 Y=159 bombs=3", nil},
+		{"erased end", "R123 U103 L77 R185", "died", nil},
+		{"platform's end", "R123 U103 R183", "R183 X=183 Y=103 bombs=3", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var in [2]input.Controller
+			r := startLevel(t, pixelTest(t), &in, LevelPlay{Level: 1, Speed: 3, Lives: 4})
+			frames(t, r, 300)
+			if _, ok := r.Game.field.(*pixelField); !ok {
+				t.Fatalf("the playfield is a %T", r.Game.field)
+			}
+			lines := route(t, r, &in, tt.steps, nil)
+			if got := lines[len(lines)-1]; got != tt.want {
+				t.Fatalf("the route ends %q, want %q:\n%s", got, tt.want, strings.Join(lines, "\n"))
+			}
+			if tt.check != nil {
+				tt.check(t, r.Game)
+			}
+		})
+	}
+}
+
+// TestPixelsPlayAsTiles: the pixel playfield reads the same colours the
+// same way as the tile map. The JM LEVELS DRAFT's levels, drawn in
+// pixels from their tiles, play exactly as on their maps: the same
+// route, every bomb in one life, gives the player the same place,
+// contacts and bombs left at every frame. (The tile map's quirks, rows
+// read past a tile's end and an outline reshaped by its place in the
+// tile, could make them differ elsewhere: not on these routes.)
+func TestPixelsPlayAsTiles(t *testing.T) {
+	routes := map[int]string{
+		1: "L19 D157 L5 R19 U125 R227 D157 R241 L227 U125 L201 L183 ju R189 jl " +
+			"L123 U45 L75 U5 L19 L5 R19 D45 L5 R19 U5 R35 jr R107 " +
+			"L75 D37 R123 R171 U5 L139 R171 R227 R241 L227 D45 R241 L227 U5 L211 jl L171 D37 L123 D77 L99 D109 L45 R63 ju L57 jr R99 D109 L19 D157 R125 L107 jl R125 R139 jr",
+		2: "R235 U125 L179 U93 R195 R235 U21 L208 ju L170 L123 U5 L88 R160 w90 L123 D29 " +
+			"R155 D61 L144 R200 R235 D93 L179 D157 L163 R179 U93 R235 U21 L91 D61 L56 L43 " +
+			"D93 L11 D125 R48 L11 D157 R37 L11 U93 R43 U61 jl U21 R40 ju L11 D61 jr D93 R75 jr",
+	}
+	draft, err := cartridge.Load("../cartridge/cartridges/jm-levels-draft.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for level, steps := range routes {
+		t.Run(fmt.Sprint("level ", level), func(t *testing.T) {
+			tiles := &cartridge.Cartridge{Title: "TILES", Levels: slices.Clone(draft.Levels[level-1 : level])}
+			tiles.Levels[0].Bullets = 0
+			pixels := &cartridge.Cartridge{Title: "PIXELS", Levels: slices.Clone(tiles.Levels)}
+			pixels.Levels[0].Shapes = tilesAsPixels(tiles.Levels[0].Level)
+			var in, inP [2]input.Controller
+			r := startLevel(t, tiles, &in, LevelPlay{Level: 1, Speed: 3, Lives: 4})
+			p := startLevel(t, pixels, &inP, LevelPlay{Level: 1, Speed: 3, Lives: 4})
+			n := 0
+			both := func() {
+				inP = in
+				frames(t, r, 1)
+				frames(t, p, 1)
+				n++
+				a, b := &r.Game.Jumpman, &p.Game.Jumpman
+				if a.X != b.X || a.Y != b.Y || a.Contact != b.Contact || r.Game.BombsLeft != p.Game.BombsLeft {
+					t.Fatalf("frame %d: on tiles X %d Y %d contact %#x bombs %d, on pixels X %d Y %d contact %#x bombs %d",
+						n, a.X, a.Y, a.Contact, r.Game.BombsLeft, b.X, b.Y, b.Contact, p.Game.BombsLeft)
+				}
+			}
+			for range 300 {
+				both()
+			}
+			if _, ok := p.Game.field.(*pixelField); !ok {
+				t.Fatalf("the playfield is a %T", p.Game.field)
+			}
+			lines := route(t, r, &in, steps, both)
+			if got := lines[len(lines)-1]; got != "over" || r.Outcome() != Completed {
+				t.Fatalf("the route ends %q, outcome %v:\n%s", got, r.Outcome(), strings.Join(lines, "\n"))
+			}
+			t.Logf("%d frames the same", n)
+		})
+	}
+}
