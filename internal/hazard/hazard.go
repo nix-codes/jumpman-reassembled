@@ -126,6 +126,9 @@ type Kind struct {
 	// decode them with Decode. It returns an error that says what's
 	// wrong with them, if anything is.
 	New func(settings []byte, level Level) (Hazard, error)
+	// Sprites are the slots of data.CartridgeSprites its hazards draw
+	// with, loaded for cartridges that have one.
+	Sprites []byte
 }
 
 var kinds = map[string]Kind{}
@@ -187,6 +190,9 @@ func (c Config) New(level Level) (Hazard, error) {
 	}
 	return h, nil
 }
+
+// Sprites are the slots of data.CartridgeSprites the hazard draws with.
+func (c Config) Sprites() []byte { return kinds[c.Kind].Sprites }
 
 // MarshalJSON writes the hazard's object, as it was read.
 func (c Config) MarshalJSON() ([]byte, error) { return c.JSON, nil }

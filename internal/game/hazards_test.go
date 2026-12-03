@@ -196,4 +196,7 @@ func TestRobotsInPlay(t *testing.T) {
 	if s.X != 123 || s.Y != 157 {
 		t.Fatalf("the robot is at %d, %d, not where it waited", s.X, s.Y)
 	}
+	if got, want := r.Game.Screen.SpritePatterns[0xA4*8:0xA8*8], data.CartridgeSprites[0xA4].Bytes(); !slices.Equal(got, want) {
+		t.Fatalf("the robot's sprite isn't loaded: %x", got)
+	}
 }

@@ -554,13 +554,15 @@ func TestRobots(t *testing.T) {
 		t.Fatalf("round again: at %v, want %v", at(), want)
 	}
 	var s [2]screen.Sprite
-	for i := range 24 {
-		h.Draw(s[:])
-		if want := byte(robotPattern + 4*(i/8%2)); s[0].Pattern != want || s[1].Pattern != want ||
-			s[0] != (screen.Sprite{Y: 46, X: 104, Pattern: want, Colour: 15}) || s[1].Colour != 9 {
-			t.Fatalf("frame %d: drawn as %+v", i, s)
+	h.Draw(s[:])
+	if s[0] != (screen.Sprite{Y: 46, X: 104, Pattern: robotPattern, Colour: 15}) ||
+		s[1] != (screen.Sprite{Y: 108, X: 38, Pattern: robotPattern, Colour: 9}) {
+		t.Fatalf("drawn as %+v", s)
+	}
+	for _, slot := range kinds["robots"].Sprites {
+		if _, ok := data.CartridgeSprites[slot]; !ok {
+			t.Fatalf("no cartridge sprite in slot $%02X for the robots", slot)
 		}
-		h.(Framer).Frame(w)
 	}
 	if !h.Touches(104, 46) || !h.Touches(109, 53) || h.Touches(110, 46) || !h.Touches(38, 108) || h.Touches(60, 60) {
 		t.Fatal("touches wrong")

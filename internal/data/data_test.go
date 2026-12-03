@@ -3,6 +3,7 @@ package data_test
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 
 	"jumpman/internal/data"
@@ -53,6 +54,11 @@ func TestMatchesROM(t *testing.T) {
 	check(t, "Tiles", data.Tiles, romdata.Tiles())
 	check(t, "TileOverrun", data.TileOverrun, romdata.TileOverrun())
 	check(t, "SpritePatterns", data.SpritePatterns, romdata.SpritePatterns())
+	for slot := range data.CartridgeSprites {
+		if slot%4 != 0 || slices.ContainsFunc(data.SpritePatterns[slot/4].Bytes(), func(b byte) bool { return b != 0 }) {
+			t.Errorf("CartridgeSprites: slot $%02X isn't one of the original's empty ones", slot)
+		}
+	}
 	check(t, "TitleTiles", data.TitleTiles, romdata.TitleTiles())
 	check(t, "InitialSprites", data.InitialSprites, romdata.InitialSprites())
 

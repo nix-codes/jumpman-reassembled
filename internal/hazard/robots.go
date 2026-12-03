@@ -31,11 +31,7 @@ import (
 // robot's legs are one table of 3-byte entries, a group ending with an
 // entry of 0 steps (the original's PATH_WAIT), and the robot keeps its
 // place in the table, the steps left of its leg and its position.
-type robots struct {
-	r     []robot
-	step  byte // the animation's frame, 0-1
-	clock byte // frames to the next one
-}
+type robots struct{ r []robot }
 
 type robot struct {
 	// Its settings.
@@ -55,12 +51,10 @@ type robot struct {
 type leg struct{ dx, dy, steps byte }
 
 const (
-	maxRobots    = 4
-	maxRobotLegs = 85 // a robot's table, waits included: 255 bytes
-	robotMaxMove = 4
-	robotPattern = 0xE4 // its 2 frames: $E4, $E8, level 11's chaser grown (its
-	// smaller frames float above the floor)
-	robotFrames   = 8 // frames between animation steps
+	maxRobots     = 4
+	maxRobotLegs  = 85 // a robot's table, waits included: 255 bytes
+	robotMaxMove  = 4
+	robotPattern  = 0xA4 // JM's robot, in data.CartridgeSprites: one frame
 	robotColour   = 15
 	soundReleased = 37 // the chaser's sound, as a robot sets off
 )
@@ -69,7 +63,7 @@ const (
 var robotHitbox = data.Hitbox{Below: 8, Above: 8, Right: 6, Left: 6}
 
 func init() {
-	Register(Kind{Name: "robots", New: newRobots})
+	Register(Kind{Name: "robots", New: newRobots, Sprites: []byte{robotPattern}})
 }
 
 func newRobots(settings []byte, _ Level) (Hazard, error) {
@@ -157,7 +151,6 @@ func (h *robots) Start(World) {
 		r.x, r.y = r.startX, r.startY
 		r.next, r.steps, r.dx, r.dy = 0, 0, 0, 0
 	}
-	h.step, h.clock = 0, robotFrames
 }
 
 // BombTaken: every waiting robot sets off on its next group.
@@ -196,18 +189,9 @@ func (h *robots) Tick(World) {
 	}
 }
 
-// Frame: the animation, a step every 8 frames whatever the game's speed,
-// walking or waiting.
-func (h *robots) Frame(World) {
-	if h.clock--; h.clock == 0 {
-		h.clock = robotFrames
-		h.step ^= 1
-	}
-}
-
 func (h *robots) Draw(s []screen.Sprite) {
 	for i, r := range h.r {
-		s[i] = screen.Sprite{Y: r.y, X: r.x, Pattern: robotPattern + 4*h.step, Colour: r.colour}
+		s[i] = screen.Sprite{Y: r.y, X: r.x, Pattern: robotPattern, Colour: r.colour}
 	}
 }
 
