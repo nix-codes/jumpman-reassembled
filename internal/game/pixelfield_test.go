@@ -220,7 +220,7 @@ func TestPixelHazards(t *testing.T) {
 // TestFaithfulLevels: JM's levels 1 and 2 converted from their draw
 // scripts (the JM LEVELS FAITHFUL cartridge) can be finished: each route
 // takes every bomb in one life, level 2's around its robots. A fall with
-// nothing below ends, and a ladder's foot stops the climb down.
+// nothing below ends, and the bottom floor stops a climb down.
 func TestFaithfulLevels(t *testing.T) {
 	routes := []struct {
 		level       int
@@ -234,10 +234,12 @@ func TestFaithfulLevels(t *testing.T) {
 		// Off the floor's left end: the fall ends at the bottom, a life
 		// lost (with an even Y, standing, it would wrap round forever).
 		{1, "L27 D159 L5", "died"},
-		// Down at a ladder's foot, on the floor or a girder, the player
-		// stays standing: the step never gets there.
+		// Down at a ladder's foot on the bottom floor, the player stays
+		// standing: the step never gets there. On a girder above, as on
+		// the original's, they sink into it (6 lines here, 4 on tiles),
+		// and walking lifts them out.
 		{1, "L27 D159 D161", "stuck"},
-		{1, "R147 U79 D111 D113", "stuck"},
+		{1, "R147 U79 D117 R157", "R157 X=157 Y=111 bombs=12"},
 		// A ladder crossing a girder is climbed down through it.
 		{1, "R147 U79 L123 U47 D79", "D79 X=123 Y=79 bombs=12"},
 	}

@@ -31,11 +31,7 @@ import (
 // stood on, dark blue (4) climbed, dark red (6) carries the player down,
 // red (8) is a bomb, so only the bomb shape can have it. A shape with "column" "ladder" or "wavy" can be
 // climbed, or carries the player down, where the player is centred on
-// it, as the map's ladders and wavy lines. A ladder that goes on past a
-// girder is drawn over it (as JM draws them, and as the map's '{}'
-// crossings are): where the player stands on green with no dark blue
-// under their feet across a ladder's width, the ladder ends, and they
-// can't climb down.
+// it, as the map's ladders and wavy lines.
 //
 // "draw" stamps shapes at pixel positions (x, y: the shape's top-left
 // corner in screen pixels, the play area being 256 by 176), each "count"

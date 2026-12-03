@@ -118,21 +118,13 @@ func (p *pixelField) solid(x, y byte) bool {
 	return false
 }
 
-// ladderFoot: standing, with no ladder (dark blue) under the feet across
-// a ladder's width, rail to rail (X to X+9, the column being the left
-// rail's, as the tiles' 8c+3). Pixel levels' ladders end on a girder at
-// any height; one going on past a girder has its rails drawn over it.
+// ladderFoot: as the original, which stops a climb down only on its
+// bottom floor (Y 157): standing there or lower, where pixel levels' bottom
+// floors are. Above, the player climbs on down while touching the ladder,
+// into the girder its foot is on, and walking lifts them out of it, as on
+// the original's girders.
 func (p *pixelField) ladderFoot() bool {
-	j := &p.g.Jumpman
-	if !j.Contact.has(standing) {
-		return false
-	}
-	for dx := range 10 {
-		if p.at(int(j.X)+dx, int(j.Y)+11) == 4 {
-			return false
-		}
-	}
-	return true
+	return p.g.Jumpman.Contact.has(standing) && p.g.Jumpman.Y >= ladderFoot
 }
 
 func (p *pixelField) ladderColumns() []byte { return p.level.LadderColumns }
