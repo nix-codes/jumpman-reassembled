@@ -231,6 +231,11 @@ func TestFaithfulLevels(t *testing.T) {
 		{2, "R231 U127 L177 U95 R195 R231 U17 L209 ju L123 U1 L90 R157 w120 L123 D31 R153 D63 R200 L140 " +
 			"R231 D95 L177 D159 L160 R177 U95 R231 U63 L64 w30 L51 D95 L15 D159 R41 L15 U127 R50 w150 L15 U95 " +
 			"R51 U63 L41 jl U19 R41 ju L15 D63 R19 jr D95 R77 jr", "over"},
+		{3, "L27 U103 R97 L27 U71 R97 L27 U39 R97 L27 D71 L13 R27 D159 L13 R27 U133 jr jl L27 D159 " +
+			"R219 U103 L151 R219 U71 L151 R219 U39 L151 R219 D71 R233 L219 D159 R233 L219 U133 jl", "over"},
+		// Level 3's wavy line carries the player from the top girder down
+		// to the floor, where they walk off it.
+		{3, "L27 U1 R43 jr R81 jr R125 w20 D159 w30 L99", "L99 X=99 Y=159 bombs=12"},
 		// Off the floor's left end: the fall ends at the bottom, a life
 		// lost (with an even Y, standing, it would wrap round forever).
 		{1, "L27 D159 L5", "died"},
