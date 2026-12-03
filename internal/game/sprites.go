@@ -139,19 +139,9 @@ func (g *Game) initSprites() {
 	})
 }
 
-// LOAD_SPRITE_PATTERNS: loads the 256 sprite patterns into VRAM, and
-// the cartridge sprites its hazards draw with, in the original's empty
-// slots (only on cartridges that have them, so the others' VRAM stays
-// the original's).
+// LOAD_SPRITE_PATTERNS: loads the 256 sprite patterns into VRAM.
 func (g *Game) loadSpritePatterns() {
 	copy(g.Screen.SpritePatterns[:], data.SpritePatternBytes())
-	for _, l := range g.Cartridge.Levels {
-		for _, h := range l.Hazards {
-			for _, slot := range h.Sprites() {
-				copy(g.Screen.SpritePatterns[int(slot)*8:], data.CartridgeSprites[slot].Bytes())
-			}
-		}
-	}
 }
 
 // SET_PLAYER_FRAME: shows the player with patterns p (top) and p+4.

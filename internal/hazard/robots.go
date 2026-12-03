@@ -1,7 +1,6 @@
 package hazard
 
 import (
-	"errors"
 	"fmt"
 
 	"jumpman/internal/data"
@@ -31,7 +30,10 @@ import (
 // robot's legs are one table of 3-byte entries, a group ending with an
 // entry of 0 steps (the original's PATH_WAIT), and the robot keeps its
 // place in the table, the steps left of its leg and its position.
-type robots struct{ r []robot }
+type robots struct {
+	r      []robot
+	toggle byte // flips each tick: the walking frames' second (RobotAnimToggle)
+}
 
 type robot struct {
 	// Its settings.
@@ -45,25 +47,142 @@ type robot struct {
 	steps byte // ticks left on its leg; 0 = waiting for a bomb
 	dx    byte // its leg's move, as bytes that wrap (-2 is $FE)
 	dy    byte
+	frame byte // 1-6, as robotSprites numbers them
 }
 
 // leg is a table entry: a move, or with 0 steps the end of a group.
 type leg struct{ dx, dy, steps byte }
 
 const (
-	maxRobots     = 4
-	maxRobotLegs  = 85 // a robot's table, waits included: 255 bytes
-	robotMaxMove  = 4
-	robotPattern  = 0xA4 // JM's robot, in data.CartridgeSprites: one frame
+	maxRobots    = 4
+	maxRobotLegs = 85 // a robot's table, waits included: 255 bytes
+	robotMaxMove = 4
+	robotPattern = 0xA4 // frame 1 of robotSprites; frame n is robotPattern + 4(n-1)
+	robotRaise   = 2    // its frames are 12 lines tall, the player's 10:
+	// drawn 2 lines up, it stands where the player would at its Y
 	robotColour   = 15
 	soundReleased = 37 // the chaser's sound, as a robot sets off
 )
 
-// robotHitbox: the player dies closer than this to a robot (the patrol's).
-var robotHitbox = data.Hitbox{Below: 8, Above: 8, Right: 6, Left: 6}
+// robotHitbox: the player dies closer than this to a robot's position
+// (the patrol's, 2 lines more above for its height).
+var robotHitbox = data.Hitbox{Below: 8, Above: 10, Right: 6, Left: 6}
 
 func init() {
-	Register(Kind{Name: "robots", New: newRobots, Sprites: []byte{robotPattern}})
+	Register(Kind{Name: "robots", New: newRobots, Slots: []byte{0xA4, 0xA8, 0xAC, 0xB0, 0xB4, 0xB8}, Sprites: robotSprites})
+}
+
+// robotSprites are JM's robot (RobotShape): its 6 frames of 8x12, one
+// column in from the left as the player is drawn, in slots $A4-$B8.
+var robotSprites = map[byte]data.Sprite{
+	0xA4: { // 1: right, legs apart (also idle)
+		"....##..........",
+		"...####.........",
+		"..###...........",
+		"..###...........",
+		"...####.........",
+		"....##..........",
+		"....##..........",
+		"...#..#.........",
+		"..#....#........",
+		".#......#.......",
+		".#......#.......",
+		".#......#.......",
+		"................",
+		"................",
+		"................",
+		"................",
+	},
+	0xA8: { // 2: right, legs together (also idle)
+		"....##..........",
+		"...####.........",
+		"..###...........",
+		"..###...........",
+		"...####.........",
+		"....##..........",
+		"....##..........",
+		"...#..#.........",
+		"..#....#........",
+		".#......#.......",
+		"..#....#........",
+		"...#..#.........",
+		"................",
+		"................",
+		"................",
+		"................",
+	},
+	0xAC: { // 3: left, legs apart (also idle)
+		"....##..........",
+		"...####.........",
+		".....###........",
+		".....###........",
+		"...####.........",
+		"....##..........",
+		"....##..........",
+		"....##..........",
+		"...#..#.........",
+		"..#....#........",
+		"..#....#........",
+		"..#....#........",
+		"................",
+		"................",
+		"................",
+		"................",
+	},
+	0xB0: { // 4: left, legs together (also idle)
+		"....##..........",
+		"...####.........",
+		".....###........",
+		".....###........",
+		"...####.........",
+		"....##..........",
+		"....##..........",
+		"....##..........",
+		"...#..#.........",
+		"..#....#........",
+		"...#..#.........",
+		"....##..........",
+		"................",
+		"................",
+		"................",
+		"................",
+	},
+	0xB4: { // 5: climbing, legs apart
+		"....##..........",
+		"...####.........",
+		"..##..##........",
+		"..##..##........",
+		"...####.........",
+		"....##..........",
+		"....##..........",
+		"....##..........",
+		"....##..........",
+		"...#..#.........",
+		"..#....#........",
+		".#......#.......",
+		"................",
+		"................",
+		"................",
+		"................",
+	},
+	0xB8: { // 6: climbing, legs together
+		"....##..........",
+		"...####.........",
+		"..##..##........",
+		"..##..##........",
+		"...####.........",
+		"....##..........",
+		"....##..........",
+		"....##..........",
+		"....##..........",
+		"....##..........",
+		"...#..#.........",
+		"..#....#........",
+		"................",
+		"................",
+		"................",
+		"................",
+	},
 }
 
 func newRobots(settings []byte, _ Level) (Hazard, error) {
@@ -131,13 +250,11 @@ func newRobots(settings []byte, _ Level) (Hazard, error) {
 	return h, nil
 }
 
-// checkRobotPlace: a robot's sprite stays on the screen, and off Y 208.
+// checkRobotPlace: a robot's sprite, drawn robotRaise lines up, stays on
+// the screen (so never at Y 208).
 func checkRobotPlace(x, y int) error {
-	switch {
-	case x < 0 || x > 255 || y < 0 || y > maxSpriteY:
-		return fmt.Errorf("x %d, y %d: x should be 0-255 and y 0-%d", x, y, maxSpriteY)
-	case y == 0xD0:
-		return errors.New("y 208, which hides the sprites after it")
+	if x < 0 || x > 255 || y < robotRaise || y > maxSpriteY+robotRaise {
+		return fmt.Errorf("x %d, y %d: x should be 0-255 and y %d-%d", x, y, robotRaise, maxSpriteY+robotRaise)
 	}
 	return nil
 }
@@ -149,8 +266,9 @@ func (h *robots) Start(World) {
 	for i := range h.r {
 		r := &h.r[i]
 		r.x, r.y = r.startX, r.startY
-		r.next, r.steps, r.dx, r.dy = 0, 0, 0, 0
+		r.next, r.steps, r.dx, r.dy, r.frame = 0, 0, 0, 0, 1
 	}
+	h.toggle = 0
 }
 
 // BombTaken: every waiting robot sets off on its next group.
@@ -174,15 +292,28 @@ func (r *robot) nextLeg() {
 }
 
 // Tick: each walking robot takes a step, and at its leg's end reads the
-// next one.
+// next one; a waiting one runs through frames 1-4. A step shows frames 1
+// and 2 in turn going right, 3 and 4 going left, 5 and 6 straight up or
+// down, as RobotHandler does.
 func (h *robots) Tick(World) {
+	h.toggle ^= 1
 	for i := range h.r {
 		r := &h.r[i]
 		if r.steps == 0 {
+			r.frame = r.frame&3 + 1
 			continue
 		}
 		r.x += r.dx
 		r.y += r.dy
+		switch {
+		case r.dx == 0:
+			r.frame = 5
+		case r.dx < 0x80:
+			r.frame = 1
+		default:
+			r.frame = 3
+		}
+		r.frame += h.toggle
 		if r.steps--; r.steps == 0 {
 			r.nextLeg()
 		}
@@ -191,7 +322,7 @@ func (h *robots) Tick(World) {
 
 func (h *robots) Draw(s []screen.Sprite) {
 	for i, r := range h.r {
-		s[i] = screen.Sprite{Y: r.y, X: r.x, Pattern: robotPattern, Colour: r.colour}
+		s[i] = screen.Sprite{Y: r.y - robotRaise, X: r.x, Pattern: robotPattern + 4*(r.frame-1), Colour: r.colour}
 	}
 }
 

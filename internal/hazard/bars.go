@@ -36,7 +36,7 @@ const (
 )
 
 func init() {
-	Register(Kind{Name: "bars", New: newBars})
+	Register(Kind{Name: "bars", New: newBars, Slots: []byte{barPattern}})
 }
 
 func newBars(settings []byte, _ Level) (Hazard, error) {

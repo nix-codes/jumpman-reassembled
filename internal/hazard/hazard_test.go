@@ -508,7 +508,7 @@ func TestRobots(t *testing.T) {
 		`{"kind": "robots", "robots": [{"x": 10, "y": 10, "groups": [[[2, 0, 0]]]}]}`:                `0 steps`,
 		`{"kind": "robots", "robots": [{"x": 10, "y": 10, "groups": [[[2, 0, 1], [-4, 0, 4]]]}]}`:    `group 1, leg 2 goes to x -4, y 10`,
 		`{"kind": "robots", "robots": [{"x": 10, "y": 206, "groups": [[[0, -2, 1]], [[0, 2, 2]]]}]}`: `robot 1: it starts at x 10, y 206`,
-		`{"kind": "robots", "robots": [{"x": 10, "y": 186, "groups": [[[0, 2, 11]]]}]}`:              `goes to x 10, y 192`,
+		`{"kind": "robots", "robots": [{"x": 10, "y": 186, "groups": [[[0, 2, 11]]]}]}`:              `goes to x 10, y 194`,
 		`{"kind": "robots", "robots": [{"x": 10, "y": 10, "colour": 1, "groups": [[[2, 0, 1]]]}]}`:   `robot 1: "colour" is 1`,
 		`{"kind": "robots", "robots": [{"x": 10, "y": 10, "groups": [[[2, 0, 1]]], "speed": 1}]}`:    `unknown field "speed"`,
 	} {
@@ -554,15 +554,10 @@ func TestRobots(t *testing.T) {
 		t.Fatalf("round again: at %v, want %v", at(), want)
 	}
 	var s [2]screen.Sprite
-	h.Draw(s[:])
-	if s[0] != (screen.Sprite{Y: 46, X: 104, Pattern: robotPattern, Colour: 15}) ||
-		s[1] != (screen.Sprite{Y: 108, X: 38, Pattern: robotPattern, Colour: 9}) {
+	h.Draw(s[:]) // drawn 2 lines up; robot 1 last went up (frame 5), robot 2 right (1)
+	if s[0] != (screen.Sprite{Y: 44, X: 104, Pattern: robotPattern + 16, Colour: 15}) ||
+		s[1] != (screen.Sprite{Y: 106, X: 38, Pattern: robotPattern, Colour: 9}) {
 		t.Fatalf("drawn as %+v", s)
-	}
-	for _, slot := range kinds["robots"].Sprites {
-		if _, ok := data.CartridgeSprites[slot]; !ok {
-			t.Fatalf("no cartridge sprite in slot $%02X for the robots", slot)
-		}
 	}
 	if !h.Touches(104, 46) || !h.Touches(109, 53) || h.Touches(110, 46) || !h.Touches(38, 108) || h.Touches(60, 60) {
 		t.Fatal("touches wrong")
@@ -573,5 +568,56 @@ func TestRobots(t *testing.T) {
 	h.Start(w)
 	if want := [2][2]byte{{100, 50}, {20, 90}}; at() != want || r.r[0].next != 0 || r.r[0].steps != 0 {
 		t.Fatalf("started again: at %v, next %d", at(), r.r[0].next)
+	}
+}
+
+// TestRobotFrames: as RobotHandler, waiting robots run through frames
+// 1-4, walking ones show 1-2 going right, 3-4 left, 5-6 up or down, the
+// second of each on every other tick.
+func TestRobotFrames(t *testing.T) {
+	h := mustNew(t, `{"kind": "robots", "robots": [{"x": 50, "y": 50, "groups": [[[2, 0, 2], [-2, 0, 2], [0, 2, 2]]]}]}`)
+	w := &fakeWorld{}
+	h.Start(w)
+	var s [1]screen.Sprite
+	var frames []byte
+	for i := range 11 {
+		if i == 4 {
+			h.(BombTaker).BombTaken(w, 1, 1)
+		}
+		h.Tick(w)
+		h.Draw(s[:])
+		frames = append(frames, (s[0].Pattern-robotPattern)/4+1)
+	}
+	if want := []byte{2, 3, 4, 1, 2, 1, 4, 3, 6, 5, 2}; !slices.Equal(frames, want) {
+		t.Fatalf("frames %v, want %v", frames, want)
+	}
+	for slot := range kinds["robots"].Sprites {
+		if !slices.Contains(kinds["robots"].Slots, slot) {
+			t.Fatalf("its sprite in $%02X isn't one of its slots", slot)
+		}
+	}
+	if len(kinds["robots"].Sprites) != 6 {
+		t.Fatalf("%d frames", len(kinds["robots"].Sprites))
+	}
+}
+
+// TestCheckSprites: a kind's own sprites can't share a level with a kind
+// drawing with the original's patterns in their slots.
+func TestCheckSprites(t *testing.T) {
+	cfg := func(object string) Config {
+		c, _, err := Parse([]byte(object), Level{Bombs: []Cell{{Row: 1, Col: 3}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	robots := cfg(`{"kind": "robots", "robots": [{"x": 10, "y": 10, "groups": [[[2, 0, 1]]]}]}`)
+	fires := cfg(`{"kind": "fires", "moves": [{"bomb": {"row": 1, "col": 3}, "to": [{"x": 39, "y": 9}]}]}`)
+	patrol := cfg(`{"kind": "patrol", "from": 40, "to": 80, "y": 100}`)
+	if err := CheckSprites([]Config{patrol, robots, fires}); err == nil || !strings.Contains(err.Error(), "hazard 2 (robots) has its own sprite in slot $A8, which hazard 3 (fires) draws with") {
+		t.Fatalf("robots and fires: %v", err)
+	}
+	if err := CheckSprites([]Config{robots, patrol, robots}); err != nil {
+		t.Fatalf("robots and a patrol: %v", err)
 	}
 }

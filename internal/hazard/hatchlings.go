@@ -38,7 +38,7 @@ const (
 var chaserHitbox = data.Hitbox{Below: 8, Above: 8, Right: 6, Left: 6}
 
 func init() {
-	Register(Kind{Name: "hatchlings", New: func(settings []byte, _ Level) (Hazard, error) {
+	Register(Kind{Name: "hatchlings", Slots: []byte{0xCC, 0xD0, 0xD4, 0xD8, 0xDC, 0xE0, 0xE4, 0xE8}, New: func(settings []byte, _ Level) (Hazard, error) {
 		if err := Decode(settings, &struct{}{}); err != nil {
 			return nil, err
 		}

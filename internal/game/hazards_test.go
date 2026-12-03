@@ -174,7 +174,8 @@ func TestPatrolInPlay(t *testing.T) {
 }
 
 // TestRobotsInPlay: a robot idling at the player's start kills them, and
-// stays there after the death.
+// stays there after the death. Its sprites are loaded as its level starts,
+// and the next level, without robots, has the original's back.
 func TestRobotsInPlay(t *testing.T) {
 	l := standingLevel() // starts at 123, 157
 	c, n, err := hazard.Parse([]byte(`{"kind": "robots", "robots": [{"x": 123, "y": 157, "groups": [[[2, 0, 4]]]}]}`), hazard.Level{})
@@ -183,7 +184,8 @@ func TestRobotsInPlay(t *testing.T) {
 	}
 	cl := cartridge.Level{Level: l, Hazards: []hazard.Config{c}}
 	cl.Sprites = data.SpriteRange{First: cartridge.FirstHazardSprite, Count: byte(n)}
-	r := playLevel(t, &cartridge.Cartridge{Title: "ROBOTS", Levels: []cartridge.Level{cl}})
+	plain := cartridge.Level{Level: standingLevel()}
+	r := playLevel(t, &cartridge.Cartridge{Title: "ROBOTS", Levels: []cartridge.Level{cl, plain}})
 	for range 800 {
 		if err := r.Frame(); err != nil {
 			t.Fatal(err)
@@ -193,10 +195,25 @@ func TestRobotsInPlay(t *testing.T) {
 		t.Fatalf("%d lives: the robot killed nobody", lives)
 	}
 	s := r.Game.SpriteAttrs[cartridge.FirstHazardSprite]
-	if s.X != 123 || s.Y != 157 {
-		t.Fatalf("the robot is at %d, %d, not where it waited", s.X, s.Y)
+	if s.X != 123 || s.Y != 155 { // drawn 2 lines up, for its height
+		t.Fatalf("the robot is drawn at %d, %d, not where it waited", s.X, s.Y)
 	}
-	if got, want := r.Game.Screen.SpritePatterns[0xA4*8:0xA8*8], data.CartridgeSprites[0xA4].Bytes(); !slices.Equal(got, want) {
-		t.Fatalf("the robot's sprite isn't loaded: %x", got)
+	for slot, sp := range c.Sprites() {
+		if got := r.Game.Screen.SpritePatterns[int(slot)*8 : int(slot)*8+32]; !slices.Equal(got, sp.Bytes()) {
+			t.Fatalf("the robot's sprite in $%02X isn't loaded: %x", slot, got)
+		}
+	}
+	// The ending (its birds) has the original's patterns back.
+	r.Game.rules.ending()
+	if !slices.Equal(r.Game.Screen.SpritePatterns[:], data.SpritePatternBytes()) {
+		t.Fatal("the ending doesn't have the original's sprite patterns back")
+	}
+	// So does the next level, started with the last one's in VRAM.
+	r.Game.rules.start()
+	r.Game.Cartridge.Levels[0] = plain
+	r.Game.rules = r.Game.newRules()
+	r.Game.rules.start()
+	if !slices.Equal(r.Game.Screen.SpritePatterns[:], data.SpritePatternBytes()) {
+		t.Fatal("the next level doesn't have the original's sprite patterns back")
 	}
 }

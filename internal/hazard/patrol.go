@@ -44,7 +44,7 @@ var patrolHitbox = data.Hitbox{Below: 8, Above: 8, Right: 6, Left: 6}
 // init registers the kind: its name in level files, and the function
 // that reads its settings.
 func init() {
-	Register(Kind{Name: "patrol", New: newPatrol})
+	Register(Kind{Name: "patrol", New: newPatrol, Slots: []byte{0xDC, 0xE0, 0xE4, 0xE8}})
 }
 
 // newPatrol reads and checks the settings. Pointers tell a setting left

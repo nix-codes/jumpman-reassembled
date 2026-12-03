@@ -46,15 +46,29 @@ func newCartridgeRules(g *Game) *cartridgeRules {
 
 func (c *cartridgeRules) owners() []spriteOwner { return []spriteOwner{hazardSprites{c}} }
 
-// start: the hidden bombs are hidden, a spelling level's panel starts at
-// the bottom, and the hazards start.
+// start: the level's sprite patterns are loaded, the hidden bombs are
+// hidden, a spelling level's panel starts at the bottom, and the hazards
+// start.
 func (c *cartridgeRules) start() {
+	c.loadSprites()
 	c.hideBombs()
 	if s := c.level.Spell; s != nil {
 		c.panelPos = uint16(s.Bottom()) // L8_INIT
 	}
 	for _, h := range c.hazards {
 		h.Start(world{c.g})
+	}
+}
+
+// loadSprites: the original's sprite patterns, then the level's hazards'
+// own over them (LOAD_SPRITE_PATTERNS, then the same for each), as the
+// level starts: the next level, or another player's, may have others.
+func (c *cartridgeRules) loadSprites() {
+	c.g.loadSpritePatterns()
+	for _, h := range c.level.Hazards {
+		for slot, s := range h.Sprites() {
+			copy(c.g.Screen.SpritePatterns[int(slot)*8:], s.Bytes())
+		}
 	}
 }
 
@@ -157,8 +171,12 @@ func (c *cartridgeRules) letterBonus() {
 }
 
 // ending: the ending starts clean, not from what an earlier ending left
-// (special.go).
-func (c *cartridgeRules) ending() { c.g.clearSpecial() }
+// (special.go), and with the original's sprite patterns (its birds), not
+// the last level's.
+func (c *cartridgeRules) ending() {
+	c.g.clearSpecial()
+	c.g.loadSpritePatterns()
+}
 
 func (c *cartridgeRules) dark() bool          { return c.level.Dark }
 func (c *cartridgeRules) spriteLadders() bool { return c.level.SpriteLadders }

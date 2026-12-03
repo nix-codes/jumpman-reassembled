@@ -39,7 +39,7 @@ const (
 var birdHitbox = data.Hitbox{Below: 12, Above: 5, Right: 11, Left: 5}
 
 func init() {
-	Register(Kind{Name: "birds", New: newBirds})
+	Register(Kind{Name: "birds", New: newBirds, Slots: data.L12Flap[:]})
 }
 
 func newBirds(settings []byte, _ Level) (Hazard, error) {

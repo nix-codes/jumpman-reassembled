@@ -308,6 +308,9 @@ func (fl fileLevel) level() (Level, error) {
 			l.SpriteLadders = true
 		}
 	}
+	if err := hazard.CheckSprites(l.Hazards); err != nil {
+		return l, err
+	}
 	slices.Sort(l.LadderColumns)
 	l.LadderColumns = slices.Compact(l.LadderColumns)
 	if sprites > HazardSprites {

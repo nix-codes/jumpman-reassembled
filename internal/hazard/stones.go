@@ -46,7 +46,7 @@ const (
 var stoneHitbox = data.Hitbox{Below: 6, Above: 6, Right: 4, Left: 4}
 
 func init() {
-	Register(Kind{Name: "stones", New: newStones})
+	Register(Kind{Name: "stones", New: newStones, Slots: []byte{stonePattern}})
 }
 
 func newStones(settings []byte, _ Level) (Hazard, error) {

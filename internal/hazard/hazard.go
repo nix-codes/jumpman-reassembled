@@ -126,10 +126,23 @@ type Kind struct {
 	// decode them with Decode. It returns an error that says what's
 	// wrong with them, if anything is.
 	New func(settings []byte, level Level) (Hazard, error)
-	// Sprites are the slots of data.CartridgeSprites its hazards draw
-	// with, loaded for cartridges that have one.
-	Sprites []byte
+	// Slots are the sprite patterns its hazards draw with, numbered in
+	// 4s: the original's, or its own.
+	Slots []byte
+	// Sprites are its own patterns, by slot: loaded over the original's
+	// as a level with it starts. They go in slots $A4-$FC, where the
+	// original keeps its levels' own sprites, so a level can't have it
+	// and a kind that draws with the original's patterns there.
+	Sprites map[byte]data.Sprite
 }
+
+// Slots a kind's own sprites can go in: the original's levels' sprites,
+// and the one slot it leaves empty ($A4). Below are the player's and the
+// game's own, needed on every level.
+const (
+	FirstLevelSlot = 0xA4
+	LastLevelSlot  = 0xFC
+)
 
 var kinds = map[string]Kind{}
 
@@ -137,6 +150,11 @@ var kinds = map[string]Kind{}
 func Register(k Kind) {
 	if _, ok := kinds[k.Name]; ok {
 		panic("hazard: " + k.Name + " registered twice")
+	}
+	for slot := range k.Sprites {
+		if slot%4 != 0 || slot < FirstLevelSlot || slot > LastLevelSlot || !slices.Contains(k.Slots, slot) {
+			panic(fmt.Sprintf("hazard: %s's sprite in slot $%02X: it should be one of its Slots, $%02X-$%02X in 4s", k.Name, slot, FirstLevelSlot, LastLevelSlot))
+		}
 	}
 	kinds[k.Name] = k
 }
@@ -191,8 +209,27 @@ func (c Config) New(level Level) (Hazard, error) {
 	return h, nil
 }
 
-// Sprites are the slots of data.CartridgeSprites the hazard draws with.
-func (c Config) Sprites() []byte { return kinds[c.Kind].Sprites }
+// Sprites are the hazard's own sprite patterns, by slot, loaded as its
+// level starts.
+func (c Config) Sprites() map[byte]data.Sprite { return kinds[c.Kind].Sprites }
+
+// CheckSprites reports a level's hazards whose own sprites would replace
+// patterns another kind of them draws with.
+func CheckSprites(hazards []Config) error {
+	for i, c := range hazards {
+		for j, o := range hazards {
+			if o.Kind == c.Kind {
+				continue
+			}
+			for _, slot := range kinds[o.Kind].Slots {
+				if _, ok := c.Sprites()[slot]; ok {
+					return fmt.Errorf("hazard %d (%s) has its own sprite in slot $%02X, which hazard %d (%s) draws with: a level can't have both", i+1, c.Kind, slot, j+1, o.Kind)
+				}
+			}
+		}
+	}
+	return nil
+}
 
 // MarshalJSON writes the hazard's object, as it was read.
 func (c Config) MarshalJSON() ([]byte, error) { return c.JSON, nil }

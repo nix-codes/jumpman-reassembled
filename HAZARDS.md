@@ -163,12 +163,14 @@ Hooks get a `World`: what a hazard can see and do of the game.
   left, so it can sit just off the left edge, and `Hits` ignores it.
 - **Patterns** are the game's 16x16 sprite patterns, numbered in 4s.
   Those the kinds use: $04 stone, $08 ladder, $A8-$B4 fire, $B8-$C4
-  marker, $C8 bar, $CC-$D8 hatch, $DC-$E8 chaser, $EC-$FC bird. A kind
-  can add its own in the original's empty slots, in
-  `data.CartridgeSprites`, listed as its `Kind.Sprites`: they're loaded
-  for cartridges that use it. Only $A4 was empty, and the robots have
-  it: the next kind that needs its own will need patterns
-  loaded per level.
+  marker, $C8 bar, $CC-$D8 hatch, $DC-$E8 chaser, $EC-$FC bird. A
+  kind lists the slots it draws with as its `Kind.Slots`. It can bring
+  its own patterns too, as `Kind.Sprites` (by slot, in $A4-$FC, where
+  the original keeps its levels' own): they're loaded over the
+  original's as a level with it starts, and the original's come back
+  for the next level and the ending. A level can't have such a kind and
+  another that draws with the original's patterns in the same slots;
+  the file is refused. `robots` brings JM's robot, in $A4-$B8.
 - **Colours** are the chip's: 0 transparent, 1 black, 2 medium green, 3
   light green, 4 dark blue, 5 light blue, 6 dark red, 7 cyan, 8 medium
   red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13

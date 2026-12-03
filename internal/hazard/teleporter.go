@@ -32,7 +32,7 @@ const (
 )
 
 func init() {
-	Register(Kind{Name: "teleporter", New: newTeleporter})
+	Register(Kind{Name: "teleporter", New: newTeleporter, Slots: []byte{0xB8, 0xBC, 0xC0, 0xC4}})
 }
 
 func newTeleporter(settings []byte, _ Level) (Hazard, error) {

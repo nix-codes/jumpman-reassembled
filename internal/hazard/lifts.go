@@ -42,7 +42,7 @@ const (
 )
 
 func init() {
-	Register(Kind{Name: "lifts", New: newLifts})
+	Register(Kind{Name: "lifts", New: newLifts, Slots: []byte{liftPattern}})
 }
 
 func newLifts(settings []byte, _ Level) (Hazard, error) {
