@@ -1,0 +1,158 @@
+// Package pixel is levels drawn in pixels: shapes, pixel art, stamped at
+// any pixel of the play area, as JM (Jumpman for the Atari) draws its
+// levels. The game plays them on a pixel playfield, where colour means
+// what it means on tiles (green stands, dark blue is a ladder, dark red
+// a wavy line, red a bomb), but with a colour per pixel: the
+// ColecoVision's limits aren't kept, only reported (Report).
+package pixel
+
+import "jumpman/internal/screen"
+
+// Clear is a pixel a shape leaves as it is.
+const Clear = 0xFF
+
+// Shape is pixel art: a colour (0-15) per pixel, a row at a time from the
+// top, or Clear. Column makes the player able to use it as a ladder or a
+// wavy line.
+type Shape struct {
+	Name   string
+	Rows   [][]byte
+	Column Column
+}
+
+// Column is what a shape lets the player do at its column.
+type Column int
+
+const (
+	NoColumn Column = iota
+	Ladder          // climb it
+	Wavy            // be carried down it
+)
+
+func (s *Shape) Width() int  { return len(s.Rows[0]) }
+func (s *Shape) Height() int { return len(s.Rows) }
+
+// Stamp draws a shape at X, Y (its top-left corner, in screen pixels),
+// Count times, moving DX, DY each time. Erase draws colour 0 where the
+// shape has pixels, taking a shape drawn there off.
+type Stamp struct {
+	Shape  *Shape
+	X, Y   int
+	Count  int
+	DX, DY int
+	Erase  bool
+}
+
+// Places are the top-left corners the stamp draws its shape at.
+func (s Stamp) Places() [][2]int {
+	out := make([][2]int, s.Count)
+	for i := range s.Count {
+		out[i] = [2]int{s.X + i*s.DX, s.Y + i*s.DY}
+	}
+	return out
+}
+
+// Bomb is a bomb, its shape's top-left corner at X, Y, and what taking
+// it draws: its event.
+type Bomb struct {
+	X, Y  int
+	Event []Stamp
+}
+
+// Level is a level's playfield in pixels: what's drawn as it starts,
+// then its bombs, each drawn with the bomb shape.
+type Level struct {
+	Shapes []*Shape
+	Draw   []Stamp
+	Bomb   *Shape
+	Bombs  []Bomb
+}
+
+// Bitmap is the level's pixels, a colour each.
+type Bitmap = screen.Bitmap
+
+// Paint draws s into b.
+func Paint(b *Bitmap, s Stamp) {
+	for _, p := range s.Places() {
+		put(b, s.Shape, p[0], p[1], s.Erase)
+	}
+}
+
+// put draws shape sh at x, y, or erases it.
+func put(b *Bitmap, sh *Shape, x, y int, erase bool) {
+	for dy, row := range sh.Rows {
+		for dx, c := range row {
+			px, py := x+dx, y+dy
+			if c == Clear || px < 0 || px >= screen.Width || py < 0 || py >= screen.PlayHeight {
+				continue
+			}
+			if erase {
+				c = 0
+			}
+			b[py][px] = c
+		}
+	}
+}
+
+// Build is the level as it starts: its drawing, then its bombs.
+func (l *Level) Build() *Bitmap {
+	b := new(Bitmap)
+	for _, s := range l.Draw {
+		Paint(b, s)
+	}
+	for _, bm := range l.Bombs {
+		put(b, l.Bomb, bm.X, bm.Y, false)
+	}
+	return b
+}
+
+// PutBomb draws bomb i, or with erase takes it off.
+func (l *Level) PutBomb(b *Bitmap, i int, erase bool) {
+	put(b, l.Bomb, l.Bombs[i].X, l.Bombs[i].Y, erase)
+}
+
+// DrawEvent draws bomb i's event.
+func (l *Level) DrawEvent(b *Bitmap, i int) {
+	for _, s := range l.Bombs[i].Event {
+		Paint(b, s)
+	}
+}
+
+// Columns are the player X positions at which the level's ladders can be
+// climbed, and its wavy lines carry the player down: where the player,
+// 6 pixels wide from X+2, is centred on the shape. Stamps that draw them
+// in events count, as in tile maps.
+func (l *Level) Columns() (ladders, wavy []byte) {
+	stamps := append([]Stamp(nil), l.Draw...)
+	for _, b := range l.Bombs {
+		stamps = append(stamps, b.Event...)
+	}
+	for _, s := range stamps {
+		if s.Erase || s.Shape.Column == NoColumn {
+			continue
+		}
+		for _, p := range s.Places() {
+			x := byte(p[0] + s.Shape.Width()/2 - 5)
+			if s.Shape.Column == Ladder {
+				ladders = append(ladders, x)
+			} else {
+				wavy = append(wavy, x)
+			}
+		}
+	}
+	return sorted(ladders), sorted(wavy)
+}
+
+func sorted(xs []byte) []byte {
+	var seen [256]bool
+	var out []byte
+	for _, x := range xs {
+		seen[x] = true
+	}
+	for x, ok := range seen {
+		if ok {
+			out = append(out, byte(x))
+		}
+	}
+	return out
+}

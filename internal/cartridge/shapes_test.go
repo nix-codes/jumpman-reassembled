@@ -1,0 +1,119 @@
+package cartridge
+
+import (
+	"os"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"jumpman/internal/data"
+	"jumpman/internal/pixel"
+)
+
+// pixelTest is the hand-written test cartridge drawn in pixels.
+func pixelTest(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile("testdata/pixel-test.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// TestShapes: a level drawn in pixels reads into its shapes, stamps and
+// bombs, an empty map, its bombs' cells, and the columns of its ladder
+// and wavy line, where the player is centred on them.
+func TestShapes(t *testing.T) {
+	c, err := Parse([]byte(pixelTest(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := c.Levels[0]
+	s := l.Shapes
+	if s == nil {
+		t.Fatal("no shapes")
+	}
+	if len(s.Shapes) != 4 || s.Bomb.Name != "bomb" || len(s.Draw) != 4 || len(s.Bombs) != 4 {
+		t.Fatalf("%d shapes, bomb %q, %d stamps, %d bombs", len(s.Shapes), s.Bomb.Name, len(s.Draw), len(s.Bombs))
+	}
+	if g := s.Draw[0]; g.Shape.Name != "girder" || g.Count != 32 || g.DX != 8 || g.Shape.Rows[2][0] != pixel.Clear || g.Shape.Rows[2][1] != 2 {
+		t.Errorf("the floor stamp is %+v", g)
+	}
+	if e := s.Bombs[2].Event; len(e) != 1 || !e[0].Erase || e[0].Count != 2 {
+		t.Errorf("the third bomb's event is %+v", e)
+	}
+	if l.Map[0] != strings.Repeat(" ", 32) {
+		t.Errorf("the map isn't empty: %q", l.Map[0])
+	}
+	if want := []data.Bomb{{Row: 20, Col: 2}, {Row: 19, Col: 27}, {Row: 13, Col: 10}, {Row: 13, Col: 20}}; !reflect.DeepEqual(l.Bombs, want) {
+		t.Errorf("bombs %v, want %v", l.Bombs, want)
+	}
+	if !slices.Equal(l.LadderColumns, []byte{123}) || !slices.Equal(l.WavyColumns, []byte{63}) {
+		t.Errorf("ladder columns %v, wavy %v: want [123], [63]", l.LadderColumns, l.WavyColumns)
+	}
+	b := s.Build()
+	if b[170][0] != 2 || b[172][0] != 0 || b[164][19] != 8 || b[106][123] != 4 {
+		t.Error("the level isn't drawn as its stamps say")
+	}
+}
+
+// TestShapesRoundTrip: a level drawn in pixels writes and reads back as
+// it was.
+func TestShapesRoundTrip(t *testing.T) {
+	c, err := Parse([]byte(pixelTest(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := Encode(c.Title, c.Levels)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := Parse(b)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, b)
+	}
+	if !reflect.DeepEqual(back.Levels, c.Levels) {
+		t.Errorf("read back differently:\n%s", b)
+	}
+}
+
+// TestShapesErrors: a broken level drawn in pixels is refused, saying
+// what's wrong.
+func TestShapesErrors(t *testing.T) {
+	good := pixelTest(t)
+	tests := []struct {
+		name, old, new, want string
+	}{
+		{"map too", `"shapes": {`, `"map": [], "shapes": {`, `both "map" and "shapes"`},
+		{"events", `"bullets": 0,`, `"bullets": 0, "events": [],`, `"events" can't be used with "shapes"`},
+		{"hazards", `"bullets": 0,`, `"bullets": 0, "hazards": [],`, `"hazards" can't be used with "shapes"`},
+		{"dark", `"bullets": 0,`, `"bullets": 0, "dark": true,`, `"dark" can't be used with "shapes"`},
+		{"bad colour", `".22..22.",`, `".22..2G.",`, `shape "girder": row 3, pixel 7: 'G' isn't a colour`},
+		{"ragged", `".22..22.",`, `".22..22",`, `shape "girder": row 3 is 7 pixels wide, row 1 8`},
+		{"column", `"column": "ladder"`, `"column": "rope"`, `"column" is "rope"`},
+		{"no shape", `{"shape": "girder", "x": 0, "y": 170`, `{"shape": "girdle", "x": 0, "y": 170`, `"draw", stamp 1: there's no shape "girdle"`},
+		{"outside", `"count": 32, "dx": 8}`, `"count": 33, "dx": 8}`, `"draw", stamp 1: copy 33 of "girder", at x 256, y 170, goes outside the play area`},
+		{"event outside", `"x": 176, "y": 114`, `"x": 176, "y": 171`, `bomb 3, stamp 1: copy 1 of "girder", at x 176, y 171, goes outside`},
+		{"no bomb shape", `"bomb": "bomb",`, `"bomb": "girder",`, `the bomb shape "girder" has no red (8) pixel`},
+		{"red elsewhere", `"..66....",`, `"..68....",`, `shape "wavy" has red (8) pixels`},
+		{"bomb outside", `{"x": 216, "y": 150}`, `{"x": 250, "y": 150}`, `bomb 2 at x 250, y 150: its shape goes outside`},
+		{"bombs overlap", `{"x": 216, "y": 150}`, `{"x": 20, "y": 160}`, `bomb 2 at x 20, y 160 overlaps bomb 1`},
+		{"hidden bombs", `"bullets": 0,`, `"bullets": 0, "hidden_bombs": 4,`, `"hidden_bombs" is 4`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if !strings.Contains(good, tt.old) {
+				t.Fatalf("the test's file has no %q", tt.old)
+			}
+			_, err := Parse([]byte(strings.Replace(good, tt.old, tt.new, 1)))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("got %v, want an error with %q", err, tt.want)
+			}
+		})
+	}
+	neither := `{"format": 1, "title": "T", "levels": [{"name": "N", "start": {"x": 1, "y": 1}}]}`
+	if _, err := Parse([]byte(neither)); err == nil || !strings.Contains(err.Error(), `no "map" or "shapes"`) {
+		t.Errorf("neither map nor shapes: got %v", err)
+	}
+}

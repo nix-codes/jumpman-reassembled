@@ -11,6 +11,7 @@ import (
 
 	"jumpman/internal/data"
 	"jumpman/internal/hazard"
+	"jumpman/internal/pixel"
 )
 
 // A cartridge file is JSON:
@@ -36,7 +37,8 @@ import (
 //	  ]
 //	}
 //
-// The map is the play area in the characters of data.MapChars (as in
+// A level has a "map" or, drawn in pixels, "shapes" (shapes.go), never
+// both. The map is the play area in the characters of data.MapChars (as in
 // internal/data/levels.go), with the bombs drawn as '*'. An event is what
 // taking a bomb changes in the level: strokes of tiles drawn from row,
 // col across, or down with "down": true. The columns at which ladders and
@@ -75,18 +77,19 @@ type file struct {
 }
 
 type fileLevel struct {
-	Name     string     `json:"name"`
-	Bonus    int        `json:"bonus"`
-	Backdrop int        `json:"backdrop"`
-	Start    point      `json:"start"`
-	Bullets  int        `json:"bullets"`
-	Weave    bool       `json:"weave,omitempty"`
-	Dark     bool       `json:"dark,omitempty"`
-	Hidden   int        `json:"hidden_bombs,omitempty"`
-	Spell    *spell     `json:"spell,omitempty"`
-	Touch    [][]stroke `json:"touch_draws,omitempty"`
-	Map      []string   `json:"map"`
-	Events   []event    `json:"events,omitempty"`
+	Name     string      `json:"name"`
+	Bonus    int         `json:"bonus"`
+	Backdrop int         `json:"backdrop"`
+	Start    point       `json:"start"`
+	Bullets  int         `json:"bullets"`
+	Weave    bool        `json:"weave,omitempty"`
+	Dark     bool        `json:"dark,omitempty"`
+	Hidden   int         `json:"hidden_bombs,omitempty"`
+	Spell    *spell      `json:"spell,omitempty"`
+	Touch    [][]stroke  `json:"touch_draws,omitempty"`
+	Map      []string    `json:"map,omitempty"`
+	Shapes   *fileShapes `json:"shapes,omitempty"`
+	Events   []event     `json:"events,omitempty"`
 	// Hazards are each a JSON object, read by package hazard.
 	Hazards []json.RawMessage `json:"hazards,omitempty"`
 }
@@ -223,6 +226,14 @@ func (fl fileLevel) level() (Level, error) {
 	}
 	l.Weave, l.Dark = fl.Weave, fl.Dark
 
+	switch {
+	case fl.Shapes != nil && fl.Map != nil:
+		return l, errors.New(`the level has both "map" and "shapes": it should have one`)
+	case fl.Shapes != nil:
+		return fl.shapesLevel(l)
+	case fl.Map == nil:
+		return l, errors.New(`the level has no "map" or "shapes"`)
+	}
 	if len(fl.Map) != data.MapRows {
 		return l, fmt.Errorf(`"map" has %d rows: it should have %d`, len(fl.Map), data.MapRows)
 	}
@@ -378,6 +389,32 @@ func (s *spell) check(bombs []data.Bomb) (*Spell, error) {
 	return out, nil
 }
 
+// shapesLevel converts the rest of a level drawn in pixels: its shapes,
+// hidden bombs and bullets. The tile-only settings, and hazards, are
+// refused.
+func (fl fileLevel) shapesLevel(l Level) (Level, error) {
+	for _, f := range []struct {
+		name string
+		set  bool
+	}{
+		{"events", fl.Events != nil}, {"spell", fl.Spell != nil}, {"touch_draws", fl.Touch != nil},
+		{"dark", fl.Dark}, {"hazards", fl.Hazards != nil},
+	} {
+		if f.set {
+			return l, fmt.Errorf(`%q can't be used with "shapes" yet (bomb events are in "shapes", in each bomb's "draw")`, f.name)
+		}
+	}
+	l.Shapes = new(pixel.Level)
+	if err := fl.Shapes.level(&l); err != nil {
+		return l, fmt.Errorf(`"shapes": %w`, err)
+	}
+	if fl.Hidden < 0 || fl.Hidden >= len(l.Bombs) {
+		return l, fmt.Errorf(`"hidden_bombs" is %d: it should be less than the level's %d bombs`, fl.Hidden, len(l.Bombs))
+	}
+	l.HiddenBombs = fl.Hidden
+	return l, nil
+}
+
 // isMapChar reports whether c can be in a map: a space, or one of the
 // MapChars that are level tiles (not J | < - %, the status panel's).
 func isMapChar(c byte) bool {
@@ -478,6 +515,11 @@ func Encode(title string, levels []Level) ([]byte, error) {
 				fs.Letters = append(fs.Letters, letter{Bomb: cell{b.Row, b.Col}, Letter: string(s.Letters[b.Pos()])})
 			}
 			fl.Spell = fs
+		}
+		if l.Shapes != nil {
+			fl.Shapes = encodeShapes(l.Shapes)
+			f.Levels = append(f.Levels, fl)
+			continue
 		}
 		rows := make([][]byte, len(l.Map))
 		for r, row := range l.Map {

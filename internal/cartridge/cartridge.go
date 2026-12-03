@@ -12,6 +12,7 @@ import (
 
 	"jumpman/internal/data"
 	"jumpman/internal/hazard"
+	"jumpman/internal/pixel"
 )
 
 // Cartridge is a set of levels, played in order, like a game of its own.
@@ -51,6 +52,10 @@ type Level struct {
 	// and pays for the letters in their places at the end, as on level
 	// 8.
 	Spell *Spell
+	// Shapes, if set, is the level drawn in pixels: its playfield is
+	// these shapes, not the map (which is then empty). Its bombs are
+	// also in data.Level's, in the cells of their shapes' centres.
+	Shapes *pixel.Level
 }
 
 // Spell is a spelling level's panel: each bomb taken adds its letter to

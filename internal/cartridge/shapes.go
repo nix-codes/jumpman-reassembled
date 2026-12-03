@@ -1,0 +1,266 @@
+package cartridge
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"jumpman/internal/data"
+	"jumpman/internal/pixel"
+	"jumpman/internal/screen"
+)
+
+// A level drawn in pixels has "shapes" instead of "map" (never both):
+//
+//	"shapes": {
+//	  "art": {
+//	    "girder": {"pixels": ["2222", "2.2.", "2222"]},
+//	    "ladder": {"column": "ladder", "pixels": ["4..............4", ...]},
+//	    "bomb":   {"pixels": [".88.", "8888", ".88."]}
+//	  },
+//	  "draw": [{"shape": "girder", "x": 0, "y": 172, "count": 64, "dx": 4}],
+//	  "bomb": "bomb",
+//	  "bombs": [{"x": 20, "y": 160,
+//	             "draw": [{"shape": "girder", "x": 40, "y": 100, "erase": true}]}]
+//	}
+//
+// "art" names the level's shapes, pixel art a row at a time: a hex digit
+// is a pixel's colour (0-F, the video chip's), '.' a pixel the shape
+// leaves as it is. Colour means what it means on tiles: green (2) is
+// stood on, dark blue (4) climbed, dark red (6) carries the player down,
+// red (8) is a bomb, so only the bomb shape can have it. A shape with "column" "ladder" or "wavy" can be
+// climbed, or carries the player down, where the player is centred on
+// it, as the map's ladders and wavy lines.
+//
+// "draw" stamps shapes at pixel positions (x, y: the shape's top-left
+// corner in screen pixels, the play area being 256 by 176), each "count"
+// times (1 if left out), moving "dx", "dy" each time. "erase": true
+// takes a shape off instead, setting its pixels to 0. The bombs are all
+// drawn with the shape named by "bomb", each at its x, y, and taking one
+// draws its own "draw": its event.
+//
+// The tile-only settings ("events", "spell", "touch_draws", "dark") and
+// hazards, which are told the level as a tile map, can't be used on a
+// level drawn in pixels yet.
+type fileShapes struct {
+	Art   map[string]fileShape `json:"art"`
+	Draw  []fileStamp          `json:"draw"`
+	Bomb  string               `json:"bomb"`
+	Bombs []fileBomb           `json:"bombs"`
+}
+
+type fileShape struct {
+	Column string   `json:"column,omitempty"`
+	Pixels []string `json:"pixels"`
+}
+
+type fileStamp struct {
+	Shape string `json:"shape"`
+	X     int    `json:"x"`
+	Y     int    `json:"y"`
+	Count int    `json:"count,omitempty"`
+	DX    int    `json:"dx,omitempty"`
+	DY    int    `json:"dy,omitempty"`
+	Erase bool   `json:"erase,omitempty"`
+}
+
+type fileBomb struct {
+	X    int         `json:"x"`
+	Y    int         `json:"y"`
+	Draw []fileStamp `json:"draw,omitempty"`
+}
+
+const (
+	maxShape = 256 // pixels across or down
+	maxCount = 255
+)
+
+var columnNames = map[string]pixel.Column{"": pixel.NoColumn, "ladder": pixel.Ladder, "wavy": pixel.Wavy}
+
+// level checks the shapes and converts them. The level's bombs (as
+// data.Level has them, for their count) are in the tile cells of their
+// shapes' centres.
+func (fs *fileShapes) level(l *Level) error {
+	if len(fs.Art) == 0 {
+		return errors.New(`"art" has no shapes`)
+	}
+	shapes := map[string]*pixel.Shape{}
+	names := make([]string, 0, len(fs.Art))
+	for name := range fs.Art {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		sh, err := fs.Art[name].shape(name)
+		if err != nil {
+			return fmt.Errorf("shape %q: %w", name, err)
+		}
+		shapes[name] = sh
+		l.Shapes.Shapes = append(l.Shapes.Shapes, sh)
+	}
+	stamps := func(where string, fss []fileStamp) ([]pixel.Stamp, error) {
+		var out []pixel.Stamp
+		for i, f := range fss {
+			s, err := f.stamp(shapes)
+			if err != nil {
+				return nil, fmt.Errorf("%s, stamp %d: %w", where, i+1, err)
+			}
+			out = append(out, s)
+		}
+		return out, nil
+	}
+	var err error
+	if l.Shapes.Draw, err = stamps(`"draw"`, fs.Draw); err != nil {
+		return err
+	}
+
+	bomb, ok := shapes[fs.Bomb]
+	switch {
+	case fs.Bomb == "":
+		return errors.New(`"bomb" is missing: it names the shape bombs are drawn with`)
+	case !ok:
+		return fmt.Errorf(`"bomb" is %q: there's no such shape in "art"`, fs.Bomb)
+	case !slices.ContainsFunc(bomb.Rows, func(r []byte) bool { return slices.Contains(r, 8) }):
+		return fmt.Errorf(`the bomb shape %q has no red (8) pixel: it couldn't be touched`, fs.Bomb)
+	}
+	for _, sh := range l.Shapes.Shapes {
+		if sh != bomb && slices.ContainsFunc(sh.Rows, func(r []byte) bool { return slices.Contains(r, 8) }) {
+			return fmt.Errorf(`shape %q has red (8) pixels: red is a bomb, and only the bomb shape %q can have it`, sh.Name, fs.Bomb)
+		}
+	}
+	l.Shapes.Bomb = bomb
+	if len(fs.Bombs) == 0 {
+		return errors.New(`"bombs" is empty: the level could never end`)
+	}
+	if len(fs.Bombs) > maxBombs {
+		return fmt.Errorf(`"bombs" has %d bombs: the most is %d`, len(fs.Bombs), maxBombs)
+	}
+	for i, fb := range fs.Bombs {
+		if !inside(bomb, fb.X, fb.Y) {
+			return fmt.Errorf("bomb %d at x %d, y %d: its shape goes outside the play area", i+1, fb.X, fb.Y)
+		}
+		for j := range i {
+			o := fs.Bombs[j]
+			if fb.X < o.X+bomb.Width() && o.X < fb.X+bomb.Width() && fb.Y < o.Y+bomb.Height() && o.Y < fb.Y+bomb.Height() {
+				return fmt.Errorf("bomb %d at x %d, y %d overlaps bomb %d", i+1, fb.X, fb.Y, j+1)
+			}
+		}
+		b := pixel.Bomb{X: fb.X, Y: fb.Y}
+		if b.Event, err = stamps(fmt.Sprintf("bomb %d", i+1), fb.Draw); err != nil {
+			return err
+		}
+		l.Shapes.Bombs = append(l.Shapes.Bombs, b)
+		cx, cy := fb.X+bomb.Width()/2, fb.Y+bomb.Height()/2
+		l.Bombs = append(l.Bombs, data.Bomb{Row: cy / 8, Col: cx / 8})
+	}
+	for r := range l.Map {
+		l.Map[r] = strings.Repeat(" ", 32)
+	}
+	l.LadderColumns, l.WavyColumns = l.Shapes.Columns()
+	return nil
+}
+
+// shape checks a shape's pixel art.
+func (f fileShape) shape(name string) (*pixel.Shape, error) {
+	col, ok := columnNames[f.Column]
+	if !ok {
+		return nil, fmt.Errorf(`"column" is %q: it should be "ladder" or "wavy", or left out`, f.Column)
+	}
+	if len(f.Pixels) == 0 || len(f.Pixels[0]) == 0 {
+		return nil, errors.New(`"pixels" is empty`)
+	}
+	if len(f.Pixels) > maxShape || len(f.Pixels[0]) > maxShape {
+		return nil, fmt.Errorf("it's %d by %d pixels: the most is %d by %d", len(f.Pixels[0]), len(f.Pixels), maxShape, maxShape)
+	}
+	sh := &pixel.Shape{Name: name, Column: col}
+	for r, row := range f.Pixels {
+		if len(row) != len(f.Pixels[0]) {
+			return nil, fmt.Errorf("row %d is %d pixels wide, row 1 %d: they should all be the same", r+1, len(row), len(f.Pixels[0]))
+		}
+		out := make([]byte, len(row))
+		for c := range len(row) {
+			switch ch := row[c]; {
+			case ch == '.':
+				out[c] = pixel.Clear
+			case ch >= '0' && ch <= '9':
+				out[c] = ch - '0'
+			case ch >= 'A' && ch <= 'F':
+				out[c] = ch - 'A' + 10
+			default:
+				return nil, fmt.Errorf("row %d, pixel %d: %q isn't a colour (0-9, A-F) or '.'", r+1, c+1, ch)
+			}
+		}
+		sh.Rows = append(sh.Rows, out)
+	}
+	return sh, nil
+}
+
+// stamp checks a stamp: its shape is in shapes, and each copy inside the
+// play area.
+func (f fileStamp) stamp(shapes map[string]*pixel.Shape) (pixel.Stamp, error) {
+	sh, ok := shapes[f.Shape]
+	if !ok {
+		return pixel.Stamp{}, fmt.Errorf("there's no shape %q in \"art\"", f.Shape)
+	}
+	count := f.Count
+	if count == 0 {
+		count = 1
+	}
+	if count < 0 || count > maxCount {
+		return pixel.Stamp{}, fmt.Errorf(`"count" is %d: it should be 1-%d`, f.Count, maxCount)
+	}
+	s := pixel.Stamp{Shape: sh, X: f.X, Y: f.Y, Count: count, DX: f.DX, DY: f.DY, Erase: f.Erase}
+	for i, p := range s.Places() {
+		if !inside(sh, p[0], p[1]) {
+			return s, fmt.Errorf("copy %d of %q, at x %d, y %d, goes outside the play area", i+1, f.Shape, p[0], p[1])
+		}
+	}
+	return s, nil
+}
+
+// inside reports whether sh at x, y is inside the play area.
+func inside(sh *pixel.Shape, x, y int) bool {
+	return x >= 0 && y >= 0 && x+sh.Width() <= screen.Width && y+sh.Height() <= screen.PlayHeight
+}
+
+// encodeShapes is l's shapes as the file has them.
+func encodeShapes(l *pixel.Level) *fileShapes {
+	fs := &fileShapes{Art: map[string]fileShape{}, Bomb: l.Bomb.Name}
+	for _, sh := range l.Shapes {
+		f := fileShape{}
+		for name, c := range columnNames {
+			if c == sh.Column {
+				f.Column = name
+			}
+		}
+		for _, row := range sh.Rows {
+			var b strings.Builder
+			for _, c := range row {
+				if c == pixel.Clear {
+					b.WriteByte('.')
+				} else {
+					b.WriteByte("0123456789ABCDEF"[c])
+				}
+			}
+			f.Pixels = append(f.Pixels, b.String())
+		}
+		fs.Art[sh.Name] = f
+	}
+	stamps := func(ss []pixel.Stamp) []fileStamp {
+		var out []fileStamp
+		for _, s := range ss {
+			f := fileStamp{Shape: s.Shape.Name, X: s.X, Y: s.Y, Erase: s.Erase}
+			if s.Count != 1 {
+				f.Count, f.DX, f.DY = s.Count, s.DX, s.DY
+			}
+			out = append(out, f)
+		}
+		return out
+	}
+	fs.Draw = stamps(l.Draw)
+	for _, b := range l.Bombs {
+		fs.Bombs = append(fs.Bombs, fileBomb{X: b.X, Y: b.Y, Draw: stamps(b.Event)})
+	}
+	return fs
+}
