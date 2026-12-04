@@ -7,7 +7,9 @@
 //
 // The chip gives each 8-pixel row of a tile two colours. Where a level's
 // row has more (package pixel's Report counts them), the exporter keeps
-// two, as resolve says, and prints how many pixels changed colour. With
+// two, as resolve says, and prints how many pixels changed colour. Where
+// that changes what the player touches, which the ROM reads from the
+// screen's colours, it writes fixes the ROM reads instead (levelFixes). With
 // -png it also writes each level's playfield as the chip shows it, and
 // as it shows it after each bomb is taken (alone), for comparing with the
 // ROM's screen.
@@ -21,6 +23,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"jumpman/internal/cartridge"
@@ -59,9 +62,10 @@ func main() {
 		pix := l.Shapes.Build()
 		tiles, changed := resolve(pix)
 		bombs := bombChanges(n, l.Shapes, pix, tiles)
-		fmt.Printf("level %d, %s: %d distinct tiles, %d pixels changed colour to fit 2 colours a row\n",
-			n, name(&l), len(uniqueTiles(tiles, bombs)), changed)
-		write(*out, fmt.Sprintf("level%d.inc", n), src+level(n, &l, tiles, bombs))
+		fixes := levelFixes(n, l.Shapes, pix, tiles)
+		fmt.Printf("level %d, %s: %d distinct tiles, %d pixels changed colour to fit 2 colours a row, %d contact fixes\n",
+			n, name(&l), len(uniqueTiles(tiles, bombs)), changed, len(fixes))
+		write(*out, fmt.Sprintf("level%d.inc", n), src+level(n, &l, tiles, bombs)+fixesSource(n, fixes))
 		if *pngDir != "" {
 			writePNG(filepath.Join(*pngDir, fmt.Sprintf("level%d.png", n)), tiles, l.Backdrop)
 			// Each bomb taken alone, as the ROM draws it.
@@ -295,6 +299,153 @@ func bombChanges(n int, l *pixel.Level, start *pixel.Bitmap, tiles [playRows * 3
 		}
 	}
 	return out
+}
+
+// contactOf is the contact bit a colour stands for, as the game's
+// colourContact and the ROM's COLOUR_BITS: green a girder (bit 0), dark
+// blue a ladder (1), dark red a wavy line (2), red a bomb (3).
+func contactOf(c byte) byte {
+	switch c {
+	case 2:
+		return 1
+	case 4:
+		return 2
+	case 6:
+		return 4
+	case 8:
+		return 8
+	}
+	return 0
+}
+
+// fix is a correction to what the ROM reads from the screen: in the
+// bitmap byte at addr (a cell's pattern byte, cell*8+row), the pixels of
+// mask stand for contact bits, whatever colour the chip shows them in.
+// Where a row's colours clash, the colour it lost changes what the player
+// touches; the ROM reads these instead. cond says when the fix holds:
+// 0 always, k while bomb k is still there, $80+k once it's taken.
+type fix struct {
+	addr             int
+	mask, bits, cond byte
+}
+
+// cellFixes are the fixes cell needs: its pixels whose contact, as the
+// chip shows tile t, isn't that of their colour in pix, grouped by their
+// contact.
+func cellFixes(cell int, pix *pixel.Bitmap, t tile, cond byte) []fix {
+	var out []fix
+	x0, y0 := cell%32*8, cell/32*8
+	for r := range 8 {
+		masks := map[byte]byte{}
+		var order []byte
+		for x := range 8 {
+			shown := t[8+r] & 0x0F
+			if t[r]&(0x80>>x) != 0 {
+				shown = t[8+r] >> 4
+			}
+			want := contactOf(pix[y0+r][x0+x])
+			if contactOf(shown) == want {
+				continue
+			}
+			if _, ok := masks[want]; !ok {
+				order = append(order, want)
+			}
+			masks[want] |= 0x80 >> x
+		}
+		for _, bits := range order {
+			out = append(out, fix{cell*8 + r, masks[bits], bits, cond})
+		}
+	}
+	return out
+}
+
+// levelFixes are the level's fixes: as it starts, and in the cells each
+// bomb changes once it's taken. A cell a bomb changes (its pixels, if not
+// its tile) has its fixes as the level starts hold only while the bomb is
+// there. No cell with fixes may change with two bombs: the exporter stops
+// if one does.
+func levelFixes(n int, l *pixel.Level, start *pixel.Bitmap, tiles [playRows * 32]tile) []fix {
+	owner := map[int]int{}
+	var out []fix
+	for i := range l.Bombs {
+		b := *start
+		l.PutBomb(&b, i, true)
+		l.DrawEvent(&b, i)
+		resolved, _ := resolve(&b)
+		for cell := range resolved {
+			if !cellDiffers(cell, start, &b) && resolved[cell] == tiles[cell] {
+				continue
+			}
+			before := cellFixes(cell, start, tiles[cell], 0)
+			after := cellFixes(cell, &b, resolved[cell], 0x80|byte(i+1))
+			if len(before) == 0 && len(after) == 0 {
+				continue
+			}
+			if j, ok := owner[cell]; ok {
+				log.Fatalf("level %d: bombs %d and %d both change cell %d, which needs contact fixes", n, j+1, i+1, cell)
+			}
+			owner[cell] = i
+			out = append(out, after...)
+		}
+	}
+	for cell := range tiles {
+		cond := byte(0)
+		if i, ok := owner[cell]; ok {
+			cond = byte(i + 1)
+		}
+		out = append(out, cellFixes(cell, start, tiles[cell], cond)...)
+	}
+	slices.SortStableFunc(out, func(a, b fix) int { return a.addr - b.addr })
+	return out
+}
+
+// cellDiffers: whether cell's pixels differ in a and b.
+func cellDiffers(cell int, a, b *pixel.Bitmap) bool {
+	x0, y0 := cell%32*8, cell/32*8
+	for r := range 8 {
+		for x := range 8 {
+			if a[y0+r][x0+x] != b[y0+r][x0+x] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// fixesSource is level n's fixes, by band of 8 lines (the high byte of
+// their address): FIXES has a pointer for each band to its fixes, a count
+// and then each one's low address byte, mask, contact bits and condition.
+func fixesSource(n int, fixes []fix) string {
+	var b strings.Builder
+	p := fmt.Sprintf("L%d_", n)
+	fmt.Fprintf(&b, "\n; %sFIXES: for each band of 8 lines, its contact fixes: what the player touches where a row's colours clash.\n", p)
+	fmt.Fprintf(&b, "; A count, then for each: the low byte of the pattern byte's address, the pixels' mask, their contact bits,\n")
+	fmt.Fprintf(&b, "; and when it holds (0 always, k while bomb k is there, $80+k once it's taken).\n%sFIXES:\n", p)
+	bands := make([][]fix, playRows)
+	for _, f := range fixes {
+		bands[f.addr>>8] = append(bands[f.addr>>8], f)
+	}
+	for band, fs := range bands {
+		if len(fs) == 0 {
+			fmt.Fprintf(&b, "\tDW %sFIX_NONE\n", p)
+		} else {
+			fmt.Fprintf(&b, "\tDW %sFIX_%d\n", p, band)
+		}
+	}
+	fmt.Fprintf(&b, "%sFIX_NONE:\n\tDB 0\n", p)
+	for band, fs := range bands {
+		if len(fs) == 0 {
+			continue
+		}
+		if len(fs) > 255 {
+			log.Fatalf("level %d: %d contact fixes in band %d", n, len(fs), band)
+		}
+		fmt.Fprintf(&b, "%sFIX_%d:\n\tDB %d\n", p, band, len(fs))
+		for _, f := range fs {
+			fmt.Fprintf(&b, "\tDB $%02X,$%02X,$%02X,$%02X\n", f.addr&0xFF, f.mask, f.bits, f.cond)
+		}
+	}
+	return b.String()
 }
 
 // level is level n's source: its tiles, its map of them, and its tables.
