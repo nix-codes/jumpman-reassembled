@@ -617,8 +617,8 @@ func robotPatterns(cart *cartridge.Cartridge) string {
 			sprites := hc.Sprites()
 			slots := slices.Sorted(maps.Keys(sprites))
 			var b strings.Builder
-			fmt.Fprintf(&b, "\n; ROBOT_PATTERNS: the robots' %d frames, loaded over JMJ's from slot ROBOT_SLOT (32 bytes each).\n", len(slots))
-			fmt.Fprintf(&b, "ROBOT_SLOT EQU $%02X\nROBOT_PATTERNS:\n", slots[0])
+			fmt.Fprintf(&b, "\n; ROBOT_PATTERNS: the robots' %d frames, loaded over JMJ's from slot ROBOT_SLOT (32 bytes each, ROBOT_FRAMES of them).\n", len(slots))
+			fmt.Fprintf(&b, "ROBOT_SLOT EQU $%02X\nROBOT_FRAMES EQU %d\nROBOT_PATTERNS:\n", slots[0], len(slots))
 			for i, slot := range slots {
 				if slot != slots[0]+byte(4*i) {
 					log.Fatalf("the robots' sprite slots aren't one after another: %v", slots)
