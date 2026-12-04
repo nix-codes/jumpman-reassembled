@@ -34,6 +34,8 @@ func main() {
 	script := flag.String("script", "", "input by frame of play, as coleco-reveng's scripts")
 	frames := flag.Int("frames", 300, "frames of play to trace")
 	lives := flag.Int("lives", 4, "the lives the player starts with, 1-9")
+	asGame := flag.Bool("game", false, "play on as a game: the level's end with its bonuses, then the next level")
+	bombsLeft := flag.Int("bombs-left", 0, "if not 0, the bombs left to take as play starts: taking that many completes the level")
 	noBullets := flag.Bool("no-bullets", false, "take the level's bullets out (they also draw random numbers)")
 	flag.Parse()
 	cart, err := cartridge.Load(*cartPath)
@@ -50,7 +52,7 @@ func main() {
 		log.Fatal(err)
 	}
 	var in [2]input.Controller
-	r, err := game.StartLevel(cart, psg.NewPSG(), &in, game.LevelPlay{Level: byte(*level), Speed: 3, Lives: byte(*lives)})
+	r, err := game.StartLevel(cart, psg.NewPSG(), &in, game.LevelPlay{Level: byte(*level), Speed: 3, Lives: byte(*lives), Game: *asGame})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -63,6 +65,9 @@ func main() {
 	r.At = func(c game.Checkpoint) {
 		if c == game.PlayerAppears && start < 0 {
 			start = waits + appearWaits
+			if *bombsLeft != 0 {
+				r.Game.BombsLeft = byte(*bombsLeft)
+			}
 		}
 	}
 	// frame is the frame of play the game is in: the waits since

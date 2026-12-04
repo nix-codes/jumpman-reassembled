@@ -20,6 +20,10 @@ type LevelPlay struct {
 	Level byte // 1 to the cartridge's last
 	Speed byte // the player's speed, 1-8: frames between game-speed ticks, as the menu sets it
 	Lives byte // the lives the player starts with, 1-9 (a game's are 4)
+	// Game plays on from the level as a game does, for one player: the
+	// level's end with its bonuses, then the next level, and so on.
+	// The outcome stays Playing.
+	Game bool
 }
 
 // Outcome is how a level play has gone.
@@ -78,6 +82,9 @@ func (g *Game) playOneLevel() {
 	g.Players.Cur().Speed, g.Players.Cur().Lives = p.Speed, p.Lives
 	g.Level = p.Level
 	g.Clock.SpeedCountdown = 1
+	if p.Game {
+		g.playLevel() // doesn't return
+	}
 	g.levelSetup()
 	if g.playTurn() {
 		g.outcome = Completed
