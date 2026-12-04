@@ -1747,7 +1747,16 @@
       ]
      }
     ]
-   }
+   },
+   "hazards": [
+    {
+     "kind": "bombs",
+     "count": 2,
+     "from": 9,
+     "to": 235,
+     "bottom": 163
+    }
+   ]
   }
  ]
 }

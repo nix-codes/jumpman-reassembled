@@ -252,6 +252,9 @@ func TestFaithfulLevels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Level 3's bombs fall at random: the routes are its layout's, played
+	// without them (TestFaithfulBombs plays them).
+	c.Levels[2].Hazards, c.Levels[2].Sprites = nil, data.SpriteRange{}
 	for i, tt := range routes {
 		level, steps, want := tt.level, tt.steps, tt.want
 		t.Run(fmt.Sprint(i+1, " level ", level, " ", strings.Fields(want)[0]), func(t *testing.T) {
@@ -265,6 +268,36 @@ func TestFaithfulLevels(t *testing.T) {
 				t.Fatalf("the route ends %q, outcome %v, want %q:\n%s", got, r.Outcome(), want, strings.Join(lines, "\n"))
 			}
 		})
+	}
+}
+
+// TestFaithfulBombs: on level 3, standing at the start, the bombs fall
+// and explode on the floor, 4 lines below the player's Y, and in time one
+// kills them.
+func TestFaithfulBombs(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 3, Speed: 3, Lives: 4})
+	exploded := false
+	for range 6000 {
+		frames(t, r, 1)
+		for _, s := range r.Game.SpriteAttrs[cartridge.FirstHazardSprite : cartridge.FirstHazardSprite+2] {
+			if s.Pattern >= 0xCC && s.Pattern <= 0xDC { // an explosion frame
+				exploded = true
+				if s.Y != 163 {
+					t.Fatalf("an explosion at Y %d", s.Y)
+				}
+			}
+		}
+		if r.Game.Players.Cur().Lives < 4 {
+			break
+		}
+	}
+	if !exploded || r.Game.Players.Cur().Lives == 4 {
+		t.Fatalf("exploded %v, %d lives", exploded, r.Game.Players.Cur().Lives)
 	}
 }
 

@@ -524,6 +524,15 @@
       }
      ]
     }
+   ],
+   "hazards": [
+    {
+     "kind": "bombs",
+     "count": 2,
+     "from": 1,
+     "to": 243,
+     "bottom": 161
+    }
    ]
   }
  ]
