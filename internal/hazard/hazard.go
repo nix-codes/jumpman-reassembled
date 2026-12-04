@@ -27,6 +27,7 @@ import (
 	"jumpman/internal/data"
 	"jumpman/internal/pixel"
 	"jumpman/internal/screen"
+	"jumpman/internal/sound"
 )
 
 // Hazard is a thing on a level: it moves on the game's ticks, shows
@@ -120,9 +121,27 @@ type World interface {
 	// or a ladder: green or dark blue) at pixel x or x+1 of line y, as
 	// sprite positions.
 	Solid(x, y byte) bool
-	// PlaySound starts one of the game's sounds (data.Sounds).
+	// PlaySound starts one of the game's sounds: data.Sounds, then the
+	// kinds' own (AddSound).
 	PlaySound(n int)
 }
+
+// sounds are the kinds' own sounds, numbered on from data.Sounds.
+var sounds []sound.Song
+
+// AddSound adds a kind's own sound to the game's table, after the
+// original's, and returns its number for World.PlaySound. Call it as
+// the package's variables are set up, so the numbers are the same every
+// run. A sound goes in one of the driver's 7 areas, as the original's
+// do; one in an area another sound of the same level uses cuts it off.
+func AddSound(s sound.Song) int {
+	sounds = append(sounds, s)
+	return len(data.Sounds) + len(sounds)
+}
+
+// Sounds are the kinds' own sounds, in the order AddSound numbered
+// them: the game appends them to its sound table.
+func Sounds() []sound.Song { return sounds }
 
 // Kind is a kind of hazard.
 type Kind struct {

@@ -21,6 +21,7 @@ import (
 
 	"jumpman/internal/cartridge"
 	"jumpman/internal/data"
+	"jumpman/internal/hazard"
 	"jumpman/internal/input"
 	"jumpman/internal/rand"
 	"jumpman/internal/screen"
@@ -42,7 +43,8 @@ type Game struct {
 	MuxSprites bool
 	// Sounds is the sound table the driver plays (SOUND_TABLE): the
 	// game's own copy of data.Sounds, in which it builds sound 32, the
-	// falling whistle, as the original builds it in RAM (FALL_NOTE).
+	// falling whistle, as the original builds it in RAM (FALL_NOTE),
+	// with the hazard kinds' own sounds after them (hazard.Sounds).
 	Sounds []sound.Song
 
 	// The game: the levels, the players, and the level they're on.
@@ -236,7 +238,7 @@ func New(cart *cartridge.Cartridge, chip sound.Chip, controllers *[2]input.Contr
 	if cart == nil {
 		cart = cartridge.JumpmanJunior
 	}
-	g := &Game{Cartridge: cart, Input: controllers, Sounds: slices.Clone(data.Sounds[:])}
+	g := &Game{Cartridge: cart, Input: controllers, Sounds: append(slices.Clone(data.Sounds[:]), hazard.Sounds()...)}
 	g.Sound.PSG = chip
 	g.star, g.hash = g.playAgain, g.selectionMenu
 	return g

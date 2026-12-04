@@ -176,7 +176,12 @@ Hooks get a `World`: what a hazard can see and do of the game.
   red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13
   magenta, 14 grey, 15 white.
 - **Sounds** are numbers in `data.Sounds`. Those the kinds use: 22 and 23
-  firing, 26 bounce, 34 teleport, 37 chaser, 38 and 39 wind.
+  firing, 26 bounce, 34 teleport, 37 chaser, 38 and 39 wind. A kind can
+  bring its own: `AddSound(song)`, in a package variable's setup, adds
+  it to the game's table after the original's and returns its number
+  (`bombs` adds its whistle and bang so). Put it in one of the driver's
+  7 areas that the kinds it's likely to share a level with don't use: a
+  sound started in an area cuts off the one playing there.
 
 ## Testing
 
