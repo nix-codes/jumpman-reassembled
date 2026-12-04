@@ -278,6 +278,7 @@ func level(n int, l *cartridge.Level, tiles [playRows * 32]tile, bombs [][]cellC
 	fmt.Fprintf(&b, "%sSTART_X  EQU %d\n", p, l.StartX)
 	fmt.Fprintf(&b, "%sSTART_Y  EQU %d\n", p, l.StartY)
 	fmt.Fprintf(&b, "%sBONUS    EQU $%04d ; BCD\n", p, l.Bonus)
+	fmt.Fprintf(&b, "%sBULLETS  EQU %d\n", p, l.Bullets)
 	fmt.Fprintf(&b, "%sTILE_COUNT EQU %d\n", p, len(list))
 
 	fmt.Fprintf(&b, "\n; %sTILES: the level's distinct tiles, tile 0 empty: 8 pattern bytes, then 8 colour bytes.\n%sTILES:\n", p, p)

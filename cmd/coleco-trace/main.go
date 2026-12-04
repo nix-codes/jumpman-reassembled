@@ -9,7 +9,8 @@
 // Frame 0 is the first frame of play, after the player has appeared:
 // the script's frames count from there. Each line is
 // "frame X Y contact falling score bonus lives", in hex but the frame,
-// the score, the bonus and the lives.
+// the score, the bonus and the lives, then for each of the level's
+// bullets "X Y early": its sprite's position and early clock bit (0 or 1).
 package main
 
 import (
@@ -91,8 +92,17 @@ func main() {
 				falling = 1
 			}
 			p := r.Game.Players.Cur()
-			fmt.Printf("%d %02X %02X %02X %d %d %d %d\n", frame(), j.X, j.Y, byte(j.Contact), falling,
+			fmt.Printf("%d %02X %02X %02X %d %d %d %d", frame(), j.X, j.Y, byte(j.Contact), falling,
 				p.Score, r.Game.Bonus, p.Lives)
+			for i := range r.Game.Bullets.Count() {
+				x, y, early := r.Game.Bullets.Sprite(i)
+				e := 0
+				if early {
+					e = 1
+				}
+				fmt.Printf(" %02X %02X %d", x, y, e)
+			}
+			fmt.Println()
 		}
 	}
 }

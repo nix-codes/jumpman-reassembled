@@ -241,3 +241,12 @@ func (g *Game) hitTest(n, first int, hitbox data.Hitbox) bool {
 	}
 	return false
 }
+
+// Count is the number of bullets the level has, and Sprite bullet i's
+// sprite position and early clock bit (for cmd/coleco-trace).
+func (b *bullets) Count() int { return b.n }
+
+func (b *bullets) Sprite(i int) (x, y byte, fromLeft bool) {
+	l := b.list[i]
+	return l.X, l.Y, l.FromLeft
+}
