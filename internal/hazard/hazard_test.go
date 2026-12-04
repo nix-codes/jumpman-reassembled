@@ -629,3 +629,109 @@ func TestCheckSprites(t *testing.T) {
 		t.Fatalf("robots and a patrol: %v", err)
 	}
 }
+
+// TestBombs: the settings are checked; a bomb starts in range, falls 3
+// lines a tick through girders, whistling, explodes at the bottom after
+// 65 ticks with its bang, shows its 5 explosion frames every other frame
+// and is freed; it kills on its pixels and not beside them.
+func TestBombs(t *testing.T) {
+	for object, want := range map[string]string{
+		`{"kind": "bombs", "count": 5}`:            `"count" is 5: it should be 1-4`,
+		`{"kind": "bombs", "from": 100, "to": 50}`: `"to" is 50`,
+		`{"kind": "bombs", "bottom": 190}`:         `"bottom" is 190`,
+		`{"kind": "bombs", "from": 9, "speed": 2}`: `unknown field "speed"`,
+	} {
+		_, _, err := Parse([]byte(object), Level{})
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v, want %q", object, err, want)
+		}
+	}
+	w := &lcgWorld{fakeWorld: fakeWorld{floor: 100}}
+	h := mustNew(t, `{"kind": "bombs", "count": 1, "from": 60, "to": 70, "bottom": 161}`)
+	bs := h.(*bombs)
+	if h.Sprites() != 1 {
+		t.Fatalf("%d sprites", h.Sprites())
+	}
+	h.Start(w)
+	var b *bomb
+	for range 1000 {
+		h.Tick(w)
+		for i := range bs.b {
+			if bs.b[i].state == bombFalling {
+				b = &bs.b[i]
+			}
+		}
+		if b != nil {
+			break
+		}
+	}
+	if b == nil {
+		t.Fatal("no bomb started in 1000 ticks")
+	}
+	if b.x < 60 || b.x > 70 || b.y != 161-195+3+256 { // it moves on the tick it starts, as JM's
+		t.Fatalf("started at %d, %d", b.x, b.y)
+	}
+	x := b.x
+	w.sounds = nil
+	sp := make([]screen.Sprite, 1)
+	ticks := 0
+	for b.state == bombFalling {
+		y := b.y
+		h.Tick(w)
+		ticks++
+		h.Draw(sp)
+		for _, s := range sp {
+			if s.Y == 208 {
+				t.Fatal("a sprite at Y 208")
+			}
+		}
+		if b.state == bombFalling && b.y != y+3 {
+			t.Fatalf("fell from %d to %d", y, b.y)
+		}
+	}
+	if ticks != 65 || b.y != 161 || b.state != bombExplodes {
+		t.Fatalf("exploded after %d ticks at %d, state %d", ticks, b.y, b.state)
+	}
+	if w.sounds[0] != soundBombWhistle || w.sounds[len(w.sounds)-1] != soundBombWhistle+15 {
+		t.Fatalf("whistles %v", w.sounds)
+	}
+	if !h.Touches(x, 161) || !h.Touches(x+5, 161+7) || h.Touches(x+6, 161) || h.Touches(x, 161-10) || !h.Touches(x-6, 161) {
+		t.Fatal("the falling bomb touches wrong")
+	}
+	w.sounds = nil
+	for f := byte(5); f <= 9; f++ {
+		h.(Framer).Frame(w)
+		h.(Framer).Frame(w)
+		if b.frame != f {
+			t.Fatalf("frame %d, want %d", b.frame, f)
+		}
+	}
+	if b.x != x-4 || len(w.sounds) != 1 || w.sounds[0] != soundBombExplode {
+		t.Fatalf("exploding at x %d (from %d), sounds %v", b.x, x, w.sounds)
+	}
+	h.Draw(sp)
+	if s := sp[0]; s.Pattern != bombPattern+4*8 || s.Colour != 13 {
+		t.Fatalf("explosion frame 9 drawn as %+v", s)
+	}
+	// Frame 9 is columns 2-13 and lines 3-7 of the explosion's sprite.
+	if !h.Touches(x-4+12, 161) || h.Touches(x-4+13, 161) || !h.Touches(x-4-5, 161+3) || h.Touches(x-4-6, 161) {
+		t.Fatal("the explosion touches wrong")
+	}
+	h.(Framer).Frame(w)
+	h.(Framer).Frame(w)
+	if b.state != bombFree || h.Touches(x, 161) {
+		t.Fatalf("not freed: state %d", b.state)
+	}
+	if len(Sounds()) != 17 || soundBombExplode != len(data.Sounds)+17 {
+		t.Fatalf("%d own sounds, the bang %d", len(Sounds()), soundBombExplode)
+	}
+}
+
+// lcgWorld is a fakeWorld whose random numbers are less regular: the
+// fakeWorld's step by 37, so after a 0 in the low 3 bits comes a 5.
+type lcgWorld struct {
+	fakeWorld
+	seed uint16
+}
+
+func (w *lcgWorld) Random() byte { w.seed = w.seed*25173 + 13849; return byte(w.seed >> 8) }

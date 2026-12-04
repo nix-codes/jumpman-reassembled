@@ -170,7 +170,8 @@ Hooks get a `World`: what a hazard can see and do of the game.
   original's as a level with it starts, and the original's come back
   for the next level and the ending. A level can't have such a kind and
   another that draws with the original's patterns in the same slots;
-  the file is refused. `robots` brings JM's robot, in $A4-$B8.
+  the file is refused. `robots` brings JM's robot, in $A4-$B8, and `bombs` JM's falling
+  bomb and its explosion, in $BC-$DC.
 - **Colours** are the chip's: 0 transparent, 1 black, 2 medium green, 3
   light green, 4 dark blue, 5 light blue, 6 dark red, 7 cyan, 8 medium
   red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13
@@ -214,4 +215,5 @@ input and compares what the player sees at every frame.
 | `teleporter` | `spots` | a marker a touched bomb takes the player to (level 10) |
 | `hatchlings` | | a chaser hatches where each bomb is taken; kills (level 11) |
 | `robots` | `robots`: `x`, `y`, `groups` of legs `[dx, dy, steps]`, `colour` | walk their paths a group of legs per bomb taken; kill (JM's level 2, ROBOTS I) |
+| `bombs` | `count` 1-4, `from`, `to`, `bottom` | fall at random Xs through everything, whistling, and explode at the bottom; kill (JM's level 3, BOMBS AWAY) |
 | `patrol` | `from`, `to`, `y`, `speed`, `colour` | paces between two points; kills (this guide's example) |
