@@ -46,6 +46,7 @@ func main() {
 	lives := flag.Int("lives", 4, "the lives the player starts with, 1-9")
 	asGame := flag.Bool("game", false, "play on as a game: the level's end with its bonuses, then the next level")
 	bombsLeft := flag.Int("bombs-left", 0, "if not 0, the bombs left to take as play starts: taking that many completes the level")
+	score := flag.Int("score", 0, "the score as play starts (to reach an extra life)")
 	noBullets := flag.Bool("no-bullets", false, "take the level's bullets out (they also draw random numbers)")
 	shot := flag.String("screenshot", "", "save the screen after frame -at of play as a PNG")
 	shotAt := flag.Int("at", 0, "the frame of play -screenshot saves")
@@ -81,6 +82,9 @@ func main() {
 			start = waits + appearWaits
 			if *bombsLeft != 0 {
 				r.Game.BombsLeft = byte(*bombsLeft)
+			}
+			if *score != 0 {
+				r.Game.Players.Cur().Score = *score
 			}
 		}
 	}
