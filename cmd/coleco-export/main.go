@@ -8,8 +8,9 @@
 // The chip gives each 8-pixel row of a tile two colours. Where a level's
 // row has more (package pixel's Report counts them), the exporter keeps
 // two, as resolve says, and prints how many pixels changed colour. With
-// -png it also writes each level's playfield as the chip shows it, for
-// comparing with the ROM's screen.
+// -png it also writes each level's playfield as the chip shows it, and
+// as it shows it after each bomb is taken (alone), for comparing with the
+// ROM's screen.
 package main
 
 import (
@@ -54,11 +55,20 @@ func main() {
 		n := i + 1
 		pix := l.Shapes.Build()
 		tiles, changed := resolve(pix)
+		bombs := bombChanges(n, l.Shapes, pix, tiles)
 		fmt.Printf("level %d, %s: %d distinct tiles, %d pixels changed colour to fit 2 colours a row\n",
-			n, name(&l), len(uniqueTiles(tiles)), changed)
-		write(*out, fmt.Sprintf("level%d.inc", n), src+level(n, &l, tiles))
+			n, name(&l), len(uniqueTiles(tiles, bombs)), changed)
+		write(*out, fmt.Sprintf("level%d.inc", n), src+level(n, &l, tiles, bombs))
 		if *pngDir != "" {
 			writePNG(filepath.Join(*pngDir, fmt.Sprintf("level%d.png", n)), tiles, l.Backdrop)
+			// Each bomb taken alone, as the ROM draws it.
+			for i, changes := range bombs {
+				after := tiles
+				for _, c := range changes {
+					after[c.cell] = c.tile
+				}
+				writePNG(filepath.Join(*pngDir, fmt.Sprintf("level%d-bomb%d.png", n, i+1)), after, l.Backdrop)
+			}
 		}
 	}
 }
@@ -168,23 +178,78 @@ func pickTwo(count [16]int) (keep1, keep2 byte) {
 }
 
 // uniqueTiles numbers the distinct tiles, the empty one 0, in order of
-// first use.
-func uniqueTiles(tiles [playRows * 32]tile) (list []tile) {
+// first use: the level's as it starts, then those its bombs' changes
+// draw.
+func uniqueTiles(tiles [playRows * 32]tile, bombs [][]cellChange) (list []tile) {
 	seen := map[tile]bool{{}: true}
 	list = []tile{{}}
-	for _, t := range tiles {
+	add := func(t tile) {
 		if !seen[t] {
 			seen[t] = true
 			list = append(list, t)
 		}
 	}
+	for _, t := range tiles {
+		add(t)
+	}
+	for _, b := range bombs {
+		for _, c := range b {
+			add(c.tile)
+		}
+	}
 	return list
 }
 
+// cellChange is a cell taking a bomb redraws, and its new tile.
+type cellChange struct {
+	cell int
+	tile tile
+}
+
+// bombChanges are the cells taking each bomb changes: the bomb taken off,
+// then its event drawn, as the game does, and each cell's tile after.
+// The ROM writes them as they are, whichever bombs were taken before, so
+// no cell may change with two bombs: the exporter stops if one does.
+// Nor may the player's outline (6 pixels by 10, as the game's) reach two
+// bombs at once: the ROM takes the one whose box it reaches.
+func bombChanges(n int, l *pixel.Level, start *pixel.Bitmap, tiles [playRows * 32]tile) [][]cellChange {
+	owner := map[int]int{}
+	var out [][]cellChange
+	for i := range l.Bombs {
+		b := *start
+		l.PutBomb(&b, i, true)
+		l.DrawEvent(&b, i)
+		after, _ := resolve(&b)
+		var changes []cellChange
+		for cell := range after {
+			if after[cell] == tiles[cell] {
+				continue
+			}
+			if j, ok := owner[cell]; ok {
+				log.Fatalf("level %d: bombs %d and %d both change cell %d", n, j+1, i+1, cell)
+			}
+			owner[cell] = i
+			changes = append(changes, cellChange{cell, after[cell]})
+		}
+		out = append(out, changes)
+	}
+	w, h := l.Bomb.Width(), l.Bomb.Height()
+	for i, a := range l.Bombs {
+		for j, b := range l.Bombs[:i] {
+			gapX := max(a.X-(b.X+w), b.X-(a.X+w))
+			gapY := max(a.Y-(b.Y+h), b.Y-(a.Y+h))
+			if gapX < 5 && gapY < 9 {
+				log.Fatalf("level %d: the player can reach bombs %d and %d at once", n, j+1, i+1)
+			}
+		}
+	}
+	return out
+}
+
 // level is level n's source: its tiles, its map of them, and its tables.
-func level(n int, l *cartridge.Level, tiles [playRows * 32]tile) string {
+func level(n int, l *cartridge.Level, tiles [playRows * 32]tile, bombs [][]cellChange) string {
 	var b strings.Builder
-	list := uniqueTiles(tiles)
+	list := uniqueTiles(tiles, bombs)
 	if len(list) > 256 {
 		log.Fatalf("level %d: %d distinct tiles, more than a byte numbers", n, len(list))
 	}
@@ -215,6 +280,21 @@ func level(n int, l *cartridge.Level, tiles [playRows * 32]tile) string {
 	fmt.Fprintf(&b, "\n; %sLADDER_COLUMNS, %sWAVY_COLUMNS: the player X at which a ladder can be climbed or a wavy line carries the player down; $FF ends them.\n", p, p)
 	fmt.Fprintf(&b, "%sLADDER_COLUMNS:\n\tDB %s\n", p, hexList(append(ladders, 0xFF)))
 	fmt.Fprintf(&b, "%sWAVY_COLUMNS:\n\tDB %s\n", p, hexList(append(wavy, 0xFF)))
+
+	sh := l.Shapes.Bomb
+	fmt.Fprintf(&b, "\n; %sBOMBS: each bomb's box (top-left X, Y; %sBOMB_W by %sBOMB_H) and the cells taking it changes.\n", p, p, p)
+	fmt.Fprintf(&b, "%sBOMB_COUNT EQU %d\n%sBOMB_W EQU %d\n%sBOMB_H EQU %d\n%sBOMBS:\n", p, len(bombs), p, sh.Width(), p, sh.Height(), p)
+	for i, bm := range l.Shapes.Bombs {
+		fmt.Fprintf(&b, "\tDB %d,%d\n\tDW %sBOMB_%d\n", bm.X, bm.Y, p, i+1)
+	}
+	fmt.Fprintf(&b, "\n; %sBOMB_n: the cells (the address of their pattern bytes, cell*8) and their new tiles; $FFFF ends them.\n", p)
+	for i, changes := range bombs {
+		fmt.Fprintf(&b, "%sBOMB_%d:\n", p, i+1)
+		for _, c := range changes {
+			fmt.Fprintf(&b, "\tDW $%04X\n\tDB %d\n", c.cell*8, index[c.tile])
+		}
+		fmt.Fprintf(&b, "\tDW $FFFF\n")
+	}
 	return b.String()
 }
 
