@@ -144,23 +144,47 @@ func (p *PSG) generate(buf []byte, rate int) {
 			p.frameLeft--
 		}
 
-		p.phase += steps
-		n := int(p.phase)
-		p.phase -= float64(n)
-		var sum float64
-		for range n {
-			sum += p.heard.step()
-		}
-		if n > 0 {
-			sum /= float64(n)
-		}
-		// A one-pole high-pass filter at about 20 Hz.
-		out := sum - p.dcIn + 0.9974*p.dcOut
-		p.dcIn, p.dcOut = sum, out
-		s := uint16(int16(math.Max(-1, math.Min(1, out)) * 32767))
+		s := uint16(p.sample(steps))
 		binary.LittleEndian.PutUint16(buf[i:], s)
 		binary.LittleEndian.PutUint16(buf[i+2:], s)
 	}
+}
+
+// sample is the heard chip's next sample, steps counts of it long: the
+// average of its output, with the DC taken out.
+func (p *PSG) sample(steps float64) int16 {
+	p.phase += steps
+	n := int(p.phase)
+	p.phase -= float64(n)
+	var sum float64
+	for range n {
+		sum += p.heard.step()
+	}
+	if n > 0 {
+		sum /= float64(n)
+	}
+	// A one-pole high-pass filter at about 20 Hz.
+	out := sum - p.dcIn + 0.9974*p.dcOut
+	p.dcIn, p.dcOut = sum, out
+	return int16(math.Max(-1, math.Min(1, out)) * 32767)
+}
+
+// Render plays frames of writes to a new chip, each frame's writes 1/60 s
+// after the last's, and returns its output as mono samples at rate Hz:
+// for writing a sound to a file, without Stream's buffering.
+func Render(frames [][]byte, rate int) []int16 {
+	p := NewPSG()
+	steps := float64(Clock) / 16 / float64(rate)
+	out := make([]int16, 0, len(frames)*rate/FrameRate)
+	for _, f := range frames {
+		for _, b := range f {
+			p.heard.out(b)
+		}
+		for range rate / FrameRate {
+			out = append(out, p.sample(steps))
+		}
+	}
+	return out
 }
 
 // volume is each attenuation step's amplitude, 2 dB apart, scaled so the
