@@ -11,17 +11,22 @@
 // "frame X Y contact falling score bonus lives", in hex but the frame,
 // the score, the bonus and the lives, then for each of the level's
 // bullets "X Y early": its sprite's position and early clock bit (0 or 1).
+// -screenshot saves the screen after frame -at of play as a PNG.
 package main
 
 import (
 	"flag"
 	"fmt"
+	"image"
+	"image/png"
 	"log"
+	"os"
 
 	"jumpman/internal/cartridge"
 	"jumpman/internal/game"
 	"jumpman/internal/input"
 	"jumpman/internal/psg"
+	"jumpman/internal/screen"
 	"jumpman/internal/session"
 )
 
@@ -38,6 +43,8 @@ func main() {
 	asGame := flag.Bool("game", false, "play on as a game: the level's end with its bonuses, then the next level")
 	bombsLeft := flag.Int("bombs-left", 0, "if not 0, the bombs left to take as play starts: taking that many completes the level")
 	noBullets := flag.Bool("no-bullets", false, "take the level's bullets out (they also draw random numbers)")
+	shot := flag.String("screenshot", "", "save the screen after frame -at of play as a PNG")
+	shotAt := flag.Int("at", 0, "the frame of play -screenshot saves")
 	flag.Parse()
 	cart, err := cartridge.Load(*cartPath)
 	if err != nil {
@@ -103,6 +110,22 @@ func main() {
 				fmt.Printf(" %02X %02X %d", x, y, e)
 			}
 			fmt.Println()
+			if *shot != "" && frame() == *shotAt {
+				savePNG(*shot, &r.Game.Screen)
+			}
 		}
+	}
+}
+
+func savePNG(path string, s *screen.Screen) {
+	img := image.NewRGBA(image.Rect(0, 0, screen.Width, screen.Height))
+	s.Render(img.Pix)
+	f, err := os.Create(path)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer f.Close()
+	if err := png.Encode(f, img); err != nil {
+		log.Fatal(err)
 	}
 }
