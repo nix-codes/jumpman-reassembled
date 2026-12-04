@@ -11,6 +11,7 @@
 // "frame X Y contact falling score bonus lives", in hex but the frame,
 // the score, the bonus and the lives, then for each of the level's
 // bullets "X Y early": its sprite's position and early clock bit (0 or 1).
+// -no-hazards takes the levels' hazards out, for a ROM that hasn't them yet.
 // -screenshot saves the screen after frame -at of play as a PNG.
 // -psg adds, for each frame from the player's appearing (frame -61) on,
 // the bytes the sound chip was sent in it, in hex: "frame psg 9F BF DF FF".
@@ -27,6 +28,7 @@ import (
 	"os"
 
 	"jumpman/internal/cartridge"
+	"jumpman/internal/data"
 	"jumpman/internal/game"
 	"jumpman/internal/input"
 	"jumpman/internal/psg"
@@ -48,6 +50,7 @@ func main() {
 	bombsLeft := flag.Int("bombs-left", 0, "if not 0, the bombs left to take as play starts: taking that many completes the level")
 	score := flag.Int("score", 0, "the score as play starts (to reach an extra life)")
 	noBullets := flag.Bool("no-bullets", false, "take the level's bullets out (they also draw random numbers)")
+	noHazards := flag.Bool("no-hazards", false, "take the levels' hazards out (robots, falling bombs): their sprites too")
 	shot := flag.String("screenshot", "", "save the screen after frame -at of play as a PNG")
 	shotAt := flag.Int("at", 0, "the frame of play -screenshot saves")
 	logPSG := flag.Bool("psg", false, "print the bytes sent to the sound chip in each frame")
@@ -59,6 +62,12 @@ func main() {
 	if *noBullets {
 		for i := range cart.Levels {
 			cart.Levels[i].Bullets = 0
+		}
+	}
+	if *noHazards {
+		for i := range cart.Levels {
+			cart.Levels[i].Hazards = nil
+			cart.Levels[i].Sprites = data.SpriteRange{}
 		}
 	}
 	s, err := session.Parse(*script)
