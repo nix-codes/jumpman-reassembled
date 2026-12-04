@@ -12,6 +12,10 @@
 // the score, the bonus and the lives, then for each of the level's
 // bullets "X Y early": its sprite's position and early clock bit (0 or 1).
 // -screenshot saves the screen after frame -at of play as a PNG.
+// -psg adds, for each frame from the player's appearing (frame -61) on,
+// the bytes the sound chip was sent in it, in hex: "frame psg 9F BF DF FF".
+// A frame's are those sent after its wait for the frame interrupt,
+// before the next frame's.
 package main
 
 import (
@@ -45,6 +49,7 @@ func main() {
 	noBullets := flag.Bool("no-bullets", false, "take the level's bullets out (they also draw random numbers)")
 	shot := flag.String("screenshot", "", "save the screen after frame -at of play as a PNG")
 	shotAt := flag.Int("at", 0, "the frame of play -screenshot saves")
+	logPSG := flag.Bool("psg", false, "print the bytes sent to the sound chip in each frame")
 	flag.Parse()
 	cart, err := cartridge.Load(*cartPath)
 	if err != nil {
@@ -60,7 +65,8 @@ func main() {
 		log.Fatal(err)
 	}
 	var in [2]input.Controller
-	r, err := game.StartLevel(cart, psg.NewPSG(), &in, game.LevelPlay{Level: byte(*level), Speed: 3, Lives: byte(*lives), Game: *asGame})
+	chip := &psgLog{PSG: psg.NewPSG()}
+	r, err := game.StartLevel(cart, chip, &in, game.LevelPlay{Level: byte(*level), Speed: 3, Lives: byte(*lives), Game: *asGame})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -81,7 +87,15 @@ func main() {
 	// frame is the frame of play the game is in: the waits since
 	// frame 0's.
 	frame := func() int { return waits - start }
+	// flushPSG prints what the sound chip was sent in the frame just over.
+	flushPSG := func() {
+		if *logPSG && start >= 0 && frame() < *frames && len(chip.sent) > 0 {
+			fmt.Printf("%d psg % X\n", frame(), chip.sent)
+		}
+		chip.sent = chip.sent[:0]
+	}
 	r.AfterWait = func() {
+		flushPSG()
 		waits++
 		if start >= 0 && frame() >= 0 {
 			in[0] = s.At(frame())
@@ -115,6 +129,18 @@ func main() {
 			}
 		}
 	}
+	flushPSG()
+}
+
+// psgLog is the sound chip, keeping what it's sent.
+type psgLog struct {
+	*psg.PSG
+	sent []byte
+}
+
+func (p *psgLog) Out(b byte) {
+	p.sent = append(p.sent, b)
+	p.PSG.Out(b)
 }
 
 func savePNG(path string, s *screen.Screen) {
