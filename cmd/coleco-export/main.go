@@ -413,14 +413,19 @@ func cellDiffers(cell int, a, b *pixel.Bitmap) bool {
 }
 
 // fixesSource is level n's fixes, by band of 8 lines (the high byte of
-// their address): FIXES has a pointer for each band to its fixes, a count
-// and then each one's low address byte, mask, contact bits and condition.
+// their address): FIXES has a pointer for each band to its fixes. Those
+// are a count, then for each 32 pixels across but the first (the low
+// address byte's top 3 bits) the number of fixes left of it, then the
+// fixes, in address order: each one's low address byte, mask, contact
+// bits and condition. The ROM looks only from the fixes of the pixel's
+// 32, up to the first past its byte.
 func fixesSource(n int, fixes []fix) string {
 	var b strings.Builder
 	p := fmt.Sprintf("L%d_", n)
 	fmt.Fprintf(&b, "\n; %sFIXES: for each band of 8 lines, its contact fixes: what the player touches where a row's colours clash.\n", p)
-	fmt.Fprintf(&b, "; A count, then for each: the low byte of the pattern byte's address, the pixels' mask, their contact bits,\n")
-	fmt.Fprintf(&b, "; and when it holds (0 always, k while bomb k is there, $80+k once it's taken).\n%sFIXES:\n", p)
+	fmt.Fprintf(&b, "; A count; the fixes left of each 32 pixels across (from the second); then for each, in address order: the low\n")
+	fmt.Fprintf(&b, "; byte of the pattern byte's address, the pixels' mask, their contact bits, and when it holds (0 always,\n")
+	fmt.Fprintf(&b, "; k while bomb k is there, $80+k once it's taken).\n%sFIXES:\n", p)
 	bands := make([][]fix, playRows)
 	for _, f := range fixes {
 		bands[f.addr>>8] = append(bands[f.addr>>8], f)
@@ -437,10 +442,21 @@ func fixesSource(n int, fixes []fix) string {
 		if len(fs) == 0 {
 			continue
 		}
-		if len(fs) > 255 {
-			log.Fatalf("level %d: %d contact fixes in band %d", n, len(fs), band)
+		if len(fs) > 62 { // the ROM's offsets to them fit in a byte
+			log.Fatalf("level %d: %d contact fixes in band %d, more than 62", n, len(fs), band)
 		}
-		fmt.Fprintf(&b, "%sFIX_%d:\n\tDB %d\n", p, band, len(fs))
+		slices.SortStableFunc(fs, func(a, b fix) int { return a.addr - b.addr })
+		head := []byte{byte(len(fs))}
+		for g := 1; g < 8; g++ {
+			left := 0
+			for _, f := range fs {
+				if f.addr&0xFF>>5 < g {
+					left++
+				}
+			}
+			head = append(head, byte(left))
+		}
+		fmt.Fprintf(&b, "%sFIX_%d:\n\tDB %s\n", p, band, hexList(head))
 		for _, f := range fs {
 			fmt.Fprintf(&b, "\tDB $%02X,$%02X,$%02X,$%02X\n", f.addr&0xFF, f.mask, f.bits, f.cond)
 		}
