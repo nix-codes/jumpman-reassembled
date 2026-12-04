@@ -336,3 +336,29 @@ func (h *robots) Touches(x, y byte) bool {
 	}
 	return false
 }
+
+// RobotPath is a robot as a table walk takes it, for a Z80 version
+// (cmd/coleco-export): where it starts, its colour, and its legs in
+// order, each [dx, dy, steps] as bytes (-2 is $FE), a group ending with
+// an entry of 0 steps.
+type RobotPath struct {
+	X, Y, Colour byte
+	Legs         [][3]byte
+}
+
+// Robots are the robots of h, if it's a robots hazard.
+func Robots(h Hazard) ([]RobotPath, bool) {
+	rs, ok := h.(*robots)
+	if !ok {
+		return nil, false
+	}
+	var paths []RobotPath
+	for _, r := range rs.r {
+		p := RobotPath{X: r.startX, Y: r.startY, Colour: r.colour}
+		for _, l := range r.legs {
+			p.Legs = append(p.Legs, [3]byte{l.dx, l.dy, l.steps})
+		}
+		paths = append(paths, p)
+	}
+	return paths, true
+}
