@@ -1,0 +1,89 @@
+// Command coleco-trace plays a level of a cartridge with scripted input
+// and prints the player's position and contacts after each frame of
+// play, for comparing the ColecoVision ROM (~/dev/coleco-jumpman) with
+// this game.
+//
+//	go run ./cmd/coleco-trace -cartridge internal/cartridge/cartridges/jm-levels-faithful.json \
+//	    -level 1 -script "0-30:right,40:up+fire" -frames 200
+//
+// Frame 0 is the first frame of play, after the player has appeared:
+// the script's frames count from there. Each line is
+// "frame X Y contact falling", in hex but the frame.
+package main
+
+import (
+	"flag"
+	"fmt"
+	"log"
+
+	"jumpman/internal/cartridge"
+	"jumpman/internal/game"
+	"jumpman/internal/input"
+	"jumpman/internal/psg"
+	"jumpman/internal/session"
+)
+
+// appearWaits are the frame waits from PLAYER_APPEARS's start to the
+// first of play: 10 steps of 6, then play's first.
+const appearWaits = 61
+
+func main() {
+	cartPath := flag.String("cartridge", "", "the cartridge file (required)")
+	level := flag.Int("level", 1, "the level")
+	script := flag.String("script", "", "input by frame of play, as coleco-reveng's scripts")
+	frames := flag.Int("frames", 300, "frames of play to trace")
+	noBullets := flag.Bool("no-bullets", false, "take the level's bullets out (they also draw random numbers)")
+	flag.Parse()
+	cart, err := cartridge.Load(*cartPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if *noBullets {
+		for i := range cart.Levels {
+			cart.Levels[i].Bullets = 0
+		}
+	}
+	s, err := session.Parse(*script)
+	if err != nil {
+		log.Fatal(err)
+	}
+	var in [2]input.Controller
+	r, err := game.StartLevel(cart, psg.NewPSG(), &in, game.LevelPlay{Level: byte(*level), Speed: 3, Lives: 9})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer r.Stop()
+
+	// Play starts appearWaits waits after the player starts appearing:
+	// that wait's frame is frame 0.
+	start := -1
+	waits := 0
+	r.At = func(c game.Checkpoint) {
+		if c == game.PlayerAppears && start < 0 {
+			start = waits + appearWaits
+		}
+	}
+	// frame is the frame of play the game is in: the waits since
+	// frame 0's.
+	frame := func() int { return waits - start }
+	r.AfterWait = func() {
+		waits++
+		if start >= 0 && frame() >= 0 {
+			in[0] = s.At(frame())
+		}
+	}
+	for start < 0 || frame() < *frames-1 {
+		if err := r.Frame(); err != nil {
+			log.Fatal(err)
+		}
+		if start >= 0 && frame() >= 0 && frame() < *frames {
+			// The frame has played: its state.
+			j := r.Game.Jumpman
+			falling := 0
+			if j.Fall.Falling {
+				falling = 1
+			}
+			fmt.Printf("%d %02X %02X %02X %d\n", frame(), j.X, j.Y, byte(j.Contact), falling)
+		}
+	}
+}
