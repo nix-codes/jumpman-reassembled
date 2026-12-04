@@ -34,6 +34,10 @@ func (g *Game) spriteTable() [32]screen.Sprite {
 	return t
 }
 
+// SpriteTable is the sprite table with the owners drawn in, as the next
+// UPDATE_SPRITES would send it (for cmd/coleco-trace).
+func (g *Game) SpriteTable() [32]screen.Sprite { return g.spriteTable() }
+
 // sprites draws the owners into SpriteAttrs, and returns it.
 func (g *Game) sprites() *[32]screen.Sprite {
 	g.SpriteAttrs = g.spriteTable()

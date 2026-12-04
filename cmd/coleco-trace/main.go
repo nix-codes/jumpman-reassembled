@@ -11,6 +11,10 @@
 // "frame X Y contact falling score bonus lives", in hex but the frame,
 // the score, the bonus and the lives, then for each of the level's
 // bullets "X Y early": its sprite's position and early clock bit (0 or 1).
+// A level with hazard sprites (robots) adds a bar, then each one's "X Y
+// pattern" as the sprite table has them, then the display list's order
+// of them: 0 in order, 1 the second half first (as ADD_LEVEL_SPRITES
+// swaps them every other frame), - if they aren't in it.
 // -no-hazards takes the levels' hazards out, for a ROM that hasn't them yet.
 // -screenshot saves the screen after frame -at of play as a PNG.
 // -psg adds, for each frame from the player's appearing (frame -61) on,
@@ -136,6 +140,15 @@ func main() {
 				}
 				fmt.Printf(" %02X %02X %d", x, y, e)
 			}
+			if hs := r.Game.Cartridge.Levels[r.Game.Level-1].Sprites; hs.Count != 0 {
+				t := r.Game.SpriteTable()
+				fmt.Print(" |")
+				for i := range hs.Count {
+					s := t[hs.First+i]
+					fmt.Printf(" %02X %02X %02X", s.X, s.Y, s.Pattern)
+				}
+				fmt.Print(" ", hazardOrder(r.Game.SpriteOrder[:r.Game.SpriteCount], hs))
+			}
 			fmt.Println()
 			if *shot != "" && frame() == *shotAt {
 				savePNG(*shot, &r.Game.Screen)
@@ -143,6 +156,21 @@ func main() {
 		}
 	}
 	flushPSG()
+}
+
+// hazardOrder is how the display list has the hazard sprites hs: "0"
+// with the first listed first, "1" with another first (the second half,
+// ADD_LEVEL_SPRITES's swap), "-" without them.
+func hazardOrder(list []byte, hs data.SpriteRange) string {
+	for _, n := range list {
+		if n >= hs.First && n < hs.First+hs.Count {
+			if n == hs.First {
+				return "0"
+			}
+			return "1"
+		}
+	}
+	return "-"
 }
 
 // psgLog is the sound chip, keeping what it's sent.
