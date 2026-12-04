@@ -8,7 +8,8 @@
 //
 // Frame 0 is the first frame of play, after the player has appeared:
 // the script's frames count from there. Each line is
-// "frame X Y contact falling", in hex but the frame.
+// "frame X Y contact falling score bonus lives", in hex but the frame,
+// the score, the bonus and the lives.
 package main
 
 import (
@@ -32,6 +33,7 @@ func main() {
 	level := flag.Int("level", 1, "the level")
 	script := flag.String("script", "", "input by frame of play, as coleco-reveng's scripts")
 	frames := flag.Int("frames", 300, "frames of play to trace")
+	lives := flag.Int("lives", 4, "the lives the player starts with, 1-9")
 	noBullets := flag.Bool("no-bullets", false, "take the level's bullets out (they also draw random numbers)")
 	flag.Parse()
 	cart, err := cartridge.Load(*cartPath)
@@ -48,7 +50,7 @@ func main() {
 		log.Fatal(err)
 	}
 	var in [2]input.Controller
-	r, err := game.StartLevel(cart, psg.NewPSG(), &in, game.LevelPlay{Level: byte(*level), Speed: 3, Lives: 9})
+	r, err := game.StartLevel(cart, psg.NewPSG(), &in, game.LevelPlay{Level: byte(*level), Speed: 3, Lives: byte(*lives)})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -83,7 +85,9 @@ func main() {
 			if j.Fall.Falling {
 				falling = 1
 			}
-			fmt.Printf("%d %02X %02X %02X %d\n", frame(), j.X, j.Y, byte(j.Contact), falling)
+			p := r.Game.Players.Cur()
+			fmt.Printf("%d %02X %02X %02X %d %d %d %d\n", frame(), j.X, j.Y, byte(j.Contact), falling,
+				p.Score, r.Game.Bonus, p.Lives)
 		}
 	}
 }
