@@ -27,7 +27,9 @@ type Cartridge struct {
 	// original's sounds, unless the cartridge picks another.
 	SoundSet *soundset.Set
 	// TitleScreen and Ending are the cartridge's own title screen and
-	// ending, or nil for Jumpman Junior's.
+	// ending, or nil for none: the game starts at the selection menu,
+	// and after the last level goes straight on. (The original, the
+	// built-in cartridge, has its own, in code.)
 	TitleScreen, Ending scene.Scene
 
 	// Original is set only on JumpmanJunior: its levels are the

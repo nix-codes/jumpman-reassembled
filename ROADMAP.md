@@ -94,8 +94,10 @@ step 1 (saving comes with the editor):
   "col": 7, "chars": "{9C} MY CARTRIDGE {9C}"}}, {"sound": "title"},
   {"walk": {"x": 55, "y": 85, "steps": 68}}, {"wait": 228}]`; the
   ending's steps also `draw` (map characters), `birds`, `fires` and
-  `dance`, animations that run during a `wait`. Without them, Jumpman
-  Junior's play. Jumpman Junior Remade's title and ending are the
+  `dance`, animations that run during a `wait`. Without them there's
+  none: the cartridge starts at the selection menu, and after its last
+  level goes straight on to its levels at random (no defaults, the
+  user's choice, 2026-12-05). Jumpman Junior Remade's title and ending are the
   original's, as scenes, and the tests play them against the original.
 
 ## Steps

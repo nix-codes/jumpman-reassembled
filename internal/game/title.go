@@ -21,8 +21,8 @@ const randSeed = 0x0033
 
 // START: the entry point. Empties the high-score table, sets 1 player
 // and speed 3 for all, then the title screen: the title tune and the
-// player walking across it 4 times (or the cartridge's own title
-// screen). Then the selection menu.
+// player walking across it 4 times. Then the selection menu. A
+// cartridge other than the original has its own title screen, or none.
 func (g *Game) start() {
 	g.soundReset()
 	g.Rand = randSeed
@@ -32,8 +32,13 @@ func (g *Game) start() {
 	g.Players.Count = 1
 	g.Players.setAll(func(p *Player) { p.Speed = 3 })
 
-	if t := g.Cartridge.TitleScreen; t != nil {
-		g.runScene(t)
+	switch {
+	case g.Cartridge.TitleScreen != nil:
+		g.runScene(g.Cartridge.TitleScreen)
+		g.selectionMenu()
+	case !g.Cartridge.Original:
+		g.loadSpritePatterns() // as the title does
+		g.initSprites()
 		g.selectionMenu()
 	}
 	g.titleScreen()

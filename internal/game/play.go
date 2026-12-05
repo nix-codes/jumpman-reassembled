@@ -150,7 +150,8 @@ func (g *Game) outOfLives() {
 
 // LEVEL_COMPLETE: the bonus goes to the score, one of the four level-end
 // tunes plays, then the life bonus. After the last level (the first
-// time) comes the ending.
+// time) comes the ending: the original's, or a cartridge's own, if it
+// has one.
 func (g *Game) levelComplete() {
 	g.delay30()
 	g.soundReset()
@@ -161,13 +162,15 @@ func (g *Game) levelComplete() {
 	g.lifeBonus()
 	g.spriteListReset()
 	g.updateSprites()
-	if !g.Flags.RandomLevels && g.Level == g.lastLevel() {
+	if g.Flags.RandomLevels || g.Level != g.lastLevel() {
+		return
+	}
+	switch {
+	case g.Cartridge.Ending != nil:
 		g.rules.ending()
-		if e := g.Cartridge.Ending; e != nil {
-			g.runScene(e)
-		} else {
-			g.congratulations()
-		}
+		g.runScene(g.Cartridge.Ending)
+	case g.Cartridge.Original:
+		g.congratulations()
 	}
 }
 

@@ -64,6 +64,22 @@ func remadeLevel(t *testing.T, n int) cartridge.Level {
 	return cartridge.Level{}
 }
 
+// remadeScenes are Jumpman Junior Remade's title screen and ending: the
+// original's, as scenes.
+func remadeScenes(t *testing.T) (title, ending scene.Scene) {
+	t.Helper()
+	for _, c := range cartridge.Included() {
+		if c.Title == "JUMPMAN JUNIOR REMADE" {
+			if c.TitleScreen == nil || c.Ending == nil {
+				t.Fatal("Jumpman Junior Remade has no title screen or no ending")
+			}
+			return c.TitleScreen, c.Ending
+		}
+	}
+	t.Fatal("Jumpman Junior Remade isn't included")
+	return nil, nil
+}
+
 // remadeAs is the original's levels with level n replaced by its remake,
 // and so are all the levels before it that have one: a cartridge that
 // isn't the original, for sessions that play level n.
@@ -71,12 +87,11 @@ func remadeAs(t *testing.T, n int) *cartridge.Cartridge {
 	t.Helper()
 	levels := slices.Clone(cartridge.JumpmanJunior.Levels)
 	levels[n-1] = remadeLevel(t, n)
-	var title scene.Scene
+	title, _ := remadeScenes(t)
 	for _, c := range cartridge.Included() {
 		if c.Title != "JUMPMAN JUNIOR REMADE" {
 			continue
 		}
-		title = c.TitleScreen
 		for _, l := range c.Levels {
 			for i := range n - 1 {
 				if l.Name == levels[i].Name {
@@ -84,9 +99,6 @@ func remadeAs(t *testing.T, n int) *cartridge.Cartridge {
 				}
 			}
 		}
-	}
-	if title == nil {
-		t.Fatal("Jumpman Junior Remade has no title screen")
 	}
 	return &cartridge.Cartridge{Title: "TEST", Levels: levels, TitleScreen: title}
 }
@@ -145,15 +157,7 @@ func TestRemadeLevels(t *testing.T) {
 // plays the same, the whole state at every frame, through the sessions
 // that reach the ending (one pressing * during it).
 func TestRemadeEnding(t *testing.T) {
-	var ending scene.Scene
-	for _, c := range cartridge.Included() {
-		if c.Title == "JUMPMAN JUNIOR REMADE" {
-			ending = c.Ending
-		}
-	}
-	if ending == nil {
-		t.Fatal("Jumpman Junior Remade has no ending")
-	}
+	_, ending := remadeScenes(t)
 	cart := *cartridge.JumpmanJunior
 	cart.Ending = ending
 	for _, session := range []string{"05-scripted-level12-ending", "05-scripted-level12-ending-star"} {
@@ -203,52 +207,70 @@ func quickLevel(name string) data.Level {
 	return l
 }
 
-// TestCartridgeEnding: after a cartridge's last level comes the ending,
-// then its levels at random, only its own.
+// TestCartridgeEnding: after a cartridge's last level comes its ending,
+// if it has one, then its levels at random, never past its last. One
+// without an ending goes straight on to them.
 func TestCartridgeEnding(t *testing.T) {
-	cart := &cartridge.Cartridge{Title: "QUICK", Levels: cartridge.Levels([]data.Level{quickLevel("A"), quickLevel("B"), quickLevel("C")})}
+	_, ending := remadeScenes(t)
+	for _, withEnding := range []bool{true, false} {
+		t.Run(fmt.Sprintf("ending %v", withEnding), func(t *testing.T) {
+			cart := &cartridge.Cartridge{Title: "QUICK", Levels: cartridge.Levels([]data.Level{quickLevel("A"), quickLevel("B"), quickLevel("C")})}
+			if withEnding {
+				cart.Ending = ending
+			}
+			var in [2]input.Controller
+			r := Start(cart, psg.NewPSG(), &in)
+			t.Cleanup(r.Stop)
+			frames(t, r, 100)
+			r.GoToLevel(1)
+			g := r.Game
+			var played []byte // the levels played, in order
+			r.At = func(c Checkpoint) {
+				if c == PlayerAppears {
+					played = append(played, g.Level)
+				}
+			}
+			ended := false
+			for frame := 0; frame < 40000 && len(played) < 12; frame++ {
+				frames(t, r, 1)
+				if strings.Contains(string(g.Screen.Names()[11*32:12*32]), "CONGRATULATIONS") {
+					if len(played) != 3 {
+						t.Fatalf("the ending after levels %v", played)
+					}
+					ended = true
+				}
+			}
+			if ended != withEnding {
+				t.Fatalf("ending shown: %v; levels %v", ended, played)
+			}
+			if !slices.Equal(played[:3], []byte{1, 2, 3}) {
+				t.Fatalf("levels %v: want 1, 2, 3 first", played)
+			}
+			for _, l := range played[3:] {
+				if l < 1 || l > 3 {
+					t.Fatalf("levels %v: random level %d isn't one of the cartridge's", played, l)
+				}
+			}
+			if len(played) < 12 {
+				t.Fatalf("only levels %v", played)
+			}
+			t.Logf("levels %v", played)
+		})
+	}
+}
+
+// TestCartridgeWithoutTitle: a cartridge without a title screen starts
+// at the selection menu, with nothing of the original's title.
+func TestCartridgeWithoutTitle(t *testing.T) {
+	cart := &cartridge.Cartridge{Title: "QUICK", Levels: cartridge.Levels([]data.Level{quickLevel("A")})}
 	var in [2]input.Controller
 	r := Start(cart, psg.NewPSG(), &in)
-	for range 100 { // the title
-		if err := r.Frame(); err != nil {
-			t.Fatal(err)
-		}
+	t.Cleanup(r.Stop)
+	frames(t, r, 2)
+	names := string(r.Game.Screen.Names()[:])
+	if !strings.Contains(names, data.PlayersText) || strings.Contains(names, "JUMPMAN JUNIOR") || r.Game.Sound.Playing() {
+		t.Fatalf("2 frames in, the screen isn't the menu's, or the title tune plays:\n%q", names)
 	}
-	r.GoToLevel(1)
-	g := r.Game
-	var played []byte // the levels played, in order
-	r.At = func(c Checkpoint) {
-		if c == PlayerAppears {
-			played = append(played, g.Level)
-		}
-	}
-	ending := false
-	for frame := 0; frame < 40000 && len(played) < 12; frame++ {
-		if err := r.Frame(); err != nil {
-			t.Fatal(err)
-		}
-		if strings.Contains(string(g.Screen.Names()[11*32:12*32]), "CONGRATULATIONS") {
-			if len(played) != 3 {
-				t.Fatalf("the ending after levels %v", played)
-			}
-			ending = true
-		}
-	}
-	if !ending {
-		t.Fatalf("no ending: levels %v", played)
-	}
-	if !slices.Equal(played[:3], []byte{1, 2, 3}) {
-		t.Fatalf("levels %v: want 1, 2, 3 first", played)
-	}
-	for _, l := range played[3:] {
-		if l < 1 || l > 3 {
-			t.Fatalf("levels %v: random level %d isn't one of the cartridge's", played, l)
-		}
-	}
-	if len(played) < 12 {
-		t.Fatalf("only levels %v", played)
-	}
-	t.Logf("levels %v", played)
 }
 
 // TestStop: a stopped game ends, mid-play, and its Runner says so.
@@ -441,11 +463,12 @@ func TestRemadeBehaviour(t *testing.T) {
 // original's does: a second game's ending (after * during the first) is
 // the same as the first's on its first frame.
 func TestCartridgeEndingStartsClean(t *testing.T) {
-	cart := &cartridge.Cartridge{Title: "QUICK", Levels: cartridge.Levels([]data.Level{quickLevel("A")})}
+	_, ending := remadeScenes(t)
+	cart := &cartridge.Cartridge{Title: "QUICK", Levels: cartridge.Levels([]data.Level{quickLevel("A")}), Ending: ending}
 	var in [2]input.Controller
 	r := Start(cart, psg.NewPSG(), &in)
 	t.Cleanup(r.Stop)
-	frames(t, r, 100) // the title
+	frames(t, r, 100)
 	r.GoToLevel(1)
 	g := r.Game
 	var starts []endingState // the ending's state on its first frame, each time
