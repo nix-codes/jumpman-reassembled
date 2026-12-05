@@ -13,8 +13,25 @@ import (
 // runScene runs a cartridge's own screen (its title, its ending): its
 // steps in order (package scene). The animations it starts are the
 // ending's (CONGRATULATIONS), with the ending's state.
+//
+// A press (a fire button or a keypad digit, on either controller) ends
+// a key step, and after a skip step any frame of the scene: the scene
+// ends there, as Jumpman's SELECT ends its title and demo for the
+// game-select menu. A button held as the scene starts isn't a press
+// until it's let go.
 func (g *Game) runScene(sc scene.Scene) {
-	var a sceneAnims
+	a := sceneAnims{held: g.pressing()}
+	g.sceneSteps(sc, &a)
+	if a.started || a.paths != nil || a.demo != nil {
+		g.spriteListReset()
+		g.updateSprites()
+	}
+	a.endPaths(g)
+	a.endDemo(g)
+}
+
+// sceneSteps runs a scene's steps, until the last or a press ends it.
+func (g *Game) sceneSteps(sc scene.Scene, a *sceneAnims) {
 	arts := map[int]scene.Art{} // the pictures drawn, by first character, where they are
 	for _, st := range sc {
 		switch {
@@ -38,7 +55,7 @@ func (g *Game) runScene(sc scene.Scene) {
 			e, _ := soundset.Named(st.Sound)
 			g.play(e)
 		case st.Walk != nil:
-			g.sceneWalk(st.Walk)
+			g.sceneWalk(st.Walk, a)
 		case st.Birds != nil:
 			s := a.start(g)
 			for i, p := range st.Birds {
@@ -69,29 +86,23 @@ func (g *Game) runScene(sc scene.Scene) {
 		case st.Slide != nil:
 			for range st.Slide.Lines {
 				for range st.Slide.Frames {
-					g.delay1()
-					g.keypadCommands()
-					a.frame(g)
+					if !g.sceneFrame(a) {
+						return
+					}
 				}
 				for _, f := range st.Slide.Art {
 					arts[f] = g.slideArt(arts[f])
 				}
 			}
 		case st.Marquee != nil:
-			g.sceneMarquee(st.Marquee, &a)
+			g.sceneMarquee(st.Marquee, a)
 		case st.Path != nil:
 			a.startPath(g, st.Path)
-			for st.Path.Wait && !a.pathsDone(st.Path) {
-				g.delay1()
-				g.keypadCommands()
-				a.frame(g)
+			for st.Path.Wait && !a.pathsDone(st.Path) && g.sceneFrame(a) {
 			}
 		case st.Demo != nil:
 			a.startDemo(g, st.Demo)
-			for st.Demo.Wait && !a.demo.done() {
-				g.delay1()
-				g.keypadCommands()
-				a.frame(g)
+			for st.Demo.Wait && !a.demo.done() && g.sceneFrame(a) {
 			}
 		case st.Cycle != nil:
 			a.startCycle(g, st.Cycle)
@@ -104,18 +115,58 @@ func (g *Game) runScene(sc scene.Scene) {
 			}
 		case st.Wait > 0:
 			for range st.Wait {
-				g.delay1()
-				g.keypadCommands()
-				a.frame(g)
+				if !g.sceneFrame(a) {
+					return
+				}
 			}
+		case st.Key != nil:
+			for t := 0; st.Key.Ticks == 0 || t < st.Key.Ticks; t++ {
+				if g.sceneFrame(a); a.pressed {
+					return
+				}
+			}
+		case st.Skip:
+			a.skip = true
+		}
+		if a.ended {
+			return
 		}
 	}
-	if a.started || a.paths != nil || a.demo != nil {
-		g.spriteListReset()
-		g.updateSprites()
+}
+
+// sceneFrame is a frame of a scene's: * and # answered, the animations
+// moved on, the controllers read for a press. It's false when the press
+// has ended the scene.
+func (g *Game) sceneFrame(a *sceneAnims) bool {
+	g.delay1()
+	g.keypadCommands()
+	a.frame(g)
+	return g.scenePress(a)
+}
+
+// scenePress reads the controllers for a press: a button down that
+// wasn't on the last read. After a skip step a press ends the scene:
+// it's false then.
+func (g *Game) scenePress(a *sceneAnims) bool {
+	down := g.pressing()
+	a.pressed = down && !a.held
+	a.held = down
+	a.ended = a.ended || a.pressed && a.skip
+	return !a.ended
+}
+
+// pressing is whether a fire button or a keypad digit is down on
+// either controller. (* and # are keypadCommands'; the joystick moves
+// the player.)
+func (g *Game) pressing() bool {
+	for _, c := range g.Input {
+		_, left := c.Decode(false)
+		key, right := c.Decode(true)
+		if left != 0 || right != 0 || key <= 9 {
+			return true
+		}
 	}
-	a.endPaths(g)
-	a.endDemo(g)
+	return false
 }
 
 // danceMove is the move called name.
@@ -132,6 +183,10 @@ type sceneAnims struct {
 	saved               *pathSaved // what the paths' sprites and patterns were before them
 	demo                *sceneDemo // the demo, once started
 	cycles              []*sceneCycle
+	skip                bool // a press ends the scene (a skip step has run)
+	held                bool // a button was down at the last read
+	pressed             bool // the last read was a press
+	ended               bool // a press has ended the scene
 }
 
 // scenePath is a path step going on: its ticks, and its sprites (nil
@@ -331,13 +386,18 @@ func (g *Game) sceneTiles() {
 
 // sceneWalk shows the player standing at the walk's start, then walks
 // them its steps right (TITLE_WALK).
-func (g *Game) sceneWalk(w *scene.Walk) {
+func (g *Game) sceneWalk(w *scene.Walk, a *sceneAnims) {
 	g.Jumpman.X, g.Jumpman.Y = byte(w.X), byte(w.Y)
 	g.setPlayerFrame(patternStanding)
 	g.spriteListReset()
 	g.addPlayer()
 	g.updateSprites()
-	g.titleWalk(w.Steps)
+	for range w.Steps {
+		g.titleStep()
+		if !g.scenePress(a) {
+			return
+		}
+	}
 }
 
 // sceneArt draws a picture on the screen's characters: each cell it
@@ -403,9 +463,9 @@ func (g *Game) sceneMarquee(m *scene.Marquee, a *sceneAnims) {
 	copy(cells, m.Patterns(font, 0))
 	for n := 1; n <= m.Pixels(); n++ {
 		for range m.Frames {
-			g.delay1()
-			g.keypadCommands()
-			a.frame(g)
+			if !g.sceneFrame(a) {
+				return
+			}
 		}
 		copy(cells, m.Patterns(font, n))
 	}

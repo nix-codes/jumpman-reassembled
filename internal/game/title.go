@@ -62,14 +62,19 @@ func (g *Game) start() {
 // still answering * and #.
 func (g *Game) titleWalk(n int) {
 	for range n {
-		g.Jumpman.Steps++
-		g.walkRight(&g.Jumpman.X)
-		g.spriteListReset()
-		g.addPlayer()
-		g.updateSprites()
-		g.delayFrames(2)
-		g.keypadCommands()
+		g.titleStep()
 	}
+}
+
+// titleStep is a step of TITLE_WALK's.
+func (g *Game) titleStep() {
+	g.Jumpman.Steps++
+	g.walkRight(&g.Jumpman.X)
+	g.spriteListReset()
+	g.addPlayer()
+	g.updateSprites()
+	g.delayFrames(2)
+	g.keypadCommands()
 }
 
 // SOUND_RESET: starts the BIOS sound driver on SOUND_TABLE's sounds, with

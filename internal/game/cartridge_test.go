@@ -972,3 +972,95 @@ func TestSceneCycle(t *testing.T) {
 		t.Errorf("group 22 is %02X after the second cycle took it: want 30", got[0])
 	}
 }
+
+// keyScene starts a cartridge whose title is steps after a text screen
+// with "TITLE" on it, controller 1 as held, the controllers the test's
+// to press.
+func keyScene(t *testing.T, held input.Controller, steps string) (*Runner, *[2]input.Controller) {
+	t.Helper()
+	title, err := scene.Parse([]byte(`[{"screen": {"mode": "text", "backdrop": 4}},
+		{"text": {"row": 0, "col": 0, "chars": "TITLE"}}, ` + steps + `]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cart := &cartridge.Cartridge{Title: "QUICK", Levels: cartridge.Levels([]data.Level{quickLevel("A")}), TitleScreen: title}
+	in := &[2]input.Controller{held}
+	r := Start(cart, psg.NewPSG(), in)
+	t.Cleanup(r.Stop)
+	return r, in
+}
+
+// onScreen is whether the screen shows text.
+func onScreen(r *Runner, text string) bool {
+	return strings.Contains(string(r.Game.Screen.Names()[:]), text)
+}
+
+// TestSceneKey: a key step holds the title until a press, which ends
+// it for the menu; a button held from before isn't a press until it's
+// let go, and the joystick and * aren't presses.
+func TestSceneKey(t *testing.T) {
+	r, in := keyScene(t, input.Controller{FireLeft: true}, `{"key": {}}, {"text": {"row": 1, "col": 0, "chars": "AFTER"}}, {"wait": 1000}`) // held from the cartridge menu
+	frames(t, r, 30)
+	in[0].Right = true
+	frames(t, r, 30)
+	in[0].FireLeft, in[0].Right = false, false
+	frames(t, r, 300)
+	if !onScreen(r, "TITLE") || onScreen(r, "AFTER") || onScreen(r, data.PlayersText) {
+		t.Fatalf("the title has gone on without a press: title %v, after %v, menu %v", onScreen(r, "TITLE"), onScreen(r, "AFTER"), onScreen(r, data.PlayersText))
+	}
+	for _, press := range []func(c *input.Controller, down bool){
+		func(c *input.Controller, down bool) { c.FireRight = down },
+		func(c *input.Controller, down bool) { c.Keys[0] = down },
+	} {
+		r, in := keyScene(t, input.Controller{}, `{"key": {}}, {"text": {"row": 1, "col": 0, "chars": "AFTER"}}, {"wait": 1000}`)
+		frames(t, r, 10)
+		press(&in[1], true)
+		frames(t, r, 2)
+		press(&in[1], false)
+		frames(t, r, 2)
+		if onScreen(r, "AFTER") || !onScreen(r, data.PlayersText) {
+			t.Error("a press on controller 2 hasn't ended the title for the menu")
+		}
+	}
+}
+
+// TestSceneKeyTicks: a key step with ticks goes on to the next step
+// when they run out; a press ends the scene.
+func TestSceneKeyTicks(t *testing.T) {
+	r, in := keyScene(t, input.Controller{}, `{"key": {"ticks": 20}}, {"text": {"row": 1, "col": 0, "chars": "AFTER"}}, {"key": {"ticks": 20}}, {"text": {"row": 2, "col": 0, "chars": "LAST"}}, {"wait": 1000}`)
+	frames(t, r, 19)
+	if onScreen(r, "AFTER") {
+		t.Fatal("the key step ended before its 20 ticks")
+	}
+	frames(t, r, 3)
+	if !onScreen(r, "AFTER") {
+		t.Fatal("the key step hasn't ended after its 20 ticks")
+	}
+	in[0].FireLeft = true
+	frames(t, r, 3)
+	if onScreen(r, "LAST") || !onScreen(r, data.PlayersText) {
+		t.Error("a press in the second key step hasn't ended the title for the menu")
+	}
+}
+
+// TestSceneSkip: before a skip step a press does nothing; after it, a
+// press ends the scene in any step that takes frames (a wait, a walk),
+// and the scene's sprites go.
+func TestSceneSkip(t *testing.T) {
+	for _, step := range []string{`{"wait": 1000}`, `{"walk": {"x": 10, "y": 85, "steps": 200}}`} {
+		r, in := keyScene(t, input.Controller{}, `{"wait": 20}, {"skip": true}, `+step+`, {"text": {"row": 1, "col": 0, "chars": "AFTER"}}, {"wait": 1000}`)
+		frames(t, r, 5)
+		in[0].Keys[5] = true
+		frames(t, r, 25)
+		if onScreen(r, data.PlayersText) {
+			t.Fatalf("%s: a press before the skip step ended the title", step)
+		}
+		in[0].Keys[5] = false
+		frames(t, r, 20)
+		in[0].Keys[5] = true
+		frames(t, r, 5)
+		if onScreen(r, "AFTER") || !onScreen(r, data.PlayersText) {
+			t.Errorf("%s: a press after the skip step hasn't ended the title for the menu", step)
+		}
+	}
+}

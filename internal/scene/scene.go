@@ -22,6 +22,17 @@
 //	{"demo": {"from": {"x": 36, "y": 90}, "speed": 3, "ladders": [60], "input": [{"stick": "right", "until": {"x": 60}}, {"stick": "down", "fire": true, "ticks": 16}, ...]}}
 //	{"cycle": {"first": 168, "count": 16, "colours": [6, 4, 15, 12, 10, 1, 9, 11], "frames": 8}}
 //	{"wait": 228}
+//	{"key": {"ticks": 600}}
+//	{"skip": true}
+//
+// A key step holds the scene, its animations going on, until a press (a
+// fire button or a keypad digit, on either controller), or for its
+// ticks if it has them (frames, 0 for no end); a press ends the scene,
+// running out goes on to the next step. After a skip step a press ends
+// the scene at any of its frames, as Jumpman's SELECT ends its title
+// and attract demo wherever they are, for the game-select menu. (* and
+// # do what they do anywhere.) The title then goes on to the menu, the
+// ending to what comes after it.
 //
 // Animations (birds, fires, dance, paths, demo, cycles) go on from the step that starts them
 // to the scene's end, a frame of each on each frame of a wait; then
@@ -66,6 +77,14 @@ type Step struct {
 	Demo    *Demo    `json:"demo,omitempty"`
 	Cycle   *Cycle   `json:"cycle,omitempty"`
 	Wait    int      `json:"wait,omitempty"`
+	Key     *Key     `json:"key,omitempty"`
+	Skip    bool     `json:"skip,omitempty"`
+}
+
+// Key holds the scene until a press, or for Ticks frames (0: until a
+// press).
+type Key struct {
+	Ticks int `json:"ticks"`
 }
 
 // Screen clears the screen and sets it up in a mode, with its backdrop
@@ -438,7 +457,7 @@ func (s Scene) Check() error {
 	if len(s) == 0 {
 		return errors.New("a scene has at least one step")
 	}
-	screen, demo, dance := false, false, false
+	screen, demo, dance, skip := false, false, false, false
 	arts := map[int]Art{} // the pictures drawn so far, by first character, where they are
 	for i, st := range s {
 		if err := st.check(screen, arts); err != nil {
@@ -454,6 +473,10 @@ func (s Scene) Check() error {
 		if demo && dance {
 			return fmt.Errorf("step %d: a scene has a dance or a demo, not both: they're both the player", i+1)
 		}
+		if st.Skip && skip {
+			return fmt.Errorf("step %d: a second skip step: a press already ends the scene", i+1)
+		}
+		skip = skip || st.Skip
 		screen = screen || st.Screen != nil
 		if st.Art != nil {
 			arts[st.Art.First] = *st.Art
@@ -505,15 +528,15 @@ func (st Step) check(screen bool, arts map[int]Art) error {
 	set := 0
 	for _, b := range []bool{st.Screen != nil, st.Tiles != nil, st.Text != nil, st.Draw != nil, st.Sound != "", st.Walk != nil,
 		st.Birds != nil, st.Fires != nil, st.Dance != nil, st.Art != nil, st.Colours != nil, st.Slide != nil, st.Marquee != nil, st.Path != nil,
-		st.Demo != nil, st.Cycle != nil, st.Wait != 0} {
+		st.Demo != nil, st.Cycle != nil, st.Wait != 0, st.Key != nil, st.Skip} {
 		if b {
 			set++
 		}
 	}
 	if set != 1 {
-		return fmt.Errorf("a step is one of screen, tiles, text, draw, sound, walk, birds, fires, dance, art, colours, slide, marquee, path, demo, cycle or wait: this one has %d", set)
+		return fmt.Errorf("a step is one of screen, tiles, text, draw, sound, walk, birds, fires, dance, art, colours, slide, marquee, path, demo, cycle, wait, key or skip: this one has %d", set)
 	}
-	if st.Screen == nil && !screen {
+	if st.Screen == nil && !st.Skip && !screen {
 		return errors.New("the first step that draws or shows something comes after a screen step")
 	}
 	switch {
@@ -604,6 +627,8 @@ func (st Step) check(screen bool, arts map[int]Art) error {
 		}
 	case st.Wait < 0 || st.Wait > 65535:
 		return fmt.Errorf("wait %d: frames, 1-65535", st.Wait)
+	case st.Key != nil && (st.Key.Ticks < 0 || st.Key.Ticks > 65535):
+		return fmt.Errorf("key for %d ticks: frames, 1-65535, or 0 for until a press", st.Key.Ticks)
 	}
 	return nil
 }

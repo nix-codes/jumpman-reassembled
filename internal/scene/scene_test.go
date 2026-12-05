@@ -70,7 +70,7 @@ func TestParseErrors(t *testing.T) {
 		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 6}, {"first": 248, "count": 16, "colour": 6}]}]`, "band 2: characters from 248, 16 of them: there are 256"},
 		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 16}]}]`, "colour 16 on 0"},
 		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 1, "background": -1}]}]`, "colour 1 on -1"},
-		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 1}], "wait": 3}]`, "path, demo, cycle or wait: this one has 2"},
+		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 1}], "wait": 3}]`, "path, demo, cycle, wait, key or skip: this one has 2"},
 		{`[` + screen + `, {"slide": {"art": [], "lines": 2, "frames": 5}}]`, "the slide has no pictures"},
 		{`[` + screen + `, {"slide": {"art": [168], "lines": 2, "frames": 5}}]`, "picture 1: no art step before it starts at character 168"},
 		{`[` + screen + `, ` + art168 + `, {"slide": {"art": [168], "lines": 0, "frames": 5}}]`, "0 lines, a line every 5 frames"},
@@ -122,6 +122,12 @@ func TestParseErrors(t *testing.T) {
 		{`[` + screen + `, {"cycle": {"first": 160, "count": 8, "frames": 1}}]`, "the cycle has no colours"},
 		{`[` + screen + `, {"cycle": {"first": 160, "count": 8, "colours": [16], "frames": 1}}]`, "colour 16: a colour is 0 (none) to 15"},
 		{`[` + screen + `, {"cycle": {"first": 160, "count": 8, "colours": [1], "frames": 0}}]`, "a colour every 0 frames"},
+		{`[` + screen + `, {"key": {"ticks": -1}}]`, "key for -1 ticks"},
+		{`[` + screen + `, {"key": {"ticks": 65536}}]`, "key for 65536 ticks"},
+		{`[` + screen + `, {"key": {}, "wait": 1}]`, "this one has 2"},
+		{`[` + screen + `, {"skip": false}]`, "this one has 0"},
+		{`[{"skip": true}, {"key": {}}]`, "step 2: the first step that draws or shows something comes after a screen step"},
+		{`[` + screen + `, {"skip": true}, {"wait": 1}, {"skip": true}]`, "step 4: a second skip step"},
 	}
 	for _, tt := range tests {
 		_, err := Parse([]byte(tt.scene))
