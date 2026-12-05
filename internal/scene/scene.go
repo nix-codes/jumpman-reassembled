@@ -16,6 +16,7 @@
 //	{"dance": {"x": 123, "y": 117, "moves": [{"first": "jump-right", "ticks": 16, "then": "jump-step"}, ...]}}
 //	{"art": {"x": 98, "y": 49, "first": 168, "colour": 11, "pixels": [".....#...", "....##...", ...]}}
 //	{"colours": [{"first": 168, "count": 16, "colour": 6}, {"first": 184, "count": 8, "colour": 15, "background": 5}]}
+//	{"slide": {"art": [168, 184], "lines": 22, "frames": 5}}
 //	{"wait": 228}
 //
 // Animations (birds, fires, dance) go on from the step that starts them
@@ -55,6 +56,7 @@ type Step struct {
 	Dance   *Dance   `json:"dance,omitempty"`
 	Art     *Art     `json:"art,omitempty"`
 	Colours []Band   `json:"colours,omitempty"`
+	Slide   *Slide   `json:"slide,omitempty"`
 	Wait    int      `json:"wait,omitempty"`
 }
 
@@ -199,6 +201,44 @@ func (b Band) check() error {
 	return nil
 }
 
+// Slide moves pictures down the screen a line at a time: Lines lines,
+// a line every Frames frames, the animations going on meanwhile. Art
+// names the pictures, art steps before it, by their first characters;
+// they go together, each on its own characters, as the art step drew
+// it, from where it is (after any slide before).
+//
+// It's Jumpman's title's slide (TitleScrollBitmap, ScrollBitmapStep):
+// there a block of the bitmap screen, 16 lines of 18 bytes from line
+// 47, is copied down a line every 5 frames, 22 times, and the line it
+// left cleared, so that what was drawn in it slides down to lines
+// 69-84. On the ColecoVision's tiles a picture moves a pixel by
+// redrawing it: each step, the cells it takes a line lower get its
+// characters again, from the first, and the cells it has left are
+// cleared to character 0, as the screen starts. Lower down it can take
+// more cells, so more characters, than where it was drawn (a 16-line
+// picture takes 2 rows of cells on a cell's edge, 3 off it): a new
+// colour group takes the colours of its first.
+type Slide struct {
+	Art    []int `json:"art"`
+	Lines  int   `json:"lines"`
+	Frames int   `json:"frames"`
+}
+
+// Down is the picture n lines lower.
+func (a Art) Down(n int) Art {
+	a.Y += n
+	return a
+}
+
+// MostCells is the most cells the picture takes on its way n lines down.
+func (a Art) MostCells(n int) int {
+	most := 0
+	for i := range n + 1 {
+		most = max(most, len(a.Down(i).Cells()))
+	}
+	return most
+}
+
 // Cell is a screen cell a picture takes: its place, in characters, and
 // its pattern.
 type Cell struct {
@@ -300,25 +340,68 @@ func (s Scene) Check() error {
 		return errors.New("a scene has at least one step")
 	}
 	screen := false
+	arts := map[int]Art{} // the pictures drawn so far, by first character, where they are
 	for i, st := range s {
-		if err := st.check(screen); err != nil {
+		if err := st.check(screen, arts); err != nil {
 			return fmt.Errorf("step %d: %w", i+1, err)
 		}
 		screen = screen || st.Screen != nil
+		if st.Art != nil {
+			arts[st.Art.First] = *st.Art
+		}
+		if st.Slide != nil {
+			for _, f := range st.Slide.Art {
+				arts[f] = arts[f].Down(st.Slide.Lines)
+			}
+		}
 	}
 	return nil
 }
 
-func (st Step) check(screen bool) error {
+// check checks a slide: its pictures drawn before it, and on the
+// screen and in their characters all the way down, not taking another
+// picture's.
+func (sl Slide) check(arts map[int]Art) error {
+	if len(sl.Art) == 0 {
+		return errors.New("the slide has no pictures")
+	}
+	if sl.Lines < 1 || sl.Lines > Rows*8-1 || sl.Frames < 1 || sl.Frames > 255 {
+		return fmt.Errorf("%d lines, a line every %d frames: 1-%d lines, 1-255 frames", sl.Lines, sl.Frames, Rows*8-1)
+	}
+	for i, f := range sl.Art {
+		a, ok := arts[f]
+		if !ok {
+			return fmt.Errorf("picture %d: no art step before it starts at character %d", i+1, f)
+		}
+		if slices.Contains(sl.Art[:i], f) {
+			return fmt.Errorf("picture %d: character %d's picture is in the slide twice", i+1, f)
+		}
+		if y := a.Y + len(a.Pixels) + sl.Lines; y > Rows*8 {
+			return fmt.Errorf("character %d's picture, %d lines at line %d, slid %d lines goes off the screen, %d lines", f, len(a.Pixels), a.Y, sl.Lines, Rows*8)
+		}
+		n := a.MostCells(sl.Lines)
+		if f+n > 256 {
+			return fmt.Errorf("character %d's picture takes up to %d characters on its way down: there are 256, 0-255", f, n)
+		}
+		for g, b := range arts {
+			if g != f && g < f+n && f < g+len(b.Cells()) {
+				return fmt.Errorf("character %d's picture takes up to %d characters on its way down, into character %d's picture's", f, n, g)
+			}
+		}
+	}
+	return nil
+}
+
+func (st Step) check(screen bool, arts map[int]Art) error {
 	set := 0
 	for _, b := range []bool{st.Screen != nil, st.Tiles != nil, st.Text != nil, st.Draw != nil, st.Sound != "", st.Walk != nil,
-		st.Birds != nil, st.Fires != nil, st.Dance != nil, st.Art != nil, st.Colours != nil, st.Wait != 0} {
+		st.Birds != nil, st.Fires != nil, st.Dance != nil, st.Art != nil, st.Colours != nil, st.Slide != nil, st.Wait != 0} {
 		if b {
 			set++
 		}
 	}
 	if set != 1 {
-		return fmt.Errorf("a step is one of screen, tiles, text, draw, sound, walk, birds, fires, dance, art, colours or wait: this one has %d", set)
+		return fmt.Errorf("a step is one of screen, tiles, text, draw, sound, walk, birds, fires, dance, art, colours, slide or wait: this one has %d", set)
 	}
 	if st.Screen == nil && !screen {
 		return errors.New("the first step that draws or shows something comes after a screen step")
@@ -383,6 +466,8 @@ func (st Step) check(screen bool) error {
 		}
 	case st.Art != nil:
 		return st.Art.check()
+	case st.Slide != nil:
+		return st.Slide.check(arts)
 	case st.Colours != nil:
 		if len(st.Colours) == 0 {
 			return errors.New("colours has no bands")

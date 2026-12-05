@@ -598,3 +598,88 @@ func TestCartridgeEndingStartsClean(t *testing.T) {
 		t.Fatalf("the second ending started at %+v, the first at %+v", starts[1], starts[0])
 	}
 }
+
+// TestSceneSlide: a slide step moves pictures down a line every so
+// many frames, redrawn on its characters, the cells it leaves cleared;
+// lower down it takes more characters than it was drawn on, and their
+// colour group takes its colours.
+func TestSceneSlide(t *testing.T) {
+	// 64 by 8 pixels on a cell's edge, a line across and a line down
+	// its right: 8 characters, 168-175; lower, 9, into group 176-183.
+	title, err := scene.Parse([]byte(`[
+		{"screen": {"mode": "text", "backdrop": 4}},
+		{"text": {"row": 9, "col": 12, "chars": "AB"}},
+		{"art": {"x": 96, "y": 56, "first": 168, "colour": 6, "pixels": ["` + strings.Repeat("#", 64) + `"` + strings.Repeat(`, "`+strings.Repeat(".", 63)+`#"`, 7) + `]}},
+		{"art": {"x": 8, "y": 6, "first": 192, "colour": 6, "pixels": ["#"]}},
+		{"slide": {"art": [168, 192], "lines": 3, "frames": 5}},
+		{"wait": 1000}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cart := &cartridge.Cartridge{Title: "QUICK", Levels: cartridge.Levels([]data.Level{quickLevel("A")}), TitleScreen: title}
+	var in [2]input.Controller
+	r := Start(cart, psg.NewPSG(), &in)
+	t.Cleanup(r.Stop)
+	s := &r.Game.Screen
+	pix := make([]byte, screen.Width*screen.Height*4)
+	red, backdrop := screen.Palette[6], screen.Palette[4]
+	colour := func(x, y int) color.RGBA {
+		i := (y*screen.Width + x) * 4
+		return color.RGBA{pix[i], pix[i+1], pix[i+2], pix[i+3]}
+	}
+	top := func() int { // the picture's top line, at x 96
+		s.Render(pix)
+		for y := range screen.Height {
+			if colour(96, y) == red {
+				return y
+			}
+		}
+		return -1
+	}
+	frames(t, r, 1)
+	var moved []int // the frames the picture moved on
+	y := top()
+	if y != 56 {
+		t.Fatalf("drawn at line %d, want 56", y)
+	}
+	for f := 2; f < 40; f++ {
+		frames(t, r, 1)
+		if now := top(); now != y {
+			if now != y+1 {
+				t.Fatalf("frame %d: from line %d to %d, want a line down", f, y, now)
+			}
+			y = now
+			moved = append(moved, f)
+		}
+	}
+	if len(moved) != 3 || moved[1]-moved[0] != 5 || moved[2]-moved[1] != 5 {
+		t.Fatalf("moved on frames %v: want 3 lines, 5 frames apart", moved)
+	}
+	s.Render(pix)
+	for _, p := range []struct {
+		x, y int
+		want color.RGBA
+	}{
+		{96, 59, red}, {159, 59, red}, {159, 66, red}, // the picture, 3 lines down, into the row of cells below
+		{96, 56, backdrop}, {159, 58, backdrop}, // where it was
+		{160, 59, backdrop}, {95, 59, backdrop}, {159, 67, backdrop},
+		{96, 60, backdrop}, {158, 64, backdrop}, // the rest of its cells
+	} {
+		if got := colour(p.x, p.y); got != p.want {
+			t.Errorf("pixel %d, %d: %v, want %v", p.x, p.y, got, p.want)
+		}
+	}
+	names := s.Names()
+	if names[7*32+12] != 168 || names[7*32+19] != 175 || names[8*32+19] != 176 || names[8*32+12] != 0 {
+		t.Errorf("names: row 7 % X, row 8 % X", names[7*32+12:7*32+20], names[8*32+12:8*32+20])
+	}
+	if names[0*32+1] != 0 || names[1*32+1] != 192 || colour(8, 9) != red || colour(8, 6) != backdrop {
+		t.Errorf("a picture slid out of its cell: names % X, % X, pixel 8, 9 %v, 8, 6 %v", names[1], names[32+1], colour(8, 9), colour(8, 6))
+	}
+	if names[9*32+12] != 'A' || names[9*32+13] != 'B' {
+		t.Errorf("the text below the picture is gone: % X", names[9*32+12:9*32+14])
+	}
+	if groups := r.Game.charColours(); groups[176/8] != groups[168/8] || groups[168/8] != 0x60 {
+		t.Errorf("colour groups 168, 176: %02X %02X, want 60 60", groups[168/8], groups[176/8])
+	}
+}

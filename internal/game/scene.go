@@ -13,6 +13,7 @@ import (
 // ending's (CONGRATULATIONS), with the ending's state.
 func (g *Game) runScene(sc scene.Scene) {
 	var a sceneAnims
+	arts := map[int]scene.Art{} // the pictures drawn, by first character, where they are
 	for _, st := range sc {
 		switch {
 		case st.Screen != nil:
@@ -62,6 +63,18 @@ func (g *Game) runScene(sc scene.Scene) {
 			a.dance = true
 		case st.Art != nil:
 			g.sceneArt(st.Art)
+			arts[st.Art.First] = *st.Art
+		case st.Slide != nil:
+			for range st.Slide.Lines {
+				for range st.Slide.Frames {
+					g.delay1()
+					g.keypadCommands()
+					a.frame(g)
+				}
+				for _, f := range st.Slide.Art {
+					arts[f] = g.slideArt(arts[f])
+				}
+			}
 		case st.Colours != nil:
 			groups := g.charColours()
 			for _, b := range st.Colours {
@@ -187,6 +200,30 @@ func (g *Game) sceneArt(a *scene.Art) {
 	for grp := a.First / 8; grp <= (a.First+len(cells)-1)/8; grp++ {
 		groups[grp] = colour
 	}
+}
+
+// slideArt moves a picture down a line (a slide step's step, as
+// ScrollBitmapStep): the cells it leaves are cleared to character 0,
+// and it's drawn again, on its characters from the first, in the cells
+// it takes a line lower. A colour group it takes now that it didn't
+// gets the colours of its first group, hidden or shown.
+func (g *Game) slideArt(a scene.Art) scene.Art {
+	was := a.Cells()
+	a = a.Down(1)
+	now := a.Cells()
+	for _, c := range was {
+		g.names()[c.Row*scene.Cols+c.Col] = 0
+	}
+	for i, c := range now {
+		ch := a.First + i
+		copy(g.Screen.Patterns[0].Tile(ch), c.Pattern[:])
+		g.names()[c.Row*scene.Cols+c.Col] = byte(ch)
+	}
+	groups := g.charColours()
+	for grp := (a.First+len(was)-1)/8 + 1; grp <= (a.First+len(now)-1)/8; grp++ {
+		groups[grp] = groups[a.First/8]
+	}
+	return a
 }
 
 // charColours are the text screen's colours on show, a byte for each

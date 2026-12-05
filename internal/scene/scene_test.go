@@ -10,6 +10,8 @@ import (
 // with a message saying what's wrong.
 func TestParseErrors(t *testing.T) {
 	const screen = `{"screen": {"mode": "text", "backdrop": 4}}`
+	// a 24-pixel wide, 16-line picture on cells' edges: 6 cells, 9 a line lower
+	art168 := `{"art": {"x": 0, "y": 0, "first": 168, "colour": 11, "pixels": [` + strings.Repeat(`"########################",`, 15) + `"########################"]}}`
 	tests := []struct{ scene, want string }{
 		{`[]`, "at least one step"},
 		{`[{"wait": 10}]`, "after a screen step"},
@@ -17,7 +19,7 @@ func TestParseErrors(t *testing.T) {
 		{`[{"screen": {"mode": "text", "backdrop": 16}}]`, "backdrop 16"},
 		{`[` + screen + `, {"wait": 10, "sound": "title"}]`, "this one has 2"},
 		{`[` + screen + `, {}]`, "this one has 0"},
-		{`[` + screen + `, {"slide": 1}]`, `unknown field "slide"`},
+		{`[` + screen + `, {"scroll": 1}]`, `unknown field "scroll"`},
 		{`[` + screen + `, {"sound": "trumpet"}]`, `sound "trumpet": there are title, `},
 		{`[` + screen + `, {"text": {"row": 23, "col": 30, "chars": "ABC"}}]`, "column 30, 3 characters"},
 		{`[` + screen + `, {"text": {"row": 24, "col": 0, "chars": "A"}}]`, "row 24"},
@@ -54,7 +56,16 @@ func TestParseErrors(t *testing.T) {
 		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 6}, {"first": 248, "count": 16, "colour": 6}]}]`, "band 2: characters from 248, 16 of them: there are 256"},
 		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 16}]}]`, "colour 16 on 0"},
 		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 1, "background": -1}]}]`, "colour 1 on -1"},
-		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 1}], "wait": 3}]`, "art, colours or wait: this one has 2"},
+		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 1}], "wait": 3}]`, "art, colours, slide or wait: this one has 2"},
+		{`[` + screen + `, {"slide": {"art": [], "lines": 2, "frames": 5}}]`, "the slide has no pictures"},
+		{`[` + screen + `, {"slide": {"art": [168], "lines": 2, "frames": 5}}]`, "picture 1: no art step before it starts at character 168"},
+		{`[` + screen + `, ` + art168 + `, {"slide": {"art": [168], "lines": 0, "frames": 5}}]`, "0 lines, a line every 5 frames"},
+		{`[` + screen + `, ` + art168 + `, {"slide": {"art": [168], "lines": 2, "frames": 0}}]`, "a line every 0 frames"},
+		{`[` + screen + `, ` + art168 + `, {"slide": {"art": [168, 168], "lines": 2, "frames": 5}}]`, "picture 2: character 168's picture is in the slide twice"},
+		{`[` + screen + `, ` + art168 + `, {"slide": {"art": [168], "lines": 177, "frames": 5}}]`, "16 lines at line 0, slid 177 lines goes off the screen"},
+		{`[` + screen + `, ` + art168 + `, {"slide": {"art": [168], "lines": 170, "frames": 5}}, {"slide": {"art": [168], "lines": 7, "frames": 5}}]`, "step 4: character 168's picture, 16 lines at line 170, slid 7"},
+		{`[` + screen + `, ` + art168 + `, {"art": {"x": 0, "y": 100, "first": 176, "colour": 6, "pixels": ["#"]}}, {"slide": {"art": [168], "lines": 1, "frames": 5}}]`, "takes up to 9 characters on its way down, into character 176's"},
+		{`[` + screen + `, {"art": {"x": 0, "y": 0, "first": 248, "colour": 11, "pixels": [` + strings.Repeat(`"########################",`, 15) + `"########################"]}}, {"slide": {"art": [248], "lines": 1, "frames": 5}}]`, "takes up to 9 characters on its way down: there are 256"},
 	}
 	for _, tt := range tests {
 		_, err := Parse([]byte(tt.scene))
@@ -111,5 +122,31 @@ func TestArtCells(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("cells %+v, want %+v", got, want)
+	}
+}
+
+// TestSlideCells: a picture slid down takes the cells it covers there,
+// more off a cell's edge, and a slide's pictures go on from where it
+// left them.
+func TestSlideCells(t *testing.T) {
+	a := Art{X: 4, Y: 8, Pixels: []string{"#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#"}}
+	if n := len(a.Cells()); n != 2 {
+		t.Fatalf("16 lines on a cell's edge: %d cells, want 2", n)
+	}
+	if n := a.MostCells(22); n != 3 {
+		t.Fatalf("on the way 22 lines down: at most %d cells, want 3", n)
+	}
+	got := a.Down(3).Cells()
+	if len(got) != 3 || got[0].Row != 1 || got[0].Pattern != [8]byte{3: 0x08, 4: 0x08, 5: 0x08, 6: 0x08, 7: 0x08} || got[2].Row != 3 || got[2].Pattern != [8]byte{0: 0x08, 1: 0x08, 2: 0x08} {
+		t.Fatalf("3 lines down: %+v", got)
+	}
+	const screen = `{"screen": {"mode": "text", "backdrop": 4}}`
+	// down 22 lines then 10 more, to y 40-55, on the screen; 11 more would go off.
+	art := `{"art": {"x": 0, "y": 8, "first": 168, "colour": 11, "pixels": ["#", "#"]}}`
+	if _, err := Parse([]byte(`[` + screen + `, ` + art + `, {"slide": {"art": [168], "lines": 22, "frames": 5}}, {"slide": {"art": [168], "lines": 160, "frames": 5}}]`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Parse([]byte(`[` + screen + `, ` + art + `, {"slide": {"art": [168], "lines": 22, "frames": 5}}, {"slide": {"art": [168], "lines": 161, "frames": 5}}]`)); err == nil || !strings.Contains(err.Error(), "at line 30, slid 161") {
+		t.Fatalf("slid off the screen after an earlier slide: %v", err)
 	}
 }

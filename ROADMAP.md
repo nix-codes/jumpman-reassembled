@@ -103,7 +103,12 @@ step 1 (saving comes with the editor):
   none), as Jumpman's title's colour bands (TitleDLI1-5), which change
   colours partway down the screen; on Graphics I a band is the groups
   of the characters drawn in it, and showing a hidden picture is a band
-  with its colour. Without them there's
+  with its colour. A `slide` step, `{"art": [168], "lines": 22,
+  "frames": 5}`, moves art steps' pictures down a line every so many
+  frames, as Jumpman's title slides a block of its picture down 22
+  lines (TitleScrollBitmap); on tiles each line is the picture redrawn
+  a pixel lower on its characters, the cells it leaves cleared, so the
+  picture can take more characters on its way. Without them there's
   none: the cartridge starts at the selection menu, and after its last
   level goes straight on to its levels at random (no defaults, the
   user's choice, 2026-12-05). Jumpman Junior Remade's title and ending are the
