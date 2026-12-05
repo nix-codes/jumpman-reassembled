@@ -165,9 +165,14 @@ func (g *Game) addPlayer() {
 }
 
 // STEP_FRAME: shows the frame of the four at frames that StepCount picks,
-// and on odd steps plays sound (unless it's nil).
+// and on odd steps plays sound (unless it's nil). At JM's moments the
+// walk's sound plays on even steps.
 func (g *Game) stepFrame(frames [4]byte, sound *soundset.Event) {
-	if g.Jumpman.Steps&1 != 0 && sound != nil {
+	click := g.Jumpman.Steps&1 != 0
+	if sound != nil && sound.Name == soundset.Walk.Name && g.SoundSet.JMMoments {
+		click = !click
+	}
+	if click && sound != nil {
 		g.play(*sound)
 	}
 	g.pickFrame(frames, g.Jumpman.Steps)

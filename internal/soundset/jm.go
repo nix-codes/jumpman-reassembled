@@ -1,6 +1,10 @@
 package soundset
 
-import "fmt"
+import (
+	"fmt"
+
+	"jumpman/internal/sound"
+)
 
 // JM is the Atari 800 Jumpman's set: its sounds, converted for the chip
 // (jm_data.go), for the events that have one in JM. The others keep
@@ -80,3 +84,8 @@ func newJM() *Set {
 	set("bombs/explode", "l03-explode", noise...) // the bombs hazard's
 	return s
 }
+
+// JMSound is JM's sound name, converted (jm_data.go): a song for each
+// channel it uses, in areas 0 on. For tools that play JM's sounds on
+// their own.
+func JMSound(name string) []sound.Song { return jmSounds[name] }
