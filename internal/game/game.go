@@ -59,6 +59,10 @@ type Game struct {
 	// dance is the ending's dance: ENDING_MOVES, or a scene's (not in the
 	// original, which has only its own).
 	dance []data.DanceStep
+	// forced is the joystick a scene's demo holds for the player, in
+	// place of the controller's (not in the original; Jumpman's
+	// StickState and TriggerState forced).
+	forced *forcedStick
 
 	// The game: the levels, the players, and the level they're on.
 

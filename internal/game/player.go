@@ -86,6 +86,9 @@ func (g *Game) xInList(xs []byte, offset byte) bool {
 // the player.
 func (g *Game) readJoystick() {
 	stick, fire := g.Input[0].Decode(false)
+	if f := g.forced; f != nil {
+		stick, fire = f.stick, f.fire
+	}
 	if stick&0x0F != 0 {
 		g.idleReset()
 		if fire != 0 {

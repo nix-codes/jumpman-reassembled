@@ -70,7 +70,7 @@ func TestParseErrors(t *testing.T) {
 		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 6}, {"first": 248, "count": 16, "colour": 6}]}]`, "band 2: characters from 248, 16 of them: there are 256"},
 		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 16}]}]`, "colour 16 on 0"},
 		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 1, "background": -1}]}]`, "colour 1 on -1"},
-		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 1}], "wait": 3}]`, "art, colours, slide, marquee, path or wait: this one has 2"},
+		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 1}], "wait": 3}]`, "path, demo, cycle or wait: this one has 2"},
 		{`[` + screen + `, {"slide": {"art": [], "lines": 2, "frames": 5}}]`, "the slide has no pictures"},
 		{`[` + screen + `, {"slide": {"art": [168], "lines": 2, "frames": 5}}]`, "picture 1: no art step before it starts at character 168"},
 		{`[` + screen + `, ` + art168 + `, {"slide": {"art": [168], "lines": 0, "frames": 5}}]`, "0 lines, a line every 5 frames"},
@@ -108,6 +108,20 @@ func TestParseErrors(t *testing.T) {
 		{`[` + screen + `, {"path": ` + path(`"sprites": [[{"to": {"x": 1, "y": 2}, "sound": "trumpet"}]]`) + `}]`, `sound "trumpet"`},
 		{`[` + screen + `, {"path": ` + path(`"sprites": [[{"to": {"x": 1, "y": 190}}, {"dy": 3, "steps": 9, "frames": [0]}]]`) + `}]`, "entry 2 takes the sprite to Y 208"},
 		{`[` + screen + `, {"path": ` + path(`"frames": 255, "wait": true, "sprites": [[{"to": {"x": 1, "y": 2}}, {"steps": 255, "frames": [0]}, {"steps": 255, "frames": [0]}]]`) + `}]`, "takes 130815 frames"},
+		{`[` + screen + `, {"demo": {"speed": 2, "input": [{"ticks": 1}]}}]`, `the first demo step places the player: it has "from"`},
+		{`[` + screen + `, {"demo": {"from": {"x": 1, "y": 192}, "speed": 2, "input": [{"ticks": 1}]}}]`, "demo at 1, 192"},
+		{`[` + screen + `, {"demo": {"from": {"x": 1, "y": 2}, "input": [{"ticks": 1}]}}]`, "a tick every 0 frames"},
+		{`[` + screen + `, {"demo": {"from": {"x": 1, "y": 2}, "speed": 2, "ladders": [256], "input": [{"ticks": 1}]}}]`, "column at X 256"},
+		{`[` + screen + `, {"demo": {"from": {"x": 1, "y": 2}, "speed": 2}}]`, "the demo has no input"},
+		{`[` + screen + `, {"demo": {"from": {"x": 1, "y": 2}, "speed": 2, "input": [{"ticks": 1}, {"stick": "sideways", "ticks": 1}]}}]`, `input 2: stick "sideways": the directions are "down", "down-left"`},
+		{`[` + screen + `, {"demo": {"from": {"x": 1, "y": 2}, "speed": 2, "input": [{"stick": "up"}]}}]`, `an entry lasts "ticks" ticks, or "until"`},
+		{`[` + screen + `, {"demo": {"from": {"x": 1, "y": 2}, "speed": 2, "input": [{"until": {}}]}}]`, `"until" has an X, a Y, or both`},
+		{`[` + screen + `, {"demo": {"from": {"x": 1, "y": 2}, "speed": 2, "input": [{"until": {"y": -1}}]}}]`, `"until" is a sprite position`},
+		{`[` + screen + `, {"demo": {"from": {"x": 1, "y": 2}, "speed": 2, "input": [{"ticks": 1}]}}, {"dance": {"x": 1, "y": 2, "moves": [{"first": "hold", "ticks": 1, "then": "hold"}]}}]`, "step 3: a scene has a dance or a demo, not both"},
+		{`[` + screen + `, {"cycle": {"first": 160, "count": 4, "colours": [1], "frames": 1}}]`, "whole colour groups"},
+		{`[` + screen + `, {"cycle": {"first": 160, "count": 8, "frames": 1}}]`, "the cycle has no colours"},
+		{`[` + screen + `, {"cycle": {"first": 160, "count": 8, "colours": [16], "frames": 1}}]`, "colour 16: a colour is 0 (none) to 15"},
+		{`[` + screen + `, {"cycle": {"first": 160, "count": 8, "colours": [1], "frames": 0}}]`, "a colour every 0 frames"},
 	}
 	for _, tt := range tests {
 		_, err := Parse([]byte(tt.scene))
@@ -268,5 +282,26 @@ func TestPathTicks(t *testing.T) {
 	}
 	if n := (Path{Sprites: [][]PathEntry{s.Path, s.Path[:1]}}).Ticks(); n != len(want) {
 		t.Fatalf("Ticks %d, want %d", n, len(want))
+	}
+}
+
+// TestUntil: a position waited for is the X, the Y, or both, that are
+// given.
+func TestUntil(t *testing.T) {
+	x, y := 92, 38
+	for _, tt := range []struct {
+		u    Until
+		x, y byte
+		want bool
+	}{
+		{Until{X: &x}, 92, 0, true},
+		{Until{X: &x}, 90, 38, false},
+		{Until{Y: &y}, 0, 38, true},
+		{Until{X: &x, Y: &y}, 92, 38, true},
+		{Until{X: &x, Y: &y}, 92, 40, false},
+	} {
+		if got := tt.u.At(tt.x, tt.y); got != tt.want {
+			t.Errorf("until %v, %v at %d, %d: %v, want %v", tt.u.X, tt.u.Y, tt.x, tt.y, got, tt.want)
+		}
 	}
 }

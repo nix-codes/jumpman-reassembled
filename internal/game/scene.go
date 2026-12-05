@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"jumpman/internal/data"
+	"jumpman/internal/font"
 	"jumpman/internal/scene"
 	"jumpman/internal/screen"
 	"jumpman/internal/soundset"
@@ -85,6 +86,15 @@ func (g *Game) runScene(sc scene.Scene) {
 				g.keypadCommands()
 				a.frame(g)
 			}
+		case st.Demo != nil:
+			a.startDemo(g, st.Demo)
+			for st.Demo.Wait && !a.demo.done() {
+				g.delay1()
+				g.keypadCommands()
+				a.frame(g)
+			}
+		case st.Cycle != nil:
+			a.startCycle(g, st.Cycle)
 		case st.Colours != nil:
 			groups := g.charColours()
 			for _, b := range st.Colours {
@@ -100,11 +110,12 @@ func (g *Game) runScene(sc scene.Scene) {
 			}
 		}
 	}
-	if a.started || a.paths != nil {
+	if a.started || a.paths != nil || a.demo != nil {
 		g.spriteListReset()
 		g.updateSprites()
 	}
 	a.endPaths(g)
+	a.endDemo(g)
 }
 
 // danceMove is the move called name.
@@ -119,6 +130,8 @@ type sceneAnims struct {
 	paths               []*scenePath // the paths started, in order
 	sprites             [scene.PathSprites]*scene.PathSprite
 	saved               *pathSaved // what the paths' sprites and patterns were before them
+	demo                *sceneDemo // the demo, once started
+	cycles              []*sceneCycle
 }
 
 // scenePath is a path step going on: its ticks, and its sprites (nil
@@ -244,9 +257,16 @@ func (a *sceneAnims) start(g *Game) *endingState {
 // sprites are drawn.
 func (a *sceneAnims) frame(g *Game) {
 	a.pathFrame(g)
+	if a.demo != nil {
+		a.demo.frame(g)
+	}
+	a.cycleFrame(g)
 	if !a.started {
-		if a.paths != nil {
+		if a.paths != nil || a.demo != nil {
 			g.spriteListReset()
+			if a.demo != nil {
+				g.addPlayer()
+			}
 			a.addPaths(g)
 			g.updateSprites()
 		}
@@ -273,7 +293,7 @@ func (a *sceneAnims) frame(g *Game) {
 	if a.fires {
 		g.addSprites(2, l2Fire)
 	}
-	if a.dance {
+	if a.dance || a.demo != nil {
 		g.addPlayer()
 	}
 	a.addPaths(g)
@@ -285,6 +305,7 @@ func (a *sceneAnims) frame(g *Game) {
 // START has them for the title; in tiles mode as CONGRATULATIONS does.
 func (g *Game) sceneScreen(s *scene.Screen) {
 	if s.Mode == scene.ModeTiles {
+		g.sceneTiles()
 		g.textNamesScreen(0) // in player 1's colours
 		g.setBackdrop(byte(s.Backdrop))
 		g.clearNames()
@@ -295,6 +316,17 @@ func (g *Game) sceneScreen(s *scene.Screen) {
 	g.setBackdrop(0xF0 | byte(s.Backdrop))
 	g.loadSpritePatterns()
 	g.initSprites()
+}
+
+// sceneTiles loads what a tiles screen shows, as LoadGameTiles does,
+// for a title, which comes before play has loaded them: the font, the
+// game's tiles and player 1's colours. After play (the ending) they're
+// there already, and loading them again changes nothing.
+func (g *Game) sceneTiles() {
+	s := &g.Screen
+	font.LoadASCII(&s.Patterns[0])
+	putTiles3(&s.Patterns, data.TilePatterns())
+	g.fill(s.TextColours[0][:], data.GetReadyColours[0])
 }
 
 // sceneWalk shows the player standing at the walk's start, then walks

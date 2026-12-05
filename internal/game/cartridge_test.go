@@ -844,3 +844,131 @@ func TestScenePath(t *testing.T) {
 		t.Errorf("after the scene, the sprites are\n%+v\nnot as without the path\n%+v", g.SpriteAttrs, g2.SpriteAttrs)
 	}
 }
+
+// demoScene is a scene with a level-like screen drawn by draw steps (a
+// floor, a ladder up to a girder, level 1's middle) and a demo on it,
+// then steps after it.
+func demoScene(t *testing.T, demo, after string) *Runner {
+	t.Helper()
+	title, err := scene.Parse([]byte(`[
+		{"screen": {"mode": "tiles", "backdrop": 1}},
+		{"draw": [{"row": 21, "col": 0, "tiles": "################################"},
+			{"row": 9, "col": 8, "tiles": "======={}======="},
+			{"row": 10, "col": 15, "down": true, "tiles": "[[[[[[[[[[["},
+			{"row": 10, "col": 16, "down": true, "tiles": "]]]]]]]]]]]"}]},
+		{"demo": ` + demo + `}` + after + `]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cart := &cartridge.Cartridge{Title: "QUICK", Levels: cartridge.Levels([]data.Level{quickLevel("A")}), TitleScreen: title}
+	var in [2]input.Controller
+	r := Start(cart, psg.NewPSG(), &in)
+	t.Cleanup(r.Stop)
+	return r
+}
+
+// TestSceneDemo: a demo moves the player by the game's own movement
+// on what draw steps drew, the joystick held as its input says: right
+// until at the ladder, a move every tick (2 frames), up it until on
+// the girder, then right for 10 ticks. Then the joystick is let go and
+// the player stays, shown, to the scene's end, after which the
+// joystick and the playfield are the game's again.
+func TestSceneDemo(t *testing.T) {
+	r := demoScene(t, `{"from": {"x": 63, "y": 157}, "speed": 2, "ladders": [123], "wait": true,
+		"input": [{"stick": "right", "until": {"x": 123}}, {"stick": "up", "until": {"y": 61}}, {"stick": "right", "ticks": 10}]}`, `, {"wait": 50}`)
+	g := r.Game
+	type pos struct{ x, y byte }
+	var path []pos  // where the player has been, in order
+	var moved []int // the frames they moved on
+	for f := range 220 {
+		frames(t, r, 1)
+		p := pos{g.Jumpman.X, g.Jumpman.Y}
+		if len(path) == 0 || path[len(path)-1] != p {
+			path = append(path, p)
+			moved = append(moved, f)
+		}
+		if f == 200 {
+			shown := false
+			for _, s := range g.Screen.Sprites {
+				shown = shown || s.X == 143 && s.Y == 61
+			}
+			if !shown {
+				t.Error("the player isn't shown after the demo's input has ended")
+			}
+		}
+	}
+	want := []pos{{123, 157}, {123, 61}, {143, 61}}
+	for _, p := range path {
+		if len(want) > 0 && p == want[0] {
+			want = want[1:]
+		}
+	}
+	if len(want) > 0 || path[len(path)-1] != (pos{143, 61}) {
+		t.Errorf("the player went %v: want by 123,157 and 123,61 to stay at 143,61", path)
+	}
+	for i := 2; i < len(moved); i++ {
+		if moved[i]-moved[i-1] != 2 {
+			t.Fatalf("the player moved on frames %v: want a move every 2 frames", moved)
+		}
+	}
+	frames(t, r, 100)
+	if g.forced != nil {
+		t.Error("the joystick is still held after the scene")
+	}
+}
+
+// TestSceneDemoFall: a demo's jump and fall are the game's: the player
+// jumps right off the girder's end, walks back left off its other end,
+// falls, and the fall reaching the bottom ends the input, so that the
+// step waiting on it ends.
+func TestSceneDemoFall(t *testing.T) {
+	r := demoScene(t, `{"from": {"x": 131, "y": 61}, "speed": 2, "wait": true,
+		"input": [{"stick": "right", "fire": true, "ticks": 1}, {"stick": "left", "until": {"x": 0}}]}`, `, {"wait": 1000}`)
+	g := r.Game
+	jumped, fell := false, false
+	for range 300 {
+		frames(t, r, 1)
+		jumped = jumped || g.Jumpman.Y < 61
+		fell = fell || g.Jumpman.Fall.Falling
+	}
+	if !jumped || !fell {
+		t.Fatalf("jumped %v, fell %v: want both", jumped, fell)
+	}
+	if g.Jumpman.Y != bottomY || g.forced == nil || *g.forced != (forcedStick{}) {
+		t.Errorf("player at Y %d, joystick %v: want at the bottom, %d, the joystick let go", g.Jumpman.Y, g.forced, bottomY)
+	}
+}
+
+// TestSceneCycle: a cycle steps its groups' colour through its colours
+// every so many frames, round and round; a later cycle on its groups
+// takes them over.
+func TestSceneCycle(t *testing.T) {
+	title, err := scene.Parse([]byte(`[
+		{"screen": {"mode": "text", "backdrop": 4}},
+		{"cycle": {"first": 168, "count": 16, "colours": [6, 0, 15], "background": 1, "frames": 4}},
+		{"wait": 20},
+		{"cycle": {"first": 176, "count": 8, "colours": [3], "frames": 1}},
+		{"wait": 20}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cart := &cartridge.Cartridge{Title: "QUICK", Levels: cartridge.Levels([]data.Level{quickLevel("A")}), TitleScreen: title}
+	var in [2]input.Controller
+	r := Start(cart, psg.NewPSG(), &in)
+	t.Cleanup(r.Stop)
+	g := r.Game
+	var seen []byte
+	for range 19 {
+		frames(t, r, 1)
+		if c := g.charColours()[168/8]; len(seen) == 0 || seen[len(seen)-1] != c {
+			seen = append(seen, c)
+		}
+	}
+	if !slices.Equal(seen, []byte{0x61, 0x01, 0xF1, 0x61, 0x01}) {
+		t.Errorf("group 21's colours went % X: want 61 01 F1 61 01, a colour every 4 frames", seen)
+	}
+	frames(t, r, 10)
+	if got := g.charColours()[176/8 : 176/8+1]; got[0] != 0x30 {
+		t.Errorf("group 22 is %02X after the second cycle took it: want 30", got[0])
+	}
+}
