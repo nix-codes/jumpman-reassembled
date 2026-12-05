@@ -17,6 +17,9 @@
 // swaps them every other frame), - if they aren't in it.
 // -no-hazards takes the levels' hazards out, for a ROM that hasn't them yet.
 // -screenshot saves the screen after frame -at of play as a PNG.
+// With -game, a new level adds "frame open" as its opening starts (the
+// frame from which the state is the opening's), then "frame level": its
+// first frame of play, after the opening and the player's appearing.
 // -psg adds, for each frame from the player's appearing (frame -61) on,
 // the bytes the sound chip was sent in it, in hex: "frame psg 9F BF DF FF".
 // A frame's are those sent after its wait for the frame interrupt,
@@ -90,7 +93,16 @@ func main() {
 	// that wait's frame is frame 0.
 	start := -1
 	waits := 0
+	opened := false // a new level opened after play started (-game)
 	r.At = func(c game.Checkpoint) {
+		if c == game.LevelOpens && start >= 0 {
+			opened = true
+			fmt.Printf("%d open\n", waits-start)
+		}
+		if c == game.PlayerAppears && opened {
+			opened = false
+			fmt.Printf("%d level\n", waits-start+appearWaits)
+		}
 		if c == game.PlayerAppears && start < 0 {
 			start = waits + appearWaits
 			if *bombsLeft != 0 {
@@ -132,7 +144,9 @@ func main() {
 			p := r.Game.Players.Cur()
 			fmt.Printf("%d %02X %02X %02X %d %d %d %d", frame(), j.X, j.Y, byte(j.Contact), falling,
 				p.Score, r.Game.Bonus, p.Lives)
-			for i := range r.Game.Bullets.Count() {
+			// The level's bullets (after a level's end, the list keeps
+			// the last level's until the next has its own).
+			for i := range min(r.Game.Bullets.Count(), r.Game.Cartridge.Levels[r.Game.Level-1].Bullets) {
 				x, y, early := r.Game.Bullets.Sprite(i)
 				e := 0
 				if early {

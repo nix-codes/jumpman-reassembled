@@ -173,6 +173,7 @@ type Checkpoint int
 const (
 	NewGameLevelSet Checkpoint = iota // NEW_GAME, just after LEVEL is set
 	PlayerAppears                     // PLAYER_APPEARS starts
+	LevelOpens                        // LEVEL_SETUP: a new level comes on screen (its opening)
 )
 
 // at tells Runner.At that the game has reached checkpoint c.

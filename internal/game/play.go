@@ -233,6 +233,7 @@ func (g *Game) levelSetup() {
 	draw := g.Flags.DrawLevel
 	g.Flags.DrawLevel = false
 	if draw {
+		g.at(LevelOpens)
 		if g.Cartridge.Opening == cartridge.Wipe {
 			g.levelWipe()
 		} else {

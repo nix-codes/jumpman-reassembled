@@ -343,3 +343,10 @@ func (r *recorder) heldIndex(num int) int {
 	}
 	return k
 }
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
