@@ -62,6 +62,13 @@ func (g *Game) runScene(sc scene.Scene) {
 			a.dance = true
 		case st.Art != nil:
 			g.sceneArt(st.Art)
+		case st.Colours != nil:
+			groups := g.charColours()
+			for _, b := range st.Colours {
+				for grp := b.First / 8; grp < (b.First+b.Count)/8; grp++ {
+					groups[grp] = byte(b.Colour<<4 | b.Background)
+				}
+			}
 		case st.Wait > 0:
 			for range st.Wait {
 				g.delay1()

@@ -15,6 +15,7 @@
 //	{"fires": [{"x": 27, "y": 69}, {"x": 219, "y": 69}]}
 //	{"dance": {"x": 123, "y": 117, "moves": [{"first": "jump-right", "ticks": 16, "then": "jump-step"}, ...]}}
 //	{"art": {"x": 98, "y": 49, "first": 168, "colour": 11, "pixels": [".....#...", "....##...", ...]}}
+//	{"colours": [{"first": 168, "count": 16, "colour": 6}, {"first": 184, "count": 8, "colour": 15, "background": 5}]}
 //	{"wait": 228}
 //
 // Animations (birds, fires, dance) go on from the step that starts them
@@ -43,17 +44,18 @@ type Scene []Step
 
 // Step is one step of a scene: exactly one field is set.
 type Step struct {
-	Screen *Screen  `json:"screen,omitempty"`
-	Tiles  *Tiles   `json:"tiles,omitempty"`
-	Text   *Text    `json:"text,omitempty"`
-	Draw   []Stroke `json:"draw,omitempty"`
-	Sound  string   `json:"sound,omitempty"`
-	Walk   *Walk    `json:"walk,omitempty"`
-	Birds  []Point  `json:"birds,omitempty"`
-	Fires  []Point  `json:"fires,omitempty"`
-	Dance  *Dance   `json:"dance,omitempty"`
-	Art    *Art     `json:"art,omitempty"`
-	Wait   int      `json:"wait,omitempty"`
+	Screen  *Screen  `json:"screen,omitempty"`
+	Tiles   *Tiles   `json:"tiles,omitempty"`
+	Text    *Text    `json:"text,omitempty"`
+	Draw    []Stroke `json:"draw,omitempty"`
+	Sound   string   `json:"sound,omitempty"`
+	Walk    *Walk    `json:"walk,omitempty"`
+	Birds   []Point  `json:"birds,omitempty"`
+	Fires   []Point  `json:"fires,omitempty"`
+	Dance   *Dance   `json:"dance,omitempty"`
+	Art     *Art     `json:"art,omitempty"`
+	Colours []Band   `json:"colours,omitempty"`
+	Wait    int      `json:"wait,omitempty"`
 }
 
 // Screen clears the screen and sets it up in a mode, with its backdrop
@@ -161,6 +163,40 @@ type Art struct {
 	Colour int      `json:"colour"`
 	Hidden bool     `json:"hidden,omitempty"`
 	Pixels []string `json:"pixels"`
+}
+
+// Band sets the colours of characters First to First+Count-1, whole
+// groups of 8: their set pixels Colour, their clear ones Background, 0
+// being none (the backdrop shows through). A colours step is a list of
+// bands, set at once.
+//
+// It's Jumpman's title's colour bands (TitleDLI1-5): there, interrupts
+// partway down the screen change the colour registers, so that a colour
+// of the 4-colour screen is one colour above a line and another below,
+// and the background too. The ColecoVision's Graphics I screen has no
+// colours by line, only by character, a colour and a background for
+// each group of 8 characters: a band is the groups of the characters
+// drawn in it, an art step's picture on characters of its own, cut
+// where the band changes. Showing a hidden picture (ShowTitleColors
+// after DrawTitleHidden) is a band giving its characters their colour.
+type Band struct {
+	First      int `json:"first"`
+	Count      int `json:"count"`
+	Colour     int `json:"colour"`
+	Background int `json:"background,omitempty"`
+}
+
+func (b Band) check() error {
+	if b.First%8 != 0 || b.Count%8 != 0 || b.Count == 0 {
+		return fmt.Errorf("characters from %d, %d of them: whole colour groups, from a multiple of 8, a multiple of 8 of them", b.First, b.Count)
+	}
+	if b.First < 0 || b.First+b.Count > 256 {
+		return fmt.Errorf("characters from %d, %d of them: there are 256, 0-255", b.First, b.Count)
+	}
+	if b.Colour < 0 || b.Colour > 15 || b.Background < 0 || b.Background > 15 {
+		return fmt.Errorf("colour %d on %d: a colour is 0 (none) to 15", b.Colour, b.Background)
+	}
+	return nil
 }
 
 // Cell is a screen cell a picture takes: its place, in characters, and
@@ -276,13 +312,13 @@ func (s Scene) Check() error {
 func (st Step) check(screen bool) error {
 	set := 0
 	for _, b := range []bool{st.Screen != nil, st.Tiles != nil, st.Text != nil, st.Draw != nil, st.Sound != "", st.Walk != nil,
-		st.Birds != nil, st.Fires != nil, st.Dance != nil, st.Art != nil, st.Wait != 0} {
+		st.Birds != nil, st.Fires != nil, st.Dance != nil, st.Art != nil, st.Colours != nil, st.Wait != 0} {
 		if b {
 			set++
 		}
 	}
 	if set != 1 {
-		return fmt.Errorf("a step is one of screen, tiles, text, draw, sound, walk, birds, fires, dance, art or wait: this one has %d", set)
+		return fmt.Errorf("a step is one of screen, tiles, text, draw, sound, walk, birds, fires, dance, art, colours or wait: this one has %d", set)
 	}
 	if st.Screen == nil && !screen {
 		return errors.New("the first step that draws or shows something comes after a screen step")
@@ -347,6 +383,15 @@ func (st Step) check(screen bool) error {
 		}
 	case st.Art != nil:
 		return st.Art.check()
+	case st.Colours != nil:
+		if len(st.Colours) == 0 {
+			return errors.New("colours has no bands")
+		}
+		for i, b := range st.Colours {
+			if err := b.check(); err != nil {
+				return fmt.Errorf("band %d: %w", i+1, err)
+			}
+		}
 	case st.Sound != "":
 		if _, ok := soundset.Named(st.Sound); !ok {
 			return fmt.Errorf("sound %q: there are %s", st.Sound, strings.Join(soundset.Names(), ", "))

@@ -323,6 +323,63 @@ func TestSceneArt(t *testing.T) {
 	}
 }
 
+// TestSceneColours: a colours step shows a hidden picture, its set
+// pixels in the band's colour and the rest of its cells in the band's
+// background, and leaves the other characters' colours alone.
+func TestSceneColours(t *testing.T) {
+	title, err := scene.Parse([]byte(`[
+		{"screen": {"mode": "text", "backdrop": 4}},
+		{"text": {"row": 2, "col": 0, "chars": "A"}},
+		{"art": {"x": 100, "y": 100, "first": 176, "colour": 6, "hidden": true, "pixels": ["##", "##"]}},
+		{"art": {"x": 20, "y": 100, "first": 184, "colour": 11, "pixels": ["#"]}},
+		{"wait": 10},
+		{"colours": [{"first": 176, "count": 8, "colour": 6, "background": 15}]},
+		{"wait": 1000}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cart := &cartridge.Cartridge{Title: "QUICK", Levels: cartridge.Levels([]data.Level{quickLevel("A")}), TitleScreen: title}
+	var in [2]input.Controller
+	r := Start(cart, psg.NewPSG(), &in)
+	t.Cleanup(r.Stop)
+	s := &r.Game.Screen
+	pix := make([]byte, screen.Width*screen.Height*4)
+	colour := func(x, y int) color.RGBA {
+		i := (y*screen.Width + x) * 4
+		return color.RGBA{pix[i], pix[i+1], pix[i+2], pix[i+3]}
+	}
+	red, white, yellow, backdrop := screen.Palette[6], screen.Palette[15], screen.Palette[11], screen.Palette[4]
+	check := func(when string, want []struct {
+		x, y int
+		want color.RGBA
+	}) {
+		s.Render(pix)
+		for _, p := range want {
+			if got := colour(p.x, p.y); got != p.want {
+				t.Errorf("%s: pixel %d, %d: %v, want %v", when, p.x, p.y, got, p.want)
+			}
+		}
+	}
+	frames(t, r, 3)
+	check("hidden", []struct {
+		x, y int
+		want color.RGBA
+	}{{100, 100, backdrop}, {101, 101, backdrop}, {97, 100, backdrop}, {20, 100, yellow}})
+	frames(t, r, 15)
+	check("shown", []struct {
+		x, y int
+		want color.RGBA
+	}{
+		{100, 100, red}, {101, 101, red}, // the picture
+		{96, 96, white}, {103, 103, white}, // the rest of its cell, the band's background
+		{104, 100, backdrop}, {95, 100, backdrop}, // beyond its cell
+		{20, 100, yellow}, {21, 100, backdrop}, // the other picture, its own colours
+	})
+	if s.Names()[2*32] != 'A' {
+		t.Errorf("the text is gone")
+	}
+}
+
 // TestStop: a stopped game ends, mid-play, and its Runner says so.
 func TestStop(t *testing.T) {
 	r := Start(nil, psg.NewPSG(), new([2]input.Controller))

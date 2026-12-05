@@ -97,7 +97,13 @@ step 1 (saving comes with the editor):
   `dance`, animations that run during a `wait`. An `art` step draws a
   picture, rows of `#` and `.`, at any pixel, on characters of its own
   from `first` (a multiple of 8), in one colour, or `hidden` (colour 0)
-  for a later step to show, as Jumpman's title draws its logos. Without them there's
+  for a later step to show, as Jumpman's title draws its logos. A
+  `colours` step sets bands, `[{"first": 184, "count": 8, "colour": 15,
+  "background": 5}]`: whole colour groups' colour and background (0:
+  none), as Jumpman's title's colour bands (TitleDLI1-5), which change
+  colours partway down the screen; on Graphics I a band is the groups
+  of the characters drawn in it, and showing a hidden picture is a band
+  with its colour. Without them there's
   none: the cartridge starts at the selection menu, and after its last
   level goes straight on to its levels at random (no defaults, the
   user's choice, 2026-12-05). Jumpman Junior Remade's title and ending are the

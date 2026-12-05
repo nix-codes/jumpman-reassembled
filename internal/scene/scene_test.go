@@ -48,6 +48,13 @@ func TestParseErrors(t *testing.T) {
 		{`[` + screen + `, {"art": {"x": 0, "y": 0, "first": 170, "colour": 11, "pixels": ["#"]}}]`, "first character 170: a multiple of 8"},
 		{`[` + screen + `, {"art": {"x": 4, "y": 0, "first": 248, "colour": 11, "pixels": ["` + strings.Repeat("#", 65) + `"]}}]`, "takes 9 characters, from 248"},
 		{`[` + screen + `, {"art": {"x": 0, "y": 0, "first": 256, "colour": 11, "pixels": ["#"]}}]`, "takes 1 characters, from 256"},
+		{`[` + screen + `, {"colours": []}]`, "colours has no bands"},
+		{`[` + screen + `, {"colours": [{"first": 164, "count": 8, "colour": 6}]}]`, "band 1: characters from 164, 8 of them: whole colour groups"},
+		{`[` + screen + `, {"colours": [{"first": 168, "count": 0, "colour": 6}]}]`, "from 168, 0 of them: whole"},
+		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 6}, {"first": 248, "count": 16, "colour": 6}]}]`, "band 2: characters from 248, 16 of them: there are 256"},
+		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 16}]}]`, "colour 16 on 0"},
+		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 1, "background": -1}]}]`, "colour 1 on -1"},
+		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 1}], "wait": 3}]`, "art, colours or wait: this one has 2"},
 	}
 	for _, tt := range tests {
 		_, err := Parse([]byte(tt.scene))
