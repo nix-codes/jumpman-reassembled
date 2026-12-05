@@ -31,6 +31,11 @@ type row struct {
 	Bytes    int
 	Channels string
 	Notes    string
+	// The Coleco-style version, if the sound has one.
+	Styled     bool
+	StyleAbout string
+	StyleBytes int
+	StyleNotes string
 }
 
 func main() {
@@ -77,6 +82,16 @@ func main() {
 			Channels: channels(cs),
 			Notes:    listing(songs),
 		})
+		if st, ok := styled[s.Name]; ok {
+			songs, err := st.Songs(d)
+			if err != nil {
+				log.Fatalf("%s: %v", s.Name, err)
+			}
+			samples := psg.Render(drive(songs, len(frames)+120), rate)
+			writeWAV(filepath.Join(*out, s.Name+"-style.wav"), trim(samples))
+			r := &rows[len(rows)-1]
+			r.Styled, r.StyleAbout, r.StyleBytes, r.StyleNotes = true, st.About, size(songs), listing(songs)
+		}
 		fmt.Printf("%-16s %5s s  %4d bytes  %s\n", s.Name, rows[len(rows)-1].Seconds, size(songs), channels(cs))
 	}
 	f, err := os.Create(filepath.Join(*out, "index.html"))
@@ -148,6 +163,15 @@ func listing(songs []sound.Song) string {
 	return b.String()
 }
 
+// trim cuts the silence at the end, keeping a tenth of a second.
+func trim(samples []int16) []int16 {
+	end := len(samples)
+	for end > 0 && samples[end-1] > -40 && samples[end-1] < 40 {
+		end--
+	}
+	return samples[:min(len(samples), end+rate/10)]
+}
+
 func writeWAV(path string, samples []int16) {
 	b := make([]byte, 44+2*len(samples))
 	copy(b, "RIFF")
@@ -185,15 +209,20 @@ h2 { margin-top: 1.5em; }
 </style></head><body>
 <h1>JM's sounds: Atari and ColecoVision</h1>
 <p>Each sound as the Atari's POKEY plays it, and adapted to the ColecoVision's SN76489,
-played through the BIOS's sound driver as a cartridge would play it.</p>
+played through the BIOS's sound driver as a cartridge would play it.
+A few have a third, <b>Coleco-style</b> version: rewritten as a ColecoVision programmer might
+have written them with the BIOS's driver (notes that fade, slides, noise drums), not faithful.</p>
 <table>
-<tr><th>Sound</th><th>Atari (POKEY)</th><th>ColecoVision (SN76489)</th><th>Length</th><th>Coleco channels</th></tr>
+<tr><th>Sound</th><th>Atari (POKEY)</th><th>ColecoVision (SN76489)</th><th>Coleco-style</th><th>Length</th><th>Coleco channels</th></tr>
 {{range .}}
 <tr>
 <td><b>{{.Title}}</b>{{if .Tune}} ♪{{end}}<div class="where">{{.Where}}</div>
 <details><summary>notes ({{.Bytes}} bytes)</summary><pre>{{.Notes}}</pre></details></td>
 <td><audio controls preload="none" src="{{.Name}}-atari.wav"></audio></td>
 <td><audio controls preload="none" src="{{.Name}}-coleco.wav"></audio></td>
+<td>{{if .Styled}}<audio controls preload="none" src="{{.Name}}-style.wav"></audio>
+<div class="where">{{.StyleAbout}}</div>
+<details><summary>notes ({{.StyleBytes}} bytes)</summary><pre>{{.StyleNotes}}</pre></details>{{end}}</td>
 <td>{{.Seconds}} s</td>
 <td class="where">{{.Channels}}</td>
 </tr>
