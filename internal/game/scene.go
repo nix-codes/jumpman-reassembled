@@ -5,6 +5,7 @@ import (
 
 	"jumpman/internal/data"
 	"jumpman/internal/scene"
+	"jumpman/internal/screen"
 	"jumpman/internal/soundset"
 )
 
@@ -77,6 +78,13 @@ func (g *Game) runScene(sc scene.Scene) {
 			}
 		case st.Marquee != nil:
 			g.sceneMarquee(st.Marquee, &a)
+		case st.Path != nil:
+			a.startPath(g, st.Path)
+			for st.Path.Wait && !a.pathsDone(st.Path) {
+				g.delay1()
+				g.keypadCommands()
+				a.frame(g)
+			}
 		case st.Colours != nil:
 			groups := g.charColours()
 			for _, b := range st.Colours {
@@ -92,10 +100,11 @@ func (g *Game) runScene(sc scene.Scene) {
 			}
 		}
 	}
-	if a.started {
+	if a.started || a.paths != nil {
 		g.spriteListReset()
 		g.updateSprites()
 	}
+	a.endPaths(g)
 }
 
 // danceMove is the move called name.
@@ -107,6 +116,115 @@ func danceMove(name string) data.DanceMove {
 type sceneAnims struct {
 	started             bool // the scene has the ending's sprites
 	birds, fires, dance bool
+	paths               []*scenePath // the paths started, in order
+	sprites             [scene.PathSprites]*scene.PathSprite
+	saved               *pathSaved // what the paths' sprites and patterns were before them
+}
+
+// scenePath is a path step going on: its ticks, and its sprites (nil
+// once another path takes them over).
+type scenePath struct {
+	*scene.Path
+	frames  int // frames to the next tick
+	tick    int
+	sprites []*scene.PathSprite
+}
+
+// pathSaved is what the paths change, as it was before the first.
+type pathSaved struct {
+	attrs    [scene.PathSprites]screen.Sprite
+	patterns screen.Table
+}
+
+// startPath starts a path step: its patterns loaded, its sprites at the
+// start of their paths, taken over from any other path. The first path
+// keeps the sprites' attributes and the sprite patterns as they were,
+// for the scene's end to put them back.
+func (a *sceneAnims) startPath(g *Game, p *scene.Path) {
+	if a.saved == nil {
+		a.saved = &pathSaved{patterns: g.Screen.SpritePatterns}
+		copy(a.saved.attrs[:], g.SpriteAttrs[scene.FirstPathSprite:])
+	}
+	for i, sp := range p.Patterns {
+		copy(g.Screen.SpritePatterns[(p.First+4*i)*8:], sp.Bytes())
+	}
+	run := &scenePath{Path: p, frames: p.Frames}
+	for i, path := range p.Sprites {
+		n := p.Sprite - scene.FirstPathSprite + i
+		for _, other := range a.paths {
+			for j, s := range other.sprites {
+				if s == a.sprites[n] {
+					other.sprites[j] = nil
+				}
+			}
+		}
+		s := &scene.PathSprite{Path: path}
+		run.sprites = append(run.sprites, s)
+		a.sprites[n] = s
+	}
+	a.paths = append(a.paths, run)
+}
+
+// pathsDone is whether path p's sprites are at their paths' ends.
+func (a *sceneAnims) pathsDone(p *scene.Path) bool {
+	for _, run := range a.paths {
+		if run.Path != p {
+			continue
+		}
+		for _, s := range run.sprites {
+			if s != nil && !s.Done() {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// pathFrame is a frame of the paths: each on its tick steps its
+// sprites, playing the sounds their entries have.
+func (a *sceneAnims) pathFrame(g *Game) {
+	for _, run := range a.paths {
+		run.frames--
+		if run.frames > 0 {
+			continue
+		}
+		run.frames = run.Frames
+		for _, s := range run.sprites {
+			if s == nil {
+				continue
+			}
+			if name := s.Tick(run.tick); name != "" {
+				e, _ := soundset.Named(name) // checked as the file was read
+				g.play(e)
+			}
+		}
+		run.tick++
+	}
+}
+
+// addPaths draws the paths' sprites, those that have been placed, and
+// adds them to the display list.
+func (a *sceneAnims) addPaths(g *Game) {
+	for _, run := range a.paths {
+		for i, s := range run.sprites {
+			if s == nil || s.Next == 0 {
+				continue
+			}
+			n := run.Sprite + i
+			g.SpriteAttrs[n] = screen.Sprite{Y: s.Y, X: s.X, Pattern: byte(run.First + 4*s.Pattern), Colour: byte(s.Colour)}
+			g.addSprite(byte(n))
+		}
+	}
+}
+
+// endPaths: at the scene's end the paths' sprites and the sprite
+// patterns are put back as they were.
+func (a *sceneAnims) endPaths(g *Game) {
+	if a.saved == nil {
+		return
+	}
+	copy(g.SpriteAttrs[scene.FirstPathSprite:], a.saved.attrs[:])
+	g.Screen.SpritePatterns = a.saved.patterns
 }
 
 // start: the first animation takes the ending's sprites, as
@@ -125,7 +243,13 @@ func (a *sceneAnims) start(g *Game) *endingState {
 // the birds fly and the fires step, then the dance ticks, then the
 // sprites are drawn.
 func (a *sceneAnims) frame(g *Game) {
+	a.pathFrame(g)
 	if !a.started {
+		if a.paths != nil {
+			g.spriteListReset()
+			a.addPaths(g)
+			g.updateSprites()
+		}
 		return
 	}
 	s := g.ending()
@@ -152,6 +276,7 @@ func (a *sceneAnims) frame(g *Game) {
 	if a.dance {
 		g.addPlayer()
 	}
+	a.addPaths(g)
 	g.updateSprites()
 }
 

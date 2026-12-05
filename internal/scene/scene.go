@@ -18,9 +18,10 @@
 //	{"colours": [{"first": 168, "count": 16, "colour": 6}, {"first": 184, "count": 8, "colour": 15, "background": 5}]}
 //	{"slide": {"art": [168, 184], "lines": 22, "frames": 5}}
 //	{"marquee": {"row": 23, "first": 208, "colour": 15, "frames": 1, "text": "FEATURING ... 30 LEVELS ..."}}
+//	{"path": {"sprite": 4, "first": 224, "frames": 2, "patterns": [["################", ...], ...], "sprites": [[{"to": {"x": 83, "y": 53}, "colour": 6}, {"dx": 0, "dy": 2, "steps": 16, "frames": [4, 5]}, ...], ...]}}
 //	{"wait": 228}
 //
-// Animations (birds, fires, dance) go on from the step that starts them
+// Animations (birds, fires, dance, paths) go on from the step that starts them
 // to the scene's end, a frame of each on each frame of a wait; then
 // their sprites go.
 //
@@ -59,6 +60,7 @@ type Step struct {
 	Colours []Band   `json:"colours,omitempty"`
 	Slide   *Slide   `json:"slide,omitempty"`
 	Marquee *Marquee `json:"marquee,omitempty"`
+	Path    *Path    `json:"path,omitempty"`
 	Wait    int      `json:"wait,omitempty"`
 }
 
@@ -488,13 +490,13 @@ func (sl Slide) check(arts map[int]Art) error {
 func (st Step) check(screen bool, arts map[int]Art) error {
 	set := 0
 	for _, b := range []bool{st.Screen != nil, st.Tiles != nil, st.Text != nil, st.Draw != nil, st.Sound != "", st.Walk != nil,
-		st.Birds != nil, st.Fires != nil, st.Dance != nil, st.Art != nil, st.Colours != nil, st.Slide != nil, st.Marquee != nil, st.Wait != 0} {
+		st.Birds != nil, st.Fires != nil, st.Dance != nil, st.Art != nil, st.Colours != nil, st.Slide != nil, st.Marquee != nil, st.Path != nil, st.Wait != 0} {
 		if b {
 			set++
 		}
 	}
 	if set != 1 {
-		return fmt.Errorf("a step is one of screen, tiles, text, draw, sound, walk, birds, fires, dance, art, colours, slide, marquee or wait: this one has %d", set)
+		return fmt.Errorf("a step is one of screen, tiles, text, draw, sound, walk, birds, fires, dance, art, colours, slide, marquee, path or wait: this one has %d", set)
 	}
 	if st.Screen == nil && !screen {
 		return errors.New("the first step that draws or shows something comes after a screen step")
@@ -563,6 +565,8 @@ func (st Step) check(screen bool, arts map[int]Art) error {
 		return st.Slide.check(arts)
 	case st.Marquee != nil:
 		return st.Marquee.check(arts)
+	case st.Path != nil:
+		return st.Path.check()
 	case st.Colours != nil:
 		if len(st.Colours) == 0 {
 			return errors.New("colours has no bands")

@@ -755,3 +755,92 @@ func TestSceneMarquee(t *testing.T) {
 		t.Errorf("the row's text is still there: % X", names[23*32:])
 	}
 }
+
+// TestScenePath: a path step's sprites go along their paths a tick
+// every so many frames, with their own patterns, a sound at a place,
+// the other animations going on; waiting, the step ends with the
+// paths; at the scene's end the sprites and patterns are as they were.
+func TestScenePath(t *testing.T) {
+	full := `"` + strings.Repeat("#", 16) + `"`
+	half := `"` + strings.Repeat("#", 8) + strings.Repeat(".", 8) + `"`
+	title, err := scene.Parse([]byte(`[
+		{"screen": {"mode": "text", "backdrop": 4}},
+		{"fires": [{"x": 27, "y": 69}, {"x": 219, "y": 69}]},
+		{"path": {"sprite": 4, "first": 224, "frames": 2, "wait": true,
+			"patterns": [[` + strings.TrimSuffix(strings.Repeat(full+",", 16), ",") + `], [` + strings.TrimSuffix(strings.Repeat(half+",", 16), ",") + `]],
+			"sprites": [
+				[{"to": {"x": 40, "y": 50}, "colour": 6, "sound": "title"}, {"dx": 2, "steps": 10, "frames": [0, 1]}],
+				[{"to": {"x": 100, "y": 60}, "colour": 11}, {"dy": 1, "steps": 4, "frames": [1]}]]}},
+		{"wait": 100}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cart := &cartridge.Cartridge{Title: "QUICK", Levels: cartridge.Levels([]data.Level{quickLevel("A")}), TitleScreen: title}
+	var in [2]input.Controller
+	r := Start(cart, psg.NewPSG(), &in)
+	t.Cleanup(r.Stop)
+	g := r.Game
+	frames(t, r, 1)
+	fire := g.SpriteAttrs[l2Fire]
+	fires, sound := false, false
+	var moved []int // the frames sprite 4 moved on
+	x := -1
+	for f := 2; f < 40; f++ {
+		frames(t, r, 1)
+		fires = fires || g.SpriteAttrs[l2Fire] != fire
+		sound = sound || g.Sound.Playing()
+		shown := map[byte]screen.Sprite{}
+		for _, s := range g.Screen.Sprites {
+			if s.Y == screen.SpriteListEnd {
+				break
+			}
+			shown[s.Pattern] = s
+		}
+		s4 := g.SpriteAttrs[4]
+		if s4.Colour != 6 {
+			continue // not placed yet
+		}
+		if _, ok := shown[s4.Pattern]; !ok {
+			t.Fatalf("frame %d: sprite 4 (%+v) isn't in the display list", f, s4)
+		}
+		if int(s4.X) != x {
+			moved = append(moved, f)
+			x = int(s4.X)
+		}
+	}
+	if len(moved) != 11 || moved[2]-moved[1] != 2 || moved[10]-moved[1] != 18 {
+		t.Errorf("sprite 4 placed and moved on frames %v, want placed, then 10 moves every 2 frames", moved)
+	}
+	if x != 60 {
+		t.Errorf("sprite 4 ends at x %d, want 60", x)
+	}
+	if s5 := g.SpriteAttrs[5]; s5.X != 100 || s5.Y != 64 || s5.Colour != 11 || s5.Pattern != 228 {
+		t.Errorf("sprite 5 ends %+v, want at 100, 64 in colour 11, pattern 228", s5)
+	}
+	if got := g.Screen.SpritePatterns[228*8 : 228*8+32]; got[0] != 0xFF || got[16] != 0 {
+		t.Errorf("pattern 228 isn't the second's (left half set): % X", got)
+	}
+	if !fires || !sound {
+		t.Errorf("fires flickered %v, the place's sound played %v: want both", fires, sound)
+	}
+	// At the scene's end, the same as without the path: the path's
+	// wait (25 frames) as a wait instead.
+	frames(t, r, 120)
+	plain, err := scene.Parse([]byte(`[
+		{"screen": {"mode": "text", "backdrop": 4}},
+		{"fires": [{"x": 27, "y": 69}, {"x": 219, "y": 69}]},
+		{"wait": 125}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r2 := Start(&cartridge.Cartridge{Title: "QUICK", Levels: cart.Levels, TitleScreen: plain}, psg.NewPSG(), &in)
+	t.Cleanup(r2.Stop)
+	frames(t, r2, 159)
+	g2 := r2.Game
+	if g.Screen.SpritePatterns != g2.Screen.SpritePatterns || *g.Screen.Names() != *g2.Screen.Names() {
+		t.Error("after the scene, the screen isn't as after the scene without the path")
+	}
+	if g.SpriteAttrs != g2.SpriteAttrs {
+		t.Errorf("after the scene, the sprites are\n%+v\nnot as without the path\n%+v", g.SpriteAttrs, g2.SpriteAttrs)
+	}
+}

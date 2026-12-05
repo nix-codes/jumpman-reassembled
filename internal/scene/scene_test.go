@@ -2,6 +2,7 @@ package scene
 
 import (
 	"bytes"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +11,18 @@ import (
 // TestParseErrors: a scene's mistakes are caught as it's read, each
 // with a message saying what's wrong.
 func TestParseErrors(t *testing.T) {
+	pat := `[` + strings.TrimSuffix(strings.Repeat(`"`+strings.Repeat("#", 16)+`",`, 16), ",") + `]`
+	// path is a path step's object, fields (JSON members) replacing its defaults'
+	path := func(fields string) string {
+		f := map[string]json.RawMessage{}
+		for _, obj := range []string{`{"sprite": 4, "first": 224, "frames": 2, "patterns": [` + pat + `], "sprites": [[{"to": {"x": 1, "y": 2}}]]}`, "{" + fields + "}"} {
+			if err := json.Unmarshal([]byte(obj), &f); err != nil {
+				t.Fatalf("%s: %v", obj, err)
+			}
+		}
+		b, _ := json.Marshal(f)
+		return string(b)
+	}
 	const screen = `{"screen": {"mode": "text", "backdrop": 4}}`
 	// a 24-pixel wide, 16-line picture on cells' edges: 6 cells, 9 a line lower
 	art168 := `{"art": {"x": 0, "y": 0, "first": 168, "colour": 11, "pixels": [` + strings.Repeat(`"########################",`, 15) + `"########################"]}}`
@@ -57,7 +70,7 @@ func TestParseErrors(t *testing.T) {
 		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 6}, {"first": 248, "count": 16, "colour": 6}]}]`, "band 2: characters from 248, 16 of them: there are 256"},
 		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 16}]}]`, "colour 16 on 0"},
 		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 1, "background": -1}]}]`, "colour 1 on -1"},
-		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 1}], "wait": 3}]`, "art, colours, slide, marquee or wait: this one has 2"},
+		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 1}], "wait": 3}]`, "art, colours, slide, marquee, path or wait: this one has 2"},
 		{`[` + screen + `, {"slide": {"art": [], "lines": 2, "frames": 5}}]`, "the slide has no pictures"},
 		{`[` + screen + `, {"slide": {"art": [168], "lines": 2, "frames": 5}}]`, "picture 1: no art step before it starts at character 168"},
 		{`[` + screen + `, ` + art168 + `, {"slide": {"art": [168], "lines": 0, "frames": 5}}]`, "0 lines, a line every 5 frames"},
@@ -76,6 +89,25 @@ func TestParseErrors(t *testing.T) {
 		{`[` + screen + `, {"marquee": {"row": 23, "first": 208, "colour": 15, "frames": 1, "text": "{G0}"}}]`, "isn't a character code"},
 		{`[` + screen + `, ` + art168 + `, {"marquee": {"row": 23, "first": 160, "colour": 15, "frames": 1, "text": "A"}}]`, "characters 160-191, into character 168's picture's"},
 		{`[` + screen + `, {"art": {"x": 0, "y": 0, "first": 248, "colour": 11, "pixels": [` + strings.Repeat(`"########################",`, 15) + `"########################"]}}, {"slide": {"art": [248], "lines": 1, "frames": 5}}]`, "takes up to 9 characters on its way down: there are 256"},
+		{`[` + screen + `, {"path": ` + path(`"sprites": []`) + `}]`, "the path has no sprites"},
+		{`[` + screen + `, {"path": ` + path(`"sprite": 10, "sprites": [[{"to": {"x": 1, "y": 2}}], [{"to": {"x": 1, "y": 2}}], [{"to": {"x": 1, "y": 2}}]]`) + `}]`, "3 sprites from sprite 10: paths have sprites 4-11"},
+		{`[` + screen + `, {"path": ` + path(`"frames": 0`) + `}]`, "a tick every 0 frames"},
+		{`[` + screen + `, {"path": ` + path(`"patterns": []`) + `}]`, "the path has no patterns"},
+		{`[` + screen + `, {"path": ` + path(`"first": 2`) + `}]`, "from sprite pattern 2: a multiple of 4"},
+		{`[` + screen + `, {"path": ` + path(`"first": 252, "patterns": [`+pat+`, `+pat+`]`) + `}]`, "2 patterns from sprite pattern 252"},
+		{`[` + screen + `, {"path": ` + path(`"patterns": [["#"]]`) + `}]`, `pattern 0, row 0, "#": 16 pixels`},
+		{`[` + screen + `, {"path": ` + path(`"sprites": [[{"dx": 1, "steps": 2, "frames": [0]}]]`) + `}]`, "sprite 4: a path starts with a place"},
+		{`[` + screen + `, {"path": ` + path(`"sprites": [[{"to": {"x": 1, "y": 2}, "steps": 2}]]`) + `}]`, "entry 1: a place (to) has no dx, dy, steps or frames"},
+		{`[` + screen + `, {"path": ` + path(`"sprites": [[{"to": {"x": 1, "y": 200}}]]`) + `}]`, "place at 1, 200"},
+		{`[` + screen + `, {"path": ` + path(`"sprites": [[{"to": {"x": 1, "y": 2}, "colour": 16}]]`) + `}]`, "colour 16: a colour is 0 (none) to 15"},
+		{`[` + screen + `, {"path": ` + path(`"sprites": [[{"to": {"x": 1, "y": 2}}, {"dx": 1, "frames": [0]}]]`) + `}]`, "entry 2: 0 steps"},
+		{`[` + screen + `, {"path": ` + path(`"sprites": [[{"to": {"x": 1, "y": 2}}, {"dx": 1, "steps": 2, "colour": 3, "frames": [0]}]]`) + `}]`, "a move has no colour"},
+		{`[` + screen + `, {"path": ` + path(`"sprites": [[{"to": {"x": 1, "y": 2}}, {"dx": 128, "steps": 2, "frames": [0]}]]`) + `}]`, "a move of 128, 0"},
+		{`[` + screen + `, {"path": ` + path(`"sprites": [[{"to": {"x": 1, "y": 2}}, {"dx": 1, "steps": 2}]]`) + `}]`, "a move has frames"},
+		{`[` + screen + `, {"path": ` + path(`"sprites": [[{"to": {"x": 1, "y": 2}}, {"dx": 1, "steps": 2, "frames": [1]}]]`) + `}]`, "frame 1: the patterns are 0-0"},
+		{`[` + screen + `, {"path": ` + path(`"sprites": [[{"to": {"x": 1, "y": 2}, "sound": "trumpet"}]]`) + `}]`, `sound "trumpet"`},
+		{`[` + screen + `, {"path": ` + path(`"sprites": [[{"to": {"x": 1, "y": 190}}, {"dy": 3, "steps": 9, "frames": [0]}]]`) + `}]`, "entry 2 takes the sprite to Y 208"},
+		{`[` + screen + `, {"path": ` + path(`"frames": 255, "wait": true, "sprites": [[{"to": {"x": 1, "y": 2}}, {"steps": 255, "frames": [0]}, {"steps": 255, "frames": [0]}]]`) + `}]`, "takes 130815 frames"},
 	}
 	for _, tt := range tests {
 		_, err := Parse([]byte(tt.scene))
@@ -194,5 +226,47 @@ func TestMarqueePatterns(t *testing.T) {
 	m.Text = "A" + strings.Repeat(" ", 32)
 	if p := m.Patterns(font, 33*8); !bytes.Equal(p, make([]byte, 32*8)) {
 		t.Errorf("A gone off the left: % X", p)
+	}
+}
+
+// TestPathTicks: as Jumpman's AnimVBI, reading an entry takes a tick,
+// a move's steps a tick each, its frames shown in turn by the tick.
+func TestPathTicks(t *testing.T) {
+	s := PathSprite{Path: []PathEntry{
+		{To: &Point{X: 10, Y: 20}, Colour: 6, Sound: "title"},
+		{DX: 2, DY: -1, Steps: 3, Frames: []int{4, 5}},
+		{To: &Point{X: 250, Y: 0}},
+		{DX: 3, Steps: 2, Frames: []int{1}},
+	}}
+	type at struct {
+		x, y      byte
+		colour, p int
+		sound     string
+	}
+	want := []at{
+		{10, 20, 6, 0, "title"}, // tick 0: the place
+		{10, 20, 6, 0, ""},      // 1: the move read
+		{12, 19, 6, 4, ""},      // 2: a step, frames[2%2]
+		{14, 18, 6, 5, ""},
+		{16, 17, 6, 4, ""},
+		{250, 0, 0, 4, ""}, // 5: a place, hidden
+		{250, 0, 0, 4, ""},
+		{253, 0, 0, 1, ""},
+		{0, 0, 0, 1, ""}, // X wraps, as a byte
+	}
+	for tick, w := range want {
+		if s.Done() {
+			t.Fatalf("tick %d: done early", tick)
+		}
+		sound := s.Tick(tick)
+		if got := (at{s.X, s.Y, s.Colour, s.Pattern, sound}); got != w {
+			t.Fatalf("tick %d: %+v, want %+v", tick, got, w)
+		}
+	}
+	if !s.Done() {
+		t.Fatal("not done at the path's end")
+	}
+	if n := (Path{Sprites: [][]PathEntry{s.Path, s.Path[:1]}}).Ticks(); n != len(want) {
+		t.Fatalf("Ticks %d, want %d", n, len(want))
 	}
 }
