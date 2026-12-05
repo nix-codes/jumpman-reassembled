@@ -56,6 +56,7 @@ func main() {
 	write(*out, "status.inc", src+statusTiles())
 	write(*out, "sounds.inc", src+sounds(cart))
 	write(*out, "scenes.inc", src+scenes(cart))
+	var starts, ends [][playRows * 32]tile
 	for i, l := range cart.Levels {
 		if l.Shapes == nil {
 			log.Fatalf("level %d isn't drawn in pixels", i+1)
@@ -65,6 +66,13 @@ func main() {
 		tiles, changed := resolve(pix)
 		bombs := bombChanges(n, l.Shapes, pix, tiles)
 		fixes := levelFixes(n, l.Shapes, pix, tiles)
+		end := tiles
+		for _, changes := range bombs {
+			for _, c := range changes {
+				end[c.cell] = c.tile
+			}
+		}
+		starts, ends = append(starts, tiles), append(ends, end)
 		fmt.Printf("level %d, %s: %d distinct tiles, %d pixels changed colour to fit 2 colours a row, %d contact fixes\n",
 			n, name(&l), len(uniqueTiles(tiles, bombs)), changed, len(fixes))
 		write(*out, fmt.Sprintf("level%d.inc", n), src+level(n, &l, tiles, bombs)+fixesSource(n, fixes)+robotsSource(n, &l))
@@ -79,6 +87,9 @@ func main() {
 				writePNG(filepath.Join(*pngDir, fmt.Sprintf("level%d-bomb%d.png", n, i+1)), after, l.Backdrop)
 			}
 		}
+	}
+	if len(starts) >= 2 {
+		write(*out, "wipe.inc", src+wipeProto(starts[1], ends[0]))
 	}
 }
 
