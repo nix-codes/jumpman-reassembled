@@ -16,7 +16,7 @@ func TestParseErrors(t *testing.T) {
 		{`[{"screen": {"mode": "text", "backdrop": 16}}]`, "backdrop 16"},
 		{`[` + screen + `, {"wait": 10, "sound": "title"}]`, "this one has 2"},
 		{`[` + screen + `, {}]`, "this one has 0"},
-		{`[` + screen + `, {"dance": 1}]`, `unknown field "dance"`},
+		{`[` + screen + `, {"slide": 1}]`, `unknown field "slide"`},
 		{`[` + screen + `, {"sound": "trumpet"}]`, `sound "trumpet": there are title, `},
 		{`[` + screen + `, {"text": {"row": 23, "col": 30, "chars": "ABC"}}]`, "column 30, 3 characters"},
 		{`[` + screen + `, {"text": {"row": 24, "col": 0, "chars": "A"}}]`, "row 24"},
@@ -28,6 +28,15 @@ func TestParseErrors(t *testing.T) {
 		{`[` + screen + `, {"tiles": {"first": 0, "patterns": [["#######x","........","........","........","........","........","........","........"]]}}]`, "a pixel is '#' or '.'"},
 		{`[` + screen + `, {"walk": {"x": 10, "y": 200, "steps": 5}}]`, "walk from 10, 200"},
 		{`[` + screen + `, {"wait": -1}]`, "wait -1"},
+		{`[{"screen": {"mode": "bitmap", "backdrop": 4}}]`, `the modes are "text" and "tiles"`},
+		{`[` + screen + `, {"draw": []}]`, "draw has no strokes"},
+		{`[` + screen + `, {"draw": [{"row": 0, "col": 0, "tiles": "=@"}]}]`, `stroke 1: '@' isn't a map character`},
+		{`[` + screen + `, {"draw": [{"row": 20, "col": 0, "down": true, "tiles": "[[[[["}]}]`, "goes off the screen"},
+		{`[` + screen + `, {"birds": [{"x": 1, "y": 2}]}]`, "birds: 1 places, want 3"},
+		{`[` + screen + `, {"fires": [{"x": 1, "y": 2}, {"x": 300, "y": 2}]}]`, "fires at 300, 2"},
+		{`[` + screen + `, {"dance": {"x": 1, "y": 2, "moves": []}}]`, "the dance has no moves"},
+		{`[` + screen + `, {"dance": {"x": 1, "y": 2, "moves": [{"first": "jump-right", "ticks": 0, "then": "hold"}]}}]`, "0 ticks"},
+		{`[` + screen + `, {"dance": {"x": 1, "y": 2, "moves": [{"first": "moonwalk", "ticks": 3, "then": "hold"}]}}]`, `move "moonwalk": the moves are jump-right,`},
 	}
 	for _, tt := range tests {
 		_, err := Parse([]byte(tt.scene))

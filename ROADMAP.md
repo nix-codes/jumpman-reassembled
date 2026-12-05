@@ -92,9 +92,11 @@ step 1 (saving comes with the editor):
   (package `scene`), such as
   `[{"screen": {"mode": "text", "backdrop": 4}}, {"text": {"row": 13,
   "col": 7, "chars": "{9C} MY CARTRIDGE {9C}"}}, {"sound": "title"},
-  {"walk": {"x": 55, "y": 85, "steps": 68}}, {"wait": 228}]`. Without
-  them, Jumpman Junior's play. Jumpman Junior Remade's title is the
-  original's, as a scene, and the tests play it against the original.
+  {"walk": {"x": 55, "y": 85, "steps": 68}}, {"wait": 228}]`; the
+  ending's steps also `draw` (map characters), `birds`, `fires` and
+  `dance`, animations that run during a `wait`. Without them, Jumpman
+  Junior's play. Jumpman Junior Remade's title and ending are the
+  original's, as scenes, and the tests play them against the original.
 
 ## Steps
 

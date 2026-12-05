@@ -105,6 +105,7 @@ func (g *Game) congratulations() {
 	g.setDanceStep(-1) // the first tick moves on to step 0
 	g.Jumpman.Contact = 0
 	s.stepTicks = 1
+	g.dance = data.EndingMoves
 
 	for range endingFrames {
 		g.delay1()
@@ -152,12 +153,12 @@ func (g *Game) endingDanceTick() {
 	var move data.DanceMove
 	if s.stepTicks == 0 {
 		i := g.danceStep() + 1
-		step := data.EndingMoves[i]
+		step := g.dance[i]
 		move = step.First
 		s.stepTicks = step.Ticks
 		g.setDanceStep(i)
 	} else {
-		move = data.EndingMoves[g.danceStep()].Then
+		move = g.dance[g.danceStep()].Then
 	}
 	danceMoves[move](g)
 }

@@ -802,6 +802,230 @@
       }
     }
   ],
+  "ending": [
+    {
+      "screen": {
+        "mode": "tiles",
+        "backdrop": 4
+      }
+    },
+    {
+      "text": {
+        "row": 11,
+        "col": 7,
+        "chars": "CONGRATULATIONS !!!"
+      }
+    },
+    {
+      "draw": [
+        {
+          "row": 23,
+          "col": 2,
+          "tiles": "____________________________"
+        },
+        {
+          "row": 23,
+          "col": 10,
+          "tiles": "############"
+        },
+        {
+          "row": 16,
+          "col": 3,
+          "tiles": "=========================="
+        },
+        {
+          "row": 16,
+          "col": 11,
+          "tiles": "TT"
+        },
+        {
+          "row": 16,
+          "col": 19,
+          "tiles": "TT"
+        },
+        {
+          "row": 9,
+          "col": 2,
+          "tiles": "7"
+        },
+        {
+          "row": 9,
+          "col": 5,
+          "tiles": "5"
+        },
+        {
+          "row": 10,
+          "col": 2,
+          "tiles": "8TT6"
+        },
+        {
+          "row": 9,
+          "col": 26,
+          "tiles": "7"
+        },
+        {
+          "row": 9,
+          "col": 29,
+          "tiles": "5"
+        },
+        {
+          "row": 10,
+          "col": 26,
+          "tiles": "8TT6"
+        },
+        {
+          "row": 11,
+          "col": 3,
+          "down": true,
+          "tiles": "[[[[["
+        },
+        {
+          "row": 11,
+          "col": 4,
+          "down": true,
+          "tiles": "]]]]]"
+        },
+        {
+          "row": 11,
+          "col": 27,
+          "down": true,
+          "tiles": "[[[[["
+        },
+        {
+          "row": 11,
+          "col": 28,
+          "down": true,
+          "tiles": "]]]]]"
+        },
+        {
+          "row": 17,
+          "col": 11,
+          "down": true,
+          "tiles": "[[[[[["
+        },
+        {
+          "row": 17,
+          "col": 12,
+          "down": true,
+          "tiles": "]]]]]]"
+        },
+        {
+          "row": 17,
+          "col": 19,
+          "down": true,
+          "tiles": "[[[[[["
+        },
+        {
+          "row": 17,
+          "col": 20,
+          "down": true,
+          "tiles": "]]]]]]"
+        }
+      ]
+    },
+    {
+      "sound": "ending"
+    },
+    {
+      "birds": [
+        {
+          "x": 208,
+          "y": 24
+        },
+        {
+          "x": 224,
+          "y": 16
+        },
+        {
+          "x": 228,
+          "y": 36
+        }
+      ]
+    },
+    {
+      "fires": [
+        {
+          "x": 27,
+          "y": 69
+        },
+        {
+          "x": 219,
+          "y": 69
+        }
+      ]
+    },
+    {
+      "dance": {
+        "x": 123,
+        "y": 117,
+        "moves": [
+          {
+            "first": "jump-right",
+            "ticks": 16,
+            "then": "jump-step"
+          },
+          {
+            "first": "jump-left",
+            "ticks": 16,
+            "then": "jump-step"
+          },
+          {
+            "first": "jump-left",
+            "ticks": 16,
+            "then": "jump-step"
+          },
+          {
+            "first": "jump-right",
+            "ticks": 16,
+            "then": "jump-step"
+          },
+          {
+            "first": "walk-right",
+            "ticks": 10,
+            "then": "walk-right"
+          },
+          {
+            "first": "bounce-right",
+            "ticks": 6,
+            "then": "bounce-step"
+          },
+          {
+            "first": "walk-left",
+            "ticks": 18,
+            "then": "walk-left"
+          },
+          {
+            "first": "bounce-left",
+            "ticks": 6,
+            "then": "bounce-step"
+          },
+          {
+            "first": "walk-right",
+            "ticks": 8,
+            "then": "walk-right"
+          },
+          {
+            "first": "bounce-down",
+            "ticks": 6,
+            "then": "bounce-step"
+          },
+          {
+            "first": "bounce-down",
+            "ticks": 6,
+            "then": "bounce-step"
+          },
+          {
+            "first": "face-ladder",
+            "ticks": 255,
+            "then": "hold"
+          }
+        ]
+      }
+    },
+    {
+      "wait": 560
+    }
+  ],
   "levels": [
     {
       "name": "NOTHING TO IT",

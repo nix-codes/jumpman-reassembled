@@ -77,7 +77,36 @@ func File() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return cartridge.EncodeCartridge(&cartridge.Cartridge{Title: Title, Levels: ls, TitleScreen: TitleScreen()})
+	return cartridge.EncodeCartridge(&cartridge.Cartridge{Title: Title, Levels: ls, TitleScreen: TitleScreen(), Ending: Ending()})
+}
+
+// Ending is the original's ending as a scene (CONGRATULATIONS): its
+// text and drawing on a blank screen of the play screen's tiles, the
+// ending tune, the birds, the fires and the player's dance, for 560
+// frames.
+func Ending() scene.Scene {
+	s := scene.Scene{{Screen: &scene.Screen{Mode: scene.ModeTiles, Backdrop: 4}}}
+	for _, t := range data.EndingText {
+		s = append(s, scene.Step{Text: &scene.Text{Row: t.Row, Col: t.Col, Chars: scene.TextOf([]byte(t.Chars))}})
+	}
+	var draw []scene.Stroke
+	for _, st := range data.EndingScene {
+		draw = append(draw, scene.Stroke(st))
+	}
+	s = append(s, scene.Step{Draw: draw}, scene.Step{Sound: soundset.Ending.Name})
+	points := func(yx []data.YX) []scene.Point {
+		var ps []scene.Point
+		for _, p := range yx {
+			ps = append(ps, scene.Point{X: int(p.X), Y: int(p.Y)})
+		}
+		return ps
+	}
+	dance := &scene.Dance{X: 0x7B, Y: 0x75}
+	for _, m := range data.EndingMoves {
+		dance.Moves = append(dance.Moves, scene.DanceStep{First: scene.DanceMoves[m.First], Ticks: int(m.Ticks), Then: scene.DanceMoves[m.Then]})
+	}
+	return append(s, scene.Step{Birds: points(data.EndingBirds[:])}, scene.Step{Fires: points(data.EndingFires[:])},
+		scene.Step{Dance: dance}, scene.Step{Wait: 560})
 }
 
 // TitleScreen is the original's title screen as a scene (START,

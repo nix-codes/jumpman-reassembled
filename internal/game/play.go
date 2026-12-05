@@ -163,7 +163,11 @@ func (g *Game) levelComplete() {
 	g.updateSprites()
 	if !g.Flags.RandomLevels && g.Level == g.lastLevel() {
 		g.rules.ending()
-		g.congratulations()
+		if e := g.Cartridge.Ending; e != nil {
+			g.runScene(e)
+		} else {
+			g.congratulations()
+		}
 	}
 }
 

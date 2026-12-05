@@ -56,6 +56,10 @@ type Game struct {
 	soundTable   soundset.Table
 	unplayedFall sound.Song // the falling whistle, when the set has its own fall
 
+	// dance is the ending's dance: ENDING_MOVES, or a scene's (not in the
+	// original, which has only its own).
+	dance []data.DanceStep
+
 	// The game: the levels, the players, and the level they're on.
 
 	// Cartridge is the levels played (not in the original, which has

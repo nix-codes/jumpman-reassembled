@@ -140,6 +140,52 @@ func TestRemadeLevels(t *testing.T) {
 	}
 }
 
+// TestRemadeEnding: Jumpman Junior Remade's ending, the original's as a
+// scene, is the original's: the original with it in place of its own
+// plays the same, the whole state at every frame, through the sessions
+// that reach the ending (one pressing * during it).
+func TestRemadeEnding(t *testing.T) {
+	var ending scene.Scene
+	for _, c := range cartridge.Included() {
+		if c.Title == "JUMPMAN JUNIOR REMADE" {
+			ending = c.Ending
+		}
+	}
+	if ending == nil {
+		t.Fatal("Jumpman Junior Remade has no ending")
+	}
+	cart := *cartridge.JumpmanJunior
+	cart.Ending = ending
+	for _, session := range []string{"05-scripted-level12-ending", "05-scripted-level12-ending-star"} {
+		t.Run(session, func(t *testing.T) {
+			s, err := script.Load("testdata/sessions/" + session + ".txt")
+			if err != nil {
+				t.Fatal(err)
+			}
+			orig := startPort(nil, s)
+			file := startPort(&cart, s)
+			ended := 0
+			for orig.frames < s.End()+600 {
+				if _, ok := orig.r.Game.special.(*endingState); ok {
+					ended++
+				}
+				if msg := diff(project(file.r.Game), project(orig.r.Game)); msg != "" {
+					t.Fatalf("frame %d: %s", orig.frames, msg)
+				}
+				for _, p := range []*portRun{orig, file} {
+					if err := p.frame(); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			if ended < 100 {
+				t.Fatalf("only %d frames of the ending", ended)
+			}
+			t.Logf("%d frames the same, %d of them in the ending", orig.frames, ended)
+		})
+	}
+}
+
 // quickLevel is a level with one bomb, where the player starts: it ends
 // as soon as the player appears.
 func quickLevel(name string) data.Level {

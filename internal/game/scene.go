@@ -1,14 +1,19 @@
 package game
 
 import (
+	"slices"
+
+	"jumpman/internal/data"
 	"jumpman/internal/scene"
 	"jumpman/internal/soundset"
 )
 
 // runScene runs a cartridge's own screen (its title, its ending): its
-// steps in order (package scene).
-func (g *Game) runScene(s scene.Scene) {
-	for _, st := range s {
+// steps in order (package scene). The animations it starts are the
+// ending's (CONGRATULATIONS), with the ending's state.
+func (g *Game) runScene(sc scene.Scene) {
+	var a sceneAnims
+	for _, st := range sc {
 		switch {
 		case st.Screen != nil:
 			g.sceneScreen(st.Screen)
@@ -20,21 +25,123 @@ func (g *Game) runScene(s scene.Scene) {
 		case st.Text != nil:
 			chars, _ := scene.Chars(st.Text.Chars)
 			copy(g.names()[st.Text.Row*scene.Cols+st.Text.Col:], chars)
+		case st.Draw != nil:
+			d := make(data.Drawing, len(st.Draw))
+			for i, s := range st.Draw {
+				d[i] = data.Stroke(s)
+			}
+			g.drawCommands(d)
 		case st.Sound != "":
 			e, _ := soundset.Named(st.Sound)
 			g.play(e)
 		case st.Walk != nil:
 			g.sceneWalk(st.Walk)
+		case st.Birds != nil:
+			s := a.start(g)
+			for i, p := range st.Birds {
+				s.birds[i] = data.YX{Y: byte(p.Y), X: byte(p.X)}
+			}
+			a.birds = true
+		case st.Fires != nil:
+			s := a.start(g)
+			for i, p := range st.Fires {
+				s.firePos[i] = data.YX{Y: byte(p.Y), X: byte(p.X)}
+				g.SpriteAttrs[l2Fire+i].Colour = red
+			}
+			a.fires = true
+		case st.Dance != nil:
+			s := a.start(g)
+			g.dance = nil
+			for _, m := range st.Dance.Moves {
+				g.dance = append(g.dance, data.DanceStep{First: danceMove(m.First), Ticks: byte(m.Ticks), Then: danceMove(m.Then)})
+			}
+			g.Jumpman.X, g.Jumpman.Y = byte(st.Dance.X), byte(st.Dance.Y)
+			g.setDanceStep(-1) // the first tick moves on to step 0
+			g.Jumpman.Contact = 0
+			s.stepTicks = 1
+			a.dance = true
 		case st.Wait > 0:
-			g.waitFrames(uint16(st.Wait))
+			for range st.Wait {
+				g.delay1()
+				g.keypadCommands()
+				a.frame(g)
+			}
 		}
 	}
+	if a.started {
+		g.spriteListReset()
+		g.updateSprites()
+	}
+}
+
+// danceMove is the move called name.
+func danceMove(name string) data.DanceMove {
+	return data.DanceMove(slices.Index(scene.DanceMoves, name))
+}
+
+// sceneAnims are the animations a scene has started.
+type sceneAnims struct {
+	started             bool // the scene has the ending's sprites
+	birds, fires, dance bool
+}
+
+// start: the first animation takes the ending's sprites, as
+// CONGRATULATIONS does, and returns its state.
+func (a *sceneAnims) start(g *Game) *endingState {
+	s := g.ending()
+	if !a.started {
+		g.takeSprites(s)
+		s.birdWait = 3
+		a.started = true
+	}
+	return s
+}
+
+// frame is a frame of the animations, as in CONGRATULATIONS: every 3rd
+// the birds fly and the fires step, then the dance ticks, then the
+// sprites are drawn.
+func (a *sceneAnims) frame(g *Game) {
+	if !a.started {
+		return
+	}
+	s := g.ending()
+	s.birdWait--
+	if s.birdWait == 0 {
+		s.birdWait = 3
+		if a.birds {
+			g.endingFlyBirds()
+		}
+		if a.fires {
+			g.animateFires(&s.fires)
+		}
+	}
+	if a.dance {
+		g.endingDanceTick()
+	}
+	g.spriteListReset()
+	if a.birds {
+		g.addSprites(l12Birds, l12Bird)
+	}
+	if a.fires {
+		g.addSprites(2, l2Fire)
+	}
+	if a.dance {
+		g.addPlayer()
+	}
+	g.updateSprites()
 }
 
 // sceneScreen clears the screen and sets it up: in text mode as
 // TITLE_SCREEN does (TEXT_SCREEN), with the game's sprites ready, as
-// START has them for the title.
+// START has them for the title; in tiles mode as CONGRATULATIONS does.
 func (g *Game) sceneScreen(s *scene.Screen) {
+	if s.Mode == scene.ModeTiles {
+		g.textNamesScreen(0) // in player 1's colours
+		g.setBackdrop(byte(s.Backdrop))
+		g.clearNames()
+		g.displayOn()
+		return
+	}
 	g.textScreen()
 	g.setBackdrop(0xF0 | byte(s.Backdrop))
 	g.loadSpritePatterns()
