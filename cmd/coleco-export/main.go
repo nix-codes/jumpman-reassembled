@@ -55,6 +55,7 @@ func main() {
 	write(*out, "sprites.inc", src+sprites()+robotPatterns(cart))
 	write(*out, "status.inc", src+statusTiles())
 	write(*out, "sounds.inc", src+sounds(cart))
+	write(*out, "scenes.inc", src+scenes(cart))
 	for i, l := range cart.Levels {
 		if l.Shapes == nil {
 			log.Fatalf("level %d isn't drawn in pixels", i+1)
