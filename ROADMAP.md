@@ -87,6 +87,14 @@ step 1 (saving comes with the editor):
 - `events` are only for bombs that change the level when taken: the
   tiles to draw.
 - `hazards` are the level's hazards by kind, with that kind's settings.
+- `title_screen` and `ending` (2026-12-05, optional) are the
+  cartridge's own title and ending, as scenes: steps run in order
+  (package `scene`), such as
+  `[{"screen": {"mode": "text", "backdrop": 4}}, {"text": {"row": 13,
+  "col": 7, "chars": "{9C} MY CARTRIDGE {9C}"}}, {"sound": "title"},
+  {"walk": {"x": 55, "y": 85, "steps": 68}}, {"wait": 228}]`. Without
+  them, Jumpman Junior's play. Jumpman Junior Remade's title is the
+  original's, as a scene, and the tests play it against the original.
 
 ## Steps
 

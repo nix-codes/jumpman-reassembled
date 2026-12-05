@@ -8,6 +8,7 @@ import (
 
 	"jumpman/internal/data"
 	"jumpman/internal/hazard"
+	"jumpman/internal/scene"
 	"jumpman/internal/soundset"
 )
 
@@ -148,6 +149,8 @@ func TestErrors(t *testing.T) {
 		{"bad json", `"format": 1,`, `"format": 1`, "line 3"},
 		{"unknown field", `"bonus"`, `"bonnus"`, `unknown field "bonnus"`},
 		{"format", `"format": 1`, `"format": 2`, "format 1"},
+		{"title screen", `"title": "TEST",`, `"title": "TEST", "title_screen": [{"wait": 5}],`, `"title_screen": step 1: the first step that draws`},
+		{"ending", `"title": "TEST",`, `"title": "TEST", "ending": [],`, `"ending": a scene has at least one step`},
 		{"no format", `"format": 1,`, ``, `"format" is missing`},
 		{"lower case", `"NOTHING TO IT"`, `"Nothing"`, `level 1 (Nothing): "name" has 'o'`},
 		{"bonus", `"bonus": 1000`, `"bonus": 10000`, `"bonus" is 10000`},
@@ -219,5 +222,23 @@ func TestSpell(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: got %v, want an error with %q", tt.new, err, tt.want)
 		}
+	}
+}
+
+// TestScenesRoundTrip: a cartridge's title screen and ending are
+// written to its file and read back the same.
+func TestScenesRoundTrip(t *testing.T) {
+	title := scene.Scene{{Screen: &scene.Screen{Mode: scene.ModeText, Backdrop: 4}}, {Text: &scene.Text{Row: 1, Col: 2, Chars: "{9C}HI"}}, {Wait: 9}}
+	ending := scene.Scene{{Screen: &scene.Screen{Mode: scene.ModeText, Backdrop: 1}}, {Sound: "ending"}}
+	b, err := EncodeCartridge(&Cartridge{Title: "SCENES", Levels: Levels(data.Levels[:1]), TitleScreen: title, Ending: ending})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Parse(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(c.TitleScreen, title) || !reflect.DeepEqual(c.Ending, ending) {
+		t.Fatalf("read back %+v and %+v", c.TitleScreen, c.Ending)
 	}
 }

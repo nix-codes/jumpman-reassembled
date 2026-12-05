@@ -15,6 +15,7 @@ import (
 	"jumpman/internal/data"
 	"jumpman/internal/hazard"
 	"jumpman/internal/pixel"
+	"jumpman/internal/scene"
 	"jumpman/internal/soundset"
 )
 
@@ -25,6 +26,9 @@ type Cartridge struct {
 	// SoundSet is what the game's events sound like: soundset.JMJ, the
 	// original's sounds, unless the cartridge picks another.
 	SoundSet *soundset.Set
+	// TitleScreen and Ending are the cartridge's own title screen and
+	// ending, or nil for Jumpman Junior's.
+	TitleScreen, Ending scene.Scene
 
 	// Original is set only on JumpmanJunior: its levels are the
 	// original's, played with their own routines and quirks (the state

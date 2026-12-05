@@ -12,6 +12,8 @@ import (
 	"jumpman/internal/cartridge"
 	"jumpman/internal/data"
 	"jumpman/internal/hazard"
+	"jumpman/internal/scene"
+	"jumpman/internal/soundset"
 )
 
 // Title is the cartridge's title.
@@ -75,7 +77,32 @@ func File() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return cartridge.Encode(Title, ls)
+	return cartridge.EncodeCartridge(&cartridge.Cartridge{Title: Title, Levels: ls, TitleScreen: TitleScreen()})
+}
+
+// TitleScreen is the original's title screen as a scene (START,
+// TITLE_SCREEN): a text screen with the title's 64 tiles from $80 and
+// its strings, the title tune, the player standing at $37, $55 for 228
+// frames, then walking 68 steps right from there 4 times.
+func TitleScreen() scene.Scene {
+	const x, y = 0x37, 0x55
+	s := scene.Scene{{Screen: &scene.Screen{Mode: scene.ModeText, Backdrop: 4}}}
+	tiles := &scene.Tiles{First: 0x80}
+	b := data.TitleTileBytes()
+	for i := 0; i < len(b); i += 8 {
+		tiles.Patterns = append(tiles.Patterns, scene.PatternOf(b[i:i+8]))
+	}
+	s = append(s, scene.Step{Tiles: tiles})
+	for _, t := range data.TitleStrings {
+		s = append(s, scene.Step{Text: &scene.Text{Row: t.Row, Col: t.Col, Chars: scene.TextOf([]byte(t.Chars))}})
+	}
+	s = append(s, scene.Step{Sound: soundset.Title.Name},
+		scene.Step{Walk: &scene.Walk{X: x, Y: y}},
+		scene.Step{Wait: 228})
+	for range 4 {
+		s = append(s, scene.Step{Walk: &scene.Walk{X: x, Y: y, Steps: 68}})
+	}
+	return s
 }
 
 type cell struct {

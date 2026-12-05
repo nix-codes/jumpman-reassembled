@@ -1,0 +1,61 @@
+package scene
+
+import (
+	"strings"
+	"testing"
+)
+
+// TestParseErrors: a scene's mistakes are caught as it's read, each
+// with a message saying what's wrong.
+func TestParseErrors(t *testing.T) {
+	const screen = `{"screen": {"mode": "text", "backdrop": 4}}`
+	tests := []struct{ scene, want string }{
+		{`[]`, "at least one step"},
+		{`[{"wait": 10}]`, "after a screen step"},
+		{`[{"screen": {"mode": "bitmap", "backdrop": 4}}]`, `screen mode "bitmap"`},
+		{`[{"screen": {"mode": "text", "backdrop": 16}}]`, "backdrop 16"},
+		{`[` + screen + `, {"wait": 10, "sound": "title"}]`, "this one has 2"},
+		{`[` + screen + `, {}]`, "this one has 0"},
+		{`[` + screen + `, {"dance": 1}]`, `unknown field "dance"`},
+		{`[` + screen + `, {"sound": "trumpet"}]`, `sound "trumpet": there are title, `},
+		{`[` + screen + `, {"text": {"row": 23, "col": 30, "chars": "ABC"}}]`, "column 30, 3 characters"},
+		{`[` + screen + `, {"text": {"row": 24, "col": 0, "chars": "A"}}]`, "row 24"},
+		{`[` + screen + `, {"text": {"row": 0, "col": 0, "chars": "A{8}"}}]`, "a { starts a character code"},
+		{`[` + screen + `, {"text": {"row": 0, "col": 0, "chars": "{GG}"}}]`, `"{GG}" isn't a character code`},
+		{`[` + screen + `, {"text": {"row": 0, "col": 0, "chars": "é"}}]`, "write character $C3 as {C3}"},
+		{`[` + screen + `, {"tiles": {"first": 250, "patterns": [` + strings.Repeat(`["........","........","........","........","........","........","........","........"],`, 6) + `["........","........","........","........","........","........","........","........"]]}}]`, "from 250, 7 of them"},
+		{`[` + screen + `, {"tiles": {"first": 0, "patterns": [["#######","........","........","........","........","........","........","........"]]}}]`, "tile 0: row 0"},
+		{`[` + screen + `, {"tiles": {"first": 0, "patterns": [["#######x","........","........","........","........","........","........","........"]]}}]`, "a pixel is '#' or '.'"},
+		{`[` + screen + `, {"walk": {"x": 10, "y": 200, "steps": 5}}]`, "walk from 10, 200"},
+		{`[` + screen + `, {"wait": -1}]`, "wait -1"},
+	}
+	for _, tt := range tests {
+		_, err := Parse([]byte(tt.scene))
+		if err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: error %v, want one saying %q", tt.scene, err, tt.want)
+		}
+	}
+}
+
+// TestText: character codes in braces round-trip.
+func TestText(t *testing.T) {
+	chars, err := Chars("{9C} JUMP{7B}{00}")
+	if err != nil || string(chars) != "\x9C JUMP{\x00" {
+		t.Fatalf("Chars: %q, %v", chars, err)
+	}
+	if s := TextOf(chars); s != "{9C} JUMP{7B}{00}" {
+		t.Fatalf("TextOf: %q", s)
+	}
+}
+
+// TestPattern: a pattern round-trips through its bytes.
+func TestPattern(t *testing.T) {
+	p := [8]string{"#.......", ".#......", "..#.....", "...#....", "....#...", ".....#..", "......#.", "########"}
+	b, err := PatternBytes(p)
+	if err != nil || b[0] != 0x80 || b[7] != 0xFF {
+		t.Fatalf("PatternBytes: % X, %v", b, err)
+	}
+	if PatternOf(b) != p {
+		t.Fatalf("PatternOf: %v", PatternOf(b))
+	}
+}

@@ -205,3 +205,22 @@ var Core = []Event{
 	Title, LevelStart, LevelEnd, Death, HighScores, TableEnd, Ending, KeyClick, Initial,
 	Bullet, BonusTick, LifeBonus, ExtraLife, Jump, Land, BombTake, Fall, FallStep, FallEnd, Appear, Walk, Climb,
 }
+
+// Named is the event of the game itself (Core) called name.
+func Named(name string) (Event, bool) {
+	for _, e := range Core {
+		if e.Name == name {
+			return e, true
+		}
+	}
+	return Event{}, false
+}
+
+// Names are the names of the game's own events (Core).
+func Names() []string {
+	var names []string
+	for _, e := range Core {
+		names = append(names, e.Name)
+	}
+	return names
+}

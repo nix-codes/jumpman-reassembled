@@ -12,6 +12,7 @@ import (
 	"jumpman/internal/data"
 	"jumpman/internal/hazard"
 	"jumpman/internal/pixel"
+	"jumpman/internal/scene"
 	"jumpman/internal/soundset"
 )
 
@@ -76,10 +77,13 @@ import (
 const Format = 1
 
 type file struct {
-	Format int         `json:"format"`
-	Title  string      `json:"title"`
-	Sounds string      `json:"sounds,omitempty"`
-	Levels []fileLevel `json:"levels"`
+	Format int    `json:"format"`
+	Title  string `json:"title"`
+	Sounds string `json:"sounds,omitempty"`
+	// TitleScreen and Ending are scenes (package scene).
+	TitleScreen json.RawMessage `json:"title_screen,omitempty"`
+	Ending      json.RawMessage `json:"ending,omitempty"`
+	Levels      []fileLevel     `json:"levels"`
 }
 
 type fileLevel struct {
@@ -167,6 +171,20 @@ func Parse(b []byte) (*Cartridge, error) {
 		return nil, fmt.Errorf(`"sounds": %w`, err)
 	}
 	c := &Cartridge{Title: f.Title, SoundSet: set}
+	for _, s := range []struct {
+		key  string
+		raw  json.RawMessage
+		into *scene.Scene
+	}{{"title_screen", f.TitleScreen, &c.TitleScreen}, {"ending", f.Ending, &c.Ending}} {
+		if s.raw == nil {
+			continue
+		}
+		sc, err := scene.Parse(s.raw)
+		if err != nil {
+			return nil, fmt.Errorf(`"%s": %w`, s.key, err)
+		}
+		*s.into = sc
+	}
 	for i, fl := range f.Levels {
 		l, err := fl.level()
 		if err != nil {
@@ -519,8 +537,32 @@ func columns(l data.Level, more []data.Drawing) (ladders, wavy []byte) {
 // file holds is kept: the original's levels' routines and sprites
 // aren't.
 func Encode(title string, levels []Level) ([]byte, error) {
-	f := file{Format: Format, Title: title}
-	for _, l := range levels {
+	return EncodeCartridge(&Cartridge{Title: title, Levels: levels})
+}
+
+// EncodeCartridge writes c as a cartridge file: its title, its scenes
+// and its levels. Its sound set is written if it isn't the default.
+func EncodeCartridge(c *Cartridge) ([]byte, error) {
+	f := file{Format: Format, Title: c.Title}
+	if c.SoundSet != nil && c.SoundSet.Name != soundset.Default {
+		f.Sounds = c.SoundSet.Name
+	}
+	for _, s := range []struct {
+		sc   scene.Scene
+		into *json.RawMessage
+	}{{c.TitleScreen, &f.TitleScreen}, {c.Ending, &f.Ending}} {
+		if s.sc == nil {
+			continue
+		}
+		var b bytes.Buffer
+		e := json.NewEncoder(&b)
+		e.SetEscapeHTML(false)
+		if err := e.Encode(s.sc); err != nil {
+			return nil, err
+		}
+		*s.into = bytes.TrimSpace(b.Bytes())
+	}
+	for _, l := range c.Levels {
 		fl := fileLevel{
 			Name:     strings.TrimPrefix(l.Name.Chars, nameBlock),
 			Bonus:    l.Bonus,

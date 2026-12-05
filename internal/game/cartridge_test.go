@@ -12,6 +12,7 @@ import (
 	"jumpman/internal/input"
 	"jumpman/internal/psg"
 	"jumpman/internal/reference/script"
+	"jumpman/internal/scene"
 	"jumpman/internal/screen"
 )
 
@@ -70,10 +71,12 @@ func remadeAs(t *testing.T, n int) *cartridge.Cartridge {
 	t.Helper()
 	levels := slices.Clone(cartridge.JumpmanJunior.Levels)
 	levels[n-1] = remadeLevel(t, n)
+	var title scene.Scene
 	for _, c := range cartridge.Included() {
 		if c.Title != "JUMPMAN JUNIOR REMADE" {
 			continue
 		}
+		title = c.TitleScreen
 		for _, l := range c.Levels {
 			for i := range n - 1 {
 				if l.Name == levels[i].Name {
@@ -82,7 +85,10 @@ func remadeAs(t *testing.T, n int) *cartridge.Cartridge {
 			}
 		}
 	}
-	return &cartridge.Cartridge{Title: "TEST", Levels: levels}
+	if title == nil {
+		t.Fatal("Jumpman Junior Remade has no title screen")
+	}
+	return &cartridge.Cartridge{Title: "TEST", Levels: levels, TitleScreen: title}
 }
 
 // TestRemadeLevels: Jumpman Junior Remade's levels, the original's levels
