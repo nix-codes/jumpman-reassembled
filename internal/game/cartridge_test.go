@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"fmt"
 	"image/color"
 	"reflect"
@@ -681,5 +682,76 @@ func TestSceneSlide(t *testing.T) {
 	}
 	if groups := r.Game.charColours(); groups[176/8] != groups[168/8] || groups[168/8] != 0x60 {
 		t.Errorf("colour groups 168, 176: %02X %02X, want 60 60", groups[168/8], groups[176/8])
+	}
+}
+
+// TestSceneMarquee: a marquee step scrolls its text in from the right
+// of its row on characters of its own, a pixel every so many frames,
+// the animations going on; when its last character has come in, the
+// scene goes on, the text left where it is.
+func TestSceneMarquee(t *testing.T) {
+	title, err := scene.Parse([]byte(`[
+		{"screen": {"mode": "text", "backdrop": 4}},
+		{"text": {"row": 23, "col": 4, "chars": "BY SOMEONE"}},
+		{"fires": [{"x": 27, "y": 69}, {"x": 219, "y": 69}]},
+		{"marquee": {"row": 23, "first": 208, "colour": 11, "frames": 2, "text": "HI"}},
+		{"wait": 1000}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cart := &cartridge.Cartridge{Title: "QUICK", Levels: cartridge.Levels([]data.Level{quickLevel("A")}), TitleScreen: title}
+	var in [2]input.Controller
+	r := Start(cart, psg.NewPSG(), &in)
+	t.Cleanup(r.Stop)
+	s := &r.Game.Screen
+	pix := make([]byte, screen.Width*screen.Height*4)
+	yellow := screen.Palette[11]
+	right := func() int { // the leftmost yellow pixel on the row, or -1
+		s.Render(pix)
+		for x := range screen.Width {
+			for y := 23 * 8; y < 24*8; y++ {
+				i := (y*screen.Width + x) * 4
+				if (color.RGBA{pix[i], pix[i+1], pix[i+2], pix[i+3]}) == yellow {
+					return x
+				}
+			}
+		}
+		return -1
+	}
+	frames(t, r, 1)
+	names := s.Names()
+	for c := range 32 {
+		if names[23*32+c] != byte(208+c) {
+			t.Fatalf("row 23: % X, want characters 208-239", names[23*32:])
+		}
+	}
+	if groups := r.Game.charColours(); !bytes.Equal(groups[26:30], []byte{0xB0, 0xB0, 0xB0, 0xB0}) {
+		t.Errorf("colour groups 208-239: % X, want B0", groups[26:30])
+	}
+	cells := func() []byte { return slices.Clone(s.Patterns[0][208*8 : 240*8]) }
+	fire := r.Game.SpriteAttrs[l2Fire]
+	fires := false  // the fires flickered meanwhile
+	var moved []int // the frames the text moved on
+	was := cells()
+	for f := 2; f < 60; f++ {
+		frames(t, r, 1)
+		if now := cells(); !bytes.Equal(now, was) {
+			moved = append(moved, f)
+			was = now
+		}
+		fires = fires || r.Game.SpriteAttrs[l2Fire] != fire
+	}
+	// "HI", 16 pixels, 2 frames a pixel: the last move 30 frames after the first
+	if len(moved) != 16 || moved[15]-moved[0] != 30 || moved[1]-moved[0] != 2 {
+		t.Errorf("moved on frames %v, want 16 times, every 2", moved)
+	}
+	if !fires {
+		t.Errorf("the fires didn't go on during the marquee")
+	}
+	if x := right(); x < 240 {
+		t.Errorf("at the end the text starts at x %d, want in the last 2 cells, from 240", x)
+	}
+	if names[23*32+4] != 212 {
+		t.Errorf("the row's text is still there: % X", names[23*32:])
 	}
 }

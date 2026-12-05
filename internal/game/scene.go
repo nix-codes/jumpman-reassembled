@@ -75,6 +75,8 @@ func (g *Game) runScene(sc scene.Scene) {
 					arts[f] = g.slideArt(arts[f])
 				}
 			}
+		case st.Marquee != nil:
+			g.sceneMarquee(st.Marquee, &a)
 		case st.Colours != nil:
 			groups := g.charColours()
 			for _, b := range st.Colours {
@@ -224,6 +226,32 @@ func (g *Game) slideArt(a scene.Art) scene.Art {
 		groups[grp] = groups[a.First/8]
 	}
 	return a
+}
+
+// sceneMarquee scrolls a marquee's text through its row (TitleMarquee):
+// the row's cells become its characters, in its colour, and their
+// patterns are drawn again each pixel it moves, a pixel every so many
+// frames, until its last character has come in.
+func (g *Game) sceneMarquee(m *scene.Marquee, a *sceneAnims) {
+	font := slices.Clone(g.Screen.Patterns[0][:]) // the text's characters, before the marquee's take their place
+	row := g.names()[m.Row*scene.Cols:][:scene.MarqueeCells]
+	for c := range row {
+		row[c] = byte(m.First + c)
+	}
+	groups := g.charColours()
+	for grp := m.First / 8; grp < (m.First+scene.MarqueeCells)/8; grp++ {
+		groups[grp] = byte(m.Colour) << 4
+	}
+	cells := g.Screen.Patterns[0][m.First*8:][:scene.MarqueeCells*8]
+	copy(cells, m.Patterns(font, 0))
+	for n := 1; n <= m.Pixels(); n++ {
+		for range m.Frames {
+			g.delay1()
+			g.keypadCommands()
+			a.frame(g)
+		}
+		copy(cells, m.Patterns(font, n))
+	}
 }
 
 // charColours are the text screen's colours on show, a byte for each

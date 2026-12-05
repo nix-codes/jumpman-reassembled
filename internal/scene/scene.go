@@ -17,6 +17,7 @@
 //	{"art": {"x": 98, "y": 49, "first": 168, "colour": 11, "pixels": [".....#...", "....##...", ...]}}
 //	{"colours": [{"first": 168, "count": 16, "colour": 6}, {"first": 184, "count": 8, "colour": 15, "background": 5}]}
 //	{"slide": {"art": [168, 184], "lines": 22, "frames": 5}}
+//	{"marquee": {"row": 23, "first": 208, "colour": 15, "frames": 1, "text": "FEATURING ... 30 LEVELS ..."}}
 //	{"wait": 228}
 //
 // Animations (birds, fires, dance) go on from the step that starts them
@@ -57,6 +58,7 @@ type Step struct {
 	Art     *Art     `json:"art,omitempty"`
 	Colours []Band   `json:"colours,omitempty"`
 	Slide   *Slide   `json:"slide,omitempty"`
+	Marquee *Marquee `json:"marquee,omitempty"`
 	Wait    int      `json:"wait,omitempty"`
 }
 
@@ -222,6 +224,97 @@ type Slide struct {
 	Art    []int `json:"art"`
 	Lines  int   `json:"lines"`
 	Frames int   `json:"frames"`
+}
+
+// Marquee scrolls Text through a row of the screen from the right, a
+// pixel left every Frames frames, the animations going on meanwhile:
+// from the row empty until Text's last character has come in whole at
+// the right, 8 pixels a character, so for len(Text)*8*Frames frames.
+// The text stays where it ended: spaces at its end take it off the
+// screen.
+//
+// It's Jumpman's title's marquee (TitleMarquee, ScrollTitleStep):
+// there the bottom line is fine scrolled (HSCROL) a colour clock a
+// frame, a character every 8 frames, and the line moved a character
+// left when the fine scroll runs out, MarqueeText's next character
+// coming in on the right, the 100 of them once (20 spaces at the end),
+// before the title goes on to its demo. The ColecoVision's tiles
+// can't scroll by the pixel, so the row's 32 cells become characters
+// First to First+31, in that order, and each step their patterns are
+// drawn again, the text a pixel further left: the text's characters
+// as the font has them when the step starts. A colour is per group of
+// 8 characters, so the marquee is one colour, Colour, on the backdrop
+// (Jumpman's has its numbers and words in a colour of their own).
+type Marquee struct {
+	Row    int    `json:"row"`
+	First  int    `json:"first"`
+	Colour int    `json:"colour"`
+	Frames int    `json:"frames"`
+	Text   string `json:"text"`
+}
+
+// MarqueeCells is how many characters a marquee takes: a row's.
+const MarqueeCells = Cols
+
+func (m Marquee) check(arts map[int]Art) error {
+	chars, err := Chars(m.Text)
+	if err != nil {
+		return err
+	}
+	if len(chars) == 0 {
+		return errors.New("the marquee has no text")
+	}
+	if m.Row < 0 || m.Row >= Rows {
+		return fmt.Errorf("row %d: the screen's rows are 0-%d", m.Row, Rows-1)
+	}
+	if m.First%8 != 0 || m.First < 0 || m.First+MarqueeCells > 256 {
+		return fmt.Errorf("first character %d: a multiple of 8, the first of a colour group, and %d characters from it within 0-255", m.First, MarqueeCells)
+	}
+	if m.Colour < 1 || m.Colour > 15 {
+		return fmt.Errorf("colour %d: a colour is 1-15", m.Colour)
+	}
+	if m.Frames < 1 || m.Frames > 255 {
+		return fmt.Errorf("a pixel every %d frames: 1-255", m.Frames)
+	}
+	if n := len(chars) * 8 * m.Frames; n > 65535 {
+		return fmt.Errorf("%d characters, a pixel every %d frames, is %d frames: at most 65535", len(chars), m.Frames, n)
+	}
+	for g, a := range arts {
+		if g < m.First+MarqueeCells && m.First < g+len(a.Cells()) {
+			return fmt.Errorf("characters %d-%d, into character %d's picture's", m.First, m.First+MarqueeCells-1, g)
+		}
+	}
+	return nil
+}
+
+// Patterns are the marquee's row's patterns, a cell's 8 bytes after
+// another's, when it's moved n pixels: the text starts just right of
+// the screen, and its characters' patterns are font's (8 bytes each,
+// by character code).
+func (m Marquee) Patterns(font []byte, n int) []byte {
+	chars, _ := Chars(m.Text) // checked
+	out := make([]byte, MarqueeCells*8)
+	for c := range MarqueeCells {
+		for px := range 8 {
+			x := c*8 + px - Cols*8 + n // in the text
+			if x < 0 || x >= len(chars)*8 {
+				continue
+			}
+			glyph := font[int(chars[x/8])*8:]
+			for r := range 8 {
+				if glyph[r]&(0x80>>(x%8)) != 0 {
+					out[c*8+r] |= 0x80 >> px
+				}
+			}
+		}
+	}
+	return out
+}
+
+// Pixels is how many pixels a marquee moves: its text's, 8 a character.
+func (m Marquee) Pixels() int {
+	chars, _ := Chars(m.Text)
+	return len(chars) * 8
 }
 
 // Down is the picture n lines lower.
@@ -395,13 +488,13 @@ func (sl Slide) check(arts map[int]Art) error {
 func (st Step) check(screen bool, arts map[int]Art) error {
 	set := 0
 	for _, b := range []bool{st.Screen != nil, st.Tiles != nil, st.Text != nil, st.Draw != nil, st.Sound != "", st.Walk != nil,
-		st.Birds != nil, st.Fires != nil, st.Dance != nil, st.Art != nil, st.Colours != nil, st.Slide != nil, st.Wait != 0} {
+		st.Birds != nil, st.Fires != nil, st.Dance != nil, st.Art != nil, st.Colours != nil, st.Slide != nil, st.Marquee != nil, st.Wait != 0} {
 		if b {
 			set++
 		}
 	}
 	if set != 1 {
-		return fmt.Errorf("a step is one of screen, tiles, text, draw, sound, walk, birds, fires, dance, art, colours, slide or wait: this one has %d", set)
+		return fmt.Errorf("a step is one of screen, tiles, text, draw, sound, walk, birds, fires, dance, art, colours, slide, marquee or wait: this one has %d", set)
 	}
 	if st.Screen == nil && !screen {
 		return errors.New("the first step that draws or shows something comes after a screen step")
@@ -468,6 +561,8 @@ func (st Step) check(screen bool, arts map[int]Art) error {
 		return st.Art.check()
 	case st.Slide != nil:
 		return st.Slide.check(arts)
+	case st.Marquee != nil:
+		return st.Marquee.check(arts)
 	case st.Colours != nil:
 		if len(st.Colours) == 0 {
 			return errors.New("colours has no bands")

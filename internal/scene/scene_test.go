@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"bytes"
 	"slices"
 	"strings"
 	"testing"
@@ -56,7 +57,7 @@ func TestParseErrors(t *testing.T) {
 		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 6}, {"first": 248, "count": 16, "colour": 6}]}]`, "band 2: characters from 248, 16 of them: there are 256"},
 		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 16}]}]`, "colour 16 on 0"},
 		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 1, "background": -1}]}]`, "colour 1 on -1"},
-		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 1}], "wait": 3}]`, "art, colours, slide or wait: this one has 2"},
+		{`[` + screen + `, {"colours": [{"first": 168, "count": 8, "colour": 1}], "wait": 3}]`, "art, colours, slide, marquee or wait: this one has 2"},
 		{`[` + screen + `, {"slide": {"art": [], "lines": 2, "frames": 5}}]`, "the slide has no pictures"},
 		{`[` + screen + `, {"slide": {"art": [168], "lines": 2, "frames": 5}}]`, "picture 1: no art step before it starts at character 168"},
 		{`[` + screen + `, ` + art168 + `, {"slide": {"art": [168], "lines": 0, "frames": 5}}]`, "0 lines, a line every 5 frames"},
@@ -65,6 +66,15 @@ func TestParseErrors(t *testing.T) {
 		{`[` + screen + `, ` + art168 + `, {"slide": {"art": [168], "lines": 177, "frames": 5}}]`, "16 lines at line 0, slid 177 lines goes off the screen"},
 		{`[` + screen + `, ` + art168 + `, {"slide": {"art": [168], "lines": 170, "frames": 5}}, {"slide": {"art": [168], "lines": 7, "frames": 5}}]`, "step 4: character 168's picture, 16 lines at line 170, slid 7"},
 		{`[` + screen + `, ` + art168 + `, {"art": {"x": 0, "y": 100, "first": 176, "colour": 6, "pixels": ["#"]}}, {"slide": {"art": [168], "lines": 1, "frames": 5}}]`, "takes up to 9 characters on its way down, into character 176's"},
+		{`[` + screen + `, {"marquee": {"row": 23, "first": 208, "colour": 15, "frames": 1, "text": ""}}]`, "the marquee has no text"},
+		{`[` + screen + `, {"marquee": {"row": 24, "first": 208, "colour": 15, "frames": 1, "text": "A"}}]`, "row 24: the screen's rows are 0-23"},
+		{`[` + screen + `, {"marquee": {"row": 23, "first": 212, "colour": 15, "frames": 1, "text": "A"}}]`, "first character 212: a multiple of 8"},
+		{`[` + screen + `, {"marquee": {"row": 23, "first": 232, "colour": 15, "frames": 1, "text": "A"}}]`, "first character 232"},
+		{`[` + screen + `, {"marquee": {"row": 23, "first": 208, "colour": 0, "frames": 1, "text": "A"}}]`, "colour 0: a colour is 1-15"},
+		{`[` + screen + `, {"marquee": {"row": 23, "first": 208, "colour": 15, "frames": 0, "text": "A"}}]`, "a pixel every 0 frames: 1-255"},
+		{`[` + screen + `, {"marquee": {"row": 23, "first": 208, "colour": 15, "frames": 255, "text": "` + strings.Repeat("A", 33) + `"}}]`, "is 67320 frames: at most 65535"},
+		{`[` + screen + `, {"marquee": {"row": 23, "first": 208, "colour": 15, "frames": 1, "text": "{G0}"}}]`, "isn't a character code"},
+		{`[` + screen + `, ` + art168 + `, {"marquee": {"row": 23, "first": 160, "colour": 15, "frames": 1, "text": "A"}}]`, "characters 160-191, into character 168's picture's"},
 		{`[` + screen + `, {"art": {"x": 0, "y": 0, "first": 248, "colour": 11, "pixels": [` + strings.Repeat(`"########################",`, 15) + `"########################"]}}, {"slide": {"art": [248], "lines": 1, "frames": 5}}]`, "takes up to 9 characters on its way down: there are 256"},
 	}
 	for _, tt := range tests {
@@ -148,5 +158,41 @@ func TestSlideCells(t *testing.T) {
 	}
 	if _, err := Parse([]byte(`[` + screen + `, ` + art + `, {"slide": {"art": [168], "lines": 22, "frames": 5}}, {"slide": {"art": [168], "lines": 161, "frames": 5}}]`)); err == nil || !strings.Contains(err.Error(), "at line 30, slid 161") {
 		t.Fatalf("slid off the screen after an earlier slide: %v", err)
+	}
+}
+
+// TestMarqueePatterns: a marquee's text comes in from the right of its
+// row, a pixel a step, its characters as the font has them, and its
+// last has come in whole after 8 pixels a character.
+func TestMarqueePatterns(t *testing.T) {
+	font := make([]byte, 256*8)
+	font['A'*8] = 0b10000001 // A: its top row, the left and right pixels
+	font['B'*8+7] = 0xFF     // B: its bottom row
+	m := Marquee{Row: 23, First: 208, Colour: 15, Frames: 1, Text: "AB "}
+	if m.Pixels() != 24 {
+		t.Fatalf("pixels %d, want 24", m.Pixels())
+	}
+	if p := m.Patterns(font, 0); !bytes.Equal(p, make([]byte, 32*8)) {
+		t.Errorf("not moved: % X, want nothing", p)
+	}
+	p := m.Patterns(font, 1) // A's left pixel in the last cell's rightmost
+	if p[31*8] != 0x01 || bytes.Count(p, []byte{0}) != 32*8-1 {
+		t.Errorf("a pixel in: cell 31 % X", p[31*8:])
+	}
+	p = m.Patterns(font, 12) // A whole in cell 30 and 4 pixels into 31, B's left 4 pixels in 31
+	if p[30*8+4] != 0 || p[30*8] != 0b00001000 || p[31*8] != 0b00010000 || p[31*8+7] != 0b00001111 {
+		t.Errorf("12 pixels in: cells 30, 31 % X", p[30*8:])
+	}
+	p = m.Patterns(font, m.Pixels()) // the end: A in cell 29, B in 30, the space in 31
+	if p[29*8] != 0x81 || p[30*8+7] != 0xFF || !bytes.Equal(p[31*8:], make([]byte, 8)) {
+		t.Errorf("the end: cells 29-31 % X", p[29*8:])
+	}
+	m.Text = strings.Repeat(" ", 32) + "A" // the text leaves the left as it comes in at the right
+	if p := m.Patterns(font, 33*8); p[0] != 0 || p[31*8] != 0x81 {
+		t.Errorf("A at the right after 32 spaces, cells 0, 31: % X, % X", p[:8], p[31*8:])
+	}
+	m.Text = "A" + strings.Repeat(" ", 32)
+	if p := m.Patterns(font, 33*8); !bytes.Equal(p, make([]byte, 32*8)) {
+		t.Errorf("A gone off the left: % X", p)
 	}
 }
