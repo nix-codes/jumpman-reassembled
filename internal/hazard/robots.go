@@ -72,7 +72,7 @@ var releasedSound = soundset.Songs("robots/released", 37)
 var robotHitbox = data.Hitbox{Below: 8, Above: 10, Right: 6, Left: 6}
 
 func init() {
-	Register(Kind{Name: "robots", New: newRobots, Slots: []byte{0xA4, 0xA8, 0xAC, 0xB0, 0xB4, 0xB8}, Sprites: robotSprites})
+	Register(Kind{Name: "robots", New: newRobots, Slots: []byte{0xA4, 0xA8, 0xAC, 0xB0, 0xB4, 0xB8}, Sprites: robotSprites, Sounds: []soundset.Event{releasedSound}})
 }
 
 // robotSprites are JM's robot (RobotShape): its 6 frames of 8x12, one

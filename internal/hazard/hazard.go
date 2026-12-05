@@ -160,6 +160,9 @@ type Kind struct {
 	// original keeps its levels' own sprites, so a level can't have it
 	// and a kind that draws with the original's patterns there.
 	Sprites map[byte]data.Sprite
+	// Sounds are the sound events its hazards play: a cartridge's sound
+	// table keeps the sounds they need.
+	Sounds []soundset.Event
 }
 
 // Slots a kind's own sprites can go in: the original's levels' sprites,
@@ -238,6 +241,9 @@ func (c Config) New(level Level) (Hazard, error) {
 // Sprites are the hazard's own sprite patterns, by slot, loaded as its
 // level starts.
 func (c Config) Sprites() map[byte]data.Sprite { return kinds[c.Kind].Sprites }
+
+// Sounds are the sound events the hazard plays.
+func (c Config) Sounds() []soundset.Event { return kinds[c.Kind].Sounds }
 
 // CheckSprites reports a level's hazards whose own sprites would replace
 // patterns another kind of them draws with.

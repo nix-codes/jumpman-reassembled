@@ -63,8 +63,8 @@ func (g *Game) titleWalk(n int) {
 }
 
 // SOUND_RESET: starts the BIOS sound driver on SOUND_TABLE's sounds, with
-// 7 sound areas.
-func (g *Game) soundReset() { g.Sound.Init(7, g.Sounds) }
+// 7 sound areas (or as many as the sound set asks for).
+func (g *Game) soundReset() { g.Sound.Init(g.SoundSet.AreaCount(), g.Sounds) }
 
 // TITLE_SCREEN: draws the title screen: a text screen, the title's tiles
 // and its 15 strings.

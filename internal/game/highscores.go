@@ -116,7 +116,7 @@ func (g *Game) enterInitials(place int) {
 			g.delayFrames(12)
 		}
 		// HIGH_SCORES.fire
-		g.play(soundset.KeyClick)
+		g.play(soundset.Initial)
 		g.idleReset()
 		for {
 			g.delay6()

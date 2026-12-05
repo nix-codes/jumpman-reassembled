@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"jumpman/internal/data"
+	"jumpman/internal/hazard"
+	"jumpman/internal/soundset"
 )
 
 // sorted is a copy of b, sorted.
@@ -69,6 +71,35 @@ func TestIncluded(t *testing.T) {
 	for _, c := range cs[1:] {
 		if c.Original {
 			t.Errorf("%s is marked as the original", c.Title)
+		}
+	}
+}
+
+// TestSoundSets: the faithful cartridge plays JM's sounds, the others
+// JMJ's; and the events JM's set changes are events of the game or of a
+// kind of hazard, so that none is misspelt.
+func TestSoundSets(t *testing.T) {
+	for _, c := range Included() {
+		want := soundset.JMJ
+		if c.Title == "JM LEVELS FAITHFUL" {
+			want = soundset.JM
+		}
+		if c.SoundSet != want {
+			t.Errorf("%s plays sound set %s, want %s", c.Title, c.SoundSet.Name, want.Name)
+		}
+	}
+	events := map[string]bool{}
+	for _, e := range soundset.Core {
+		events[e.Name] = true
+	}
+	for _, kind := range hazard.Kinds() {
+		for _, e := range (hazard.Config{Kind: kind}).Sounds() {
+			events[e.Name] = true
+		}
+	}
+	for name := range soundset.JM.Events {
+		if !events[name] {
+			t.Errorf("JM's set changes %q, which nothing plays", name)
 		}
 	}
 }

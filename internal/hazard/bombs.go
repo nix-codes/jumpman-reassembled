@@ -138,7 +138,8 @@ func init() {
 	for slot := byte(bombPattern); slot < bombPattern+4*9; slot += 4 {
 		slots = append(slots, slot)
 	}
-	Register(Kind{Name: "bombs", New: newBombs, Slots: slots, Sprites: bombSprites})
+	Register(Kind{Name: "bombs", New: newBombs, Slots: slots, Sprites: bombSprites,
+		Sounds: append(bombWhistleSounds[:], bombExplodeSound)})
 }
 
 func newBombs(settings []byte, _ Level) (Hazard, error) {

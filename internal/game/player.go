@@ -251,7 +251,7 @@ func (g *Game) startFall() {
 	}
 	g.Jumpman.Fall.Falling = true
 	g.tumbleFrame()
-	g.Sounds[data.FallSound-1].Notes = slices.Clone(data.FallNoteTemplate)
+	g.fallSong().Notes = slices.Clone(data.FallNoteTemplate)
 	g.fallPitch()
 	g.play(soundset.Fall)
 }
@@ -358,7 +358,7 @@ func (g *Game) fallPitch() {
 
 // fallNotes are the falling whistle's notes, as StartFall built them:
 // FALL_NOTE.
-func (g *Game) fallNotes() []sound.Note { return g.Sounds[data.FallSound-1].Notes }
+func (g *Game) fallNotes() []sound.Note { return g.fallSong().Notes }
 
 // PLAYER_APPEARS: the player appears from the feet up: the four masks
 // start just above the feet and rise a pixel every 6 frames for 10 steps,

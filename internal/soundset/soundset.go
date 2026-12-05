@@ -22,6 +22,9 @@ import (
 type Event struct {
 	Name string
 	JMJ  Sounds
+	// Uses are the songs of JMJ's table that JMJ's sounds may play, so
+	// that a set's table can keep them (Table).
+	Uses []int
 }
 
 // Sounds plays an event's sounds.
@@ -41,7 +44,7 @@ type Context struct {
 // Songs is an event whose sounds are songs of JMJ's table, started
 // together.
 func Songs(name string, songs ...int) Event {
-	return Event{Name: name, JMJ: func(c Context) {
+	return Event{Name: name, Uses: songs, JMJ: func(c Context) {
 		for _, n := range songs {
 			c.Play(n)
 		}
@@ -52,7 +55,12 @@ func Songs(name string, songs ...int) Event {
 type Set struct {
 	Name string
 	// Songs are the set's own sounds, after JMJ's in the driver's table.
+	// (Past JMJ's and the hazards', they take the table past the 62
+	// sounds the BIOS can number: the Go driver doesn't mind, and a
+	// cartridge's ROM numbers only the sounds it plays.)
 	Songs []sound.Song
+	// Areas is how many sound areas the driver gets: 7, JMJ's, if 0.
+	Areas int
 	// Events are the sounds of the events the set changes, by name.
 	Events map[string]Sounds
 }
@@ -66,6 +74,14 @@ func (s *Set) Play(e Event, c Context) {
 	e.JMJ(c)
 }
 
+// AreaCount is how many sound areas the driver gets for the set.
+func (s *Set) AreaCount() int {
+	if s.Areas == 0 {
+		return 7
+	}
+	return s.Areas
+}
+
 // Changes reports whether the set has its own sounds for e.
 func (s *Set) Changes(e Event) bool {
 	_, ok := s.Events[e.Name]
@@ -76,7 +92,7 @@ func (s *Set) Changes(e Event) bool {
 var JMJ = &Set{Name: "jmj"}
 
 // sets are the sets a cartridge can pick, by name.
-var sets = map[string]*Set{JMJ.Name: JMJ}
+var sets = map[string]*Set{JMJ.Name: JMJ, JM.Name: JM}
 
 // Default is the set of a cartridge that doesn't pick one.
 const Default = "jmj"
@@ -97,7 +113,7 @@ var (
 	LevelStart = Songs("level-start", 11, 12)
 	// LevelEnd is one of the four level-end tunes, picked at random: 1+2,
 	// 3+4, 5+6 or 7+8.
-	LevelEnd = Event{Name: "level-end", JMJ: func(c Context) {
+	LevelEnd = Event{Name: "level-end", Uses: []int{1, 2, 3, 4, 5, 6, 7, 8}, JMJ: func(c Context) {
 		tune := int(c.Random()&0x06) + 1
 		c.Play(tune)
 		c.Play(tune + 1)
@@ -106,7 +122,8 @@ var (
 	HighScores = Songs("high-scores", 13, 14)
 	TableEnd   = Songs("table-end", 17, 18)
 	Ending     = Songs("ending", 15, 16)
-	KeyClick   = Songs("key-click", 25)
+	KeyClick   = Songs("key-click", 25) // a key in the menu
+	Initial    = Songs("initial", 25)   // a letter of a high score's initials
 	Bullet     = Songs("bullet", 22, 23)
 	BonusTick  = Songs("bonus-tick", 24)
 	LifeBonus  = Songs("life-bonus", 27)
@@ -119,3 +136,9 @@ var (
 	Walk       = Songs("walk", 35) // on odd steps
 	Climb      = Songs("climb", 36)
 )
+
+// Core are the events of the game itself, on any cartridge.
+var Core = []Event{
+	Title, LevelStart, LevelEnd, Death, HighScores, TableEnd, Ending, KeyClick, Initial,
+	Bullet, BonusTick, LifeBonus, ExtraLife, Jump, Land, BombTake, Fall, Appear, Walk, Climb,
+}

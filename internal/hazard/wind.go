@@ -17,7 +17,7 @@ type wind struct {
 var windSound = soundset.Songs("wind/start", 38, 39)
 
 func init() {
-	Register(Kind{Name: "wind", New: func(settings []byte, _ Level) (Hazard, error) {
+	Register(Kind{Name: "wind", Sounds: []soundset.Event{windSound}, New: func(settings []byte, _ Level) (Hazard, error) {
 		if err := Decode(settings, &struct{}{}); err != nil {
 			return nil, err
 		}

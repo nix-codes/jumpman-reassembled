@@ -35,7 +35,7 @@ const (
 var teleportSound = soundset.Songs("teleporter/teleport", 34)
 
 func init() {
-	Register(Kind{Name: "teleporter", New: newTeleporter, Slots: []byte{0xB8, 0xBC, 0xC0, 0xC4}})
+	Register(Kind{Name: "teleporter", New: newTeleporter, Slots: []byte{0xB8, 0xBC, 0xC0, 0xC4}, Sounds: []soundset.Event{teleportSound}})
 }
 
 func newTeleporter(settings []byte, _ Level) (Hazard, error) {

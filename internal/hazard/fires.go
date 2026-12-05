@@ -47,7 +47,7 @@ var fireSound = soundset.Songs("fires/light", 22, 23)
 var fireHitbox = data.Hitbox{Below: 10, Above: 8, Right: 6, Left: 6}
 
 func init() {
-	Register(Kind{Name: "fires", New: newFires, Slots: []byte{0xA8, 0xAC, 0xB0, 0xB4}})
+	Register(Kind{Name: "fires", New: newFires, Slots: []byte{0xA8, 0xAC, 0xB0, 0xB4}, Sounds: []soundset.Event{fireSound}})
 }
 
 func newFires(settings []byte, level Level) (Hazard, error) {

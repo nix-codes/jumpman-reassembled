@@ -9,23 +9,50 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"strings"
 
 	"jumpman/internal/data"
 	"jumpman/internal/hazard"
 	"jumpman/internal/pixel"
+	"jumpman/internal/soundset"
 )
 
 // Cartridge is a set of levels, played in order, like a game of its own.
 type Cartridge struct {
 	Title  string
 	Levels []Level
+	// SoundSet is what the game's events sound like: soundset.JMJ, the
+	// original's sounds, unless the cartridge picks another.
+	SoundSet *soundset.Set
 
 	// Original is set only on JumpmanJunior: its levels are the
 	// original's, played with their own routines and quirks (the state
 	// they carry over from level to level included). The levels of
 	// other cartridges have no routines, and start clean.
 	Original bool
+}
+
+// SoundEvents are the sound events the cartridge's levels can play: the
+// game's own, and those of the kinds of hazard they have.
+func (c *Cartridge) SoundEvents() []soundset.Event {
+	events := slices.Clone(soundset.Core)
+	for _, l := range c.Levels {
+		for _, h := range l.Hazards {
+			events = append(events, h.Sounds()...)
+		}
+	}
+	return events
+}
+
+// SoundTable is the sound driver's table for the cartridge: its sound
+// set's (soundset.Set.Table), with the sounds its levels can play.
+func (c *Cartridge) SoundTable() (soundset.Table, error) {
+	set := c.SoundSet
+	if set == nil {
+		set = soundset.JMJ
+	}
+	return set.Table(slices.Concat(data.Sounds[:], hazard.Sounds()), c.SoundEvents())
 }
 
 // Level is a level: the original's tables, and its hazards.
@@ -140,7 +167,7 @@ const (
 )
 
 // JumpmanJunior is the built-in cartridge: the original game.
-var JumpmanJunior = &Cartridge{Title: "JUMPMAN JUNIOR", Levels: Levels(data.Levels[:]), Original: true}
+var JumpmanJunior = &Cartridge{Title: "JUMPMAN JUNIOR", Levels: Levels(data.Levels[:]), SoundSet: soundset.JMJ, Original: true}
 
 // Levels are levels without hazards.
 func Levels(ls []data.Level) []Level {

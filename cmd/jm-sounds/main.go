@@ -5,8 +5,10 @@
 //
 //	go run ./cmd/jm-sounds -atr ../game-recomp/jumpman.atr -out /tmp/jm-sounds
 //
-// then open index.html in the output directory. It's a prototype for
-// judging the adaptation by ear before a cartridge plays it.
+// then open index.html in the output directory. With -go it writes the
+// converted sounds as Go source, the data of package soundset's JM set:
+//
+//	go run ./cmd/jm-sounds -atr ../game-recomp/jumpman.atr -go internal/soundset/jm_data.go
 package main
 
 import (
@@ -42,14 +44,31 @@ func main() {
 	atr := flag.String("atr", "", "JM's disk image, jumpman.atr (required)")
 	out := flag.String("out", "", "the directory to write the WAV files and index.html to (required)")
 	only := flag.String("only", "", "only the sounds whose names contain this")
+	goOut := flag.String("go", "", "write every sound, converted, as Go source to this file (internal/soundset/jm_data.go)")
 	flag.Parse()
-	if *atr == "" || *out == "" {
+	if *atr == "" || *out == "" && *goOut == "" {
 		flag.Usage()
 		os.Exit(2)
 	}
 	d, err := loadDisk(*atr)
 	if err != nil {
 		log.Fatal(err)
+	}
+	if *goOut != "" {
+		songs := map[string][]sound.Song{}
+		for _, s := range catalog {
+			frames, err := timeline(d, s)
+			if err != nil {
+				log.Fatalf("%s: %v", s.Name, err)
+			}
+			songs[s.Name] = convert(s, frames).songs()
+		}
+		if err := writeGo(*goOut, d, songs); err != nil {
+			log.Fatal(err)
+		}
+		if *out == "" {
+			return
+		}
 	}
 	if err := os.MkdirAll(*out, 0o755); err != nil {
 		log.Fatal(err)

@@ -17,11 +17,11 @@
 package game
 
 import (
+	"fmt"
 	"slices"
 
 	"jumpman/internal/cartridge"
 	"jumpman/internal/data"
-	"jumpman/internal/hazard"
 	"jumpman/internal/input"
 	"jumpman/internal/rand"
 	"jumpman/internal/screen"
@@ -45,12 +45,16 @@ type Game struct {
 	// Sounds is the sound table the driver plays (SOUND_TABLE): the
 	// game's own copy of data.Sounds, in which it builds sound 32, the
 	// falling whistle, as the original builds it in RAM (FALL_NOTE),
-	// with the hazard kinds' own sounds after them (hazard.Sounds), then
-	// the sound set's own (soundset.Set.Songs).
+	// with the hazard kinds' own sounds after them (hazard.Sounds). With
+	// another sound set, the set's table (soundset.Set.Table): the songs
+	// of those the cartridge plays, then the set's own.
 	Sounds []sound.Song
 	// SoundSet is what the game's events sound like (not in the
 	// original): soundset.JMJ, the original's sounds, or the cartridge's.
-	SoundSet *soundset.Set
+	// soundTable says where its songs are in Sounds.
+	SoundSet     *soundset.Set
+	soundTable   soundset.Table
+	unplayedFall sound.Song // the falling whistle, when the set has its own fall
 
 	// The game: the levels, the players, and the level they're on.
 
@@ -243,8 +247,16 @@ func New(cart *cartridge.Cartridge, chip sound.Chip, controllers *[2]input.Contr
 	if cart == nil {
 		cart = cartridge.JumpmanJunior
 	}
-	g := &Game{Cartridge: cart, Input: controllers, SoundSet: soundset.JMJ}
-	g.Sounds = slices.Concat(data.Sounds[:], hazard.Sounds(), g.SoundSet.Songs)
+	g := &Game{Cartridge: cart, Input: controllers, SoundSet: cart.SoundSet}
+	if g.SoundSet == nil {
+		g.SoundSet = soundset.JMJ
+	}
+	t, err := cart.SoundTable()
+	if err != nil {
+		panic(err) // a cartridge file's is checked as it's read
+	}
+	g.soundTable = t
+	g.Sounds = slices.Clone(t.Songs)
 	g.Sound.PSG = chip
 	g.star, g.hash = g.playAgain, g.selectionMenu
 	return g
@@ -252,12 +264,28 @@ func New(cart *cartridge.Cartridge, chip sound.Chip, controllers *[2]input.Contr
 
 // play plays event e's sounds, as the sound set has them.
 func (g *Game) play(e soundset.Event) {
-	jmj := len(data.Sounds) + len(hazard.Sounds())
 	g.SoundSet.Play(e, soundset.Context{
-		Play:   g.Sound.Play,
-		Own:    func(i int) { g.Sound.Play(jmj + 1 + i) },
+		Play: func(n int) {
+			m := g.soundTable.JMJ(n)
+			if m == 0 {
+				panic(fmt.Sprintf("game: %s plays JMJ's sound %d, which the sound table hasn't: it isn't in the event's Uses, or its hazard kind's Sounds", e.Name, n))
+			}
+			g.Sound.Play(m)
+		},
+		Own:    func(i int) { g.Sound.Play(g.soundTable.Own(i)) },
 		Random: g.Rand.Next,
 	})
+}
+
+// fallSong is the falling whistle's song (sound 32 of JMJ's), which the
+// game builds as the player falls. If the sound set has its own fall,
+// it's built all the same, but not in the table: nothing plays it.
+func (g *Game) fallSong() *sound.Song {
+	n := g.soundTable.JMJ(data.FallSound)
+	if n == 0 {
+		return &g.unplayedFall
+	}
+	return &g.Sounds[n-1]
 }
 
 // main runs the game from entry: START, the game from power on, which

@@ -12,6 +12,7 @@ import (
 	"jumpman/internal/data"
 	"jumpman/internal/hazard"
 	"jumpman/internal/pixel"
+	"jumpman/internal/soundset"
 )
 
 // A cartridge file is JSON:
@@ -36,6 +37,10 @@ import (
 //	    }
 //	  ]
 //	}
+//
+// "sounds" picks the cartridge's sound set (package soundset): "jm" for
+// the Atari 800 Jumpman's sounds. Left out, it's "jmj", Jumpman
+// Junior's.
 //
 // A level has a "map" or, drawn in pixels, "shapes" (shapes.go), never
 // both. The map is the play area in the characters of data.MapChars (as in
@@ -73,6 +78,7 @@ const Format = 1
 type file struct {
 	Format int         `json:"format"`
 	Title  string      `json:"title"`
+	Sounds string      `json:"sounds,omitempty"`
 	Levels []fileLevel `json:"levels"`
 }
 
@@ -152,7 +158,15 @@ func Parse(b []byte) (*Cartridge, error) {
 	if len(f.Levels) == 0 || len(f.Levels) > MaxLevels {
 		return nil, fmt.Errorf("a cartridge has 1-%d levels, this one %d", MaxLevels, len(f.Levels))
 	}
-	c := &Cartridge{Title: f.Title}
+	sounds := f.Sounds
+	if sounds == "" {
+		sounds = soundset.Default
+	}
+	set, err := soundset.Lookup(sounds)
+	if err != nil {
+		return nil, fmt.Errorf(`"sounds": %w`, err)
+	}
+	c := &Cartridge{Title: f.Title, SoundSet: set}
 	for i, fl := range f.Levels {
 		l, err := fl.level()
 		if err != nil {
@@ -162,6 +176,9 @@ func Parse(b []byte) (*Cartridge, error) {
 			return nil, fmt.Errorf("level %d: %w", i+1, err)
 		}
 		c.Levels = append(c.Levels, l)
+	}
+	if _, err := c.SoundTable(); err != nil {
+		return nil, err
 	}
 	return c, nil
 }

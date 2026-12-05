@@ -49,7 +49,7 @@ var bounceSound = soundset.Songs("stones/bounce", 26)
 var stoneHitbox = data.Hitbox{Below: 6, Above: 6, Right: 4, Left: 4}
 
 func init() {
-	Register(Kind{Name: "stones", New: newStones, Slots: []byte{stonePattern}})
+	Register(Kind{Name: "stones", New: newStones, Slots: []byte{stonePattern}, Sounds: []soundset.Event{bounceSound}})
 }
 
 func newStones(settings []byte, _ Level) (Hazard, error) {

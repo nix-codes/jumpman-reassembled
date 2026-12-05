@@ -87,7 +87,7 @@ var catalog = []jmSound{
 	{Name: "title-anim-2", Title: "Title animation 2", Where: "The title's animation (AnimSounds 2)", Voices: []voice{main1(0x5B87, 0x08)}},
 
 	// Effects of one level (or a few).
-	{Name: "l02-robot", Title: "Robot", Where: "Level 2 (Robots I): a robot turns", Voices: []voice{lvl("level02", 0x29F1, 0x07)}},
+	{Name: "l02-robot", Title: "Robot", Where: "Level 2 (Robots I): a waiting robot is released by a bomb (RobotSound)", Voices: []voice{lvl("level02", 0x29F1, 0x07)}},
 	{Name: "l03-explode", Title: "Explosion", Where: "Level 3 (Bombs Away): a falling bomb explodes", Voices: []voice{lvl("level03", 0x2AC0, 0x04)}},
 	{Name: "l05-turn", Title: "Vampire turns", Where: "Level 5: a vampire turns towards Jumpman", Voices: []voice{lvl("level05", 0x2A74, 0x07)}},
 	{Name: "l06-saucer-hit", Title: "Saucer hit", Where: "Level 6: a saucer is hit", Voices: []voice{lvl("level06", 0x2D80, 0x06)}},
