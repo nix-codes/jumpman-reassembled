@@ -4,6 +4,7 @@ import (
 	"jumpman/internal/data"
 	"jumpman/internal/hazard"
 	"jumpman/internal/screen"
+	"jumpman/internal/soundset"
 )
 
 // The bullets: up to 3 (BULLET_COUNTS per level), sprites 4-6. A bullet
@@ -14,8 +15,6 @@ import (
 const (
 	bulletSprite  = 4
 	earlyClock    = 0x80 // sprite colour bit: drawn 32 pixels further left
-	soundBullet1  = 22
-	soundBullet2  = 23
 	speedCreeping = 1
 	speedFired    = 3
 )
@@ -145,8 +144,7 @@ func (b *bullet) moveY(d byte) (gone bool) {
 
 // MOVE_BULLETS.bullet_fires
 func (g *Game) bulletFires() {
-	g.Sound.Play(soundBullet1)
-	g.Sound.Play(soundBullet2)
+	g.play(soundset.Bullet)
 }
 
 // CMP_PLAYER_X: compares PlayerX with the bullet's X, allowing for its

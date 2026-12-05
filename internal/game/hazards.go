@@ -4,6 +4,7 @@ import (
 	"jumpman/internal/cartridge"
 	"jumpman/internal/hazard"
 	"jumpman/internal/screen"
+	"jumpman/internal/soundset"
 )
 
 // cartridgeRules are the rules of a level of a cartridge other than the
@@ -199,13 +200,13 @@ func (h hazardSprites) drawSprites(t *[32]screen.Sprite) {
 // world is the game as the hazards see it.
 type world struct{ g *Game }
 
-func (w world) Random() byte          { return w.g.random7() }
-func (w world) QuickRandom() byte     { return w.g.Rand.Next() }
-func (w world) SpritesTouching() bool { return w.g.VDPStatus&0x20 != 0 }
-func (w world) Player() (x, y byte)   { return w.g.Jumpman.X, w.g.Jumpman.Y }
-func (w world) PlaySound(n int)       { w.g.Sound.Play(n) }
-func (w world) PlacePlayer(x, y byte) { w.g.Jumpman.X, w.g.Jumpman.Y = x, y }
-func (w world) Solid(x, y byte) bool  { return w.g.field.solid(x, y) }
+func (w world) Random() byte               { return w.g.random7() }
+func (w world) QuickRandom() byte          { return w.g.Rand.Next() }
+func (w world) SpritesTouching() bool      { return w.g.VDPStatus&0x20 != 0 }
+func (w world) Player() (x, y byte)        { return w.g.Jumpman.X, w.g.Jumpman.Y }
+func (w world) PlaySound(e soundset.Event) { w.g.play(e) }
+func (w world) PlacePlayer(x, y byte)      { w.g.Jumpman.X, w.g.Jumpman.Y = x, y }
+func (w world) Solid(x, y byte) bool       { return w.g.field.solid(x, y) }
 func (w world) MovePlayer(dx, dy int) {
 	w.g.Jumpman.X += byte(dx)
 	w.g.Jumpman.Y += byte(dy)

@@ -2,14 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
-)
-
-// More sounds (see title.go).
-const (
-	soundDeath1     = 9
-	soundDeath2     = 10
-	soundLevelOpen1 = 11
-	soundLevelOpen2 = 12
+	"jumpman/internal/soundset"
 )
 
 // SELECTION_MENU: restarts from the selection menu (# during play).
@@ -113,8 +106,7 @@ func (g *Game) playTurn() (completed bool) {
 // player spins, loses a life, and starts the level again if they have
 // one left: it returns false if they haven't.
 func (g *Game) playerDied() bool {
-	g.Sound.Play(soundDeath1)
-	g.Sound.Play(soundDeath2)
+	g.play(soundset.Death)
 	g.buildSpriteList()
 	for range 32 {
 		g.deathFrame(0x24)
@@ -163,9 +155,7 @@ func (g *Game) levelComplete() {
 	g.soundReset()
 	g.addScore(g.Bonus)
 	g.drawScore()
-	tune := int(g.Rand.Next()&0x06) + 1 // 1, 3, 5 or 7, and the next
-	g.Sound.Play(tune)
-	g.Sound.Play(tune + 1)
+	g.play(soundset.LevelEnd)
 	g.waitFrames(390)
 	g.lifeBonus()
 	g.spriteListReset()
@@ -235,8 +225,7 @@ func (g *Game) levelSetup() {
 	if draw {
 		g.drawLevel()
 		g.showLevelName()
-		g.Sound.Play(soundLevelOpen1)
-		g.Sound.Play(soundLevelOpen2)
+		g.play(soundset.LevelStart)
 		g.Jumpman.X, g.Jumpman.Y = 0x00, 0xB5
 		g.titleWalk(128)
 		g.spriteListReset()

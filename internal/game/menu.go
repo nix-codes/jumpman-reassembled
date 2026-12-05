@@ -2,9 +2,8 @@ package game
 
 import (
 	"jumpman/internal/data"
+	"jumpman/internal/soundset"
 )
-
-const soundKeyClick = 25
 
 // MENU: the selection menu: asks NUMBER OF PLAYERS (1-4), then each
 // player's speed (1-8), echoing each key with a click. Other keys are
@@ -46,7 +45,7 @@ func (g *Game) menu() {
 
 // KEY_CLICK: the menu's click, then 15 frames.
 func (g *Game) keyClick() {
-	g.Sound.Play(soundKeyClick)
+	g.play(soundset.KeyClick)
 	g.delayFrames(15)
 }
 

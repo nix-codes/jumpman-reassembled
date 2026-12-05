@@ -1,5 +1,7 @@
 package game
 
+import "jumpman/internal/soundset"
+
 // Each level can have routines of its own, run at five points: when it
 // starts, by a timer, when a bomb is touched, when a bomb is taken, and
 // on each game-speed tick. The original keeps a table of them per point
@@ -72,7 +74,7 @@ func (g *Game) collectBomb() (last bool) {
 	if !g.Jumpman.Contact.has(touchBomb) {
 		return false
 	}
-	g.Sound.Play(soundBombTake)
+	g.play(soundset.BombTake)
 	g.rules.bombTouched() // BOMB_TOUCHED
 	g.addScore(100)
 	g.drawScore()

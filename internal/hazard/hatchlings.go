@@ -3,6 +3,7 @@ package hazard
 import (
 	"jumpman/internal/data"
 	"jumpman/internal/screen"
+	"jumpman/internal/soundset"
 )
 
 // Hatchlings: each bomb taken leaves a hatch where it was, and after 4
@@ -31,8 +32,10 @@ const (
 	chaserColour   = 0x0F // white
 	hatchFrames    = 15   // frames between steps
 	beforeFirst    = 0xFC // the step before the first, 0
-	soundChaser    = 37
 )
+
+// chaserSound is the chaser's, each step (level 11's).
+var chaserSound = soundset.Songs("hatchlings/chaser", 37)
 
 // chaserHitbox is level 11's (L11_HAZARDS).
 var chaserHitbox = data.Hitbox{Below: 8, Above: 8, Right: 6, Left: 6}
@@ -97,7 +100,7 @@ func (h *hatchlings) Frame(w World) {
 		h.hatchPattern = hatchPattern0 + step
 	default:
 		h.chaserPattern = chaserPattern0 + h.next()
-		w.PlaySound(soundChaser)
+		w.PlaySound(chaserSound)
 	}
 }
 

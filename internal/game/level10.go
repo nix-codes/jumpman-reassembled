@@ -3,6 +3,7 @@ package game
 import (
 	"jumpman/internal/data"
 	"jumpman/internal/screen"
+	"jumpman/internal/soundset"
 )
 
 // Level 10, HERE THERE EVERYWHERE: a marker (sprite 18) stays 2 seconds
@@ -14,8 +15,10 @@ const (
 	l10MarkerPattern = 0xB8 // its 4 frames: $B8, $BC, $C0, $C4
 	l10MarkerStay    = 8    // timer runs in each place
 	l10Spots         = 8
-	soundTeleport    = 34
 )
+
+// l10TeleportSound is the teleport's.
+var l10TeleportSound = soundset.Songs("level10/teleport", 34)
 
 // l10State is level 10's SPECIAL_STATE.
 type l10State struct {
@@ -73,5 +76,5 @@ func l10MoveMarker(g *Game) {
 // with a sound.
 func l10Teleport(g *Game) {
 	g.Jumpman.X, g.Jumpman.Y = g.l10().marker.X, g.l10().marker.Y
-	g.Sound.Play(soundTeleport)
+	g.play(l10TeleportSound)
 }

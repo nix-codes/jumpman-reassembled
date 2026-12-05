@@ -6,6 +6,7 @@ import (
 
 	"jumpman/internal/data"
 	"jumpman/internal/screen"
+	"jumpman/internal/soundset"
 )
 
 // Fires burn the player on touch. They start hidden, and each time a
@@ -35,11 +36,12 @@ const (
 	firePattern = 0xA8 // its 4 frames: $A8, $AC, $B0, $B4
 	fireColour  = 0x08 // red
 	fireFrames  = 4    // frames between animation steps
-	soundFire1  = 22   // the bullets' firing sound
-	soundFire2  = 23
 	hiddenY     = 0xDF // a sprite parked off screen
 	maxSpriteY  = 0xBF // the bottom line of the screen
 )
+
+// fireSound is a fire lighting: the bullets' firing sound.
+var fireSound = soundset.Songs("fires/light", 22, 23)
 
 // fireHitbox is level 2's (L2_HAZARDS).
 var fireHitbox = data.Hitbox{Below: 10, Above: 8, Right: 6, Left: 6}
@@ -112,8 +114,7 @@ func (f *fires) Frame(World) {
 // BombTaken: a sound, and the fires move to the bomb's places
 // (L2_MOVE_HAZARDS).
 func (f *fires) BombTaken(w World, row, col int) {
-	w.PlaySound(soundFire1)
-	w.PlaySound(soundFire2)
+	w.PlaySound(fireSound)
 	f.hide()
 	copy(f.at, f.moves[Cell{Row: row, Col: col}])
 }

@@ -3,13 +3,7 @@ package game
 import (
 	"jumpman/internal/data"
 	"jumpman/internal/font"
-)
-
-// Sounds, numbered as SOUND_TABLE numbers them for Sound.Play.
-const (
-	soundTitle1 = 19 // the title tune, in three parts
-	soundTitle2 = 20
-	soundTitle3 = 21
+	"jumpman/internal/soundset"
 )
 
 // Player patterns.
@@ -40,9 +34,7 @@ func (g *Game) start() {
 	g.titleScreen()
 	g.loadSpritePatterns()
 	g.initSprites()
-	g.Sound.Play(soundTitle1)
-	g.Sound.Play(soundTitle2)
-	g.Sound.Play(soundTitle3)
+	g.play(soundset.Title)
 	g.Jumpman.X, g.Jumpman.Y = titleWalkX, titleWalkY
 	g.setPlayerFrame(patternStanding)
 	g.spriteListReset()

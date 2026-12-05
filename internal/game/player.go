@@ -7,6 +7,7 @@ import (
 	"jumpman/internal/input"
 	"jumpman/internal/screen"
 	"jumpman/internal/sound"
+	"jumpman/internal/soundset"
 )
 
 // The player's movement, on each game-speed tick: SpriteLadders looks at
@@ -17,14 +18,6 @@ const (
 	bottomY    = 0xA3 // PLAYER_Y at the bottom of the screen (BOTTOM_Y)
 	hiddenY    = 0xDF // a sprite parked off screen (HIDDEN_Y)
 	ladderFoot = 0x9D // PLAYER_Y at the foot of a ladder on the bottom floor
-
-	soundClimb    = 36
-	soundWalk     = 35
-	soundJump     = 29
-	soundBounce   = 30
-	soundFall     = 32
-	soundAppear   = 33
-	soundBombTake = 31
 )
 
 // Player patterns.
@@ -136,7 +129,7 @@ func (g *Game) stickMove(stick byte) {
 				g.Jumpman.X += 2
 			}
 		}
-		g.stepFrame(data.ClimbFrames, soundClimb)
+		g.stepFrame(data.ClimbFrames, &soundset.Climb)
 	} else {
 		switch {
 		case c.has(touchWavy | atWavyColumn):
@@ -150,10 +143,10 @@ func (g *Game) stickMove(stick byte) {
 		switch {
 		case stick&input.StickLeft != 0 && footed:
 			g.Jumpman.X -= 2
-			g.stepFrame(data.WalkLeftFrames, soundWalk)
+			g.stepFrame(data.WalkLeftFrames, &soundset.Walk)
 		case stick&input.StickRight != 0 && footed:
 			g.Jumpman.X += 2
-			g.stepFrame(data.WalkRightFrames, soundWalk)
+			g.stepFrame(data.WalkRightFrames, &soundset.Walk)
 		}
 	}
 
@@ -182,7 +175,7 @@ func (g *Game) standFrame() {
 }
 
 // LINE_FRAME: the player riding a dotted or wavy line, silently.
-func (g *Game) lineFrame() { g.stepFrame(data.LineFrames, 0) }
+func (g *Game) lineFrame() { g.stepFrame(data.LineFrames, nil) }
 
 // TUMBLE_FRAME: the next frame of the falling player's tumble.
 func (g *Game) tumbleFrame() { g.pickFrame(data.TumbleFrames, g.Jumpman.Fall.Frame) }
@@ -203,7 +196,7 @@ func (g *Game) startJump(stick byte) {
 		g.stickMove(stick)
 		return
 	}
-	g.Sound.Play(soundJump)
+	g.play(soundset.Jump)
 	g.setJump(dir)
 }
 
@@ -260,7 +253,7 @@ func (g *Game) startFall() {
 	g.tumbleFrame()
 	g.Sounds[data.FallSound-1].Notes = slices.Clone(data.FallNoteTemplate)
 	g.fallPitch()
-	g.Sound.Play(soundFall)
+	g.play(soundset.Fall)
 }
 
 // FALL_STEP: while the player falls, every other frame: down 2 pixels,
@@ -308,7 +301,7 @@ func (g *Game) reachedBottom() (died bool) {
 // each random number that comes up 0.
 func (g *Game) startBounce() (died bool) {
 	for {
-		g.Sound.Play(soundBounce)
+		g.play(soundset.Land)
 		if dir := g.Rand.Next() & 3; dir != 0 {
 			return g.bounceInDir(dir)
 		}
@@ -375,7 +368,7 @@ func (g *Game) playerAppears() {
 	g.field.look(false)
 	g.Jumpman.Contact |= atLadderColumn
 	g.standFrame()
-	g.Sound.Play(soundAppear)
+	g.play(soundset.Appear)
 	masks := g.SpriteAttrs[maskSprite : maskSprite+4]
 	for i := range masks {
 		masks[i].Y = g.Jumpman.Y - 6

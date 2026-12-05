@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"jumpman/internal/screen"
+	"jumpman/internal/soundset"
 )
 
 // Teleporter is a marker that stays 2 seconds in each of its places in
@@ -28,8 +29,10 @@ const (
 	markerPattern   = 0xB8 // its 4 frames: $B8, $BC, $C0, $C4
 	markerStepFrame = 15   // frames between steps
 	markerStay      = 8    // steps in each place
-	soundTeleport   = 34
 )
+
+// teleportSound is a teleport's (level 10's).
+var teleportSound = soundset.Songs("teleporter/teleport", 34)
 
 func init() {
 	Register(Kind{Name: "teleporter", New: newTeleporter, Slots: []byte{0xB8, 0xBC, 0xC0, 0xC4}})
@@ -84,7 +87,7 @@ func (t *teleporter) Frame(World) {
 // (L10_TELEPORT).
 func (t *teleporter) BombTouched(w World) {
 	w.PlacePlayer(byte(t.at.X), byte(t.at.Y))
-	w.PlaySound(soundTeleport)
+	w.PlaySound(teleportSound)
 }
 
 // Draw: its colour cycles with its frame: 2, 6, 10, 14. Hidden, it's

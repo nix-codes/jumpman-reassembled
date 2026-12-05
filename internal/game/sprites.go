@@ -3,6 +3,7 @@ package game
 import (
 	"jumpman/internal/data"
 	"jumpman/internal/screen"
+	"jumpman/internal/soundset"
 )
 
 // The sprites. The game keeps all 32 sprites' attributes in SpriteAttrs,
@@ -164,10 +165,10 @@ func (g *Game) addPlayer() {
 }
 
 // STEP_FRAME: shows the frame of the four at frames that StepCount picks,
-// and on odd steps plays sound (unless it's 0).
-func (g *Game) stepFrame(frames [4]byte, sound int) {
-	if g.Jumpman.Steps&1 != 0 && sound != 0 {
-		g.Sound.Play(sound)
+// and on odd steps plays sound (unless it's nil).
+func (g *Game) stepFrame(frames [4]byte, sound *soundset.Event) {
+	if g.Jumpman.Steps&1 != 0 && sound != nil {
+		g.play(*sound)
 	}
 	g.pickFrame(frames, g.Jumpman.Steps)
 }
@@ -181,12 +182,12 @@ func (g *Game) pickFrame(frames [4]byte, n byte) {
 // walking frames.
 func (g *Game) walkRight(x *byte) {
 	*x += 2
-	g.stepFrame(data.WalkRightFrames, 0) // WALK_FRAME: silently
+	g.stepFrame(data.WalkRightFrames, nil) // WALK_FRAME: silently
 }
 
 // WALK_LEFT: steps the figure whose X is *x 2 pixels left, with the
 // walking frames.
 func (g *Game) walkLeft(x *byte) {
 	*x -= 2
-	g.stepFrame(data.WalkLeftFrames, 0) // WALK_FRAME: silently
+	g.stepFrame(data.WalkLeftFrames, nil) // WALK_FRAME: silently
 }

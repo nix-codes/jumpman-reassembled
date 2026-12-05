@@ -5,6 +5,7 @@ import (
 
 	"jumpman/internal/data"
 	"jumpman/internal/screen"
+	"jumpman/internal/soundset"
 )
 
 // Robots walk fixed paths, a group of legs at a time, and kill on touch.
@@ -60,9 +61,11 @@ const (
 	robotPattern = 0xA4 // frame 1 of robotSprites; frame n is robotPattern + 4(n-1)
 	robotRaise   = 2    // its frames are 12 lines tall, the player's 10:
 	// drawn 2 lines up, it stands where the player would at its Y
-	robotColour   = 15
-	soundReleased = 37 // the chaser's sound, as a robot sets off
+	robotColour = 15
 )
+
+// releasedSound is a robot setting off: level 11's chaser's sound.
+var releasedSound = soundset.Songs("robots/released", 37)
 
 // robotHitbox: the player dies closer than this to a robot's position
 // (the patrol's, 2 lines more above for its height).
@@ -277,7 +280,7 @@ func (h *robots) Start(World) {
 func (h *robots) BombTaken(w World, _, _ int) {
 	for i := range h.r {
 		if r := &h.r[i]; r.steps == 0 {
-			w.PlaySound(soundReleased)
+			w.PlaySound(releasedSound)
 			r.nextLeg()
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"jumpman/internal/data"
 	"jumpman/internal/input"
 	"jumpman/internal/screen"
+	"jumpman/internal/soundset"
 )
 
 // The ending, after the last level (the original's 12), once: CONGRATULATIONS !!! between two
@@ -51,8 +52,6 @@ func (s *endingState) unpack(b *[specialSize]byte) {
 func (g *Game) ending() *endingState { return specialState[endingState](g) }
 
 const (
-	soundEnding1   = 15
-	soundEnding2   = 16
 	endingBackdrop = 0x04 // dark blue
 	endingFrames   = 560
 	endingPlayerX  = 0x7B
@@ -95,8 +94,7 @@ func (g *Game) congratulations() {
 	g.displayOn()
 	g.printTexts(data.EndingText)
 	g.drawCommands(data.EndingScene)
-	g.Sound.Play(soundEnding1)
-	g.Sound.Play(soundEnding2)
+	g.play(soundset.Ending)
 	s := g.ending()
 	g.takeSprites(s)
 	s.birds, s.firePos = data.EndingBirds, data.EndingFires

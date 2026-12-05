@@ -26,6 +26,7 @@ import (
 	"jumpman/internal/rand"
 	"jumpman/internal/screen"
 	"jumpman/internal/sound"
+	"jumpman/internal/soundset"
 )
 
 // Game is the game's state. Where a field is one of the original's RAM
@@ -44,8 +45,12 @@ type Game struct {
 	// Sounds is the sound table the driver plays (SOUND_TABLE): the
 	// game's own copy of data.Sounds, in which it builds sound 32, the
 	// falling whistle, as the original builds it in RAM (FALL_NOTE),
-	// with the hazard kinds' own sounds after them (hazard.Sounds).
+	// with the hazard kinds' own sounds after them (hazard.Sounds), then
+	// the sound set's own (soundset.Set.Songs).
 	Sounds []sound.Song
+	// SoundSet is what the game's events sound like (not in the
+	// original): soundset.JMJ, the original's sounds, or the cartridge's.
+	SoundSet *soundset.Set
 
 	// The game: the levels, the players, and the level they're on.
 
@@ -238,10 +243,21 @@ func New(cart *cartridge.Cartridge, chip sound.Chip, controllers *[2]input.Contr
 	if cart == nil {
 		cart = cartridge.JumpmanJunior
 	}
-	g := &Game{Cartridge: cart, Input: controllers, Sounds: append(slices.Clone(data.Sounds[:]), hazard.Sounds()...)}
+	g := &Game{Cartridge: cart, Input: controllers, SoundSet: soundset.JMJ}
+	g.Sounds = slices.Concat(data.Sounds[:], hazard.Sounds(), g.SoundSet.Songs)
 	g.Sound.PSG = chip
 	g.star, g.hash = g.playAgain, g.selectionMenu
 	return g
+}
+
+// play plays event e's sounds, as the sound set has them.
+func (g *Game) play(e soundset.Event) {
+	jmj := len(data.Sounds) + len(hazard.Sounds())
+	g.SoundSet.Play(e, soundset.Context{
+		Play:   g.Sound.Play,
+		Own:    func(i int) { g.Sound.Play(jmj + 1 + i) },
+		Random: g.Rand.Next,
+	})
 }
 
 // main runs the game from entry: START, the game from power on, which

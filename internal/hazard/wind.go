@@ -1,6 +1,9 @@
 package hazard
 
-import "jumpman/internal/screen"
+import (
+	"jumpman/internal/screen"
+	"jumpman/internal/soundset"
+)
 
 // Wind pushes the player 2 pixels right every other tick, and plays the
 // wind's sound. Modelled on level 12, Hurricane.
@@ -10,10 +13,8 @@ type wind struct {
 	push bool // the player is pushed on the next tick
 }
 
-const (
-	soundWind1 = 38
-	soundWind2 = 39
-)
+// windSound is the wind's, in two parts (level 12's).
+var windSound = soundset.Songs("wind/start", 38, 39)
 
 func init() {
 	Register(Kind{Name: "wind", New: func(settings []byte, _ Level) (Hazard, error) {
@@ -31,8 +32,7 @@ func (w *wind) Touches(x, y byte) bool { return false }
 // Start: the wind's sound (in L12_INIT).
 func (w *wind) Start(world World) {
 	w.push = false
-	world.PlaySound(soundWind1)
-	world.PlaySound(soundWind2)
+	world.PlaySound(windSound)
 }
 
 // Tick: every other tick, the player is pushed (in L12_WIND).

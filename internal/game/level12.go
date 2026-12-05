@@ -3,6 +3,7 @@ package game
 import (
 	"jumpman/internal/data"
 	"jumpman/internal/screen"
+	"jumpman/internal/soundset"
 )
 
 // Level 12, the wind: three birds (sprites 28-30) fly with the gust,
@@ -11,11 +12,12 @@ import (
 // wind also pushes the player 2 pixels right every other tick.
 
 const (
-	l12Bird       = 28 // the first of the 3 birds
-	l12Birds      = 3
-	soundL12Wind1 = 38
-	soundL12Wind2 = 39
+	l12Bird  = 28 // the first of the 3 birds
+	l12Birds = 3
 )
+
+// l12WindSound is the wind, in two parts.
+var l12WindSound = soundset.Songs("level12/wind", 38, 39)
 
 // l12State is level 12's SPECIAL_STATE.
 type l12State struct {
@@ -46,8 +48,7 @@ func (g *Game) l12() *l12State { return specialState[l12State](g) }
 func l12Init(g *Game) {
 	g.l12().push.reset()
 	g.l12NewGust()
-	g.Sound.Play(soundL12Wind1)
-	g.Sound.Play(soundL12Wind2)
+	g.play(l12WindSound)
 	g.l12PlaceBirds()
 }
 

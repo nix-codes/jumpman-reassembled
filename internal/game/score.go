@@ -1,6 +1,9 @@
 package game
 
-import "jumpman/internal/data"
+import (
+	"jumpman/internal/data"
+	"jumpman/internal/soundset"
+)
 
 // Scores and bonuses are BCD in the original: 6 digits for a score, 4 for
 // the bonus, each adding up past its last digit lost. Here they are ints
@@ -10,12 +13,6 @@ const (
 	scoreLimit = 1000000
 	bonusLimit = 10000
 	lifeEvery  = 7500 // an extra life each time the score passes a multiple
-)
-
-const (
-	soundBonusTick = 24
-	soundLifeBonus = 27
-	soundExtraLife = 28
 )
 
 // ADD_SCORE: adds points to the current player's score. Passing another
@@ -35,7 +32,7 @@ func (g *Game) addBonus(points int) { g.Bonus = (g.Bonus + points) % bonusLimit 
 
 // EXTRA_LIFE: another life for the current player.
 func (g *Game) extraLife() {
-	g.Sound.Play(soundExtraLife)
+	g.play(soundset.ExtraLife)
 	g.Players.Cur().Lives++
 	g.drawLives()
 }
@@ -136,7 +133,7 @@ func (g *Game) bonusTick() {
 		return
 	}
 	g.Bonus -= 100
-	g.Sound.Play(soundBonusTick)
+	g.play(soundset.BonusTick)
 	g.drawBonus()
 }
 
@@ -176,6 +173,6 @@ func (g *Game) lifeBonusStep(points int) {
 	g.drawScore()
 	g.addBonus(points)
 	g.drawBonus()
-	g.Sound.Play(soundLifeBonus)
+	g.play(soundset.LifeBonus)
 	g.delay30()
 }

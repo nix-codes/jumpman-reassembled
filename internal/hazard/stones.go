@@ -5,6 +5,7 @@ import (
 
 	"jumpman/internal/data"
 	"jumpman/internal/screen"
+	"jumpman/internal/soundset"
 )
 
 // Stones are dropped from above the screen at the player's X. They fall
@@ -39,8 +40,10 @@ const (
 	stoneColour  = 0x0F // white
 	stoneBottom  = 0xA7 // from this Y a stone has fallen out of the play area
 	aboveScreen  = 0xEA // and from this one it's above the screen, being dropped
-	soundBounce  = 26
 )
+
+// bounceSound is a stone's bounce (level 4's).
+var bounceSound = soundset.Songs("stones/bounce", 26)
 
 // stoneHitbox is level 4's (L4_HAZARDS).
 var stoneHitbox = data.Hitbox{Below: 6, Above: 6, Right: 4, Left: 4}
@@ -141,7 +144,7 @@ func (st *stone) move(w World) {
 		st.dir = stoneLeft
 	}
 	st.step = 0
-	w.PlaySound(soundBounce)
+	w.PlaySound(bounceSound)
 }
 
 func (s *stones) Draw(sp []screen.Sprite) {

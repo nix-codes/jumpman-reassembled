@@ -28,6 +28,7 @@ import (
 	"jumpman/internal/pixel"
 	"jumpman/internal/screen"
 	"jumpman/internal/sound"
+	"jumpman/internal/soundset"
 )
 
 // Hazard is a thing on a level: it moves on the game's ticks, shows
@@ -121,16 +122,17 @@ type World interface {
 	// or a ladder: green or dark blue) at pixel x or x+1 of line y, as
 	// sprite positions.
 	Solid(x, y byte) bool
-	// PlaySound starts one of the game's sounds: data.Sounds, then the
-	// kinds' own (AddSound).
-	PlaySound(n int)
+	// PlaySound plays event e's sounds, as the cartridge's sound set
+	// has them. A kind's events have JMJ's sounds (soundset.Songs): the
+	// original's (data.Sounds), or its own (AddSound).
+	PlaySound(e soundset.Event)
 }
 
 // sounds are the kinds' own sounds, numbered on from data.Sounds.
 var sounds []sound.Song
 
 // AddSound adds a kind's own sound to the game's table, after the
-// original's, and returns its number for World.PlaySound. Call it as
+// original's, and returns its number for soundset.Songs. Call it as
 // the package's variables are set up, so the numbers are the same every
 // run. A sound goes in one of the driver's 7 areas, as the original's
 // do; one in an area another sound of the same level uses cuts it off.

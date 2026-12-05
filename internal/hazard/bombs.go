@@ -6,6 +6,7 @@ import (
 	"jumpman/internal/data"
 	"jumpman/internal/screen"
 	"jumpman/internal/sound"
+	"jumpman/internal/soundset"
 )
 
 // Bombs fall from the top of the screen at random places, straight
@@ -104,6 +105,18 @@ var (
 	}})
 )
 
+// The whistle's notes and the explosion, as events: whistle i is the
+// whistle's note i.
+var (
+	bombWhistleSounds = func() (e [bombWhistles]soundset.Event) {
+		for i := range e {
+			e[i] = soundset.Songs(fmt.Sprintf("bombs/whistle-%d", i), soundBombWhistle+i)
+		}
+		return e
+	}()
+	bombExplodeSound = soundset.Songs("bombs/explode", soundBombExplode)
+)
+
 // bombWhistle adds the whistle's notes, and returns the first's number.
 func bombWhistle() int {
 	first := 0
@@ -196,7 +209,7 @@ func (bs *bombs) Tick(w World) {
 		whistle = int(b.y - (bs.bottom - bombFall)) // the last moved, as JM's AUDF3
 	}
 	if whistle >= 0 {
-		w.PlaySound(soundBombWhistle + min(whistle/13, bombWhistles-1))
+		w.PlaySound(bombWhistleSounds[min(whistle/13, bombWhistles-1)])
 	}
 }
 
@@ -216,7 +229,7 @@ func (bs *bombs) Frame(w World) {
 		case b.state >= bombExplodes:
 			if b.state == bombExplodes {
 				b.x -= 4
-				w.PlaySound(soundBombExplode)
+				w.PlaySound(bombExplodeSound)
 			}
 			b.frame = b.state
 			b.state++

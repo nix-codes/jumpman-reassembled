@@ -8,6 +8,7 @@ import (
 
 	"jumpman/internal/data"
 	"jumpman/internal/screen"
+	"jumpman/internal/soundset"
 )
 
 // fakeWorld is a World whose random numbers are a counter.
@@ -19,9 +20,14 @@ type fakeWorld struct {
 	sounds   []int
 }
 
-func (w *fakeWorld) Random() byte          { w.r += 37; return w.r }
-func (w *fakeWorld) Player() (x, y byte)   { return w.x, w.y }
-func (w *fakeWorld) PlaySound(n int)       { w.sounds = append(w.sounds, n) }
+func (w *fakeWorld) Random() byte        { w.r += 37; return w.r }
+func (w *fakeWorld) Player() (x, y byte) { return w.x, w.y }
+
+// PlaySound records JMJ's sounds for e, by number.
+func (w *fakeWorld) PlaySound(e soundset.Event) {
+	e.JMJ(soundset.Context{Play: func(n int) { w.sounds = append(w.sounds, n) }})
+}
+
 func (w *fakeWorld) MovePlayer(dx, dy int) { w.x += byte(dx); w.y += byte(dy) }
 func (w *fakeWorld) PlacePlayer(x, y byte) { w.x, w.y = x, y }
 func (w *fakeWorld) QuickRandom() byte     { return w.Random() }

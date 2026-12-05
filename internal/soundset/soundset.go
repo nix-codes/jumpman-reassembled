@@ -1,0 +1,121 @@
+// Package soundset says which sounds the game makes for what happens in
+// it. The game plays events (a jump, a bomb taken, a level's end), not
+// sound numbers; a cartridge's sound set decides what each event sounds
+// like.
+//
+// Every event has Jumpman Junior's sounds for it, the ones the original
+// plays: JMJ's set changes none of them, so the game sounds, byte for
+// byte, as the original. Another set gives the events it changes its own
+// sounds, kept after JMJ's in the driver's table; the others keep JMJ's.
+package soundset
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+
+	"jumpman/internal/sound"
+)
+
+// An Event is something the game makes a sound for: a name, which sets
+// look it up by, and JMJ's sounds for it.
+type Event struct {
+	Name string
+	JMJ  Sounds
+}
+
+// Sounds plays an event's sounds.
+type Sounds func(c Context)
+
+// Context is what an event's sounds can use of the game.
+type Context struct {
+	// Play starts sound n of JMJ's table: the original's (data.Sounds),
+	// then the hazards' own, numbered from 1.
+	Play func(n int)
+	// Own starts the set's own sound i (from 0, Set.Songs).
+	Own func(i int)
+	// Random is the game's next random byte (rand.Next).
+	Random func() byte
+}
+
+// Songs is an event whose sounds are songs of JMJ's table, started
+// together.
+func Songs(name string, songs ...int) Event {
+	return Event{Name: name, JMJ: func(c Context) {
+		for _, n := range songs {
+			c.Play(n)
+		}
+	}}
+}
+
+// A Set is a cartridge's sounds.
+type Set struct {
+	Name string
+	// Songs are the set's own sounds, after JMJ's in the driver's table.
+	Songs []sound.Song
+	// Events are the sounds of the events the set changes, by name.
+	Events map[string]Sounds
+}
+
+// Play plays event e as the set has it: its own sounds, or JMJ's.
+func (s *Set) Play(e Event, c Context) {
+	if f, ok := s.Events[e.Name]; ok {
+		f(c)
+		return
+	}
+	e.JMJ(c)
+}
+
+// Changes reports whether the set has its own sounds for e.
+func (s *Set) Changes(e Event) bool {
+	_, ok := s.Events[e.Name]
+	return ok
+}
+
+// JMJ is Jumpman Junior's set: every event as the original plays it.
+var JMJ = &Set{Name: "jmj"}
+
+// sets are the sets a cartridge can pick, by name.
+var sets = map[string]*Set{JMJ.Name: JMJ}
+
+// Default is the set of a cartridge that doesn't pick one.
+const Default = "jmj"
+
+// Lookup returns the set called name.
+func Lookup(name string) (*Set, error) {
+	s, ok := sets[name]
+	if !ok {
+		return nil, fmt.Errorf("no sound set %q (there are %v)", name, slices.Sorted(maps.Keys(sets)))
+	}
+	return s, nil
+}
+
+// The events of the game itself, with JMJ's sounds. (Hazards and the
+// original's own levels have theirs, by kind and level.)
+var (
+	Title      = Songs("title", 19, 20, 21)
+	LevelStart = Songs("level-start", 11, 12)
+	// LevelEnd is one of the four level-end tunes, picked at random: 1+2,
+	// 3+4, 5+6 or 7+8.
+	LevelEnd = Event{Name: "level-end", JMJ: func(c Context) {
+		tune := int(c.Random()&0x06) + 1
+		c.Play(tune)
+		c.Play(tune + 1)
+	}}
+	Death      = Songs("death", 9, 10)
+	HighScores = Songs("high-scores", 13, 14)
+	TableEnd   = Songs("table-end", 17, 18)
+	Ending     = Songs("ending", 15, 16)
+	KeyClick   = Songs("key-click", 25)
+	Bullet     = Songs("bullet", 22, 23)
+	BonusTick  = Songs("bonus-tick", 24)
+	LifeBonus  = Songs("life-bonus", 27)
+	ExtraLife  = Songs("extra-life", 28)
+	Jump       = Songs("jump", 29)
+	Land       = Songs("land", 30) // the bounce at the end of a fall
+	BombTake   = Songs("bomb", 31)
+	Fall       = Songs("fall", 32)
+	Appear     = Songs("appear", 33)
+	Walk       = Songs("walk", 35) // on odd steps
+	Climb      = Songs("climb", 36)
+)

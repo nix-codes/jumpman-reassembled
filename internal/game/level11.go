@@ -3,6 +3,7 @@ package game
 import (
 	"jumpman/internal/data"
 	"jumpman/internal/screen"
+	"jumpman/internal/soundset"
 )
 
 // Level 11, HATCHLINGS: each bomb taken leaves a hatch (sprite 26) where
@@ -19,8 +20,10 @@ const (
 	l11Stopped       = 0xFF
 	l11Hatching      = 0
 	l11HatchSteps    = 0x0C // the step at which the chaser comes out
-	soundChaser      = 37
 )
+
+// l11ChaserSound is the chaser's, each step.
+var l11ChaserSound = soundset.Songs("level11/chaser", 37)
 
 // l11State is level 11's SPECIAL_STATE.
 type l11State struct {
@@ -85,7 +88,7 @@ func l11Hatch(g *Game) {
 		g.SpriteAttrs[l11HatchSprite].Pattern = l11HatchPattern + step
 	default:
 		g.SpriteAttrs[l11ChaserSprite].Pattern = l11ChaserPattern + s.frame.next()
-		g.Sound.Play(soundChaser)
+		g.play(l11ChaserSound)
 	}
 }
 

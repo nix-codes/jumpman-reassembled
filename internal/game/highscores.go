@@ -3,15 +3,12 @@ package game
 import (
 	"jumpman/internal/data"
 	"jumpman/internal/input"
+	"jumpman/internal/soundset"
 )
 
 const (
-	soundHighScores1 = 13
-	soundHighScores2 = 14
-	soundTableEnd1   = 17
-	soundTableEnd2   = 18
-	cursorSprite     = 1    // the box round the letter being entered
-	arrowTiles       = 0x62 // $62 $63: the arrow at the new entry
+	cursorSprite = 1    // the box round the letter being entered
+	arrowTiles   = 0x62 // $62 $63: the arrow at the new entry
 )
 
 // emptyHighScores is the table START sets up: every entry unused.
@@ -34,8 +31,7 @@ func (g *Game) highScores() {
 	g.displayOn()
 	g.printTexts(data.TotalScoreText)
 	g.drawScoreAt(11*32 + 20)
-	g.Sound.Play(soundHighScores1)
-	g.Sound.Play(soundHighScores2)
+	g.play(soundset.HighScores)
 	g.waitFrames(280)
 
 	g.setBackdrop(0x0D)
@@ -79,8 +75,7 @@ func (g *Game) highScores() {
 
 	// HIGH_SCORES.end
 	g.delay30()
-	g.Sound.Play(soundTableEnd1)
-	g.Sound.Play(soundTableEnd2)
+	g.play(soundset.TableEnd)
 	g.waitFrames(320)
 }
 
@@ -121,7 +116,7 @@ func (g *Game) enterInitials(place int) {
 			g.delayFrames(12)
 		}
 		// HIGH_SCORES.fire
-		g.Sound.Play(soundKeyClick)
+		g.play(soundset.KeyClick)
 		g.idleReset()
 		for {
 			g.delay6()

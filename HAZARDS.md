@@ -142,7 +142,7 @@ Hooks get a `World`: what a hazard can see and do of the game.
 | `MovePlayer(dx, dy)`, `PlacePlayer(x, y)` | move the player, or put them somewhere |
 | `SpritesTouching()` | the video chip's collision flag on the last frame: any two sprites touching |
 | `Solid(x, y)` | whether the map has a girder or ladder at a pixel, to land on |
-| `PlaySound(n)` | start one of the game's sounds |
+| `PlaySound(e)` | play a sound event, as the cartridge's sound set has it |
 
 ## Rules
 
@@ -176,11 +176,15 @@ Hooks get a `World`: what a hazard can see and do of the game.
   light green, 4 dark blue, 5 light blue, 6 dark red, 7 cyan, 8 medium
   red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13
   magenta, 14 grey, 15 white.
-- **Sounds** are numbers in `data.Sounds`. Those the kinds use: 22 and 23
-  firing, 26 bounce, 34 teleport, 37 chaser, 38 and 39 wind. A kind can
-  bring its own: `AddSound(song)`, in a package variable's setup, adds
-  it to the game's table after the original's and returns its number
-  (`bombs` adds its whistle and bang so). Put it in one of the driver's
+- **Sounds** are events (package `soundset`): a name, `"kind/what"`,
+  and JMJ's sounds for it, numbers in `data.Sounds`:
+  `soundset.Songs("stones/bounce", 26)`. A cartridge's sound set can
+  give the event other sounds; without, JMJ's play. Those the kinds use:
+  22 and 23 firing, 26 bounce, 34 teleport, 37 chaser, 38 and 39 wind. A
+  kind can bring its own: `AddSound(song)`, in a package variable's
+  setup, adds it to the game's table after the original's and returns
+  its number for `soundset.Songs` (`bombs` adds its whistle and bang
+  so). Put it in one of the driver's
   7 areas that the kinds it's likely to share a level with don't use: a
   sound started in an area cuts off the one playing there.
 

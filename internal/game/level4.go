@@ -3,6 +3,7 @@ package game
 import (
 	"jumpman/internal/data"
 	"jumpman/internal/screen"
+	"jumpman/internal/soundset"
 )
 
 // Level 4: four objects (sprites 4-7) dropped from above the screen at
@@ -16,12 +17,14 @@ const (
 	l4Drops       = 4    // how many
 	l4Bottom      = 0xA7 // from this Y an object has fallen out of the play area
 	l4AboveScreen = 0xEA // and from this one it's above the screen, being dropped
-	soundL4Bounce = 26
 
 	l4Falling     = 0
 	l4BounceRight = 1
 	l4BounceLeft  = 2
 )
+
+// l4BounceSound is an object's bounce.
+var l4BounceSound = soundset.Songs("level4/bounce", 26)
 
 // l4State is level 4's SPECIAL_STATE: 3 bytes for each object.
 type l4State struct{ drops [l4Drops]drop }
@@ -118,7 +121,7 @@ func (g *Game) l4MoveDrop(i int) {
 		d.dir = l4BounceLeft
 	}
 	d.step = 0
-	g.Sound.Play(soundL4Bounce)
+	g.play(l4BounceSound)
 }
 
 // L4_DROP: object i above the top of the screen (at its L4_DROP_YS), at
