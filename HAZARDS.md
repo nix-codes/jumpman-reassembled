@@ -187,6 +187,13 @@ Hooks get a `World`: what a hazard can see and do of the game.
   so). Put it in one of the driver's
   7 areas that the kinds it's likely to share a level with don't use: a
   sound started in an area cuts off the one playing there.
+- **Sounds made by code** follow something as it moves: a
+  `soundset.Held` song is one note played again each frame until
+  `soundset.Release`, and `soundset.Hold` sets its tone. The event's
+  sounds get the game's copy of the song (`Context.Song`) and a height
+  (`World.PlaySoundAt`): `bombs`' whistle is at the falling bomb's
+  height, as JM's. A kind whose held sound must stop as the player dies
+  is a `Quieter`.
 
 ## Testing
 

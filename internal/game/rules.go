@@ -22,6 +22,7 @@ type levelRules interface {
 	hits() bool          // whether the level's hazards touch the player (LEVEL_HAZARDS)
 	bombTouched()        // a bomb is touched, before it's taken (BOMB_TOUCH_HOOKS)
 	bombTaken(bomb int)  // bomb, its index in the level's bombs, is taken (BOMB_TAKEN_HOOKS)
+	fallEnded()          // the player's fall has reached the bottom, before the death tune
 	died()               // the player has died, before they start again
 	letterBonus()        // the level is complete: before the life bonus
 	ending()             // the ending comes next, after this level
@@ -90,6 +91,8 @@ func (o originalRules) bombTaken(bomb int) {
 
 // died: level 11's hatchlings start again, and level 12's birds go back
 // to their places.
+func (o originalRules) fallEnded() {}
+
 func (o originalRules) died() {
 	switch o.level {
 	case 11:

@@ -16,7 +16,7 @@ import (
 // last area in the list playing on it, and a sound started in an area
 // cuts off the one playing there. So the set's sounds go in areas in the
 // order of JM's priorities, and those that mustn't cut each other off in
-// areas of their own. It has 10 areas, 3 more than JMJ's 7:
+// areas of their own. It has 12 areas, 5 more than JMJ's 7:
 //
 //	0-2  tunes (tone 1, 2, 3); JMJ's songs, which the set falls back to,
 //	     keep their own areas, 0-6
@@ -24,12 +24,24 @@ import (
 //	4    tone 1: the jump, a bomb taken (8)
 //	5    tone 1: an extra life, an initial entered (higher)
 //	6-7  noise and its rate (tone 3): the step clicks (4)
-//	8-9  noise and its rate: a bullet (7), the thud (8), a falling bomb's
-//	     explosion (level 3's, 4)
+//	8-9  noise and its rate: a bullet (7), the fall's start (8), the
+//	     thud (8), a falling bomb's explosion (level 3's, 4)
+//	10   tone 2: a falling bomb's whistle (level 3's)
+//	11   tone 2: the player's fall whistle, and the tone as they appear
+//
+// Some of JM's sounds are its code writing POKEY's registers itself, as
+// things move: the set makes them by code too (jmCodeSounds).
 var JM = newJM()
 
+// JM's set's areas for the sounds it makes by code.
+const (
+	jmBombWhistleArea = 10
+	jmPlayerToneArea  = 11
+	jmWhistleChannel  = 2
+)
+
 func newJM() *Set {
-	s := &Set{Name: "jm", Areas: 10, TuneBeforeAppear: true, Events: map[string]Sounds{}}
+	s := &Set{Name: "jm", Areas: 12, TuneBeforeAppear: true, Events: map[string]Sounds{}}
 	// own adds JM's sound name, its songs in areas, and returns their
 	// numbers among the set's own.
 	own := func(name string, areas ...int) []int {
@@ -83,7 +95,59 @@ func newJM() *Set {
 	set(Bullet.Name, "bullet", noise...)
 	set(Land.Name, "thud", noise...)
 	set("bombs/explode", "l03-explode", noise...) // the bombs hazard's
+	jmCodeSounds(s, play(own("fall", noise...)))
 	return s
+}
+
+// jmCodeSounds adds to JM's set s the sounds JM's code makes, writing
+// POKEY's registers itself, given fallStart, the sound JM starts as the
+// player falls (FallSound).
+func jmCodeSounds(s *Set, fallStart Sounds) {
+	add := func(song sound.Song) int {
+		s.Songs = append(s.Songs, song)
+		return len(s.Songs) - 1
+	}
+
+	// The fall (PlayerFalling, $4200): FallSound as it starts, and on
+	// each step, bouncing or dropping, a quiet whistle at the player's
+	// height (AUDC4 $A2, AUDF4 = Y, JM's Y being the port's + 33),
+	// lower as they fall, until the fall is over.
+	const jmY = 33
+	fall := add(Held(jmPlayerToneArea, jmWhistleChannel, 0))
+	whistle := func(c Context) {
+		Hold(c.OwnSong(fall), PokeyTone(c.Height+jmY, 2))
+		c.Own(fall)
+	}
+	s.Events[Fall.Name] = func(c Context) {
+		fallStart(c)
+		whistle(c)
+	}
+	s.Events[FallStep.Name] = whistle
+	s.Events[FallEnd.Name] = func(c Context) { Release(c.OwnSong(fall)) }
+
+	// The player appearing (StartLife's EntryFlash, $4A0D): AUDF4
+	// counts up from 1 to 255 at volume 6 (AUDC4 $A6), one step for
+	// each 256 turns of a delay loop: the tone drops for about 0.7 s.
+	// The count's a linear sweep of the period, 6 steps of AUDF (21 of
+	// the chip's period) a frame.
+	const appearFrames, appearStep = 43, 6
+	appear := add(sound.Song{Area: jmPlayerToneArea, Notes: []sound.Note{
+		{Kind: sound.FreqSwept, Channel: jmWhistleChannel, Tone: PokeyTone(1, 6), Length: appearFrames,
+			FreqSweep: 0x11, FreqStep: appearStep * 7 / 2},
+		{Kind: sound.End},
+	}})
+	s.Events[Appear.Name] = func(c Context) { c.Own(appear) }
+
+	// Level 3's falling bombs (DropBombs, level 3's $2900): each tick, a
+	// whistle at the height of the last bomb moved (AUDC3 $A2, AUDF3 =
+	// its Y, from 4 to 196), until none is falling or exploding. The
+	// bombs hazard plays it with how far the bomb has fallen, 3-195.
+	bomb := add(Held(jmBombWhistleArea, jmWhistleChannel, 0))
+	s.Events["bombs/whistle"] = func(c Context) {
+		Hold(c.OwnSong(bomb), PokeyTone(c.Height+1, 2))
+		c.Own(bomb)
+	}
+	s.Events["bombs/quiet"] = func(c Context) { Release(c.OwnSong(bomb)) }
 }
 
 // JMSound is JM's sound name, converted (jm_data.go): a song for each

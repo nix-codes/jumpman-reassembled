@@ -60,7 +60,6 @@ const (
 	bombFall     = 195
 	bombPattern  = 0xBC // falling frame 1; frame n is bombPattern + 4(n-1)
 	bombColour   = 13   // JM's $6A, magenta
-	bombWhistles = 16   // whistle notes, each for 13 of JM's lines
 )
 
 // bombBlast: the explosion's colours, by frame 5-9 (JM's ExplodeColors
@@ -88,13 +87,13 @@ var bombHitboxes = [10]struct {
 }
 
 // The whistle: JM's falls with the bomb, its pitch the bomb's height
-// (AUDF3 = Y, pure tone, volume 2). Here it's one of 16 notes, each for
-// 13 of JM's 196 lines, at the same pitch (the chip's period is 3.5
-// times POKEY's AUDF + 1), quiet, long enough to last until the next
-// tick at the slowest speed. The explosion: JM's ExplodeSoundData, noise
-// fading and falling in 5 steps of 3 frames.
+// (AUDF3 = Y, 4-196, pure tone, volume 2), set on each tick for the last
+// bomb moved, until no bomb is falling or exploding. Here it's a sound
+// made by code (soundset.Held) at the same pitch, its tone set on each
+// tick. The explosion: JM's ExplodeSoundData, noise fading and falling
+// in 5 steps of 3 frames.
 var (
-	soundBombWhistle = bombWhistle()
+	soundBombWhistle = AddSound(soundset.Held(6, 3, 0))
 	soundBombExplode = AddSound(sound.Song{Area: 5, Notes: []sound.Note{
 		{Kind: sound.Plain, Channel: 0, Tone: 0x1400, Length: 3},
 		{Kind: sound.Plain, Channel: 0, Tone: 0x3500, Length: 3},
@@ -105,33 +104,18 @@ var (
 	}})
 )
 
-// The whistle's notes and the explosion, as events: whistle i is the
-// whistle's note i.
+// The whistle, played with how far the bomb has fallen (3-195, JM's Y
+// - 1), the whistle falling quiet, and the explosion, as events.
 var (
-	bombWhistleSounds = func() (e [bombWhistles]soundset.Event) {
-		for i := range e {
-			e[i] = soundset.Songs(fmt.Sprintf("bombs/whistle-%d", i), soundBombWhistle+i)
-		}
-		return e
-	}()
+	bombWhistleSound = soundset.Event{Name: "bombs/whistle", Uses: []int{soundBombWhistle}, JMJ: func(c soundset.Context) {
+		soundset.Hold(c.Song(soundBombWhistle), soundset.PokeyTone(c.Height+1, 2))
+		c.Play(soundBombWhistle)
+	}}
+	bombQuietSound = soundset.Event{Name: "bombs/quiet", Uses: []int{soundBombWhistle}, JMJ: func(c soundset.Context) {
+		soundset.Release(c.Song(soundBombWhistle))
+	}}
 	bombExplodeSound = soundset.Songs("bombs/explode", soundBombExplode)
 )
-
-// bombWhistle adds the whistle's notes, and returns the first's number.
-func bombWhistle() int {
-	first := 0
-	for i := range bombWhistles {
-		period := uint16((7*(13*i+7) + 1) / 2)
-		n := AddSound(sound.Song{Area: 6, Notes: []sound.Note{
-			{Kind: sound.Plain, Channel: 3, Tone: 0x8000 | period, Length: 9},
-			{Kind: sound.End, Channel: 0},
-		}})
-		if i == 0 {
-			first = n
-		}
-	}
-	return first
-}
 
 func init() {
 	slots := make([]byte, 0, len(bombSprites))
@@ -139,7 +123,7 @@ func init() {
 		slots = append(slots, slot)
 	}
 	Register(Kind{Name: "bombs", New: newBombs, Slots: slots, Sprites: bombSprites,
-		Sounds: append(bombWhistleSounds[:], bombExplodeSound)})
+		Sounds: []soundset.Event{bombWhistleSound, bombQuietSound, bombExplodeSound}})
 }
 
 func newBombs(settings []byte, _ Level) (Hazard, error) {
@@ -209,10 +193,27 @@ func (bs *bombs) Tick(w World) {
 		b.frame = bs.spin + 1
 		whistle = int(b.y - (bs.bottom - bombFall)) // the last moved, as JM's AUDF3
 	}
-	if whistle >= 0 {
-		w.PlaySound(bombWhistleSounds[min(whistle/13, bombWhistles-1)])
+	switch {
+	case whistle >= 0:
+		w.PlaySoundAt(bombWhistleSound, byte(whistle))
+	case !bs.busy():
+		w.PlaySound(bombQuietSound)
 	}
 }
+
+// busy reports whether a bomb is falling or exploding.
+func (bs *bombs) busy() bool {
+	for _, b := range bs.b {
+		if b.state != bombFree {
+			return true
+		}
+	}
+	return false
+}
+
+// Quiet: the whistle stops as the player dies (JM's, as PlayerState
+// is 2).
+func (bs *bombs) Quiet(w World) { w.PlaySound(bombQuietSound) }
 
 // Frame: every other frame, each exploding bomb shows its next frame,
 // the first moved 4 left and with the bang; after the last it's free

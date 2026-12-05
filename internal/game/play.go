@@ -106,6 +106,7 @@ func (g *Game) playTurn() (completed bool) {
 // player spins, loses a life, and starts the level again if they have
 // one left: it returns false if they haven't.
 func (g *Game) playerDied() bool {
+	g.rules.fallEnded()
 	g.play(soundset.Death)
 	g.buildSpriteList()
 	for range 32 {

@@ -54,6 +54,13 @@ type Restarter interface {
 	Restart(w World)
 }
 
+// Quieter is a Hazard with sounds that go on until it ends them
+// (soundset.Held): it ends them as the player's fall reaches the bottom,
+// before the death tune.
+type Quieter interface {
+	Quiet(w World)
+}
+
 // BombToucher is a Hazard that does something when the player touches a
 // bomb, before it's taken (and before its event is drawn).
 type BombToucher interface {
@@ -126,6 +133,9 @@ type World interface {
 	// has them. A kind's events have JMJ's sounds (soundset.Songs): the
 	// original's (data.Sounds), or its own (AddSound).
 	PlaySound(e soundset.Event)
+	// PlaySoundAt plays event e's sounds, which follow height
+	// (soundset.Context.Height).
+	PlaySoundAt(e soundset.Event, height byte)
 }
 
 // sounds are the kinds' own sounds, numbered on from data.Sounds.

@@ -12,6 +12,7 @@ package soundset
 import (
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 
 	"jumpman/internal/sound"
@@ -39,6 +40,55 @@ type Context struct {
 	Own func(i int)
 	// Random is the game's next random byte (rand.Next).
 	Random func() byte
+	// Song is JMJ's song n, and OwnSong the set's own song i, as the
+	// game's table holds them: a sound made by code changes its notes as
+	// it plays (Hold), as JMJ's falling whistle, sound 32, has its tone
+	// set from the player's height.
+	Song    func(n int) *sound.Song
+	OwnSong func(i int) *sound.Song
+	// Height is what the sound follows, for an event played with one:
+	// the player's Y (Fall, FallStep), how far a bomb has fallen (the
+	// bombs hazard's whistle).
+	Height byte
+}
+
+// Held is a song for a sound made by code: one note, on channel at
+// tone, played again each frame until Release, so that a change Hold
+// makes to its tone is heard on the next frame (as JMJ's falling
+// whistle, FALL_NOTE, is played).
+func Held(area int, channel byte, tone uint16) sound.Song {
+	return sound.Song{Area: area, Notes: []sound.Note{
+		{Kind: sound.Plain, Channel: channel, Tone: tone, Length: 1},
+		{Kind: sound.Repeat},
+	}}
+}
+
+// Hold sets held song s's tone, and has it go on playing.
+func Hold(s *sound.Song, tone uint16) {
+	s.Notes[0].Tone = tone
+	s.Notes[1].Kind = sound.Repeat
+}
+
+// Release ends held song s after its note.
+func Release(s *sound.Song) { s.Notes[1].Kind = sound.End }
+
+// PokeyTone is the tone (sound.Note's) closest to a pure tone of
+// the Atari's POKEY at frequency divider audf and volume vol (0-15):
+// the chip's period is 3.5(audf + 1), the same pitch to within half a
+// period, and its attenuation, in 2 dB steps, the nearest the same
+// loudness (as cmd/jm-sounds converts JM's sounds).
+func PokeyTone(audf, vol byte) uint16 {
+	period := (7*(uint16(audf)+1) + 1) / 2
+	return uint16(PokeyAttenuation(vol))<<12 | period
+}
+
+// PokeyAttenuation is the chip's attenuation nearest POKEY's volume vol.
+func PokeyAttenuation(vol byte) byte {
+	if vol == 0 {
+		return 15
+	}
+	db := 20 * math.Log10(15/float64(vol))
+	return byte(min(15, math.Round(db/2)))
 }
 
 // Songs is an event whose sounds are songs of JMJ's table, started
@@ -134,14 +184,24 @@ var (
 	Jump       = Songs("jump", 29)
 	Land       = Songs("land", 30) // the bounce at the end of a fall
 	BombTake   = Songs("bomb", 31)
-	Fall       = Songs("fall", 32)
-	Appear     = Songs("appear", 33)
-	Walk       = Songs("walk", 35) // on odd steps
-	Climb      = Songs("climb", 36)
+	// Fall is the fall's start, played with the player's height. JMJ's
+	// whistle, sound 32, is built and pitched by the game itself
+	// (START_FALL, FALL_PITCH): a set's own fall can have a whistle of
+	// its own, following FallStep and ended by FallEnd, which JMJ's
+	// sounds leave alone.
+	Fall = Songs("fall", 32)
+	// FallStep is each step of the fall, bouncing or dropping, played
+	// with the player's height before the step.
+	FallStep = Event{Name: "fall-step", JMJ: func(Context) {}}
+	// FallEnd is the fall reaching the bottom.
+	FallEnd = Event{Name: "fall-end", JMJ: func(Context) {}}
+	Appear  = Songs("appear", 33)
+	Walk    = Songs("walk", 35) // on odd steps
+	Climb   = Songs("climb", 36)
 )
 
 // Core are the events of the game itself, on any cartridge.
 var Core = []Event{
 	Title, LevelStart, LevelEnd, Death, HighScores, TableEnd, Ending, KeyClick, Initial,
-	Bullet, BonusTick, LifeBonus, ExtraLife, Jump, Land, BombTake, Fall, Appear, Walk, Climb,
+	Bullet, BonusTick, LifeBonus, ExtraLife, Jump, Land, BombTake, Fall, FallStep, FallEnd, Appear, Walk, Climb,
 }

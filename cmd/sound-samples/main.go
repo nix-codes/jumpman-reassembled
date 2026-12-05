@@ -65,13 +65,44 @@ func main() {
 		return r.frames
 	}
 
+	// A fall: level 1, walking left off the girder's end, to the
+	// bottom and the death tune.
+	fall := func(set *soundset.Set) [][]byte {
+		r := play(set, "0-300:left", 0, 520)
+		if r.fall < 0 {
+			log.Fatal("the player didn't fall")
+		}
+		return window(r.frames, r.fall-30, r.fall+240)
+	}
+	// Level 3, standing still for 20 seconds as the bombs fall.
+	bombs := func(set *soundset.Set) [][]byte {
+		r := playLevel(3, set, "0-1200:none", 0, 1200)
+		return window(r.frames, r.play, len(r.frames))
+	}
+
 	sections := []section{
 		{
 			Title: "The level-start tune in play",
-			About: "Level 1 from its first frame: the tune as the player walks in, the player appearing (with JMJ's sound for it: JM's own is made by code, to come), then walking right as play starts. JM's tune lasts 6 seconds: the player appears once it's over. JMJ's is short, and the player appears as JMJ has it.",
+			About: "Level 1 from its first frame: the tune as the player walks in, the player appearing, then walking right as play starts. JM's tune lasts 6 seconds: the player appears once it's over, with JM's tone, made by code: AUDF counting from 1 to 255, the pitch dropping, for about 0.7 s (JM's delay loop, estimated). JMJ's tune is short, and the player appears as JMJ has it.",
 			Samples: []sample{
 				label(write("start-jm.wav", start(soundset.JM)), "JM's sounds"),
 				label(write("start-jmj.wav", start(soundset.JMJ)), "JMJ's sounds"),
+			},
+		},
+		{
+			Title: "A fall",
+			About: "Level 1: walking left off the girder's end, half a second before the fall to the death tune. JM's, made by code: its fall sound as the fall starts, then a quiet whistle at the player's height (JM's AUDF4 = Y), lower as they fall, through the bounces, until the bottom. JMJ's: its whistle, which also follows the player's height, but only while dropping.",
+			Samples: []sample{
+				label(write("fall-jm.wav", fall(soundset.JM)), "JM's sounds"),
+				label(write("fall-jmj.wav", fall(soundset.JMJ)), "JMJ's sounds"),
+			},
+		},
+		{
+			Title: "Level 3's falling bombs",
+			About: "Level 3, standing still for 20 seconds from the start of play. Each falling bomb whistles, made by code: a quiet tone at the height of the last bomb moved (JM's AUDF3 = Y), until no bomb is falling or exploding; then the explosion. The bombs hazard's whistle was 16 notes, one for each 13 lines; it's now one sound whose tone the hazard sets, so it slides as JM's does. JM's set plays it on tone 2, where the step clicks can't cut it off; with JMJ's sounds it's the hazard's own, on tone 3.",
+			Samples: []sample{
+				label(write("bombs-jm.wav", bombs(soundset.JM)), "JM's sounds"),
+				label(write("bombs-jmj.wav", bombs(soundset.JMJ)), "JMJ's sounds"),
 			},
 		},
 	}
@@ -92,15 +123,22 @@ type recording struct {
 	frames   [][]byte
 	play     int // the first frame of play
 	lastBomb int // the frame the last bomb was taken in, or -1
+	fall     int // the frame the player started to fall in, or -1
 }
 
-// play plays level 1 of the faithful cartridge, with sound set set, as a
-// game, with the script's input from the first frame of play, for that
-// many frames of play. If bombsLeft isn't 0, taking that many ends the
-// level. (A play to its end: tools/traces.txt of the ROM has level 1's,
+// play plays level 1 of the faithful cartridge: playLevel's level 1.
+func play(set *soundset.Set, script string, bombsLeft, frames int) recording {
+	return playLevel(1, set, script, bombsLeft, frames)
+}
+
+// playLevel plays a level of the faithful cartridge, with sound set
+// set, as a game, with the script's input from the first frame of play,
+// for that many frames of play. If bombsLeft isn't 0, taking that many
+// ends the level. (A play to its end: tools/traces.txt of the ROM has
+// level 1's,
 // "0-33:right,34-79:up,80-114:left,115-161:up,162-230:right,231-279:up,280-376:right,377-700:left"
 // with 2 bombs left.)
-func play(set *soundset.Set, script string, bombsLeft, frames int) recording {
+func playLevel(level byte, set *soundset.Set, script string, bombsLeft, frames int) recording {
 	cart, err := cartridge.Load(faithful)
 	if err != nil {
 		log.Fatal(err)
@@ -112,12 +150,12 @@ func play(set *soundset.Set, script string, bombsLeft, frames int) recording {
 	}
 	var in [2]input.Controller
 	chip := &chipLog{}
-	r, err := game.StartLevel(cart, chip, &in, game.LevelPlay{Level: 1, Speed: 3, Lives: 4, Game: true})
+	r, err := game.StartLevel(cart, chip, &in, game.LevelPlay{Level: level, Speed: 3, Lives: 4, Game: true})
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer r.Stop()
-	rec := recording{play: -1, lastBomb: -1}
+	rec := recording{play: -1, lastBomb: -1, fall: -1}
 	r.At = func(c game.Checkpoint) {
 		if c == game.PlayerAppears && rec.play < 0 {
 			rec.play = len(rec.frames) + appearWaits
@@ -134,6 +172,9 @@ func play(set *soundset.Set, script string, bombsLeft, frames int) recording {
 		}
 		if rec.lastBomb < 0 && rec.play >= 0 && r.Game.BombsLeft == 0 {
 			rec.lastBomb = len(rec.frames)
+		}
+		if rec.fall < 0 && r.Game.Jumpman.Fall.Falling {
+			rec.fall = len(rec.frames)
 		}
 	}
 	for rec.play < 0 || len(rec.frames) < rec.play+frames {

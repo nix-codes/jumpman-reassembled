@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+
+	"jumpman/internal/sound"
 )
 
 // TestPlay: a set plays its own sounds for the events it changes, JMJ's
@@ -64,5 +66,130 @@ func TestJMLevelEnd(t *testing.T) {
 		if name := fmt.Sprintf("level-end-%d", i+1); count[name] != want {
 			t.Errorf("%s comes %d times, want %d", name, count[name], want)
 		}
+	}
+}
+
+// TestJMCodeSounds: JM's sounds made by code, played through the
+// driver: the fall's whistle follows the player's height, JM's Y (the
+// port's + 33) as AUDF, until the fall ends; the tone as the player
+// appears drops from AUDF 1 to near 255 in 43 frames; level 3's bomb
+// whistle is at its height, JM's Y (how far it has fallen + 1).
+func TestJMCodeSounds(t *testing.T) {
+	table := make([]sound.Song, len(JM.Songs))
+	for i, s := range JM.Songs {
+		table[i] = sound.Song{Area: s.Area, Notes: slices.Clone(s.Notes)}
+	}
+	var d sound.Driver
+	chip := &tone2{}
+	d.PSG = chip
+	d.Init(JM.AreaCount(), table)
+	play := func(name string, height byte) {
+		e := Event{Name: name, JMJ: func(Context) { t.Fatalf("JM's set hasn't its own %s", name) }}
+		JM.Play(e, Context{
+			Own:     func(i int) { d.Play(i + 1) },
+			OwnSong: func(i int) *sound.Song { return &table[i] },
+			Height:  height,
+		})
+	}
+	// frame sends the frame's sounds, and returns tone 2's period, or -1
+	// if it's silent.
+	frame := func() int {
+		chip.silent, chip.period = true, 0
+		d.Send()
+		d.Tick()
+		if chip.silent {
+			return -1
+		}
+		return int(chip.period)
+	}
+	period := func(audf int) int { return (7*(audf+1) + 1) / 2 }
+
+	play(Fall.Name, 111)
+	if p := frame(); p != period(144) || chip.attenuation != 9 {
+		t.Fatalf("the fall's whistle at period %d, attenuation %d; want %d, 9", p, chip.attenuation, period(144))
+	}
+	// A new tone is heard on the frame after it's set, when the driver
+	// loads the note again (as JMJ's whistle's).
+	for y := byte(113); y < 140; y += 2 {
+		play(FallStep.Name, y)
+		if p := frame(); p != period(int(y)+31) {
+			t.Fatalf("Y %d: the whistle at period %d, want the last step's %d", y, p, period(int(y)+31))
+		}
+		if p := frame(); p != period(int(y)+33) {
+			t.Fatalf("Y %d: the whistle at period %d, want %d", y, p, period(int(y)+33))
+		}
+	}
+	play(FallEnd.Name, 0)
+	frame()
+	if p := frame(); p != -1 {
+		t.Fatalf("the whistle goes on after the fall, at period %d", p)
+	}
+
+	play(Appear.Name, 0)
+	var periods []int
+	for p := frame(); p != -1; p = frame() {
+		periods = append(periods, p)
+		if chip.attenuation != 4 {
+			t.Fatalf("the appear tone at attenuation %d, want 4", chip.attenuation)
+		}
+	}
+	if len(periods) != 43 || periods[0] != period(1) || periods[42] < period(250) || periods[42] > period(255) {
+		t.Fatalf("the appear tone's periods %v", periods)
+	}
+	for i := 1; i < len(periods); i++ {
+		if periods[i] <= periods[i-1] {
+			t.Fatalf("the appear tone's periods don't rise: %v", periods)
+		}
+	}
+
+	play("bombs/whistle", 3)
+	if p := frame(); p != period(4) {
+		t.Fatalf("the bomb's whistle at period %d, want %d", p, period(4))
+	}
+	play("bombs/whistle", 195)
+	frame()
+	if p := frame(); p != period(196) {
+		t.Fatalf("the bomb's whistle at period %d, want %d", p, period(196))
+	}
+	// The player's fall whistle, in a later area, takes the channel.
+	play(Fall.Name, 50)
+	if p := frame(); p != period(83) {
+		t.Fatalf("with a bomb whistling, the fall's whistle at period %d, want %d", p, period(83))
+	}
+	play(FallEnd.Name, 0)
+	frame()
+	if p := frame(); p != period(196) {
+		t.Fatalf("after the fall, the bomb's whistle at period %d, want %d", p, period(196))
+	}
+	play("bombs/quiet", 0)
+	frame()
+	if p := frame(); p != -1 {
+		t.Fatalf("the bomb's whistle goes on at period %d", p)
+	}
+}
+
+// tone2 is a sound chip that keeps tone 2's last period and
+// attenuation, and whether it was silenced.
+type tone2 struct {
+	latched     bool // the last byte latched tone 2's period
+	period      uint16
+	attenuation byte
+	silent      bool
+}
+
+func (c *tone2) Out(b byte) {
+	switch {
+	case b&0x80 == 0:
+		if c.latched {
+			c.period = c.period&0x0F | uint16(b&0x3F)<<4
+		}
+	case b&0xF0 == 0xB0:
+		c.latched = false
+		c.attenuation, c.silent = b&0x0F, b&0x0F == 0x0F
+	case b&0xF0 == 0xA0:
+		c.latched = true
+		c.period = uint16(b & 0x0F)
+	default:
+		c.latched = false
 	}
 }

@@ -8,6 +8,7 @@ import (
 
 	"jumpman/internal/data"
 	"jumpman/internal/screen"
+	"jumpman/internal/sound"
 	"jumpman/internal/soundset"
 )
 
@@ -18,14 +19,33 @@ type fakeWorld struct {
 	r        byte
 	x, y     byte
 	sounds   []int
+	songs    map[int]*sound.Song
 }
 
 func (w *fakeWorld) Random() byte        { w.r += 37; return w.r }
 func (w *fakeWorld) Player() (x, y byte) { return w.x, w.y }
 
 // PlaySound records JMJ's sounds for e, by number.
-func (w *fakeWorld) PlaySound(e soundset.Event) {
-	e.JMJ(soundset.Context{Play: func(n int) { w.sounds = append(w.sounds, n) }})
+func (w *fakeWorld) PlaySound(e soundset.Event) { w.PlaySoundAt(e, 0) }
+
+// PlaySoundAt records JMJ's sounds for e, by number; a sound made by
+// code changes its own copy of its song, in songs.
+func (w *fakeWorld) PlaySoundAt(e soundset.Event, height byte) {
+	if w.songs == nil {
+		w.songs = map[int]*sound.Song{}
+	}
+	e.JMJ(soundset.Context{
+		Play: func(n int) { w.sounds = append(w.sounds, n) },
+		Song: func(n int) *sound.Song {
+			if w.songs[n] == nil {
+				s := Sounds()[n-len(data.Sounds)-1]
+				s.Notes = slices.Clone(s.Notes)
+				w.songs[n] = &s
+			}
+			return w.songs[n]
+		},
+		Height: height,
+	})
 }
 
 func (w *fakeWorld) MovePlayer(dx, dy int) { w.x += byte(dx); w.y += byte(dy) }
@@ -681,10 +701,20 @@ func TestBombs(t *testing.T) {
 	w.sounds = nil
 	sp := make([]screen.Sprite, 1)
 	ticks := 0
+	// The whistle is played on each tick, its tone JM's AUDF3 = Y (4 on,
+	// 3 a tick, the first move before the loop), volume 2: the chip's
+	// period 3.5(Y+1), attenuation 9.
+	whistle := func() sound.Note { return w.songs[soundBombWhistle].Notes[0] }
 	for b.state == bombFalling {
 		y := b.y
 		h.Tick(w)
 		ticks++
+		if b.state == bombFalling {
+			jmY := 4 + 3*ticks
+			if tone := whistle().Tone; tone != 0x9000|uint16((7*(jmY+1)+1)/2) {
+				t.Fatalf("tick %d: the whistle's tone %#04x, for JM's Y %d", ticks, tone, jmY)
+			}
+		}
 		h.Draw(sp)
 		for _, s := range sp {
 			if s.Y == 208 {
@@ -698,8 +728,8 @@ func TestBombs(t *testing.T) {
 	if ticks != 65 || b.y != 161 || b.state != bombExplodes {
 		t.Fatalf("exploded after %d ticks at %d, state %d", ticks, b.y, b.state)
 	}
-	if w.sounds[0] != soundBombWhistle || w.sounds[len(w.sounds)-1] != soundBombWhistle+15 {
-		t.Fatalf("whistles %v", w.sounds)
+	if len(w.sounds) != 64 || slices.ContainsFunc(w.sounds, func(n int) bool { return n != soundBombWhistle }) || whistle().Tone != 0x92B2 {
+		t.Fatalf("whistles %v, the last at %#04x", w.sounds, whistle().Tone)
 	}
 	if !h.Touches(x, 161) || !h.Touches(x+5, 161+7) || h.Touches(x+6, 161) || h.Touches(x, 161-10) || !h.Touches(x-6, 161) {
 		t.Fatal("the falling bomb touches wrong")
@@ -728,7 +758,16 @@ func TestBombs(t *testing.T) {
 	if b.state != bombFree || h.Touches(x, 161) {
 		t.Fatalf("not freed: state %d", b.state)
 	}
-	if len(Sounds()) != 17 || soundBombExplode != len(data.Sounds)+17 {
+	// The whistle goes on through the explosion, and ends on the tick
+	// that finds no bomb falling or exploding.
+	if w.songs[soundBombWhistle].Notes[1].Kind != sound.Repeat {
+		t.Fatal("the whistle ended before the bomb was freed")
+	}
+	h.Tick(w)
+	if b.state == bombFree && w.songs[soundBombWhistle].Notes[1].Kind != sound.End {
+		t.Fatal("the whistle goes on with no bomb falling")
+	}
+	if len(Sounds()) != 2 || soundBombExplode != len(data.Sounds)+2 {
 		t.Fatalf("%d own sounds, the bang %d", len(Sounds()), soundBombExplode)
 	}
 }

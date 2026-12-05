@@ -253,7 +253,7 @@ func (g *Game) startFall() {
 	g.tumbleFrame()
 	g.fallSong().Notes = slices.Clone(data.FallNoteTemplate)
 	g.fallPitch()
-	g.play(soundset.Fall)
+	g.playAt(soundset.Fall, g.Jumpman.Y)
 }
 
 // FALL_STEP: while the player falls, every other frame: down 2 pixels,
@@ -269,6 +269,7 @@ func (g *Game) fallStep() (died bool) {
 	if !odd {
 		return false
 	}
+	g.playAt(soundset.FallStep, g.Jumpman.Y)
 	if g.Jumpman.Fall.BounceDir != 0 {
 		return g.bounceStep()
 	}
@@ -293,6 +294,7 @@ func (g *Game) fallDrop() (died bool) {
 // REACHED_BOTTOM: ends the falling whistle: its repeat becomes an end.
 func (g *Game) reachedBottom() (died bool) {
 	g.fallNotes()[1].Kind = sound.End
+	g.play(soundset.FallEnd)
 	return true
 }
 

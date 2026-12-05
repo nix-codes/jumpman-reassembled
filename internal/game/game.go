@@ -256,24 +256,35 @@ func New(cart *cartridge.Cartridge, chip sound.Chip, controllers *[2]input.Contr
 		panic(err) // a cartridge file's is checked as it's read
 	}
 	g.soundTable = t
-	g.Sounds = slices.Clone(t.Songs)
+	// Notes and all: sounds made by code change theirs as they play.
+	g.Sounds = make([]sound.Song, len(t.Songs))
+	for i, song := range t.Songs {
+		g.Sounds[i] = sound.Song{Area: song.Area, Notes: slices.Clone(song.Notes)}
+	}
 	g.Sound.PSG = chip
 	g.star, g.hash = g.playAgain, g.selectionMenu
 	return g
 }
 
 // play plays event e's sounds, as the sound set has them.
-func (g *Game) play(e soundset.Event) {
+func (g *Game) play(e soundset.Event) { g.playAt(e, 0) }
+
+// playAt plays event e's sounds, which follow height (soundset.Context).
+func (g *Game) playAt(e soundset.Event, height byte) {
+	jmj := func(n int) int {
+		m := g.soundTable.JMJ(n)
+		if m == 0 {
+			panic(fmt.Sprintf("game: %s plays JMJ's sound %d, which the sound table hasn't: it isn't in the event's Uses, or its hazard kind's Sounds", e.Name, n))
+		}
+		return m
+	}
 	g.SoundSet.Play(e, soundset.Context{
-		Play: func(n int) {
-			m := g.soundTable.JMJ(n)
-			if m == 0 {
-				panic(fmt.Sprintf("game: %s plays JMJ's sound %d, which the sound table hasn't: it isn't in the event's Uses, or its hazard kind's Sounds", e.Name, n))
-			}
-			g.Sound.Play(m)
-		},
-		Own:    func(i int) { g.Sound.Play(g.soundTable.Own(i)) },
-		Random: g.Rand.Next,
+		Play:    func(n int) { g.Sound.Play(jmj(n)) },
+		Own:     func(i int) { g.Sound.Play(g.soundTable.Own(i)) },
+		Random:  g.Rand.Next,
+		Song:    func(n int) *sound.Song { return &g.Sounds[jmj(n)-1] },
+		OwnSong: func(i int) *sound.Song { return &g.Sounds[g.soundTable.Own(i)-1] },
+		Height:  height,
 	})
 }
 

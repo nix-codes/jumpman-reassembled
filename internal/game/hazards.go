@@ -157,6 +157,14 @@ func (c *cartridgeRules) bombTaken(bomb int) {
 	}
 }
 
+func (c *cartridgeRules) fallEnded() {
+	for _, h := range c.hazards {
+		if q, ok := h.(hazard.Quieter); ok {
+			q.Quiet(world{c.g})
+		}
+	}
+}
+
 func (c *cartridgeRules) died() {
 	for _, h := range c.hazards {
 		if r, ok := h.(hazard.Restarter); ok {
@@ -205,8 +213,10 @@ func (w world) QuickRandom() byte          { return w.g.Rand.Next() }
 func (w world) SpritesTouching() bool      { return w.g.VDPStatus&0x20 != 0 }
 func (w world) Player() (x, y byte)        { return w.g.Jumpman.X, w.g.Jumpman.Y }
 func (w world) PlaySound(e soundset.Event) { w.g.play(e) }
-func (w world) PlacePlayer(x, y byte)      { w.g.Jumpman.X, w.g.Jumpman.Y = x, y }
-func (w world) Solid(x, y byte) bool       { return w.g.field.solid(x, y) }
+
+func (w world) PlaySoundAt(e soundset.Event, height byte) { w.g.playAt(e, height) }
+func (w world) PlacePlayer(x, y byte)                     { w.g.Jumpman.X, w.g.Jumpman.Y = x, y }
+func (w world) Solid(x, y byte) bool                      { return w.g.field.solid(x, y) }
 func (w world) MovePlayer(dx, dy int) {
 	w.g.Jumpman.X += byte(dx)
 	w.g.Jumpman.Y += byte(dy)
