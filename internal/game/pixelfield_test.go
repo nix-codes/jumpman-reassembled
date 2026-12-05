@@ -14,6 +14,24 @@ import (
 	"jumpman/internal/input"
 )
 
+// untilAppeared runs r until the player has started appearing, and 44
+// frames on: where 300 frames from a level play's start leave it with
+// JMJ's level-start tune (JM's is longer, and the player appears after
+// it).
+func untilAppeared(t *testing.T, r *Runner) {
+	t.Helper()
+	appeared := false
+	r.At = func(c Checkpoint) { appeared = appeared || c == PlayerAppears }
+	for i := 0; !appeared; i++ {
+		if i == 2000 {
+			t.Fatal("the player hasn't appeared after 2000 frames")
+		}
+		frames(t, r, 1)
+	}
+	r.At = nil
+	frames(t, r, 44)
+}
+
 // route plays steps on r's level with in, as a player would, running
 // each frame with frame (by default, just r's): L19, R123,
 // U45, D157 hold a direction until X or Y gets there; ju, jl, jr jump
@@ -261,7 +279,7 @@ func TestFaithfulLevels(t *testing.T) {
 			c.Levels[level-1].Bullets = 0
 			var in [2]input.Controller
 			r := startLevel(t, c, &in, LevelPlay{Level: byte(level), Speed: 3, Lives: 4})
-			frames(t, r, 300)
+			untilAppeared(t, r)
 			lines := route(t, r, &in, steps, nil)
 			if got := lines[len(lines)-1]; got != want || want == "over" && r.Outcome() != Completed ||
 				want == "stuck" && r.Game.Players.Cur().Lives != 4 {
@@ -320,7 +338,7 @@ func TestFaithfulDeathPlace(t *testing.T) {
 		c.Levels[1].Bullets = 0
 		var in [2]input.Controller
 		r := startLevel(t, c, &in, LevelPlay{Level: 2, Speed: 3, Lives: 4})
-		frames(t, r, 300)
+		untilAppeared(t, r)
 		lines := route(t, r, &in, tt.steps, nil)
 		if lines[len(lines)-1] != "falling" {
 			t.Fatalf("%s: no fall: %v", tt.steps, lines)

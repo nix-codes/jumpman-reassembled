@@ -63,10 +63,9 @@ type Set struct {
 	Areas int
 	// Events are the sounds of the events the set changes, by name.
 	Events map[string]Sounds
-	// JMMoments plays some sounds when JM plays them rather than JMJ:
-	// the level-end tune as the last bomb is taken (JMJ's waits half a
-	// second), and the walk's click on even steps (JMJ's on odd ones).
-	JMMoments bool
+	// TuneBeforeAppear makes the player appear once the level-start tune
+	// is over, not while it plays.
+	TuneBeforeAppear bool
 }
 
 // Play plays event e as the set has it: its own sounds, or JMJ's.

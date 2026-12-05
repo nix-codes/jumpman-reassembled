@@ -173,6 +173,16 @@ func (s *Driver) Play(song int) {
 	s.assignChannels()
 }
 
+// Playing reports whether any sound is playing (not in the BIOS).
+func (s *Driver) Playing() bool {
+	for _, a := range s.areas {
+		if a.playing {
+			return true
+		}
+	}
+	return false
+}
+
 // assignChannels ($0295) points each channel at the last area in the
 // list playing on it.
 func (s *Driver) assignChannels() {

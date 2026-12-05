@@ -8,7 +8,8 @@ import (
 
 // JM is the Atari 800 Jumpman's set: its sounds, converted for the chip
 // (jm_data.go), for the events that have one in JM. The others keep
-// JMJ's.
+// JMJ's, and all play at JMJ's moments. Its level-start tune is long
+// (6 s), and the player appears after it.
 //
 // JM starts each sound with a priority, and a sound doesn't cut off one
 // of a higher priority. The driver has no priorities: a channel plays the
@@ -28,7 +29,7 @@ import (
 var JM = newJM()
 
 func newJM() *Set {
-	s := &Set{Name: "jm", Areas: 10, Events: map[string]Sounds{}}
+	s := &Set{Name: "jm", Areas: 10, TuneBeforeAppear: true, Events: map[string]Sounds{}}
 	// own adds JM's sound name, its songs in areas, and returns their
 	// numbers among the set's own.
 	own := func(name string, areas ...int) []int {

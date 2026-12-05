@@ -151,22 +151,11 @@ func (g *Game) outOfLives() {
 // tunes plays, then the life bonus. After the last level (the first
 // time) comes the ending.
 func (g *Game) levelComplete() {
-	// JM's tune starts as the last bomb is taken, JMJ's half a second on
-	// (the score is drawn in the same frame, after nothing has waited).
-	jm := g.SoundSet.JMMoments
-	if jm {
-		g.soundReset()
-		g.play(soundset.LevelEnd)
-	}
 	g.delay30()
-	if !jm {
-		g.soundReset()
-	}
+	g.soundReset()
 	g.addScore(g.Bonus)
 	g.drawScore()
-	if !jm {
-		g.play(soundset.LevelEnd)
-	}
+	g.play(soundset.LevelEnd)
 	g.waitFrames(390)
 	g.lifeBonus()
 	g.spriteListReset()
@@ -241,6 +230,9 @@ func (g *Game) levelSetup() {
 		g.titleWalk(128)
 		g.spriteListReset()
 		g.updateSprites()
+		if g.SoundSet.TuneBeforeAppear {
+			g.waitSound()
+		}
 	}
 	if g.Players.Count != 1 {
 		g.getReady()
@@ -249,6 +241,14 @@ func (g *Game) levelSetup() {
 	g.drawStatus()
 	g.levelInit()
 	g.playerStart()
+}
+
+// waitSound waits until the sound is over (not in the original), still
+// answering * and #.
+func (g *Game) waitSound() {
+	for g.Sound.Playing() {
+		g.waitFrames(1)
+	}
 }
 
 // PLAYER_START: at the start of a level and after each death: the player
