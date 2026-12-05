@@ -26,6 +26,9 @@ type Cartridge struct {
 	// SoundSet is what the game's events sound like: soundset.JMJ, the
 	// original's sounds, unless the cartridge picks another.
 	SoundSet *soundset.Set
+	// Opening is how a level comes on screen: WalkIn, Jumpman Junior's,
+	// unless the cartridge picks another.
+	Opening Opening
 	// TitleScreen and Ending are the cartridge's own title screen and
 	// ending, or nil for none: the game starts at the selection menu,
 	// and after the last level goes straight on. (The original, the
@@ -37,6 +40,34 @@ type Cartridge struct {
 	// they carry over from level to level included). The levels of
 	// other cartridges have no routines, and start clean.
 	Original bool
+}
+
+// Opening is how a new level comes on screen.
+type Opening int
+
+const (
+	// WalkIn is Jumpman Junior's: the level drawn at once, its name at
+	// the bottom, and the player walking in along the bottom as its tune
+	// starts.
+	WalkIn Opening = iota
+	// Wipe is the Atari 800 Jumpman's (LevelWipeIn $5590): the level
+	// slides down in from the top as its tune plays, pushing the old
+	// screen out at the bottom, with its name at the bottom; the player
+	// appears after.
+	Wipe
+)
+
+// openings are the openings' names in a cartridge file.
+var openings = map[string]Opening{"walk": WalkIn, "wipe": Wipe}
+
+// String is the opening's name in a cartridge file.
+func (o Opening) String() string {
+	for name, v := range openings {
+		if v == o {
+			return name
+		}
+	}
+	return fmt.Sprintf("Opening(%d)", int(o))
 }
 
 // SoundEvents are the sound events the cartridge's levels can play: the

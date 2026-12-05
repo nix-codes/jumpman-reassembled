@@ -2,6 +2,7 @@
  "format": 1,
  "title": "JM LEVELS FAITHFUL",
  "sounds": "jm",
+ "opening": "wipe",
  "levels": [
   {
    "name": "EASY DOES IT",

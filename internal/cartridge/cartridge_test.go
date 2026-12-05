@@ -105,6 +105,36 @@ func TestSoundSets(t *testing.T) {
 	}
 }
 
+// TestOpenings: the faithful cartridge opens its levels as the Atari
+// 800 Jumpman does, the others with the walk-in; "opening" survives
+// writing and reading, and a misspelt one is an error.
+func TestOpenings(t *testing.T) {
+	for _, c := range Included() {
+		want := WalkIn
+		if c.Title == "JM LEVELS FAITHFUL" {
+			want = Wipe
+		}
+		if c.Opening != want {
+			t.Errorf("%s opens with %v, want %v", c.Title, c.Opening, want)
+		}
+		b, err := EncodeCartridge(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		again, err := Parse(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if again.Opening != c.Opening {
+			t.Errorf("%s written and read: opening %v, want %v", c.Title, again.Opening, c.Opening)
+		}
+	}
+	_, err := Parse([]byte(strings.Replace(level1(t), `"title":`, `"opening": "slide", "title":`, 1)))
+	if want := `"opening" is "slide"`; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("got %v, want an error with %q", err, want)
+	}
+}
+
 // TestHazardErrors: a level's hazards are checked as the file is read.
 func TestHazardErrors(t *testing.T) {
 	good := level1(t)

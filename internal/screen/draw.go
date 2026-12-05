@@ -194,3 +194,40 @@ func (s *Screen) Render(pix []byte) {
 		}
 	}
 }
+
+// TileLine is one pixel line of a tile on show: its pattern byte and its
+// colour byte.
+type TileLine struct{ Bits, Colour byte }
+
+// PlayLines is the play area as shown, a TileLine for each pixel line of
+// each column of tiles.
+type PlayLines [PlayHeight][32]TileLine
+
+// PlayLines returns the play area's tile lines as the screen shows them,
+// with colour 0 made the backdrop's colour (so they look the same under
+// another backdrop). Blanked, it's all backdrop.
+func (s *Screen) PlayLines() *PlayLines {
+	var l PlayLines
+	b := s.Backdrop & 0x0F
+	opaque := func(c byte) byte {
+		if c>>4 == 0 {
+			c |= b << 4
+		}
+		if c&0x0F == 0 {
+			c |= b
+		}
+		return c
+	}
+	names := s.Names()
+	for y := range PlayHeight {
+		for x := range 32 {
+			if !s.On {
+				l[y][x] = TileLine{0, b<<4 | b}
+				continue
+			}
+			bits, c := s.tileRow(y/8, int(names[y/8*32+x]), y%8)
+			l[y][x] = TileLine{bits, opaque(c)}
+		}
+	}
+	return &l
+}

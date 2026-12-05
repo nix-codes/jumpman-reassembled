@@ -41,7 +41,9 @@ import (
 //
 // "sounds" picks the cartridge's sound set (package soundset): "jm" for
 // the Atari 800 Jumpman's sounds. Left out, it's "jmj", Jumpman
-// Junior's.
+// Junior's. "opening" is how a new level comes on screen: "walk" (left
+// out), Jumpman Junior's walk-in, or "wipe", the Atari 800 Jumpman's
+// level sliding down in from the top.
 //
 // A level has a "map" or, drawn in pixels, "shapes" (shapes.go), never
 // both. The map is the play area in the characters of data.MapChars (as in
@@ -77,9 +79,10 @@ import (
 const Format = 1
 
 type file struct {
-	Format int    `json:"format"`
-	Title  string `json:"title"`
-	Sounds string `json:"sounds,omitempty"`
+	Format  int    `json:"format"`
+	Title   string `json:"title"`
+	Sounds  string `json:"sounds,omitempty"`
+	Opening string `json:"opening,omitempty"`
 	// TitleScreen and Ending are scenes (package scene).
 	TitleScreen json.RawMessage `json:"title_screen,omitempty"`
 	Ending      json.RawMessage `json:"ending,omitempty"`
@@ -171,6 +174,13 @@ func Parse(b []byte) (*Cartridge, error) {
 		return nil, fmt.Errorf(`"sounds": %w`, err)
 	}
 	c := &Cartridge{Title: f.Title, SoundSet: set}
+	if f.Opening != "" {
+		o, ok := openings[f.Opening]
+		if !ok {
+			return nil, fmt.Errorf(`"opening" is %q: it should be "walk" or "wipe"`, f.Opening)
+		}
+		c.Opening = o
+	}
 	for _, s := range []struct {
 		key  string
 		raw  json.RawMessage
@@ -546,6 +556,9 @@ func EncodeCartridge(c *Cartridge) ([]byte, error) {
 	f := file{Format: Format, Title: c.Title}
 	if c.SoundSet != nil && c.SoundSet.Name != soundset.Default {
 		f.Sounds = c.SoundSet.Name
+	}
+	if c.Opening != WalkIn {
+		f.Opening = c.Opening.String()
 	}
 	for _, s := range []struct {
 		sc   scene.Scene

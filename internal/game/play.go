@@ -1,6 +1,7 @@
 package game
 
 import (
+	"jumpman/internal/cartridge"
 	"jumpman/internal/data"
 	"jumpman/internal/soundset"
 )
@@ -221,7 +222,8 @@ func lowBits(n byte) byte {
 }
 
 // LEVEL_SETUP: sets up the level: its bonus, and when it's new, draws
-// it, shows its name and walks the player in along the bottom. With more
+// it, shows its name and walks the player in along the bottom (or, for
+// a cartridge with Jumpman's opening, wipes it in: levelWipe). With more
 // than one player, the GET READY screen comes first.
 func (g *Game) levelSetup() {
 	g.takeLevelSprites()
@@ -231,13 +233,17 @@ func (g *Game) levelSetup() {
 	draw := g.Flags.DrawLevel
 	g.Flags.DrawLevel = false
 	if draw {
-		g.drawLevel()
-		g.showLevelName()
-		g.play(soundset.LevelStart)
-		g.Jumpman.X, g.Jumpman.Y = 0x00, 0xB5
-		g.titleWalk(128)
-		g.spriteListReset()
-		g.updateSprites()
+		if g.Cartridge.Opening == cartridge.Wipe {
+			g.levelWipe()
+		} else {
+			g.drawLevel()
+			g.showLevelName()
+			g.play(soundset.LevelStart)
+			g.Jumpman.X, g.Jumpman.Y = 0x00, 0xB5
+			g.titleWalk(128)
+			g.spriteListReset()
+			g.updateSprites()
+		}
 		if g.SoundSet.TuneBeforeAppear {
 			g.waitSound()
 		}
