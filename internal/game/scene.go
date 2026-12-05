@@ -60,6 +60,8 @@ func (g *Game) runScene(sc scene.Scene) {
 			g.Jumpman.Contact = 0
 			s.stepTicks = 1
 			a.dance = true
+		case st.Art != nil:
+			g.sceneArt(st.Art)
 		case st.Wait > 0:
 			for range st.Wait {
 				g.delay1()
@@ -157,4 +159,34 @@ func (g *Game) sceneWalk(w *scene.Walk) {
 	g.addPlayer()
 	g.updateSprites()
 	g.titleWalk(w.Steps)
+}
+
+// sceneArt draws a picture on the screen's characters: each cell it
+// takes a character of its own, from the art's first, and the colour
+// groups of those characters its colour on the backdrop, or none (0,
+// the backdrop) for a hidden one.
+func (g *Game) sceneArt(a *scene.Art) {
+	colour := byte(a.Colour) << 4
+	if a.Hidden {
+		colour = 0
+	}
+	cells := a.Cells()
+	for i, c := range cells {
+		ch := a.First + i
+		copy(g.Screen.Patterns[0].Tile(ch), c.Pattern[:])
+		g.names()[c.Row*scene.Cols+c.Col] = byte(ch)
+	}
+	groups := g.charColours()
+	for grp := a.First / 8; grp <= (a.First+len(cells)-1)/8; grp++ {
+		groups[grp] = colour
+	}
+}
+
+// charColours are the text screen's colours on show, a byte for each
+// group of 8 characters.
+func (g *Game) charColours() []byte {
+	if s := g.Screen.ColourSet; s >= 0 {
+		return g.Screen.TextColours[s][:32]
+	}
+	return g.Screen.Colours[0][:32]
 }

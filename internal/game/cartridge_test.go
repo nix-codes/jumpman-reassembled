@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"image/color"
 	"reflect"
 	"slices"
 	"strings"
@@ -270,6 +271,55 @@ func TestCartridgeWithoutTitle(t *testing.T) {
 	names := string(r.Game.Screen.Names()[:])
 	if !strings.Contains(names, data.PlayersText) || strings.Contains(names, "JUMPMAN JUNIOR") || r.Game.Sound.Playing() {
 		t.Fatalf("2 frames in, the screen isn't the menu's, or the title tune plays:\n%q", names)
+	}
+}
+
+// TestSceneArt: a title's art steps draw their pictures where they
+// say, in their colour on the backdrop, over the text beneath; a hidden
+// one is in place, in its characters, but shows only the backdrop.
+func TestSceneArt(t *testing.T) {
+	title, err := scene.Parse([]byte(`[
+		{"screen": {"mode": "text", "backdrop": 4}},
+		{"text": {"row": 2, "col": 0, "chars": "ABCDEFGH"}},
+		{"art": {"x": 14, "y": 21, "first": 168, "colour": 11, "pixels": ["#.#", ".#.", "#.#"]}},
+		{"art": {"x": 100, "y": 100, "first": 176, "colour": 6, "hidden": true, "pixels": ["##", "##"]}},
+		{"wait": 1000}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cart := &cartridge.Cartridge{Title: "QUICK", Levels: cartridge.Levels([]data.Level{quickLevel("A")}), TitleScreen: title}
+	var in [2]input.Controller
+	r := Start(cart, psg.NewPSG(), &in)
+	t.Cleanup(r.Stop)
+	frames(t, r, 3)
+	s := &r.Game.Screen
+	pix := make([]byte, screen.Width*screen.Height*4)
+	s.Render(pix)
+	colour := func(x, y int) color.RGBA {
+		i := (y*screen.Width + x) * 4
+		return color.RGBA{pix[i], pix[i+1], pix[i+2], pix[i+3]}
+	}
+	yellow, backdrop := screen.Palette[11], screen.Palette[4]
+	for _, p := range []struct {
+		x, y int
+		want color.RGBA
+	}{
+		{14, 21, yellow}, {15, 21, backdrop}, {16, 21, yellow}, // x 14-16: across the cells at x 8 and 16
+		{15, 22, yellow}, {14, 22, backdrop},
+		{14, 23, yellow}, {16, 23, yellow},
+		{13, 21, backdrop}, {10, 18, backdrop}, // the rest of the cell is clear, the 'B' beneath gone
+		{100, 100, backdrop}, {101, 101, backdrop}, // hidden
+	} {
+		if got := colour(p.x, p.y); got != p.want {
+			t.Errorf("pixel %d, %d: %v, want %v", p.x, p.y, got, p.want)
+		}
+	}
+	names := s.Names()
+	if names[2*32+1] != 168 || names[2*32+2] != 169 || names[12*32+12] != 176 {
+		t.Errorf("names: row 2 % X, row 12 % X", names[2*32:2*32+4], names[12*32+12:12*32+13])
+	}
+	if names[2*32] != 'A' || names[2*32+3] != 'D' {
+		t.Errorf("the text beside the picture is gone: % X", names[2*32:2*32+8])
 	}
 }
 

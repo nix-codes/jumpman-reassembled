@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -37,6 +38,16 @@ func TestParseErrors(t *testing.T) {
 		{`[` + screen + `, {"dance": {"x": 1, "y": 2, "moves": []}}]`, "the dance has no moves"},
 		{`[` + screen + `, {"dance": {"x": 1, "y": 2, "moves": [{"first": "jump-right", "ticks": 0, "then": "hold"}]}}]`, "0 ticks"},
 		{`[` + screen + `, {"dance": {"x": 1, "y": 2, "moves": [{"first": "moonwalk", "ticks": 3, "then": "hold"}]}}]`, `move "moonwalk": the moves are jump-right,`},
+		{`[` + screen + `, {"art": {"x": 0, "y": 0, "first": 168, "colour": 11, "pixels": []}}]`, "no pixels"},
+		{`[` + screen + `, {"art": {"x": 0, "y": 0, "first": 168, "colour": 11, "pixels": ["#.", "#"]}}]`, "row 1 is 1 pixels"},
+		{`[` + screen + `, {"art": {"x": 0, "y": 0, "first": 168, "colour": 11, "pixels": ["#x"]}}]`, `row 0, "#x": a pixel is`},
+		{`[` + screen + `, {"art": {"x": 0, "y": 0, "first": 168, "colour": 11, "pixels": [".."]}}]`, "no set pixels"},
+		{`[` + screen + `, {"art": {"x": 250, "y": 0, "first": 168, "colour": 11, "pixels": ["#######"]}}]`, "7 by 1 at 250, 0 goes off the screen"},
+		{`[` + screen + `, {"art": {"x": 0, "y": 191, "first": 168, "colour": 11, "pixels": ["#", "#"]}}]`, "goes off the screen"},
+		{`[` + screen + `, {"art": {"x": 0, "y": 0, "first": 168, "colour": 0, "pixels": ["#"]}}]`, "colour 0"},
+		{`[` + screen + `, {"art": {"x": 0, "y": 0, "first": 170, "colour": 11, "pixels": ["#"]}}]`, "first character 170: a multiple of 8"},
+		{`[` + screen + `, {"art": {"x": 4, "y": 0, "first": 248, "colour": 11, "pixels": ["` + strings.Repeat("#", 65) + `"]}}]`, "takes 9 characters, from 248"},
+		{`[` + screen + `, {"art": {"x": 0, "y": 0, "first": 256, "colour": 11, "pixels": ["#"]}}]`, "takes 1 characters, from 256"},
 	}
 	for _, tt := range tests {
 		_, err := Parse([]byte(tt.scene))
@@ -66,5 +77,32 @@ func TestPattern(t *testing.T) {
 	}
 	if PatternOf(b) != p {
 		t.Fatalf("PatternOf: %v", PatternOf(b))
+	}
+}
+
+// TestArtCells: a picture at a pixel not on a cell's edge is cut into
+// the cells its set pixels touch, in reading order, each with its part.
+func TestArtCells(t *testing.T) {
+	a := Art{X: 6, Y: 7, Pixels: []string{
+		"###",
+		"..#",
+		"...",
+		"...",
+		"...",
+		"...",
+		"...",
+		"...",
+		"...",
+		"#..", // row 9: y 16, in cell row 2; nothing at y 8-15 for x 8
+	}}
+	got := a.Cells()
+	want := []Cell{
+		{Row: 0, Col: 0, Pattern: [8]byte{7: 0x03}}, // x 6, 7 at y 7
+		{Row: 0, Col: 1, Pattern: [8]byte{7: 0x80}}, // x 8 at y 7
+		{Row: 1, Col: 1, Pattern: [8]byte{0: 0x80}}, // x 8 at y 8
+		{Row: 2, Col: 0, Pattern: [8]byte{0: 0x02}}, // x 6 at y 16
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("cells %+v, want %+v", got, want)
 	}
 }

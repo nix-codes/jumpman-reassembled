@@ -94,7 +94,10 @@ step 1 (saving comes with the editor):
   "col": 7, "chars": "{9C} MY CARTRIDGE {9C}"}}, {"sound": "title"},
   {"walk": {"x": 55, "y": 85, "steps": 68}}, {"wait": 228}]`; the
   ending's steps also `draw` (map characters), `birds`, `fires` and
-  `dance`, animations that run during a `wait`. Without them there's
+  `dance`, animations that run during a `wait`. An `art` step draws a
+  picture, rows of `#` and `.`, at any pixel, on characters of its own
+  from `first` (a multiple of 8), in one colour, or `hidden` (colour 0)
+  for a later step to show, as Jumpman's title draws its logos. Without them there's
   none: the cartridge starts at the selection menu, and after its last
   level goes straight on to its levels at random (no defaults, the
   user's choice, 2026-12-05). Jumpman Junior Remade's title and ending are the

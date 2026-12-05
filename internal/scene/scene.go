@@ -14,6 +14,7 @@
 //	{"birds": [{"x": 208, "y": 24}, {"x": 224, "y": 16}, {"x": 228, "y": 36}]}
 //	{"fires": [{"x": 27, "y": 69}, {"x": 219, "y": 69}]}
 //	{"dance": {"x": 123, "y": 117, "moves": [{"first": "jump-right", "ticks": 16, "then": "jump-step"}, ...]}}
+//	{"art": {"x": 98, "y": 49, "first": 168, "colour": 11, "pixels": [".....#...", "....##...", ...]}}
 //	{"wait": 228}
 //
 // Animations (birds, fires, dance) go on from the step that starts them
@@ -51,6 +52,7 @@ type Step struct {
 	Birds  []Point  `json:"birds,omitempty"`
 	Fires  []Point  `json:"fires,omitempty"`
 	Dance  *Dance   `json:"dance,omitempty"`
+	Art    *Art     `json:"art,omitempty"`
 	Wait   int      `json:"wait,omitempty"`
 }
 
@@ -141,6 +143,98 @@ var DanceMoves = []string{
 	"hold",        // nothing: the pose holds
 }
 
+// Art draws a picture: Pixels, rows of '#' (set) and '.' (clear), its
+// top left at pixel X, Y, in Colour on the backdrop, as Jumpman's title
+// draws its pictures (DrawBitmap). Hidden draws it in colour 0, so that
+// it's in place but not seen, for a later step to show (Jumpman's
+// DrawTitleHidden).
+//
+// The screen being tiles, the picture is cut into the 8x8 cells its set
+// pixels touch (Cells), which become characters First, First+1, and on,
+// in reading order; a cell's other pixels are clear, whatever was
+// there. Colours are per group of 8 characters, so First is a multiple
+// of 8 and the groups the picture's characters are in take its colour.
+type Art struct {
+	X      int      `json:"x"`
+	Y      int      `json:"y"`
+	First  int      `json:"first"`
+	Colour int      `json:"colour"`
+	Hidden bool     `json:"hidden,omitempty"`
+	Pixels []string `json:"pixels"`
+}
+
+// Cell is a screen cell a picture takes: its place, in characters, and
+// its pattern.
+type Cell struct {
+	Row, Col int
+	Pattern  [8]byte
+}
+
+// Cells are the cells a picture's set pixels touch, in reading order.
+// The picture is assumed checked: its pixels are '#' and '.'.
+func (a Art) Cells() []Cell {
+	var cells []Cell
+	at := map[[2]int]int{} // row, col: index in cells
+	for py, line := range a.Pixels {
+		for px := range len(line) {
+			if line[px] != '#' {
+				continue
+			}
+			x, y := a.X+px, a.Y+py
+			k := [2]int{y / 8, x / 8}
+			i, ok := at[k]
+			if !ok {
+				i = len(cells)
+				at[k] = i
+				cells = append(cells, Cell{Row: k[0], Col: k[1]})
+			}
+			cells[i].Pattern[y%8] |= 0x80 >> (x % 8)
+		}
+	}
+	slices.SortStableFunc(cells, func(a, b Cell) int {
+		if a.Row != b.Row {
+			return a.Row - b.Row
+		}
+		return a.Col - b.Col
+	})
+	return cells
+}
+
+// check checks a picture: its pixels, that it's on the screen, and its
+// characters.
+func (a Art) check() error {
+	if len(a.Pixels) == 0 || a.Pixels[0] == "" {
+		return errors.New("the picture has no pixels")
+	}
+	set := false
+	for r, line := range a.Pixels {
+		if len(line) != len(a.Pixels[0]) {
+			return fmt.Errorf("picture row %d is %d pixels, row 0 %d: the rows are all as wide", r, len(line), len(a.Pixels[0]))
+		}
+		if strings.Trim(line, "#.") != "" {
+			return fmt.Errorf("picture row %d, %q: a pixel is '#' or '.'", r, line)
+		}
+		set = set || strings.Contains(line, "#")
+	}
+	if !set {
+		return errors.New("the picture has no set pixels")
+	}
+	w, h := len(a.Pixels[0]), len(a.Pixels)
+	if a.X < 0 || a.Y < 0 || a.X+w > Cols*8 || a.Y+h > Rows*8 {
+		return fmt.Errorf("a picture %d by %d at %d, %d goes off the screen, %d by %d pixels", w, h, a.X, a.Y, Cols*8, Rows*8)
+	}
+	if a.Colour < 1 || a.Colour > 15 {
+		return fmt.Errorf("colour %d: a colour is 1-15", a.Colour)
+	}
+	if a.First%8 != 0 {
+		return fmt.Errorf("first character %d: a multiple of 8, the first of a colour group", a.First)
+	}
+	if n := len(a.Cells()); a.First < 0 || a.First+n > 256 {
+		return fmt.Errorf("the picture takes %d characters, from %d: there are 256, 0-255", n, a.First)
+	}
+	return nil
+}
+
 // Screen modes.
 const (
 	ModeText  = "text"
@@ -182,13 +276,13 @@ func (s Scene) Check() error {
 func (st Step) check(screen bool) error {
 	set := 0
 	for _, b := range []bool{st.Screen != nil, st.Tiles != nil, st.Text != nil, st.Draw != nil, st.Sound != "", st.Walk != nil,
-		st.Birds != nil, st.Fires != nil, st.Dance != nil, st.Wait != 0} {
+		st.Birds != nil, st.Fires != nil, st.Dance != nil, st.Art != nil, st.Wait != 0} {
 		if b {
 			set++
 		}
 	}
 	if set != 1 {
-		return fmt.Errorf("a step is one of screen, tiles, text, draw, sound, walk, birds, fires, dance or wait: this one has %d", set)
+		return fmt.Errorf("a step is one of screen, tiles, text, draw, sound, walk, birds, fires, dance, art or wait: this one has %d", set)
 	}
 	if st.Screen == nil && !screen {
 		return errors.New("the first step that draws or shows something comes after a screen step")
@@ -251,6 +345,8 @@ func (st Step) check(screen bool) error {
 				}
 			}
 		}
+	case st.Art != nil:
+		return st.Art.check()
 	case st.Sound != "":
 		if _, ok := soundset.Named(st.Sound); !ok {
 			return fmt.Errorf("sound %q: there are %s", st.Sound, strings.Join(soundset.Names(), ", "))
