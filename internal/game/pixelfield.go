@@ -59,7 +59,8 @@ func (p *pixelField) frame() {
 // is 10 lines from the line below Y (where the sprite is drawn): 6
 // pixels wide from X+2, the last 2 lines 4 wide from X+3 unless falling.
 // Whatever colour it covers counts. Below that, the line under the feet,
-// in the narrower shape, decides whether the player stands: on green.
+// in the narrower shape (6 wide on a level with WideFeet), decides
+// whether the player stands: on green.
 // There's nothing to reveal: pixel levels aren't dark.
 func (p *pixelField) look(bool) {
 	j := &p.g.Jumpman
@@ -85,7 +86,7 @@ func (p *pixelField) outline(f func(x, y int, underfoot bool)) {
 	x0, y0 := int(j.X)+2, int(j.Y)+1
 	for dy := range 11 {
 		from, to := 0, 6
-		if dy >= 8 && !j.Fall.Falling {
+		if dy >= 8 && !j.Fall.Falling && !(dy == 10 && p.shapes.WideFeet) {
 			from, to = 1, 5
 		}
 		for dx := from; dx < to; dx++ {

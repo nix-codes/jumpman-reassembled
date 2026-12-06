@@ -236,6 +236,38 @@ func TestPixelHiddenBomb(t *testing.T) {
 	}
 }
 
+// TestPixelWideFeet: a hole 6 pixels wide at an even x in the floor
+// (as level 9's falling girder pieces leave) is a fatal fall with the
+// 4 pixels under the feet, and walked over with "wide_feet".
+func TestPixelWideFeet(t *testing.T) {
+	tests := []struct {
+		wide bool
+		want string
+	}{
+		{false, "died"},
+		{true, "R101 X=101 Y=159 bombs=4"},
+	}
+	for _, tt := range tests {
+		t.Run(fmt.Sprint("wide ", tt.wide), func(t *testing.T) {
+			c := pixelTest(t)
+			s := c.Levels[0].Shapes
+			s.WideFeet = tt.wide
+			hole := &pixel.Shape{Name: "hole"}
+			for range 6 {
+				hole.Rows = append(hole.Rows, []byte{2, 2, 2, 2, 2, 2})
+			}
+			s.Draw = append(s.Draw, pixel.Stamp{Shape: hole, X: 60, Y: 170, Count: 1, Erase: true})
+			var in [2]input.Controller
+			r := startLevel(t, c, &in, LevelPlay{Level: 1, Speed: 3, Lives: 4})
+			frames(t, r, 300)
+			lines := route(t, r, &in, "R101", nil)
+			if got := lines[len(lines)-1]; got != tt.want {
+				t.Fatalf("the route ends %q, want %q:\n%s", got, tt.want, strings.Join(lines, "\n"))
+			}
+		})
+	}
+}
+
 // TestPixelHazards: hazards play on a level drawn in pixels. A robot
 // waiting on the test level's floor sets off when the first bomb is
 // taken, and kills the player it walks into.

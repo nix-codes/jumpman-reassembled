@@ -130,6 +130,29 @@ func TestShapesCycle(t *testing.T) {
 	}
 }
 
+// TestShapesWideFeet: "wide_feet" sets the level's WideFeet; it writes
+// and reads back.
+func TestShapesWideFeet(t *testing.T) {
+	c, err := Parse([]byte(strings.Replace(pixelTest(t), `"shapes": {`, `"shapes": {"wide_feet": true,`, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.Levels[0].Shapes.WideFeet {
+		t.Fatal("WideFeet isn't set")
+	}
+	b, err := Encode(c.Title, c.Levels)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := Parse(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(back.Levels, c.Levels) {
+		t.Errorf("read back differently:\n%s", b)
+	}
+}
+
 // bombDrawn is the end of the test level's first bomb's event, for a
 // bomb shape stamp to go after.
 const bombDrawn = `{"shape": "girder", "x": 16, "y": 140, "count": 3, "dx": 8}`

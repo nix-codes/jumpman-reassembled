@@ -61,6 +61,10 @@ type fileShapes struct {
 	// "8", "shown": "ADC", "frames": 1} flashes the red bombs through
 	// dark yellow, magenta and dark green.
 	Cycle *fileCycle `json:"cycle,omitempty"`
+	// WideFeet stands the player on green under any of the 6 pixels
+	// of their outline's width, not only the middle 4 (pixel.Level's
+	// WideFeet): "wide_feet": true.
+	WideFeet bool `json:"wide_feet,omitempty"`
 }
 
 type fileCycle struct {
@@ -145,6 +149,7 @@ func (fs *fileShapes) level(l *Level) error {
 		}
 		l.Shapes.Cycle = cy
 	}
+	l.Shapes.WideFeet = fs.WideFeet
 	shapes := map[string]*pixel.Shape{}
 	names := make([]string, 0, len(fs.Art))
 	for name := range fs.Art {
@@ -329,7 +334,7 @@ func hexColour(s string) int {
 
 // encodeShapes is l's shapes as the file has them.
 func encodeShapes(l *pixel.Level) *fileShapes {
-	fs := &fileShapes{Art: map[string]fileShape{}, Bomb: l.Bomb.Name}
+	fs := &fileShapes{Art: map[string]fileShape{}, Bomb: l.Bomb.Name, WideFeet: l.WideFeet}
 	if l.Shown != nil {
 		fs.Colours = map[string]string{}
 		for c, to := range l.Shown {

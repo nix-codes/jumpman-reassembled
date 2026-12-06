@@ -76,6 +76,11 @@ type Level struct {
 	// Cycle, if set, shows a colour in turn in each of a list of
 	// colours, as JM's level 7's bombs cycle through the hues.
 	Cycle *Cycle
+	// WideFeet: the line under the player's feet is 6 pixels wide, the
+	// outline's width, not the 4 of its last lines: green under any of
+	// them stands the player, as JM's player stands on more of a girder
+	// than JMJ's. A hole 6 pixels wide at an even x is then walked over.
+	WideFeet bool
 }
 
 // Cycle shows the pixels of colour Colour in each of Shown in turn, the
