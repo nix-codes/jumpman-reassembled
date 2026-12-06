@@ -26,8 +26,10 @@ import (
 //	5    tone 1: an extra life, an initial entered (higher)
 //	6-7  noise and its rate (tone 3): the step clicks (4)
 //	8-9  noise and its rate: a bullet (7), the fall's start (8), the
-//	     thud (8), a falling bomb's explosion (level 3's, 4)
-//	10   tone 2: a falling bomb's whistle (level 3's)
+//	     thud (8), a falling bomb's explosion (level 3's, 4), a shot and
+//	     a saucer hit (level 6's)
+//	10   tone 2: a falling bomb's whistle (level 3's), a falling saucer's
+//	     (level 6's)
 //	11   tone 2: the player's fall whistle, and the tone as they appear
 //
 // Some of JM's sounds are its code writing POKEY's registers itself, as
@@ -98,6 +100,8 @@ func newJM() *Set {
 	set("blocks/fire", "bullet", noise...) // the blocks hazard's
 	set(Land.Name, "thud", noise...)
 	set("bombs/explode", "l03-explode", noise...) // the bombs hazard's
+	set("saucers/fire", "bullet", noise...)       // the saucers hazard's
+	set("saucers/hit", "l06-saucer-hit", noise...)
 	jmCodeSounds(s, play(own("fall", noise...)))
 	return s
 }
@@ -151,6 +155,17 @@ func jmCodeSounds(s *Set, fallStart Sounds) {
 		c.Own(bomb)
 	}
 	s.Events["bombs/quiet"] = func(c Context) { Release(c.OwnSong(bomb)) }
+
+	// Level 6's falling saucers (SaucerHandler's L29F1): each tick, a
+	// whistle at the height of the last saucer moved (AUDC4 $A4, AUDF4 =
+	// its Y), quiet as one falls out of sight. The saucers hazard plays it
+	// with that Y. Level 3's area: the two never share a level.
+	saucer := add(Held(jmBombWhistleArea, jmWhistleChannel, 0))
+	s.Events["saucers/whistle"] = func(c Context) {
+		Hold(c.OwnSong(saucer), PokeyTone(c.Height, 4))
+		c.Own(saucer)
+	}
+	s.Events["saucers/quiet"] = func(c Context) { Release(c.OwnSong(saucer)) }
 }
 
 // JMSound is JM's sound name, converted (jm_data.go): a song for each

@@ -984,3 +984,146 @@ func TestVampires(t *testing.T) {
 		}
 	}
 }
+
+func TestSaucers(t *testing.T) {
+	for _, c := range []struct{ json, want string }{
+		{`{"kind": "saucers", "count": 5}`, `"count" is 5: it should be 1-4`},
+		{`{"kind": "saucers", "count": 1, "colours": [7, 4]}`, `"colours" has 2: there should be one for each of the 1 saucers`},
+		{`{"kind": "saucers", "colours": [7, 1]}`, `"colours": saucer 2's is 1: it should be 2-15`},
+		{`{"kind": "saucers", "shot_colour": 16}`, `"shot_colour" is 16: it should be 2-15`},
+	} {
+		if _, _, err := Parse([]byte(c.json), Level{}); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.json, err, c.want)
+		}
+	}
+	if n := mustNew(t, `{"kind": "saucers"}`).Sprites(); n != 6 {
+		t.Fatalf("%d sprites, want 2 saucers and 4 shots", n)
+	}
+	h := mustNew(t, `{"kind": "saucers", "count": 1, "colours": [7]}`)
+	ss := h.(*saucers)
+	v := &ss.s[0]
+	w := &fakeWorld{x: 51, y: 87}
+	h.Start(w)
+	sh := h.(Shooter)
+
+	// Set up on the first tick, off the screen; at the top on the next.
+	h.Tick(w)
+	if v.state != 0 || v.x != 1 || v.frame != 1 {
+		t.Fatalf("set up: %+v, want X 1, frame 1, to appear", *v)
+	}
+	h.Tick(w)
+	if v.state != 1 || v.y != 0 {
+		t.Fatalf("appeared: %+v, want flying from Y 0", *v)
+	}
+	// Flying down past $C4: on from Y 2; up past the top, the same.
+	for _, c := range []struct{ y, dy byte }{{0xC2, 2}, {0, 0xFE}} {
+		w.r = 0 // the next random is 37: no new course
+		v.x, v.y, v.dx, v.dy = 100, c.y, 0, c.dy
+		h.Tick(w)
+		if v.y != 2 || v.dy != 2 {
+			t.Errorf("from Y %d by %d: %+v, want Y 2, flying down", c.y, int8(c.dy), *v)
+		}
+	}
+
+	// A shot to the right from the player's middle, 3 clocks a tick;
+	// the next 6 ticks later; at most 4.
+	sh.Shoot(w, input.StickRight, true)
+	if s := ss.shots[0]; !s.on || s.x != (2*(51+63)+1)/3+3+3 || s.y != 87+33+4 || ss.cooldown != 6 || len(w.sounds) != 2 {
+		t.Fatalf("fired: %+v, cooldown %d, %d sounds", s, ss.cooldown, len(w.sounds))
+	}
+	for range 5 {
+		sh.Shoot(w, input.StickRight, true)
+	}
+	if ss.shots[1].on {
+		t.Fatal("a second shot within 6 ticks")
+	}
+	sh.Shoot(w, input.StickRight, true)
+	if !ss.shots[1].on || ss.shots[0].x != 82+18 {
+		t.Fatalf("6 ticks on: %+v", ss.shots)
+	}
+	for range 30 {
+		sh.Shoot(w, input.StickRight, true)
+	}
+	for i, s := range ss.shots {
+		if !s.on {
+			t.Fatalf("shot %d not fired", i+1)
+		}
+	}
+	// Without a direction, or without fire, nothing fires; the first
+	// shot goes on to X 249 and is gone past it.
+	for range 10 {
+		sh.Shoot(w, 0, true)
+		sh.Shoot(w, input.StickUp, false)
+	}
+	if s := ss.shots[0]; s.on {
+		t.Fatalf("the first shot is still on, at %d", s.x)
+	}
+	if !ss.shots[3].on {
+		t.Fatal("the last shot is gone already")
+	}
+	// Fire with up and left: a diagonal, from the free slot.
+	sh.Shoot(w, input.StickUp|input.StickLeft, true)
+	if s := ss.shots[0]; !s.on || s.dx != 0xFD || s.dy != 0xFD {
+		t.Fatalf("up and left: %+v", s)
+	}
+
+	// A flying saucer on a shot is hit; on the next tick it scores 25
+	// and falls; then it falls 3 lines a tick, flashing and whistling.
+	ss.shots = [maxShots]shot{{on: true, x: 82, y: 124}}
+	w.r, w.sounds = 0, nil
+	v.state, v.x, v.y, v.dx, v.dy = 1, 82, 124-5, 0, 0
+	h.Tick(w)
+	if v.state != 2 {
+		t.Fatalf("on a shot: %+v, want hit", *v)
+	}
+	h.Tick(w)
+	if v.state != 3 || w.score != 25 || v.frame != 3 || len(w.sounds) != 1 {
+		t.Fatalf("hit: %+v, score %d, %d sounds", *v, w.score, len(w.sounds))
+	}
+	ss.cycle = 2
+	y := v.y
+	h.Tick(w)
+	if v.y != y+3 || v.colour != blockColours[2] || v.frame < 3 || v.frame > 6 {
+		t.Fatalf("falling: %+v", *v)
+	}
+	if song := w.songs[soundSaucerWhistle]; song == nil || song.Notes[1].Kind != sound.Repeat {
+		t.Fatal("no whistle falling")
+	}
+	// Past $C8, gone; the whistle stops; the colour stays.
+	v.y = 0xC6
+	h.Tick(w)
+	if v.state != 0 || v.x != 0 || v.colour != blockColours[2] {
+		t.Fatalf("past the bottom: %+v", *v)
+	}
+	if w.songs[soundSaucerWhistle].Notes[1].Kind != sound.End {
+		t.Fatal("the whistle goes on")
+	}
+	// A falling saucer isn't hit again.
+	v.state, v.x, v.y = 3, 82, 119
+	ss.hits()
+	if v.state != 3 {
+		t.Fatalf("falling, on a shot: %+v", *v)
+	}
+
+	// It kills on touch: its row 5 (all 8 pixels) on the player's figure.
+	v.state, v.frame = 1, 1
+	v.x, v.y = 78, 87+33-5 // sprite X 54: pixels 55-62, the player's 52-58
+	if !h.Touches(51, 87) {
+		t.Error("over the player: no touch")
+	}
+	if h.Touches(51, 60) || h.Touches(10, 87) {
+		t.Error("a touch away from the saucer")
+	}
+
+	// Drawn: the saucer at its sprite position; a shot off the left by
+	// less than 32 pixels with the early clock; free shots parked.
+	ss.shots = [maxShots]shot{{on: true, x: 30, y: 60}}
+	s := make([]screen.Sprite, 5)
+	h.Draw(s)
+	if s[0].X != 54 || s[0].Y != 82 || s[0].Pattern != saucerPattern || s[0].Colour != blockColours[2] {
+		t.Errorf("saucer drawn %+v", s[0])
+	}
+	if s[1].X != 32-18 || s[1].Y != 27 || s[1].Colour != 13|screen.EarlyClock || s[2].Y != hiddenY {
+		t.Errorf("shots drawn %+v", s[1:])
+	}
+}
