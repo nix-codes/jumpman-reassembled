@@ -14,6 +14,10 @@
    },
    "bullets": 1,
    "bullet_colour": 3,
+   "player_colours": [
+    15,
+    15
+   ],
    "shapes": {
     "colours": {
      "2": "4",
@@ -665,6 +669,10 @@
     "y": 159
    },
    "bullets": 0,
+   "player_colours": [
+    15,
+    15
+   ],
    "shapes": {
     "colours": {
      "2": "4",
@@ -1375,6 +1383,10 @@
     "y": 159
    },
    "bullets": 0,
+   "player_colours": [
+    15,
+    15
+   ],
    "shapes": {
     "colours": {
      "2": "4",
@@ -1790,6 +1802,10 @@
     "y": 79
    },
    "bullets": 0,
+   "player_colours": [
+    15,
+    15
+   ],
    "shapes": {
     "colours": {
      "2": "4",
@@ -2951,6 +2967,10 @@
     "y": 1
    },
    "bullets": 0,
+   "player_colours": [
+    15,
+    15
+   ],
    "shapes": {
     "colours": {
      "2": "A",
@@ -3133,6 +3153,10 @@
    },
    "bullets": 1,
    "bullet_colour": 3,
+   "player_colours": [
+    15,
+    15
+   ],
    "shapes": {
     "colours": {
      "2": "4",
@@ -3616,7 +3640,11 @@
       "x": 236,
       "y": 164
      }
-    ]
+    ],
+    "cycle": {
+     "colour": "8",
+     "shown": "A86DD5554773CCAE"
+    }
    },
    "hazards": [
     {

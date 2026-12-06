@@ -650,7 +650,7 @@ func TestPlayerColours(t *testing.T) {
 }
 
 // TestPixelCycle: a pixel level's cycling colour shows on the screen as
-// the next of its colours every "frames" frames of play, while the
+// the next of its colours every "frames" frames, from as the level appears, while the
 // pixels, what the player touches, keep their own.
 func TestPixelCycle(t *testing.T) {
 	c := pixelTest(t)
@@ -662,13 +662,6 @@ func TestPixelCycle(t *testing.T) {
 	untilAppeared(t, r)
 	g := r.Game
 	p := g.field.(*pixelField)
-	// The bombs are red until play starts.
-	for n := 0; g.Screen.PixelColours[8] == 8; n++ {
-		if n == 120 {
-			t.Fatal("the bombs are still red 120 frames in")
-		}
-		frames(t, r, 1)
-	}
 	seen := map[byte]int{}
 	last, changes := g.Screen.PixelColours[8], 0
 	for range 60 {
@@ -692,6 +685,33 @@ func TestPixelCycle(t *testing.T) {
 	b := shapes.Bombs[0]
 	if px := p.pix[b.Y+2][b.X+2]; px != 8 && px != 0 {
 		t.Errorf("a bomb's pixel is %d: the pixels changed colour", px)
+	}
+}
+
+// TestFaithfulLooks: the faithful cartridge's player is all white where
+// the ladders or girders are dark yellow (levels 1-4, 6 and 7), JMJ's
+// outfit on level 5; level 7's bombs cycle through JM's 16 hues, one a
+// frame.
+func TestFaithfulLooks(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, l := range c.Levels {
+		want := [2]byte{15, 15}
+		if i+1 == 5 {
+			want = [2]byte{}
+		}
+		if l.PlayerColours != want {
+			t.Errorf("level %d: player colours %v, want %v", i+1, l.PlayerColours, want)
+		}
+		cy := l.Shapes.Cycle
+		switch {
+		case i+1 == 7 && (cy == nil || cy.Colour != 8 || len(cy.Shown) != 16 || cy.Frames != 1):
+			t.Errorf("level 7's bombs cycle as %+v", cy)
+		case i+1 != 7 && cy != nil:
+			t.Errorf("level %d has a cycle", i+1)
+		}
 	}
 }
 
