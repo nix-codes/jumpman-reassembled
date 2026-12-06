@@ -277,6 +277,18 @@ func TestFaithfulLevels(t *testing.T) {
 		// them).
 		{7, "L11 R21 U71 L11 R21 U39 R31 jr R91 L65 jl L21 D71 R99 ju R147 ju L123 D127 L93 R157 L123 D159 " +
 			"R225 U71 R237 L225 U39 L215 jl L159 R189 jr R225 D127 L207 R225 D159 R237 L21 U127 R45", "over"},
+		// Level 8: the 16 bombs, the opening jump up taking the peak's
+		// and its wavy line carrying the player down through the one
+		// under the start; the y65 gaps jumped; the side up-ropes (drawn
+		// by the floor ends' bombs) up to the y29 girders, their ladders
+		// (drawn by the bombs floating there) to the top ones; back from
+		// the top left by jumping to the roof and riding the wavy line.
+		{8, "ju w60 L99 D151 L71 ju w40 R113 jr R179 ju w40 R213 R225 U119 R227 ju w40 D119 L193 jl ju w40 " +
+			"L139 jl L83 jl D119 L21 ju w40 D159 R39 L21 U119 R51 U87 L33 ju w60 ju w40 L21 U7 R39 R45 jr " +
+			"D9 R123 w120 R147 D119 R171 jr D119 L195 U87 R219 ju w60 L213 ju w40 R225 U7 L211", "over"},
+		// Level 8's middle up-ropes carry the player to their ladders'
+		// reach: Up climbs on to the y10 girder.
+		{8, "ju w60 L101 jl w90 U9", "U9 X=75 Y=9 bombs=14"},
 		// Level 7's (24,66) cuts the left ladder above the y69 girder.
 		{7, "L21 U127 R45 L21 U71", "stuck"},
 		// Level 5's arch is decor (JM's player can be hoisted onto it, a
