@@ -121,6 +121,7 @@ A hazard implements these if it needs them:
 | `BombToucher` | `BombTouched(w)` | when the player touches a bomb, before it's taken |
 | `BombTaker` | `BombTaken(w, row, col)` | when the bomb at row, col is taken |
 | `Ladder` | `LadderColumns()` | as the file is read: its sprites are ladders, climbed at these X positions |
+| `Pusher` | `Push(w)` | as the joystick is read (each tick unless jumping or falling, and as a jump lands): a direction to jump in instead, with fire, or 0 |
 
 A `Ladder`'s columns are asked for once, as the file is read, and join
 the map's for the whole level: they can't change in play, so a ladder
@@ -171,7 +172,7 @@ Hooks get a `World`: what a hazard can see and do of the game.
   for the next level and the ending. A level can't have such a kind and
   another that draws with the original's patterns in the same slots;
   the file is refused. `robots` brings JM's robot, in $A4-$B8, and `bombs` JM's falling
-  bomb and its explosion, in $BC-$DC.
+  bomb and its explosion, in $BC-$DC, and `blocks` a 4×4 square, in $A4.
 - **Colours** are the chip's: 0 transparent, 1 black, 2 medium green, 3
   light green, 4 dark blue, 5 light blue, 6 dark red, 7 cyan, 8 medium
   red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13
@@ -227,4 +228,5 @@ input and compares what the player sees at every frame.
 | `hatchlings` | | a chaser hatches where each bomb is taken; kills (level 11) |
 | `robots` | `robots`: `x`, `y`, `groups` of legs `[dx, dy, steps]`, `colour` | walk their paths a group of legs per bomb taken; kill (JM's level 2, ROBOTS I) |
 | `bombs` | `count` 1-4, `from`, `to`, `bottom` | fall at random Xs through everything, whistling, and explode at the bottom; kill (JM's level 3, BOMBS AWAY) |
+| `blocks` | `count` 1-4 | fly as the bullets do, flashing; a touch bumps the player into a jump, up, right or left (JM's level 4, JUMPING BLOCKS) |
 | `patrol` | `from`, `to`, `y`, `speed`, `colour` | paces between two points; kills (this guide's example) |

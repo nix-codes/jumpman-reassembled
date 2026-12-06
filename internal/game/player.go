@@ -83,11 +83,14 @@ func (g *Game) xInList(xs []byte, offset byte) bool {
 }
 
 // READ_JOYSTICK: a direction with fire jumps; otherwise the stick moves
-// the player.
+// the player. A cartridge level's hazard can push them (hazard.Pusher):
+// its direction, with fire, instead of the joystick.
 func (g *Game) readJoystick() {
 	stick, fire := g.Input[0].Decode(false)
 	if f := g.forced; f != nil {
 		stick, fire = f.stick, f.fire
+	} else if d := g.rules.push(); d != 0 {
+		stick, fire = d, 1
 	}
 	if stick&0x0F != 0 {
 		g.idleReset()

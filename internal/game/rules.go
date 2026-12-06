@@ -20,6 +20,7 @@ type levelRules interface {
 	timer()              // every TimerPeriod frames (LEVEL_TIMERS)
 	tick()               // each game-speed tick (LEVEL_SPECIALS)
 	hits() bool          // whether the level's hazards touch the player (LEVEL_HAZARDS)
+	push() byte          // a direction the level's hazards jump the player in, or 0
 	bombTouched()        // a bomb is touched, before it's taken (BOMB_TOUCH_HOOKS)
 	bombTaken(bomb int)  // bomb, its index in the level's bombs, is taken (BOMB_TAKEN_HOOKS)
 	fallEnded()          // the player's fall has reached the bottom, before the death tune
@@ -76,6 +77,8 @@ func (o originalRules) hits() bool {
 	h := o.g.level().HitSprites
 	return h != nil && o.g.hitTest(int(h.Sprites.Count), int(h.Sprites.First), h.Hitbox)
 }
+
+func (o originalRules) push() byte { return 0 }
 
 func (o originalRules) bombTouched() {
 	if f := o.routines.bombTouched; f != nil {

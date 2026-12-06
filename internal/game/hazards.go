@@ -126,6 +126,19 @@ func (c *cartridgeRules) hits() bool {
 	return false
 }
 
+// push: the first of the hazards to push the player, as they're asked
+// in the level's order.
+func (c *cartridgeRules) push() byte {
+	for _, h := range c.hazards {
+		if p, ok := h.(hazard.Pusher); ok {
+			if d := p.Push(world{c.g}); d != 0 {
+				return d
+			}
+		}
+	}
+	return 0
+}
+
 // bombTouched: the next of the touch_draws is drawn (as L6_BOMB_TOUCHED
 // turns level 6's centre climb wavy or dotted), the hazards are told,
 // and at the first touch the hidden bombs come off BombsLeft.

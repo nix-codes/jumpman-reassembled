@@ -93,6 +93,7 @@ func newJM() *Set {
 	set(Walk.Name, "walk", 6, 7)
 	set(Climb.Name, "climb", 6, 7)
 	set(Bullet.Name, "bullet", noise...)
+	set("blocks/fire", "bullet", noise...) // the blocks hazard's
 	set(Land.Name, "thud", noise...)
 	set("bombs/explode", "l03-explode", noise...) // the bombs hazard's
 	jmCodeSounds(s, play(own("fall", noise...)))

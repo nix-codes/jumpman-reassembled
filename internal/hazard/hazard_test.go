@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"jumpman/internal/data"
+	"jumpman/internal/input"
 	"jumpman/internal/screen"
 	"jumpman/internal/sound"
 	"jumpman/internal/soundset"
@@ -780,3 +781,93 @@ type lcgWorld struct {
 }
 
 func (w *lcgWorld) Random() byte { w.seed = w.seed*25173 + 13849; return byte(w.seed >> 8) }
+
+func TestBlocks(t *testing.T) {
+	if _, _, err := Parse([]byte(`{"kind": "blocks", "count": 5}`), Level{}); err == nil || !strings.Contains(err.Error(), `"count" is 5: it should be 1-4`) {
+		t.Errorf("count 5: %v", err)
+	}
+	h := mustNew(t, `{"kind": "blocks"}`)
+	bs := h.(*blocks)
+	if h.Sprites() != 4 {
+		t.Fatalf("%d sprites, want 4", h.Sprites())
+	}
+	w := &fakeWorld{x: 100, y: 120}
+	h.Start(w)
+	h.Tick(w)
+	for i, b := range bs.b {
+		onEdge := b.y == 0xF8 || b.x == 0xFE || (b.x == 0x18 && b.fromLeft)
+		if !onEdge || b.fired {
+			t.Errorf("block %d starts at %d,%d (fired %v): want just off an edge, creeping", i, b.x, b.y, b.fired)
+		}
+	}
+
+	// Level with the player, a block fires at 3 pixels a tick, and is
+	// gone, and starts again, off the screen.
+	bs.b[0] = block{x: 50, y: 120, dir: blockUp}
+	h.Tick(w)
+	if b := bs.b[0]; !b.fired || b.dir != blockRight || b.x != 53 {
+		t.Errorf("level with the player: %+v, want fired right, at X 53", b)
+	}
+	if len(w.sounds) == 0 {
+		t.Error("no sound as it fired")
+	}
+	for range 100 {
+		h.Tick(w)
+		if !bs.b[0].fired {
+			break
+		}
+	}
+	if bs.b[0].fired {
+		t.Error("the fired block never started again")
+	}
+
+	// Never a kill; a push while one touches the player, up 2 times in 4.
+	h.(Restarter).Restart(w)
+	if bs.b[0].y != hiddenY {
+		t.Error("not parked after Restart")
+	}
+	p := h.(Pusher)
+	if d := p.Push(w); d != 0 {
+		t.Errorf("parked blocks push %d", d)
+	}
+	bs.b[1] = block{x: 100, y: 120}
+	if h.Touches(100, 120) {
+		t.Error("a block kills")
+	}
+	count := map[byte]int{}
+	for range 400 {
+		count[p.Push(w)]++
+	}
+	if count[0] != 0 || count[input.StickUp] != 200 || count[input.StickRight] != 100 || count[input.StickLeft] != 100 {
+		t.Errorf("pushes %v: want up 200, right 100, left 100", count)
+	}
+	// The edges of the touch: the block's columns 3-6, lines 3-6
+	// against the player's columns 1-7, lines 0-9.
+	for _, c := range []struct {
+		dx, dy int
+		touch  bool
+	}{{5, 0, true}, {6, 0, false}, {-4, 0, true}, {-5, 0, false}, {0, 6, true}, {0, 7, false}, {0, -6, true}, {0, -7, false}} {
+		w.x, w.y = byte(100+c.dx), byte(120+c.dy)
+		if got := p.Push(w) != 0; got != c.touch {
+			t.Errorf("player %+d,%+d from the block: pushed %v, want %v", c.dx, c.dy, got, c.touch)
+		}
+	}
+
+	// The colour: the next of 8 every 8 frames, all the blocks alike.
+	h.Start(w)
+	var s [4]screen.Sprite
+	var seen []byte
+	for range 64 {
+		h.Draw(s[:])
+		if s[0].Colour != s[3].Colour {
+			t.Fatal("the blocks' colours differ")
+		}
+		if len(seen) == 0 || seen[len(seen)-1] != s[0].Colour {
+			seen = append(seen, s[0].Colour)
+		}
+		h.(Framer).Frame(w)
+	}
+	if !slices.Equal(seen, blockColours[:]) {
+		t.Errorf("colours %v, want %v", seen, blockColours)
+	}
+}

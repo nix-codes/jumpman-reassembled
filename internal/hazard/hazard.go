@@ -81,6 +81,15 @@ type Ladder interface {
 	LadderColumns() []byte
 }
 
+// Pusher is a Hazard that can take the joystick from the player: as it's
+// read, Push returns a direction (input.StickUp, StickRight, StickLeft,
+// or a mix) to hold with fire, so the player jumps that way, or 0 to
+// leave it to them. It's asked whenever the joystick is read: on each
+// tick when the player isn't jumping or falling, and as a jump lands.
+type Pusher interface {
+	Push(w World) byte
+}
+
 // Framer is a Hazard that does something on every frame of play (60 a
 // second), whatever the game's speed: animations, mostly.
 type Framer interface {
