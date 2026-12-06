@@ -3110,7 +3110,18 @@
       "y": 164
      }
     ]
-   }
+   },
+   "hazards": [
+    {
+     "kind": "saucers",
+     "count": 2,
+     "colours": [
+      7,
+      4
+     ],
+     "shot_colour": 13
+    }
+   ]
   }
  ]
 }

@@ -295,8 +295,9 @@ func TestFaithfulLevels(t *testing.T) {
 	// Level 3's bombs fall, and level 4's blocks fly, at random: the
 	// routes are their layouts', played without them (TestFaithfulBombs
 	// and TestFaithfulBlocks play them). Level 5's are its layout's too,
-	// without its vampires (TestFaithfulVampires).
-	for _, l := range []int{3, 4, 5} {
+	// without its vampires (TestFaithfulVampires), and level 6's without
+	// its saucers (TestFaithfulSaucers).
+	for _, l := range []int{3, 4, 5, 6} {
 		c.Levels[l-1].Hazards, c.Levels[l-1].Sprites = nil, data.SpriteRange{}
 	}
 	for i, tt := range routes {
@@ -397,6 +398,66 @@ func TestFaithfulVampires(t *testing.T) {
 		t.Fatalf("the route with the vampires ends %q, outcome %v:\n%s", got, r.Outcome(), strings.Join(lines, "\n"))
 	}
 	t.Logf("all the bombs with the vampires in %d frames", n)
+}
+
+// TestFaithfulSaucers: on level 6, fire never jumps: standing at the
+// start firing down, the shots stream down from the player's middle and
+// shoot saucers down, falling in their own frames, 25 points each,
+// without a death; standing at the middle ladder's top, in time a saucer
+// kills the player. And the layout's route takes the bomb with the
+// saucers flying.
+func TestFaithfulSaucers(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 6, Speed: 3, Lives: 4})
+	untilAppeared(t, r)
+	g := r.Game
+	x0, y0 := g.Jumpman.X, g.Jumpman.Y
+	in[0] = input.Controller{Down: true, FireLeft: true}
+	shots, falling := false, false
+	for range 1800 {
+		frames(t, r, 1)
+		if g.Jumpman.X != x0 || g.Jumpman.Y != y0 {
+			t.Fatalf("the player moved to %d,%d firing down", g.Jumpman.X, g.Jumpman.Y)
+		}
+		for i, s := range g.SpriteAttrs[cartridge.FirstHazardSprite : cartridge.FirstHazardSprite+6] {
+			switch {
+			case i >= 2 && s.Pattern == 0xBC && s.Y != 0xDF:
+				if s.X != x0+4 {
+					t.Fatalf("a shot at X %d, from a player at %d", s.X, x0)
+				}
+				shots = true
+			case i < 2 && s.Pattern >= 0xAC && s.Pattern <= 0xB8:
+				falling = true
+			}
+		}
+	}
+	in[0] = input.Controller{}
+	if score := g.Players.Cur().Score; !shots || !falling || score < 50 || score%25 != 0 || g.Players.Cur().Lives != 4 {
+		t.Fatalf("shots %v, a saucer falling %v, score %d, %d lives", shots, falling, score, g.Players.Cur().Lives)
+	}
+
+	r = startLevel(t, c, &in, LevelPlay{Level: 6, Speed: 3, Lives: 4})
+	untilAppeared(t, r)
+	g = r.Game
+	route(t, r, &in, "R123", nil)
+	for i := 0; g.Players.Cur().Lives == 4; i++ {
+		if i == 5000 {
+			t.Fatal("no saucer touched the player in 5000 frames")
+		}
+		frames(t, r, 1)
+	}
+
+	r = startLevel(t, c, &in, LevelPlay{Level: 6, Speed: 3, Lives: 4})
+	untilAppeared(t, r)
+	lines := route(t, r, &in, "R219 D39 R235 L123 L109 R123 D79 U39 D79 L9 R235 L27 D119 L9 R133 L27 D159 L9 R123 U119 "+
+		"D159 R235", nil)
+	if got := lines[len(lines)-1]; got != "over" || r.Outcome() != Completed {
+		t.Fatalf("the route with the saucers ends %q, outcome %v:\n%s", got, r.Outcome(), strings.Join(lines, "\n"))
+	}
 }
 
 // TestFaithfulBlocks: on level 4, standing at the start, the blocks
