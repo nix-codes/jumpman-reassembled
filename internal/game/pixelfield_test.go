@@ -12,6 +12,7 @@ import (
 	"jumpman/internal/cartridge"
 	"jumpman/internal/hazard"
 	"jumpman/internal/input"
+	"jumpman/internal/screen"
 )
 
 // untilAppeared runs r until the player has started appearing, and 44
@@ -289,8 +290,9 @@ func TestFaithfulLevels(t *testing.T) {
 	}
 	// Level 3's bombs fall, and level 4's blocks fly, at random: the
 	// routes are their layouts', played without them (TestFaithfulBombs
-	// and TestFaithfulBlocks play them).
-	for _, l := range []int{3, 4} {
+	// and TestFaithfulBlocks play them). Level 5's are its layout's too,
+	// without its vampires (TestFaithfulVampires).
+	for _, l := range []int{3, 4, 5} {
 		c.Levels[l-1].Hazards, c.Levels[l-1].Sprites = nil, data.SpriteRange{}
 	}
 	for i, tt := range routes {
@@ -337,6 +339,60 @@ func TestFaithfulBombs(t *testing.T) {
 	if !exploded || r.Game.Players.Cur().Lives == 4 {
 		t.Fatalf("exploded %v, %d lives", exploded, r.Game.Players.Cur().Lives)
 	}
+}
+
+// TestFaithfulVampires: on level 5, the vampires hang asleep under the
+// arch; the third bomb taken wakes the left one, which flies down through
+// everything to the player's Y, turns at them with a squeak and kills
+// them; the others still hang.
+func TestFaithfulVampires(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 5, Speed: 3, Lives: 4})
+	untilAppeared(t, r)
+	g := r.Game
+	vampire := func(i int) screen.Sprite { return g.SpriteAttrs[cartridge.FirstHazardSprite+i] }
+	for i, want := range []screen.Sprite{{Y: 9, X: 111}, {Y: 7, X: 123}, {Y: 9, X: 135}} {
+		if v := vampire(i); v.Y != want.Y || v.X != want.X || v.Pattern != 0xA4 || v.Colour != 14 {
+			t.Fatalf("vampire %d at the start: %+v, want asleep at %d,%d, grey", i+1, v, want.X, want.Y)
+		}
+	}
+	lines := route(t, r, &in, "D119 L99 jl L33 D159 L19 ju R55 jr", nil)
+	if got := lines[len(lines)-1]; got != "jr X=87 Y=159 bombs=11" {
+		t.Fatalf("the route ends %q:\n%s", got, strings.Join(lines, "\n"))
+	}
+	turned := false
+	for range 3000 {
+		frames(t, r, 1)
+		if v := vampire(0); v.Y == 159 && v.X < 111 {
+			turned = true
+		}
+		if g.Players.Cur().Lives < 4 {
+			break
+		}
+	}
+	if !turned || g.Players.Cur().Lives == 4 {
+		t.Fatalf("turned at the player %v, %d lives; vampire 1 %+v", turned, g.Players.Cur().Lives, vampire(0))
+	}
+	if v := vampire(1); v.Y != 7 || v.Pattern != 0xA4 {
+		t.Errorf("vampire 2 woke: %+v", v)
+	}
+
+	// All 14 bombs in one life with the vampires flying: the layout's
+	// route (TestFaithfulLevels), waiting twice for a vampire to pass.
+	r = startLevel(t, c, &in, LevelPlay{Level: 5, Speed: 3, Lives: 4})
+	untilAppeared(t, r)
+	n := 0
+	lines = route(t, r, &in, "D119 L99 jl L33 D159 L19 ju R55 jr R163 jr R227 ju L213 U119 L185 jl w200 jr R213 "+
+		"U87 L167 ju R183 U15 R201 jr R237 w60 L227 L183 U15 L105 jr R183 D55 L173 jl L123 w10 L113 jl L63 U15 "+
+		"L53 w120 jl L11 w60 R21 R63 D87 R77 ju", func() { frames(t, r, 1); n++ })
+	if got := lines[len(lines)-1]; got != "over" || r.Outcome() != Completed {
+		t.Fatalf("the route with the vampires ends %q, outcome %v:\n%s", got, r.Outcome(), strings.Join(lines, "\n"))
+	}
+	t.Logf("all the bombs with the vampires in %d frames", n)
 }
 
 // TestFaithfulBlocks: on level 4, standing at the start, the blocks
