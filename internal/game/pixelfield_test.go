@@ -236,9 +236,10 @@ func TestPixelHazards(t *testing.T) {
 	}
 }
 
-// TestFaithfulLevels: JM's levels 1 and 2 converted from their draw
-// scripts (the JM LEVELS FAITHFUL cartridge) can be finished: each route
-// takes every bomb in one life, level 2's around its robots. A fall with
+// TestFaithfulLevels: JM's levels converted from their draw scripts (the
+// JM LEVELS FAITHFUL cartridge) can be finished: each route takes every
+// bomb in one life (level 7's, the 12 JM's level ends on), level 2's
+// around its robots. A fall with
 // nothing below ends, and the bottom floor stops a climb down.
 func TestFaithfulLevels(t *testing.T) {
 	routes := []struct {
@@ -269,6 +270,16 @@ func TestFaithfulLevels(t *testing.T) {
 		// girder to its ends and every ladder, the one bomb last.
 		{6, "R219 D39 R235 L123 L109 R123 D79 U39 D79 L9 R235 L27 D119 L9 R133 L27 D159 L9 R123 U119 " +
 			"D159 R235", "over"},
+		// Level 7: the 12 bombs JM's level ends on (LVL_BOMBS_LEFT), the
+		// inner y25 girders by jumping from the outer ones, the floating
+		// bombs by jumping up from the V's slopes. The top's 4 bonus bombs
+		// need the middle ladder built from carried rungs, JM's level code
+		// (to come), so they stay.
+		{7, "L11 R21 U71 L11 R21 U39 R31 jr R91 L65 jl L21 D71 R99 ju R147 ju L123 D127 L93 R157 L123 D159 " +
+			"R225 U71 R237 L225 U39 L215 jl L159 R189 jr R225 D127 L207 R225 D159 R237 L21 U127 R45",
+			"R45 X=45 Y=127 bombs=4"},
+		// Level 7's (24,66) cuts the left ladder above the y69 girder.
+		{7, "L21 U127 R45 L21 U71", "stuck"},
 		// Level 5's arch is decor (JM's player can be hoisted onto it, a
 		// dead end, where here Y would be below 0): a jump from the V's
 		// slope goes through it, landing in the valley.
