@@ -264,7 +264,8 @@ func TestFaithfulLevels(t *testing.T) {
 		{5, "D119 L99 jl L33 D159 L19 ju R55 jr R163 jr R227 ju L213 U119 L185 jl jr R213 U87 L167 ju " +
 			"R183 U15 R201 jr R237 w60 L227 L183 U15 L105 jr R183 D55 L173 jl L123 w10 L113 jl L63 U15 " +
 			"L53 jl L11 w60 R21 R63 D87 R77 ju", "over"},
-		// Level 5's arch is decor, out of JM's reach: a jump from the V's
+		// Level 5's arch is decor (JM's player can be hoisted onto it, a
+		// dead end, where here Y would be below 0): a jump from the V's
 		// slope goes through it, landing in the valley.
 		{5, "D119 L99 jl L33 U87 R63 U15 R81 jr w60", "w60 X=121 Y=31 bombs=13"},
 		// Level 3's wavy line carries the player from the top girder down
