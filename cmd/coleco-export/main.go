@@ -13,6 +13,13 @@
 // -png it also writes each level's playfield as the chip shows it, and
 // as it shows it after each bomb is taken (alone), for comparing with the
 // ROM's screen.
+//
+// A level's "colours" (pixel.Level's Shown) are the colours its tiles
+// are drawn in; the ROM reads what a shown colour stands for from the
+// level's CONTACTS, and fixes where that isn't the pixel's own (as
+// ladders and wavy lines both shown dark yellow). The level's bullet
+// and player colours go to the ROM too. With -levels N only the first
+// N levels are written.
 package main
 
 import (
@@ -42,6 +49,7 @@ func main() {
 	cartPath := flag.String("cartridge", "", "the cartridge file (required)")
 	out := flag.String("out", "", "the directory to write the .inc files to (required)")
 	pngDir := flag.String("png", "", "also write each level's playfield, as the chip shows it, as levelN.png here")
+	levels := flag.Int("levels", 0, "write only the first N levels (0: all)")
 	flag.Parse()
 	if *cartPath == "" || *out == "" {
 		flag.Usage()
@@ -59,15 +67,19 @@ func main() {
 	write(*out, "scenes.inc", src+scenes(cart))
 	var starts, ends [][playRows * 32]tile
 	var levelBombs [][][]cellChange
+	if *levels > 0 && *levels < len(cart.Levels) {
+		cart.Levels = cart.Levels[:*levels]
+	}
 	for i, l := range cart.Levels {
 		if l.Shapes == nil {
 			log.Fatalf("level %d isn't drawn in pixels", i+1)
 		}
 		n := i + 1
 		pix := l.Shapes.Build()
-		tiles, changed := resolve(pix)
-		bombs := bombChanges(n, l.Shapes, pix, tiles)
-		fixes := levelFixes(n, l.Shapes, pix, tiles)
+		lc := levelColoursOf(l.Shapes)
+		tiles, changed := resolve(pix, lc)
+		bombs := bombChanges(n, l.Shapes, pix, tiles, lc)
+		fixes := levelFixes(n, l.Shapes, pix, tiles, lc)
 		end := tiles
 		for _, changes := range bombs {
 			for _, c := range changes {
@@ -78,7 +90,7 @@ func main() {
 		levelBombs = append(levelBombs, bombs)
 		fmt.Printf("level %d, %s: %d distinct tiles, %d pixels changed colour to fit 2 colours a row, %d contact fixes\n",
 			n, name(&l), len(uniqueTiles(tiles, bombs)), changed, len(fixes))
-		write(*out, fmt.Sprintf("level%d.inc", n), src+level(n, &l, tiles, bombs)+fixesSource(n, fixes)+robotsSource(n, &l))
+		write(*out, fmt.Sprintf("level%d.inc", n), src+level(n, &l, tiles, bombs, lc)+fixesSource(n, fixes)+robotsSource(n, &l))
 		if *pngDir != "" {
 			writePNG(filepath.Join(*pngDir, fmt.Sprintf("level%d.png", n)), tiles, l.Backdrop)
 			// Each bomb taken alone, as the ROM draws it.
@@ -148,26 +160,58 @@ func statusText(t data.Text) string {
 // bytes (foreground in the high nibble, background in the low).
 type tile [16]byte
 
-// rowPriority ranks the colours a clashing row keeps: the higher, the
+// rowPriority ranks the colours a clashing row keeps, by what they stand
+// for (CONTACTS): the higher, the
 // more it matters to keep it. What the player touches comes first, as
 // play reads it from the colours: a bomb, a ladder, a wavy line, then
 // what they stand on.
-var rowPriority = map[byte]int{8: 4, 4: 3, 6: 2, 2: 1}
+var rowPriority = map[byte]int{8: 4, 2: 3, 4: 2, 1: 1}
 
-// resolve is the play area's tiles, each 8-pixel row in two colours at
-// most. A row with more keeps its colour with the highest priority, then
+// levelColours are the colours a level's pixels are shown in (its Shown,
+// or their own), and what the ROM reads each shown colour as standing
+// for (CONTACTS): the contact of the pixels' colour shown in it, a bomb's
+// before a ladder's before a wavy line's before a girder's where two
+// share one.
+type levelColours struct {
+	shown, contacts [16]byte
+}
+
+func levelColoursOf(l *pixel.Level) levelColours {
+	var lc levelColours
+	for c := range lc.shown {
+		lc.shown[c] = byte(c)
+	}
+	if l.Shown != nil {
+		lc.shown = *l.Shown
+	}
+	for _, c := range []byte{8, 4, 6, 2} {
+		if s := lc.shown[c] & 0x0F; lc.contacts[s] == 0 {
+			lc.contacts[s] = contactOf(c)
+		}
+	}
+	return lc
+}
+
+// resolve is the play area's tiles, in the colours lc shows the pixels
+// in, each 8-pixel row in two colours at most. A row with more keeps its colour with the highest priority, then
 // of the rest the one with the most pixels (black, 0, on a tie). Pixels
 // of the other colours take that second colour. changed counts them.
-func resolve(pix *pixel.Bitmap) (tiles [playRows * 32]tile, changed int) {
+func resolve(pix *pixel.Bitmap, lc levelColours) (tiles [playRows * 32]tile, changed int) {
 	for cell := range tiles {
 		x0, y0 := cell%32*8, cell/32*8
 		for r := range 8 {
-			row := pix[y0+r][x0 : x0+8]
+			var row [8]byte
+			for x, c := range pix[y0+r][x0 : x0+8] {
+				if c != 0 {
+					c = lc.shown[c&0x0F] & 0x0F
+				}
+				row[x] = c
+			}
 			var count [16]int
 			for _, c := range row {
 				count[c]++
 			}
-			keep1, keep2 := pickTwo(count)
+			keep1, keep2 := pickTwo(count, lc)
 			// The foreground is the colour that isn't black, or the one
 			// with priority: a row of one colour is all foreground.
 			fg, bg := keep1, keep2
@@ -196,7 +240,7 @@ func resolve(pix *pixel.Bitmap) (tiles [playRows * 32]tile, changed int) {
 
 // pickTwo: the colours a row keeps. keep2 is keep1 when the row has one
 // colour (black when it's empty).
-func pickTwo(count [16]int) (keep1, keep2 byte) {
+func pickTwo(count [16]int, lc levelColours) (keep1, keep2 byte) {
 	var present []byte
 	for c, n := range count {
 		if n > 0 {
@@ -208,8 +252,9 @@ func pickTwo(count [16]int) (keep1, keep2 byte) {
 	}
 	// keep1: the highest priority, or the most pixels among equals.
 	better := func(a, b byte, prio bool) bool {
-		if prio && rowPriority[a] != rowPriority[b] {
-			return rowPriority[a] > rowPriority[b]
+		pa, pb := rowPriority[lc.contacts[a]], rowPriority[lc.contacts[b]]
+		if prio && pa != pb {
+			return pa > pb
 		}
 		if count[a] != count[b] {
 			return count[a] > count[b]
@@ -269,14 +314,14 @@ type cellChange struct {
 // no cell may change with two bombs: the exporter stops if one does.
 // Nor may the player's outline (6 pixels by 10, as the game's) reach two
 // bombs at once: the ROM takes the one whose box it reaches.
-func bombChanges(n int, l *pixel.Level, start *pixel.Bitmap, tiles [playRows * 32]tile) [][]cellChange {
+func bombChanges(n int, l *pixel.Level, start *pixel.Bitmap, tiles [playRows * 32]tile, lc levelColours) [][]cellChange {
 	owner := map[int]int{}
 	var out [][]cellChange
 	for i := range l.Bombs {
 		b := *start
 		l.PutBomb(&b, i, true)
 		l.DrawEvent(&b, i)
-		after, _ := resolve(&b)
+		after, _ := resolve(&b, lc)
 		var changes []cellChange
 		for cell := range after {
 			if after[cell] == tiles[cell] {
@@ -332,9 +377,9 @@ type fix struct {
 }
 
 // cellFixes are the fixes cell needs: its pixels whose contact, as the
-// chip shows tile t, isn't that of their colour in pix, grouped by their
-// contact.
-func cellFixes(cell int, pix *pixel.Bitmap, t tile, cond byte) []fix {
+// ROM reads the colour the chip shows tile t in (lc's contacts), isn't
+// that of their colour in pix, grouped by their contact.
+func cellFixes(cell int, pix *pixel.Bitmap, t tile, cond byte, lc levelColours) []fix {
 	var out []fix
 	x0, y0 := cell%32*8, cell/32*8
 	for r := range 8 {
@@ -346,7 +391,7 @@ func cellFixes(cell int, pix *pixel.Bitmap, t tile, cond byte) []fix {
 				shown = t[8+r] >> 4
 			}
 			want := contactOf(pix[y0+r][x0+x])
-			if contactOf(shown) == want {
+			if lc.contacts[shown] == want {
 				continue
 			}
 			if _, ok := masks[want]; !ok {
@@ -366,20 +411,20 @@ func cellFixes(cell int, pix *pixel.Bitmap, t tile, cond byte) []fix {
 // its tile) has its fixes as the level starts hold only while the bomb is
 // there. No cell with fixes may change with two bombs: the exporter stops
 // if one does.
-func levelFixes(n int, l *pixel.Level, start *pixel.Bitmap, tiles [playRows * 32]tile) []fix {
+func levelFixes(n int, l *pixel.Level, start *pixel.Bitmap, tiles [playRows * 32]tile, lc levelColours) []fix {
 	owner := map[int]int{}
 	var out []fix
 	for i := range l.Bombs {
 		b := *start
 		l.PutBomb(&b, i, true)
 		l.DrawEvent(&b, i)
-		resolved, _ := resolve(&b)
+		resolved, _ := resolve(&b, lc)
 		for cell := range resolved {
 			if !cellDiffers(cell, start, &b) && resolved[cell] == tiles[cell] {
 				continue
 			}
-			before := cellFixes(cell, start, tiles[cell], 0)
-			after := cellFixes(cell, &b, resolved[cell], 0x80|byte(i+1))
+			before := cellFixes(cell, start, tiles[cell], 0, lc)
+			after := cellFixes(cell, &b, resolved[cell], 0x80|byte(i+1), lc)
 			if len(before) == 0 && len(after) == 0 {
 				continue
 			}
@@ -395,7 +440,7 @@ func levelFixes(n int, l *pixel.Level, start *pixel.Bitmap, tiles [playRows * 32
 		if i, ok := owner[cell]; ok {
 			cond = byte(i + 1)
 		}
-		out = append(out, cellFixes(cell, start, tiles[cell], cond)...)
+		out = append(out, cellFixes(cell, start, tiles[cell], cond, lc)...)
 	}
 	slices.SortStableFunc(out, func(a, b fix) int { return a.addr - b.addr })
 	return out
@@ -467,7 +512,7 @@ func fixesSource(n int, fixes []fix) string {
 }
 
 // level is level n's source: its tiles, its map of them, and its tables.
-func level(n int, l *cartridge.Level, tiles [playRows * 32]tile, bombs [][]cellChange) string {
+func level(n int, l *cartridge.Level, tiles [playRows * 32]tile, bombs [][]cellChange, lc levelColours) string {
 	var b strings.Builder
 	list := uniqueTiles(tiles, bombs)
 	if len(list) > 256 {
@@ -485,6 +530,19 @@ func level(n int, l *cartridge.Level, tiles [playRows * 32]tile, bombs [][]cellC
 	fmt.Fprintf(&b, "%sBONUS    EQU $%04d ; BCD\n", p, l.Bonus)
 	fmt.Fprintf(&b, "%sBULLETS  EQU %d\n", p, l.Bullets)
 	fmt.Fprintf(&b, "%sTILE_COUNT EQU %d\n", p, len(list))
+	// The sprites' colours: the bullets' (white if the level has none),
+	// the player's head and body (JMJ's white and dark yellow): sprites
+	// 4, 2 and 3 of data.InitialSprites.
+	colourOr := func(c, or byte) byte {
+		if c == 0 {
+			return or
+		}
+		return c
+	}
+	fmt.Fprintf(&b, "%sBULLET_COLOUR EQU %d\n", p, colourOr(l.BulletColour, data.InitialSprites[3].Colour&0x0F))
+	fmt.Fprintf(&b, "%sHEAD_COLOUR EQU %d\n", p, colourOr(l.PlayerColours[0], data.InitialSprites[1].Colour&0x0F))
+	fmt.Fprintf(&b, "%sBODY_COLOUR EQU %d\n", p, colourOr(l.PlayerColours[1], data.InitialSprites[2].Colour&0x0F))
+	fmt.Fprintf(&b, "\n; %sCONTACTS: what each colour the level is shown in stands for (contact bits: 1 girder, 2 ladder, 4 wavy line, 8 bomb).\n%sCONTACTS:\n\tDB %s\n", p, p, hexList(lc.contacts[:]))
 	fmt.Fprintf(&b, "\n; %sNAME: the level's name, shown in the status panel as it opens (PRINT_TEXTS).\n%sNAME:\n%s\tDB 0\n", p, p, statusText(l.Name))
 
 	fmt.Fprintf(&b, "\n; %sTILES: the level's distinct tiles, tile 0 empty: 8 pattern bytes, then 8 colour bytes.\n%sTILES:\n", p, p)
