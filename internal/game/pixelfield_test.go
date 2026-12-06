@@ -257,6 +257,16 @@ func TestFaithfulLevels(t *testing.T) {
 		{4, "U39 L97 jl L45 jl L11 R21 jr R63 U1 L13 R105 L63 D39 R67 jr R123 D79 jl L61 ju w30 L45 D119 " +
 			"R107 ju w30 R105 D159 L45 ju w30 L13 ju w150 R21 jr R67 jr R149 jr R201 jr R235 L225 jl L183 U1 " +
 			"R233 L141 R183 D39 L179 jl L123 D79 jr R185 ju w30 R201 D119 L139 ju w30 L141 D159 R201 ju w30 R233", "over"},
+		// Level 5: the floating bombs over the pits by jumping over them,
+		// (125,20) by jumping across the valley (straight up, the valley's
+		// floor goes with the bomb and the fall is deadly, as in JM), the
+		// wavy lines down from the top side girders.
+		{5, "D119 L99 jl L33 D159 L19 ju R55 jr R163 jr R227 ju L213 U119 L185 jl jr R213 U87 L167 ju " +
+			"R183 U15 R201 jr R237 w60 L227 L183 U15 L105 jr R183 D55 L173 jl L123 w10 L113 jl L63 U15 " +
+			"L53 jl L11 w60 R21 R63 D87 R77 ju", "over"},
+		// Level 5's arch is decor, out of JM's reach: a jump from the V's
+		// slope goes through it, landing in the valley.
+		{5, "D119 L99 jl L33 U87 R63 U15 R81 jr w60", "w60 X=121 Y=31 bombs=13"},
 		// Level 3's wavy line carries the player from the top girder down
 		// to the floor, where they walk off it.
 		{3, "L27 U1 R43 jr R81 jr R125 w20 D159 w30 L99", "L99 X=99 Y=159 bombs=12"},
