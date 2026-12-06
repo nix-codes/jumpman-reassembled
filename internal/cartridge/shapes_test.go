@@ -174,7 +174,7 @@ func TestShapesHazards(t *testing.T) {
 	if r, _ := l.Hardware(); r.Sprites != 2 {
 		t.Errorf("the report counts %d sprites on a line, want 2: the player and the robot", r.Sprites)
 	}
-	tiles, err := Load("cartridges/jm-levels-draft.json")
+	tiles, err := Load("cartridges/jm-levels-tiles.json")
 	if err != nil {
 		t.Fatal(err)
 	}

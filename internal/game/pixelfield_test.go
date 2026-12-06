@@ -401,7 +401,7 @@ func TestFaithfulDeathPlace(t *testing.T) {
 }
 
 // TestPixelsPlayAsTiles: the pixel playfield reads the same colours the
-// same way as the tile map. The JM LEVELS DRAFT's levels, drawn in
+// same way as the tile map. The JM LEVELS TILES's levels, drawn in
 // pixels from their tiles, play exactly as on their maps: the same
 // route, every bomb in one life, gives the player the same place,
 // contacts and bombs left at every frame. (The tile map's quirks, rows
@@ -416,7 +416,7 @@ func TestPixelsPlayAsTiles(t *testing.T) {
 			"R155 D61 L144 R200 R235 D93 L179 D157 L163 R179 U93 R235 U21 L91 D61 L56 L43 " +
 			"D93 L11 D125 R48 L11 D157 R37 L11 U93 R43 U61 jl U21 R40 ju L11 D61 jr D93 R75 jr",
 	}
-	draft, err := cartridge.Load("../cartridge/cartridges/jm-levels-draft.json")
+	draft, err := cartridge.Load("../cartridge/cartridges/jm-levels-tiles.json")
 	if err != nil {
 		t.Fatal(err)
 	}
