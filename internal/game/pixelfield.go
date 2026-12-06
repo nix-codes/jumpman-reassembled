@@ -139,10 +139,16 @@ func (p *pixelField) drawEvent(i int) { p.shapes.DrawEvent(p.pix, i) }
 
 // drawShape stamps the level's shape name at x, y (a hazard's
 // World.DrawShape); nothing if the level has no such shape.
-func (p *pixelField) drawShape(name string, x, y int) {
+func (p *pixelField) drawShape(name string, x, y int) { p.stamp(name, x, y, false) }
+
+// eraseShape takes the level's shape name off at x, y (a hazard's
+// World.EraseShape); nothing if the level has no such shape.
+func (p *pixelField) eraseShape(name string, x, y int) { p.stamp(name, x, y, true) }
+
+func (p *pixelField) stamp(name string, x, y int, erase bool) {
 	for _, sh := range p.shapes.Shapes {
 		if sh.Name == name {
-			pixel.Paint(p.pix, pixel.Stamp{Shape: sh, X: x, Y: y, Count: 1})
+			pixel.Paint(p.pix, pixel.Stamp{Shape: sh, X: x, Y: y, Count: 1, Erase: erase})
 			return
 		}
 	}

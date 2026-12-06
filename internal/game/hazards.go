@@ -261,6 +261,17 @@ func (w world) DrawShape(name string, x, y int) {
 		p.drawShape(name, x, y)
 	}
 }
+func (w world) EraseShape(name string, x, y int) {
+	if p, ok := w.g.field.(*pixelField); ok {
+		p.eraseShape(name, x, y)
+	}
+}
+func (w world) Pixel(x, y int) byte {
+	if p, ok := w.g.field.(*pixelField); ok {
+		return p.at(x, y)
+	}
+	return 0
+}
 func (w world) MovePlayer(dx, dy int) {
 	w.g.Jumpman.X += byte(dx)
 	w.g.Jumpman.Y += byte(dy)

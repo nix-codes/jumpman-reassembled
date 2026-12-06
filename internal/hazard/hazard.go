@@ -199,6 +199,14 @@ type World interface {
 	// drawn in pixels, with that shape (checked by the kind, as it's
 	// made): otherwise it does nothing.
 	DrawShape(name string, x, y int)
+	// EraseShape takes the level's shape name off at x, y: its pixels
+	// (all but its '.'s) set to 0, as a stamp's "erase" does. Like
+	// DrawShape, only on a level drawn in pixels, with that shape.
+	EraseShape(name string, x, y int)
+	// Pixel is the colour of the playfield's pixel at screen x, y, on a
+	// level drawn in pixels: what the player would touch there. 0 off
+	// the play area, or on a level drawn in tiles.
+	Pixel(x, y int) byte
 }
 
 // sounds are the kinds' own sounds, numbered on from data.Sounds.

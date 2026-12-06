@@ -23,17 +23,25 @@ type fakeWorld struct {
 	sounds   []int
 	songs    map[int]*sound.Song
 	score    int
-	drawn    []drawnShape // DrawShape's
+	drawn    []drawnShape    // DrawShape's and EraseShape's
+	pix      map[[2]int]byte // Pixel's colours, 0 where not set
 }
 
 type drawnShape struct {
-	name string
-	x, y int
+	name  string
+	x, y  int
+	erase bool
 }
 
 func (w *fakeWorld) DrawShape(name string, x, y int) {
-	w.drawn = append(w.drawn, drawnShape{name, x, y})
+	w.drawn = append(w.drawn, drawnShape{name: name, x: x, y: y})
 }
+
+func (w *fakeWorld) EraseShape(name string, x, y int) {
+	w.drawn = append(w.drawn, drawnShape{name: name, x: x, y: y, erase: true})
+}
+
+func (w *fakeWorld) Pixel(x, y int) byte { return w.pix[[2]int{x, y}] }
 
 func (w *fakeWorld) Random() byte        { w.r += 37; return w.r }
 func (w *fakeWorld) Player() (x, y byte) { return w.x, w.y }
@@ -1217,7 +1225,7 @@ func TestRungs(t *testing.T) {
 	}
 	w.x, w.y = 123, 71
 	f.Frame(w)
-	if !reflect.DeepEqual(w.drawn, []drawnShape{{"ladder", 122, 66}}) || shown() || !reflect.DeepEqual(w.sounds, []int{24}) {
+	if !reflect.DeepEqual(w.drawn, []drawnShape{{name: "ladder", x: 122, y: 66}}) || shown() || !reflect.DeepEqual(w.sounds, []int{24}) {
 		t.Fatalf("drawn %v, rung shown %v, sounds %v: want the first piece at 122,66, the rung gone, a tick", w.drawn, shown(), w.sounds)
 	}
 	// Not carrying, nothing more is drawn there.
@@ -1234,7 +1242,7 @@ func TestRungs(t *testing.T) {
 	}
 	taker.BombTaken(w, lv.Bombs[1].Row, lv.Bombs[1].Col)
 	f.Frame(w)
-	if !reflect.DeepEqual(w.drawn[1:], []drawnShape{{"ladder", 122, 58}}) {
+	if !reflect.DeepEqual(w.drawn[1:], []drawnShape{{name: "ladder", x: 122, y: 58}}) {
 		t.Fatalf("drawn %v, want the second piece at 122,58", w.drawn)
 	}
 	// All built: carrying on draws nothing more.
