@@ -28,12 +28,16 @@ func TestPixels(t *testing.T) {
 	if got := pixelAt(&s, 0, 0); got != rgb(4) {
 		t.Errorf("a pixel of colour 0 shows %v, not the tile beneath", got)
 	}
+	s.PixelColours = &[16]byte{8: 5}
+	if got := pixelAt(&s, 1, 0); got != rgb(5) {
+		t.Errorf("red shown as light blue shows %v", got)
+	}
 	s.UseTextNames = true
 	if got := pixelAt(&s, 1, 0); got != rgb(4) {
 		t.Errorf("the text screen shows the pixels: %v", got)
 	}
 	s.Reset()
-	if s.Pixels != nil {
+	if s.Pixels != nil || s.PixelColours != nil {
 		t.Error("Reset keeps the pixels")
 	}
 }

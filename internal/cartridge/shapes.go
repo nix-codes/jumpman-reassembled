@@ -48,6 +48,9 @@ type fileShapes struct {
 	Draw  []fileStamp          `json:"draw"`
 	Bomb  string               `json:"bomb"`
 	Bombs []fileBomb           `json:"bombs"`
+	// Colours shows a colour of the art as another, by hex digit: {"2":
+	// "4"} draws green, still stood on, in dark blue.
+	Colours map[string]string `json:"colours,omitempty"`
 }
 
 type fileShape struct {
@@ -84,6 +87,20 @@ var columnNames = map[string]pixel.Column{"": pixel.NoColumn, "ladder": pixel.La
 func (fs *fileShapes) level(l *Level) error {
 	if len(fs.Art) == 0 {
 		return errors.New(`"art" has no shapes`)
+	}
+	if len(fs.Colours) > 0 {
+		shown := new([16]byte)
+		for c := range shown {
+			shown[c] = byte(c)
+		}
+		for from, to := range fs.Colours {
+			f, t := hexColour(from), hexColour(to)
+			if f < 1 || t < 1 {
+				return fmt.Errorf(`"colours": %q: %q should be colours, hex digits 1-F`, from, to)
+			}
+			shown[f] = byte(t)
+		}
+		l.Shapes.Shown = shown
 	}
 	shapes := map[string]*pixel.Shape{}
 	names := make([]string, 0, len(fs.Art))
@@ -225,8 +242,24 @@ func inside(sh *pixel.Shape, x, y int) bool {
 }
 
 // encodeShapes is l's shapes as the file has them.
+// hexColour is the colour the hex digit s names, -1 if it isn't one.
+func hexColour(s string) int {
+	if len(s) != 1 {
+		return -1
+	}
+	return strings.Index("0123456789ABCDEF", strings.ToUpper(s))
+}
+
 func encodeShapes(l *pixel.Level) *fileShapes {
 	fs := &fileShapes{Art: map[string]fileShape{}, Bomb: l.Bomb.Name}
+	if l.Shown != nil {
+		fs.Colours = map[string]string{}
+		for c, to := range l.Shown {
+			if int(to) != c {
+				fs.Colours[string("0123456789ABCDEF"[c])] = string("0123456789ABCDEF"[to])
+			}
+		}
+	}
 	for _, sh := range l.Shapes {
 		f := fileShape{}
 		for name, c := range columnNames {

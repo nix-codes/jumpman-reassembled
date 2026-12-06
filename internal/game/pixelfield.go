@@ -24,7 +24,9 @@ func (p *pixelField) build() {
 
 // show: the screen shows the pixels themselves, so what changes them
 // later shows at once.
-func (p *pixelField) show() { p.g.Screen.Pixels = p.pix }
+func (p *pixelField) show() {
+	p.g.Screen.Pixels, p.g.Screen.PixelColours = p.pix, p.shapes.Shown
+}
 
 // look: as FindContact on tiles, without the grid. The player's outline
 // is 10 lines from the line below Y (where the sprite is drawn): 6

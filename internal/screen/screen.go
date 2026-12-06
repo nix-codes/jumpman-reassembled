@@ -85,6 +85,9 @@ type Screen struct {
 	// aren't bound by its 2 colours per row of a tile (see package
 	// pixel). Only the PC shows them.
 	Pixels *Bitmap
+	// PixelColours, if set, is the colour each of Pixels' colours is
+	// shown in.
+	PixelColours *[16]byte
 
 	status byte
 }
@@ -112,7 +115,7 @@ func (s *Screen) Reset() {
 	s.ColourSet = -1
 	s.On, s.Interrupts, s.BigSprites = false, false, false
 	s.Backdrop = 0
-	s.Pixels = nil
+	s.Pixels, s.PixelColours = nil, nil
 }
 
 // Clear empties all the tables.

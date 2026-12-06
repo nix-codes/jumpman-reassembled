@@ -78,6 +78,34 @@ func TestShapesRoundTrip(t *testing.T) {
 	}
 }
 
+// TestShapesColours: "colours" shows colours as others, leaving the
+// pixels, and so what the player touches, as they are; it writes and
+// reads back.
+func TestShapesColours(t *testing.T) {
+	c, err := Parse([]byte(strings.Replace(pixelTest(t), `"shapes": {`, `"shapes": {"colours": {"2": "4", "4": "a"},`, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := c.Levels[0].Shapes
+	if s.Shown == nil || s.Shown[2] != 4 || s.Shown[4] != 10 || s.Shown[8] != 8 {
+		t.Fatalf("shown as %v", s.Shown)
+	}
+	if b := s.Build(); b[170][0] != 2 || b[106][123] != 4 {
+		t.Error("the pixels' colours changed")
+	}
+	b, err := Encode(c.Title, c.Levels)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := Parse(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(back.Levels, c.Levels) {
+		t.Errorf("read back differently:\n%s", b)
+	}
+}
+
 // TestShapesErrors: a broken level drawn in pixels is refused, saying
 // what's wrong.
 func TestShapesErrors(t *testing.T) {
@@ -98,6 +126,7 @@ func TestShapesErrors(t *testing.T) {
 		{"red elsewhere", `"..66....",`, `"..68....",`, `shape "wavy" has red (8) pixels`},
 		{"bomb outside", `{"x": 216, "y": 150}`, `{"x": 250, "y": 150}`, `bomb 2 at x 250, y 150: its shape goes outside`},
 		{"bombs overlap", `{"x": 216, "y": 150}`, `{"x": 20, "y": 160}`, `bomb 2 at x 20, y 160 overlaps bomb 1`},
+		{"colours", `"shapes": {`, `"shapes": {"colours": {"2": "G"},`, `"colours": "2": "G" should be colours`},
 		{"hidden bombs", `"bullets": 0,`, `"bullets": 0, "hidden_bombs": 4,`, `"hidden_bombs" is 4`},
 	}
 	for _, tt := range tests {

@@ -165,10 +165,14 @@ func (s *Screen) Render(pix []byte) {
 	}
 
 	if s.Pixels != nil && s.Mode == Play && !s.UseTextNames {
+		shown := func(c byte) byte { return c }
+		if s.PixelColours != nil {
+			shown = func(c byte) byte { return s.PixelColours[c] }
+		}
 		for y := range PlayHeight {
 			for x, c := range s.Pixels[y] {
 				if c != 0 {
-					set(x, y, Palette[c&0x0F])
+					set(x, y, Palette[shown(c&0x0F)&0x0F])
 				}
 			}
 		}

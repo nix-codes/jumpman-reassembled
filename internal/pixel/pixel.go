@@ -66,6 +66,10 @@ type Level struct {
 	Draw   []Stamp
 	Bomb   *Shape
 	Bombs  []Bomb
+	// Shown, if set, is the colour each colour is shown in. The pixels
+	// keep their own colours, which say what the player touches (green
+	// stood on, dark blue climbed...): only the screen changes.
+	Shown *[16]byte
 }
 
 // Bitmap is the level's pixels, a colour each.
