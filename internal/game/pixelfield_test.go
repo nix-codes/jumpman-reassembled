@@ -265,6 +265,10 @@ func TestFaithfulLevels(t *testing.T) {
 		{5, "D119 L99 jl L33 D159 L19 ju R55 jr R163 jr R227 ju L213 U119 L185 jl jr R213 U87 L167 ju " +
 			"R183 U15 R201 jr R237 w60 L227 L183 U15 L105 jr R183 D55 L173 jl L123 w10 L113 jl L63 U15 " +
 			"L53 jl L11 w60 R21 R63 D87 R77 ju", "over"},
+		// Level 6: no jumps (JM's trigger fires instead there): every
+		// girder to its ends and every ladder, the one bomb last.
+		{6, "R219 D39 R235 L123 L109 R123 D79 U39 D79 L9 R235 L27 D119 L9 R133 L27 D159 L9 R123 U119 " +
+			"D159 R235", "over"},
 		// Level 5's arch is decor (JM's player can be hoisted onto it, a
 		// dead end, where here Y would be below 0): a jump from the V's
 		// slope goes through it, landing in the valley.
