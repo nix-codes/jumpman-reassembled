@@ -38,7 +38,12 @@ import (
 // times (1 if left out), moving "dx", "dy" each time. "erase": true
 // takes a shape off instead, setting its pixels to 0. The bombs are all
 // drawn with the shape named by "bomb", each at its x, y, and taking one
-// draws its own "draw": its event.
+// draws its own "draw": its event. A bomb with "hidden": true isn't drawn
+// as the level starts: another bomb's event draws it, stamping the bomb
+// shape at its x, y (as JM's level 8's bombs appear as it's built), and
+// until then it can't be taken. Each hidden bomb is drawn by exactly one
+// other bomb's event, and an event stamps the bomb shape only where a
+// hidden bomb is, so no bomb is drawn twice.
 //
 // The tile-only settings ("events", "spell", "touch_draws", "dark")
 // can't be used on a level drawn in pixels yet. Hazards can: they're told
@@ -82,9 +87,10 @@ type fileStamp struct {
 }
 
 type fileBomb struct {
-	X    int         `json:"x"`
-	Y    int         `json:"y"`
-	Draw []fileStamp `json:"draw,omitempty"`
+	X      int         `json:"x"`
+	Y      int         `json:"y"`
+	Hidden bool        `json:"hidden,omitempty"`
+	Draw   []fileStamp `json:"draw,omitempty"`
 }
 
 const (
@@ -200,7 +206,7 @@ func (fs *fileShapes) level(l *Level) error {
 				return fmt.Errorf("bomb %d at x %d, y %d overlaps bomb %d", i+1, fb.X, fb.Y, j+1)
 			}
 		}
-		b := pixel.Bomb{X: fb.X, Y: fb.Y}
+		b := pixel.Bomb{X: fb.X, Y: fb.Y, Hidden: fb.Hidden}
 		if b.Event, err = stamps(fmt.Sprintf("bomb %d", i+1), fb.Draw); err != nil {
 			return err
 		}
@@ -208,10 +214,45 @@ func (fs *fileShapes) level(l *Level) error {
 		cx, cy := fb.X+bomb.Width()/2, fb.Y+bomb.Height()/2
 		l.Bombs = append(l.Bombs, data.Bomb{Row: cy / 8, Col: cx / 8})
 	}
+	if err := hiddenBombs(l.Shapes); err != nil {
+		return err
+	}
 	for r := range l.Map {
 		l.Map[r] = strings.Repeat(" ", 32)
 	}
 	l.LadderColumns, l.WavyColumns = l.Shapes.Columns()
+	return nil
+}
+
+// hiddenBombs checks that each hidden bomb is drawn by exactly one other
+// bomb's event, and that events stamp the bomb shape only on hidden
+// bombs: a bomb drawn again after it's taken could be taken twice.
+func hiddenBombs(l *pixel.Level) error {
+	drawnBy := make([]int, len(l.Bombs))
+	for i, b := range l.Bombs {
+		for _, s := range b.Event {
+			if s.Shape != l.Bomb || s.Erase {
+				continue
+			}
+			for _, p := range s.Places() {
+				j := slices.IndexFunc(l.Bombs, func(o pixel.Bomb) bool { return o.X == p[0] && o.Y == p[1] })
+				switch {
+				case j < 0 || !l.Bombs[j].Hidden:
+					return fmt.Errorf("bomb %d draws the bomb shape at x %d, y %d, where there's no hidden bomb", i+1, p[0], p[1])
+				case j == i:
+					return fmt.Errorf("bomb %d draws itself", i+1)
+				case drawnBy[j] != 0:
+					return fmt.Errorf("hidden bomb %d is drawn by bombs %d and %d: once only", j+1, drawnBy[j], i+1)
+				}
+				drawnBy[j] = i + 1
+			}
+		}
+	}
+	for j, b := range l.Bombs {
+		if b.Hidden && drawnBy[j] == 0 {
+			return fmt.Errorf("bomb %d is hidden, and no bomb's \"draw\" draws it: it could never be taken", j+1)
+		}
+	}
 	return nil
 }
 
@@ -340,7 +381,7 @@ func encodeShapes(l *pixel.Level) *fileShapes {
 	}
 	fs.Draw = stamps(l.Draw)
 	for _, b := range l.Bombs {
-		fs.Bombs = append(fs.Bombs, fileBomb{X: b.X, Y: b.Y, Draw: stamps(b.Event)})
+		fs.Bombs = append(fs.Bombs, fileBomb{X: b.X, Y: b.Y, Hidden: b.Hidden, Draw: stamps(b.Event)})
 	}
 	return fs
 }

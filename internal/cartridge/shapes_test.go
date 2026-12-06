@@ -130,6 +130,62 @@ func TestShapesCycle(t *testing.T) {
 	}
 }
 
+// bombDrawn is the end of the test level's first bomb's event, for a
+// bomb shape stamp to go after.
+const bombDrawn = `{"shape": "girder", "x": 16, "y": 140, "count": 3, "dx": 8}`
+
+// hiddenTest is the test level with its 4th bomb hidden, drawn by the
+// 1st bomb's event.
+func hiddenTest(t *testing.T) string {
+	t.Helper()
+	s := strings.Replace(pixelTest(t), `{"x": 160, "y": 108}`, `{"x": 160, "y": 108, "hidden": true}`, 1)
+	return strings.Replace(s, bombDrawn, bombDrawn+`, {"shape": "bomb", "x": 160, "y": 108}`, 1)
+}
+
+// TestShapesHidden: a hidden bomb isn't drawn as the level starts; the
+// event of the bomb that draws it does. It writes and reads back. A
+// hidden bomb drawn twice, or by itself, is refused.
+func TestShapesHidden(t *testing.T) {
+	c, err := Parse([]byte(hiddenTest(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := c.Levels[0].Shapes
+	if !s.Bombs[3].Hidden || s.Bombs[0].Hidden || len(c.Levels[0].Bombs) != 4 {
+		t.Fatalf("bombs %+v", s.Bombs)
+	}
+	b := s.Build()
+	if b[110][162] == 8 {
+		t.Error("the hidden bomb is drawn as the level starts")
+	}
+	if b[166][18] != 8 {
+		t.Error("the first bomb isn't drawn")
+	}
+	s.DrawEvent(b, 0)
+	if b[110][162] != 8 {
+		t.Error("the first bomb's event doesn't draw the hidden bomb")
+	}
+	enc, err := Encode(c.Title, c.Levels)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := Parse(enc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(back.Levels, c.Levels) {
+		t.Errorf("read back differently:\n%s", enc)
+	}
+	twice := strings.Replace(hiddenTest(t), `{"x": 216, "y": 150}`, `{"x": 216, "y": 150, "draw": [{"shape": "bomb", "x": 160, "y": 108}]}`, 1)
+	if _, err := Parse([]byte(twice)); err == nil || !strings.Contains(err.Error(), "hidden bomb 4 is drawn by bombs 1 and 2") {
+		t.Errorf("drawn twice: got %v", err)
+	}
+	itself := strings.Replace(pixelTest(t), `{"x": 160, "y": 108}`, `{"x": 160, "y": 108, "hidden": true, "draw": [{"shape": "bomb", "x": 160, "y": 108}]}`, 1)
+	if _, err := Parse([]byte(itself)); err == nil || !strings.Contains(err.Error(), "bomb 4 draws itself") {
+		t.Errorf("drawn by itself: got %v", err)
+	}
+}
+
 // TestShapesErrors: a broken level drawn in pixels is refused, saying
 // what's wrong.
 func TestShapesErrors(t *testing.T) {
@@ -156,6 +212,9 @@ func TestShapesErrors(t *testing.T) {
 		{"cycle shown", `"shapes": {`, `"shapes": {"cycle": {"colour": "8", "shown": "A0"},`, `"cycle": "shown" colour 2 is "0"`},
 		{"cycle frames", `"shapes": {`, `"shapes": {"cycle": {"colour": "8", "shown": "A", "frames": 256},`, `"cycle": "frames" is 256`},
 		{"hidden bombs", `"bullets": 0,`, `"bullets": 0, "hidden_bombs": 4,`, `"hidden_bombs" is 4`},
+		{"hidden, never drawn", `{"x": 160, "y": 108}`, `{"x": 160, "y": 108, "hidden": true}`, `bomb 4 is hidden, and no bomb's "draw" draws it`},
+		{"bomb drawn on no hidden one", bombDrawn, bombDrawn + `, {"shape": "bomb", "x": 160, "y": 108}`, `bomb 1 draws the bomb shape at x 160, y 108, where there's no hidden bomb`},
+		{"bomb drawn elsewhere", bombDrawn, bombDrawn + `, {"shape": "bomb", "x": 100, "y": 20}`, `bomb 1 draws the bomb shape at x 100, y 20, where there's no hidden bomb`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

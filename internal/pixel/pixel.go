@@ -53,10 +53,13 @@ func (s Stamp) Places() [][2]int {
 }
 
 // Bomb is a bomb, its shape's top-left corner at X, Y, and what taking
-// it draws: its event.
+// it draws: its event. A Hidden bomb isn't drawn as the level starts:
+// another bomb's event draws it, and until then it can't be touched, as
+// JM's level 8's bombs that appear as the level is built.
 type Bomb struct {
-	X, Y  int
-	Event []Stamp
+	X, Y   int
+	Event  []Stamp
+	Hidden bool
 }
 
 // Level is a level's playfield in pixels: what's drawn as it starts,
@@ -111,14 +114,17 @@ func put(b *Bitmap, sh *Shape, x, y int, erase bool) {
 	}
 }
 
-// Build is the level as it starts: its drawing, then its bombs.
+// Build is the level as it starts: its drawing, then its bombs, but
+// the hidden ones.
 func (l *Level) Build() *Bitmap {
 	b := new(Bitmap)
 	for _, s := range l.Draw {
 		Paint(b, s)
 	}
 	for _, bm := range l.Bombs {
-		put(b, l.Bomb, bm.X, bm.Y, false)
+		if !bm.Hidden {
+			put(b, l.Bomb, bm.X, bm.Y, false)
+		}
 	}
 	return b
 }

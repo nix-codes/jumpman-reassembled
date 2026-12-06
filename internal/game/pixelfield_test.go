@@ -209,6 +209,33 @@ func TestPixelLevel(t *testing.T) {
 	}
 }
 
+// TestPixelHiddenBomb: a hidden bomb can't be taken before the bomb
+// whose event draws it (the test level's 4th, drawn by the 1st here):
+// the player walks through its place; after, it's taken there, and the
+// level ends with every bomb.
+func TestPixelHiddenBomb(t *testing.T) {
+	tests := []struct{ name, steps, want string }{
+		{"before", "R123 U103 L77 R157", "R157 X=157 Y=103 bombs=3"},
+		{"after", "L11 R123 U103 L77 R157", "R157 X=157 Y=103 bombs=1"},
+		{"all bombs", "L11 R123 U103 L77 R157 L123 D159 R215 ju", "over"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := pixelTest(t)
+			s := c.Levels[0].Shapes
+			s.Bombs[3].Hidden = true
+			s.Bombs[0].Event = append(s.Bombs[0].Event, pixel.Stamp{Shape: s.Bomb, X: s.Bombs[3].X, Y: s.Bombs[3].Y, Count: 1})
+			var in [2]input.Controller
+			r := startLevel(t, c, &in, LevelPlay{Level: 1, Speed: 3, Lives: 4})
+			frames(t, r, 300)
+			lines := route(t, r, &in, tt.steps, nil)
+			if got := lines[len(lines)-1]; got != tt.want {
+				t.Fatalf("the route ends %q, want %q:\n%s", got, tt.want, strings.Join(lines, "\n"))
+			}
+		})
+	}
+}
+
 // TestPixelHazards: hazards play on a level drawn in pixels. A robot
 // waiting on the test level's floor sets off when the first bomb is
 // taken, and kills the player it walks into.
