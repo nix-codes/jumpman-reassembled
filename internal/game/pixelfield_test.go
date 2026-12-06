@@ -270,14 +270,13 @@ func TestFaithfulLevels(t *testing.T) {
 		// girder to its ends and every ladder, the one bomb last.
 		{6, "R219 D39 R235 L123 L109 R123 D79 U39 D79 L9 R235 L27 D119 L9 R133 L27 D159 L9 R123 U119 " +
 			"D159 R235", "over"},
-		// Level 7: the 12 bombs JM's level ends on (LVL_BOMBS_LEFT), the
-		// inner y25 girders by jumping from the outer ones, the floating
-		// bombs by jumping up from the V's slopes. The top's 4 bonus bombs
-		// need the middle ladder built from carried rungs, JM's level code
-		// (to come), so they stay.
+		// Level 7: the 12 bombs JM's level ends on (LVL_BOMBS_LEFT,
+		// bombs_needed) below the top, the inner y25 girders by jumping
+		// from the outer ones, the floating bombs by jumping up from the
+		// V's slopes; the top's 4 prizes left (TestFaithfulRungs takes
+		// them).
 		{7, "L11 R21 U71 L11 R21 U39 R31 jr R91 L65 jl L21 D71 R99 ju R147 ju L123 D127 L93 R157 L123 D159 " +
-			"R225 U71 R237 L225 U39 L215 jl L159 R189 jr R225 D127 L207 R225 D159 R237 L21 U127 R45",
-			"R45 X=45 Y=127 bombs=4"},
+			"R225 U71 R237 L225 U39 L215 jl L159 R189 jr R225 D127 L207 R225 D159 R237 L21 U127 R45", "over"},
 		// Level 7's (24,66) cuts the left ladder above the y69 girder.
 		{7, "L21 U127 R45 L21 U71", "stuck"},
 		// Level 5's arch is decor (JM's player can be hoisted onto it, a
@@ -619,5 +618,55 @@ func TestFaithfulBulletColour(t *testing.T) {
 	g.takeLevelSprites()
 	if got := g.spriteTable()[bulletSprite].Colour & 0x0F; got != white {
 		t.Errorf("on level 2 the bullet sprite is colour %d, want %d", got, white)
+	}
+}
+
+// TestFaithfulRungs: level 7's puzzle, as JM's: the 8 carry bombs each
+// give a rung, carried up the middle ladder to its next piece, the
+// floating ones first (their bombs' scripts erase the 4th and 5th
+// pieces' places); off the finished ladder's top, jumps take the 4
+// prizes, 500 each with the "500" shown, and the 12th bomb taken ends the
+// level, the 4 others left.
+func TestFaithfulRungs(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Levels[6].Bullets = 0
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 7, Speed: 3, Lives: 4})
+	untilAppeared(t, r)
+	g := r.Game
+	carried, prize := false, false
+	// The hazards' sprites are drawn as each frame's sprites go to the
+	// screen, the player's where the last frame left them.
+	player := g.SpriteAttrs[playerSprite1]
+	lines := route(t, r, &in, "U95 L99 ju R123 U71 D95 R147 ju L123 U63 D159 R225 U71 R237 L225 D159 L123 U55 D159 L21 U71 L11 R21 D159 R123 U4"+
+		"7 D159 R237 L123 U39 D159 L11 R123 U31 D159 L21 U127 R45 L21 D159 R123 U23 D159 R225 U127 L207 R225 D159 L123 U15 "+
+		"jl w30 jl w30 L61 jr w30 L91 jr w30 U15 jr w30 R187", func() {
+		player = g.SpriteAttrs[playerSprite1]
+		frames(t, r, 1)
+		hz := g.SpriteAttrs[cartridge.FirstHazardSprite : cartridge.FirstHazardSprite+3]
+		if hz[0].Pattern == 0xA4 && hz[0].Y != 0xDF {
+			carried = true
+			if hz[0].X != player.X || hz[0].Y != player.Y {
+				t.Fatalf("the rung at %d,%d, the player's sprite at %d,%d", hz[0].X, hz[0].Y, player.X, player.Y)
+			}
+		}
+		if hz[1].Pattern == 0xA8 && hz[1].Y != 0xDF && hz[2].Pattern == 0xAC {
+			prize = true
+		}
+	})
+	if got := lines[len(lines)-1]; got != "over" || r.Outcome() != Completed {
+		t.Fatalf("the route ends %q, outcome %v:\n%s", got, r.Outcome(), strings.Join(lines, "\n"))
+	}
+	if score := g.Players.Cur().Score; !carried || !prize || score != 8*100+4*500 {
+		t.Fatalf("a rung carried %v, a prize shown %v, score %d: want both, %d", carried, prize, score, 8*100+4*500)
+	}
+	f := g.field.(*pixelField)
+	for y := 10; y < 74; y += 8 {
+		if f.at(123, y+4) != 4 {
+			t.Errorf("no ladder piece at 122,%d", y)
+		}
 	}
 }
