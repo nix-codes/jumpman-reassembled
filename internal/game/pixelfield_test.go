@@ -410,3 +410,26 @@ func TestPixelsPlayAsTiles(t *testing.T) {
 		})
 	}
 }
+
+// TestFaithfulBulletColour: level 1's bullet is in its "bullet_colour",
+// light green (JM's $CA), and level 2, with no bullets, gives the sprite
+// back its starting colour.
+func TestFaithfulBulletColour(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 1, Speed: 3, Lives: 4})
+	frames(t, r, 60)
+	g := r.Game
+	white := data.InitialSprites[bulletSprite-1].Colour & 0x0F
+	if got := g.spriteTable()[bulletSprite].Colour & 0x0F; got != 3 {
+		t.Errorf("level 1's bullet is colour %d, want 3", got)
+	}
+	g.Level = 2
+	g.takeLevelSprites()
+	if got := g.spriteTable()[bulletSprite].Colour & 0x0F; got != white {
+		t.Errorf("on level 2 the bullet sprite is colour %d, want %d", got, white)
+	}
+}

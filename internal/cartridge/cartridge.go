@@ -100,6 +100,9 @@ type Level struct {
 	Hazards []hazard.Config
 	// Weave makes the bullets weave as they fly, as level 7's do.
 	Weave bool
+	// BulletColour is the bullets' colour, 2-15; 0 leaves them white,
+	// as the original's are.
+	BulletColour byte
 	// Dark keeps the map off the screen: the player sees only what's
 	// around them, as on level 9.
 	Dark bool

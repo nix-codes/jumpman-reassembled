@@ -13,6 +13,7 @@
     "y": 111
    },
    "bullets": 1,
+   "bullet_colour": 3,
    "shapes": {
     "colours": {
      "2": "4",

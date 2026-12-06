@@ -28,6 +28,7 @@ import (
 //	      "backdrop": 13,
 //	      "start": {"x": 123, "y": 125},
 //	      "bullets": 1,
+//	      "bullet_colour": 3,
 //	      "weave": false,
 //	      "map": ["...22 rows of 32 map characters..."],
 //	      "events": [
@@ -53,6 +54,9 @@ import (
 // wavy lines can be used aren't in the file: they're worked out from the
 // map and the events' tiles. Hazards are by kind, with that kind's
 // settings (package hazard).
+//
+// "bullet_colour" is the bullets' colour, 2-15 (white, 15, if left out),
+// as Jumpman's levels each have theirs.
 //
 // Some settings change the level's rules, and can be left out: "weave":
 // true makes the bullets weave as they fly, as level 7's do; "dark": true
@@ -90,19 +94,20 @@ type file struct {
 }
 
 type fileLevel struct {
-	Name     string      `json:"name"`
-	Bonus    int         `json:"bonus"`
-	Backdrop int         `json:"backdrop"`
-	Start    point       `json:"start"`
-	Bullets  int         `json:"bullets"`
-	Weave    bool        `json:"weave,omitempty"`
-	Dark     bool        `json:"dark,omitempty"`
-	Hidden   int         `json:"hidden_bombs,omitempty"`
-	Spell    *spell      `json:"spell,omitempty"`
-	Touch    [][]stroke  `json:"touch_draws,omitempty"`
-	Map      []string    `json:"map,omitempty"`
-	Shapes   *fileShapes `json:"shapes,omitempty"`
-	Events   []event     `json:"events,omitempty"`
+	Name         string      `json:"name"`
+	Bonus        int         `json:"bonus"`
+	Backdrop     int         `json:"backdrop"`
+	Start        point       `json:"start"`
+	Bullets      int         `json:"bullets"`
+	Weave        bool        `json:"weave,omitempty"`
+	BulletColour int         `json:"bullet_colour,omitempty"`
+	Dark         bool        `json:"dark,omitempty"`
+	Hidden       int         `json:"hidden_bombs,omitempty"`
+	Spell        *spell      `json:"spell,omitempty"`
+	Touch        [][]stroke  `json:"touch_draws,omitempty"`
+	Map          []string    `json:"map,omitempty"`
+	Shapes       *fileShapes `json:"shapes,omitempty"`
+	Events       []event     `json:"events,omitempty"`
 	// Hazards are each a JSON object, read by package hazard.
 	Hazards []json.RawMessage `json:"hazards,omitempty"`
 }
@@ -269,7 +274,13 @@ func (fl fileLevel) level() (Level, error) {
 	if fl.Weave && fl.Bullets == 0 {
 		return l, errors.New(`"weave" is set, but the level has no bullets`)
 	}
-	l.Weave, l.Dark = fl.Weave, fl.Dark
+	switch {
+	case fl.BulletColour != 0 && fl.Bullets == 0:
+		return l, errors.New(`"bullet_colour" is set, but the level has no bullets`)
+	case fl.BulletColour != 0 && (fl.BulletColour < 2 || fl.BulletColour > 15):
+		return l, fmt.Errorf(`"bullet_colour" is %d: it should be 2-15`, fl.BulletColour)
+	}
+	l.Weave, l.Dark, l.BulletColour = fl.Weave, fl.Dark, byte(fl.BulletColour)
 
 	switch {
 	case fl.Shapes != nil && fl.Map != nil:
@@ -577,14 +588,15 @@ func EncodeCartridge(c *Cartridge) ([]byte, error) {
 	}
 	for _, l := range c.Levels {
 		fl := fileLevel{
-			Name:     strings.TrimPrefix(l.Name.Chars, nameBlock),
-			Bonus:    l.Bonus,
-			Backdrop: int(l.Backdrop),
-			Start:    point{X: int(l.StartX), Y: int(l.StartY)},
-			Bullets:  l.Bullets,
-			Weave:    l.Weave,
-			Dark:     l.Dark,
-			Hidden:   l.HiddenBombs,
+			Name:         strings.TrimPrefix(l.Name.Chars, nameBlock),
+			Bonus:        l.Bonus,
+			Backdrop:     int(l.Backdrop),
+			Start:        point{X: int(l.StartX), Y: int(l.StartY)},
+			Bullets:      l.Bullets,
+			Weave:        l.Weave,
+			BulletColour: int(l.BulletColour),
+			Dark:         l.Dark,
+			Hidden:       l.HiddenBombs,
 		}
 		for _, d := range l.TouchDraws {
 			var fd []stroke

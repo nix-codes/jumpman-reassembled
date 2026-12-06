@@ -56,6 +56,23 @@ func (g *Game) takeLevelSprites() {
 	}
 	owners = append(owners, g.rules.owners()...)
 	g.takeSprites(owners...)
+	g.colourBullets()
+}
+
+// colourBullets gives the level's bullets its bullet colour, and the
+// bullet sprites it doesn't use their starting colour, so that no level's
+// colour is left on them for the next. (Not in the original, whose
+// bullets are always white.)
+func (g *Game) colourBullets() {
+	n, colour := g.bulletCount(), g.cartLevel().BulletColour
+	for i := range len(g.Bullets.list) {
+		c := data.InitialSprites[bulletSprite+i-1].Colour & 0x0F
+		if i < n && colour != 0 {
+			c = colour
+		}
+		s := &g.SpriteAttrs[bulletSprite+i]
+		s.Colour = s.Colour&earlyClock | c
+	}
 }
 
 // takeSprites: owners take their slots over, from what's in them. The

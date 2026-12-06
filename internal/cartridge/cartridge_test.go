@@ -194,6 +194,8 @@ func TestErrors(t *testing.T) {
             "col": 13`, `"row": 1,
             "col": 12`, "event 1: there's no bomb at row 1, column 12"},
 		{"weave without bullets", `"bullets": 1`, `"bullets": 0, "weave": true`, `"weave" is set, but the level has no bullets`},
+		{"bullet colour without bullets", `"bullets": 1`, `"bullets": 0, "bullet_colour": 3`, `"bullet_colour" is set, but the level has no bullets`},
+		{"bullet colour", `"bullets": 1`, `"bullets": 1, "bullet_colour": 1`, `"bullet_colour" is 1: it should be 2-15`},
 		{"hidden bombs", `"bullets": 1`, `"bullets": 1, "hidden_bombs": 12`, `"hidden_bombs" is 12: it should be less than the level's 12 bombs`},
 		{"touch draws", `"bullets": 1`, `"bullets": 1, "touch_draws": [[{"row": 21, "col": 0, "down": true, "tiles": "SS"}]]`, `"touch_draws": drawing 1, stroke 1: from row 21, column 0 it goes outside the map`},
 		{"event outside", `"row": 2,
