@@ -59,7 +59,10 @@ import (
 // as Jumpman's levels each have theirs. "player_colours" are the
 // player's two sprites' colours, 2-15 each: the head and hands, then the
 // body (the outfit). Left out, they're Jumpman Junior's, white and dark
-// yellow; [15, 15] is the Atari 800 Jumpman's all-white player.
+// yellow; [15, 15] is the Atari 800 Jumpman's all-white player. Set at
+// the top of the file, next to "title", they're every level's that has
+// none of its own. Read in, each level holds its outfit, so that it
+// keeps it wherever it's played.
 //
 // Some settings change the level's rules, and can be left out: "weave":
 // true makes the bullets weave as they fly, as level 7's do; "dark": true
@@ -94,6 +97,9 @@ type file struct {
 	Title   string `json:"title"`
 	Sounds  string `json:"sounds,omitempty"`
 	Opening string `json:"opening,omitempty"`
+	// PlayerColours are the levels' "player_colours" where a level has
+	// none of its own.
+	PlayerColours []int `json:"player_colours,omitempty"`
 	// TitleScreen and Ending are scenes (package scene).
 	TitleScreen json.RawMessage `json:"title_screen,omitempty"`
 	Ending      json.RawMessage `json:"ending,omitempty"`
@@ -209,6 +215,10 @@ func Parse(b []byte) (*Cartridge, error) {
 		}
 		*s.into = sc
 	}
+	outfit, err := playerColours(f.PlayerColours)
+	if err != nil {
+		return nil, err
+	}
 	for i, fl := range f.Levels {
 		l, err := fl.level()
 		if err != nil {
@@ -216,6 +226,11 @@ func Parse(b []byte) (*Cartridge, error) {
 				return nil, fmt.Errorf("level %d (%s): %w", i+1, fl.Name, err)
 			}
 			return nil, fmt.Errorf("level %d: %w", i+1, err)
+		}
+		// The cartridge's outfit goes into the level, so that the level
+		// keeps it played anywhere else.
+		if l.PlayerColours == [2]byte{} {
+			l.PlayerColours = outfit
 		}
 		c.Levels = append(c.Levels, l)
 	}
@@ -260,9 +275,27 @@ func checkText(field, s string, max int) error {
 	return nil
 }
 
+// playerColours checks a "player_colours" and converts it: 0, 0 if
+// it's left out.
+func playerColours(cs []int) ([2]byte, error) {
+	var out [2]byte
+	if cs == nil {
+		return out, nil
+	}
+	if len(cs) != 2 {
+		return out, fmt.Errorf(`"player_colours" has %d colours: it should have 2, the head's and the body's`, len(cs))
+	}
+	for i, c := range cs {
+		if c < 2 || c > 15 {
+			return out, fmt.Errorf(`"player_colours" %d is %d: it should be 2-15`, i+1, c)
+		}
+		out[i] = byte(c)
+	}
+	return out, nil
+}
+
 // level checks a level of the file and converts it.
-func (fl fileLevel) level() (Level, error) {
-	var l Level
+func (fl fileLevel) level() (l Level, err error) {
 	if err := checkText("name", fl.Name, maxName); err != nil {
 		return l, err
 	}
@@ -290,16 +323,8 @@ func (fl fileLevel) level() (Level, error) {
 		return l, fmt.Errorf(`"bullet_colour" is %d: it should be 2-15`, fl.BulletColour)
 	}
 	l.Weave, l.Dark, l.BulletColour = fl.Weave, fl.Dark, byte(fl.BulletColour)
-	if fl.PlayerColours != nil {
-		if len(fl.PlayerColours) != 2 {
-			return l, fmt.Errorf(`"player_colours" has %d colours: it should have 2, the head's and the body's`, len(fl.PlayerColours))
-		}
-		for i, c := range fl.PlayerColours {
-			if c < 2 || c > 15 {
-				return l, fmt.Errorf(`"player_colours" %d is %d: it should be 2-15`, i+1, c)
-			}
-			l.PlayerColours[i] = byte(c)
-		}
+	if l.PlayerColours, err = playerColours(fl.PlayerColours); err != nil {
+		return l, err
 	}
 
 	switch {
@@ -626,6 +651,20 @@ func EncodeCartridge(c *Cartridge) ([]byte, error) {
 		}
 		*s.into = bytes.TrimSpace(b.Bytes())
 	}
+	// An outfit all the levels share is written once, as the
+	// cartridge's.
+	var outfit [2]byte
+	if len(c.Levels) > 0 {
+		outfit = c.Levels[0].PlayerColours
+		for _, l := range c.Levels {
+			if l.PlayerColours != outfit {
+				outfit = [2]byte{}
+			}
+		}
+	}
+	if outfit != [2]byte{} {
+		f.PlayerColours = []int{int(outfit[0]), int(outfit[1])}
+	}
 	for _, l := range c.Levels {
 		fl := fileLevel{
 			Name:         strings.TrimPrefix(l.Name.Chars, nameBlock),
@@ -639,8 +678,8 @@ func EncodeCartridge(c *Cartridge) ([]byte, error) {
 			Hidden:       l.HiddenBombs,
 			Needed:       l.BombsNeeded,
 		}
-		if l.PlayerColours != [2]byte{} {
-			fl.PlayerColours = []int{int(l.PlayerColours[0]), int(l.PlayerColours[1])}
+		if o := l.PlayerColours; o != [2]byte{} && o != outfit {
+			fl.PlayerColours = []int{int(o[0]), int(o[1])}
 		}
 		for _, d := range l.TouchDraws {
 			var fd []stroke

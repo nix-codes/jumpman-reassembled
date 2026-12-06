@@ -1,6 +1,7 @@
 package cartridge
 
 import (
+	"bytes"
 	"reflect"
 	"slices"
 	"strings"
@@ -279,23 +280,66 @@ func TestScenesRoundTrip(t *testing.T) {
 	}
 }
 
-// TestPlayerColoursRoundTrip: a level's "player_colours" are written and
-// read back; left out, they're 0, 0 (the original's).
+// TestPlayerColoursRoundTrip: the levels' "player_colours" are written
+// and read back: an outfit all the levels share once, at the top, and
+// a level's own where they differ; left out, they're 0, 0 (the
+// original's).
 func TestPlayerColoursRoundTrip(t *testing.T) {
-	levels := Levels(data.Levels[:2])
-	levels[0].PlayerColours = [2]byte{15, 15}
-	b, err := Encode("ROUND TRIP", levels)
+	for _, tt := range []struct {
+		name    string
+		outfits [][2]byte
+		top     bool
+	}{
+		{"none", [][2]byte{{}, {}}, false},
+		{"shared", [][2]byte{{15, 7}, {15, 7}}, true},
+		{"one level's", [][2]byte{{15, 15}, {}}, false},
+		{"different", [][2]byte{{15, 7}, {15, 9}}, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			levels := Levels(data.Levels[:2])
+			for i, o := range tt.outfits {
+				levels[i].PlayerColours = o
+			}
+			b, err := Encode("ROUND TRIP", levels)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := bytes.Contains(b, []byte("\n  \"player_colours\"")); got != tt.top {
+				t.Errorf("written at the top: %v, want %v\n%s", got, tt.top, b)
+			}
+			c, err := Parse(b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i, o := range tt.outfits {
+				if got := c.Levels[i].PlayerColours; got != o {
+					t.Errorf("level %d's player colours are %v, want %v", i+1, got, o)
+				}
+			}
+		})
+	}
+}
+
+// TestCartridgePlayerColours: the cartridge's "player_colours" go into
+// each level that has none of its own; a level's own stay.
+func TestCartridgePlayerColours(t *testing.T) {
+	b, err := Encode("OUTFITS", Levels(data.Levels[:2]))
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := Parse(b)
+	f := strings.Replace(string(b), `"title": "OUTFITS",`, `"title": "OUTFITS", "player_colours": [15, 7],`, 1)
+	f = strings.Replace(f, `"bonus": 2000`, `"bonus": 2000, "player_colours": [15, 9]`, 1)
+	c, err := Parse([]byte(f))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := c.Levels[0].PlayerColours; got != [2]byte{15, 15} {
-		t.Errorf("level 1's player colours are %v, want [15 15]", got)
+	if got := c.Levels[0].PlayerColours; got != [2]byte{15, 7} {
+		t.Errorf("level 1's player colours are %v, want the cartridge's [15 7]", got)
 	}
-	if got := c.Levels[1].PlayerColours; got != [2]byte{} {
-		t.Errorf("level 2's player colours are %v, want none", got)
+	if got := c.Levels[1].PlayerColours; got != [2]byte{15, 9} {
+		t.Errorf("level 2's player colours are %v, want its own [15 9]", got)
+	}
+	if _, err := Parse([]byte(strings.Replace(string(b), `"title": "OUTFITS",`, `"title": "OUTFITS", "player_colours": [15, 16],`, 1))); err == nil || !strings.Contains(err.Error(), `"player_colours" 2 is 16`) {
+		t.Errorf("a bad cartridge outfit: %v", err)
 	}
 }
