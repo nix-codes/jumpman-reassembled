@@ -9,7 +9,7 @@ import (
 
 // cartridgeRules are the rules of a level of a cartridge other than the
 // original: its hazards (package hazard) and its settings (weave, dark,
-// hidden_bombs, spell, touch_draws). They're made afresh each time the
+// hidden_bombs, bombs_needed, spell, touch_draws). They're made afresh each time the
 // level starts, so it plays the same however it's reached. The hazards'
 // sprites are drawn into slots from cartridge.FirstHazardSprite, which
 // the level's Sprites range adds to the display list.
@@ -48,11 +48,15 @@ func newCartridgeRules(g *Game) *cartridgeRules {
 func (c *cartridgeRules) owners() []spriteOwner { return []spriteOwner{hazardSprites{c}} }
 
 // start: the level's sprite patterns are loaded, the hidden bombs are
-// hidden, a spelling level's panel starts at the bottom, and the hazards
+// hidden, a level that ends before all its bombs are taken counts only
+// those it needs (bombs_needed), a spelling level's panel starts at the bottom, and the hazards
 // start.
 func (c *cartridgeRules) start() {
 	c.loadSprites()
 	c.hideBombs()
+	if n := c.level.BombsNeeded; n != 0 {
+		c.g.BombsLeft = byte(n)
+	}
 	if s := c.level.Spell; s != nil {
 		c.panelPos = uint16(s.Bottom()) // L8_INIT
 	}

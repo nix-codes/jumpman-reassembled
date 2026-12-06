@@ -54,6 +54,24 @@ func TestLevelPlayCompleted(t *testing.T) {
 	}
 }
 
+// TestBombsNeeded: a level with bombs_needed ends when that many bombs
+// are taken, with others left; without it, it goes on. quickLevel's
+// bomb is by the player's start, the other out of reach.
+func TestBombsNeeded(t *testing.T) {
+	for _, needed := range []int{0, 1} {
+		l := quickLevel("A")
+		l.Bombs = append(l.Bombs, data.Bomb{Row: 2, Col: 2})
+		cl := cartridge.Levels([]data.Level{l})
+		cl[0].BombsNeeded = needed
+		r := startLevel(t, &cartridge.Cartridge{Title: "QUICK", Levels: cl}, new([2]input.Controller), LevelPlay{Level: 1, Speed: 3, Lives: 4})
+		frames(t, r, 600)
+		want := needed == 1
+		if got := r.Outcome() == Completed; got != want {
+			t.Errorf("bombs_needed %d: completed %v, want %v (%d bombs left)", needed, got, want, r.Game.BombsLeft)
+		}
+	}
+}
+
 // TestLevelPlayOutOfLives: the trap kills the player; with 2 lives the
 // play is over after the second death, without the high scores. Then *
 // plays the level again, with the lives back.

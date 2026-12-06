@@ -110,6 +110,10 @@ type Level struct {
 	// level starts, as 8 of level 9's are. The level ends when the
 	// others are taken.
 	HiddenBombs int
+	// BombsNeeded, if set, is how many bombs end the level: the others
+	// are there to be taken for their points, as JM's level 7's top
+	// four are (LVL_BOMBS_LEFT 12 of 16). 0 is all of them.
+	BombsNeeded int
 	// TouchDraws are drawn in turn, one on each bomb touched, over and
 	// over: level 6's centre climb, wavy then dotted again.
 	TouchDraws []data.Drawing

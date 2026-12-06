@@ -73,6 +73,10 @@ import (
 // downwards, is worth 250 points. The panel's top row starts at column
 // col with a block, the letter after it.
 //
+// "bombs_needed": n ends the level when n bombs are taken, leaving the
+// others to be taken for their points, as JM's level 7 ends at 12 of
+// its 16. It can't be used with "hidden_bombs".
+//
 // "touch_draws" are drawings, strokes as in events, made in turn, one on
 // each bomb touched, over and over, as level 6's centre climb turns wavy
 // and dotted again:
@@ -103,6 +107,7 @@ type fileLevel struct {
 	BulletColour int         `json:"bullet_colour,omitempty"`
 	Dark         bool        `json:"dark,omitempty"`
 	Hidden       int         `json:"hidden_bombs,omitempty"`
+	Needed       int         `json:"bombs_needed,omitempty"`
 	Spell        *spell      `json:"spell,omitempty"`
 	Touch        [][]stroke  `json:"touch_draws,omitempty"`
 	Map          []string    `json:"map,omitempty"`
@@ -339,6 +344,9 @@ func (fl fileLevel) level() (Level, error) {
 		return l, fmt.Errorf(`"hidden_bombs" is %d: it should be less than the level's %d bombs`, fl.Hidden, len(l.Bombs))
 	}
 	l.HiddenBombs = fl.Hidden
+	if err := fl.needed(&l); err != nil {
+		return l, err
+	}
 	if fl.Spell != nil {
 		s, err := fl.Spell.check(l.Bombs)
 		if err != nil {
@@ -368,6 +376,20 @@ func (fl fileLevel) level() (Level, error) {
 }
 
 const bomb = '*'
+
+// needed checks "bombs_needed" against the level's bombs.
+func (fl fileLevel) needed(l *Level) error {
+	switch {
+	case fl.Needed == 0:
+		return nil
+	case fl.Needed < 0 || fl.Needed > len(l.Bombs):
+		return fmt.Errorf(`"bombs_needed" is %d: it should be 1-%d, the level's bombs`, fl.Needed, len(l.Bombs))
+	case fl.Hidden != 0:
+		return errors.New(`"bombs_needed" can't be used with "hidden_bombs"`)
+	}
+	l.BombsNeeded = fl.Needed
+	return nil
+}
 
 // hazards reads the level's hazards, after its playfield: some kinds add
 // ladder columns, and they show sprites.
@@ -477,6 +499,9 @@ func (fl fileLevel) shapesLevel(l Level) (Level, error) {
 		return l, fmt.Errorf(`"hidden_bombs" is %d: it should be less than the level's %d bombs`, fl.Hidden, len(l.Bombs))
 	}
 	l.HiddenBombs = fl.Hidden
+	if err := fl.needed(&l); err != nil {
+		return l, err
+	}
 	if err := fl.hazards(&l); err != nil {
 		return l, err
 	}
@@ -597,6 +622,7 @@ func EncodeCartridge(c *Cartridge) ([]byte, error) {
 			BulletColour: int(l.BulletColour),
 			Dark:         l.Dark,
 			Hidden:       l.HiddenBombs,
+			Needed:       l.BombsNeeded,
 		}
 		for _, d := range l.TouchDraws {
 			var fd []stroke

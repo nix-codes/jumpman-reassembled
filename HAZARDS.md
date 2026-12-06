@@ -21,7 +21,8 @@ whose levels keep the original's own routines.
 A hazard adds something that moves, shows sprites, or reacts to the
 player. Changes to the level's own rules are level settings instead,
 fields of the level in the file and of `cartridge.Level`, run by the
-game: `weave` (the bullets weave), `dark`, `hidden_bombs`, `spell`
+game: `weave` (the bullets weave), `dark`, `hidden_bombs`,
+`bombs_needed` (the level ends before all its bombs are taken), `spell`
 (level 8's letters) and `touch_draws` (drawings made as bombs are
 touched). Those need more of the game than a hazard can reach. Add a
 setting the same way they were added, in `internal/cartridge/format.go`

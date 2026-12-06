@@ -197,6 +197,8 @@ func TestErrors(t *testing.T) {
 		{"bullet colour without bullets", `"bullets": 1`, `"bullets": 0, "bullet_colour": 3`, `"bullet_colour" is set, but the level has no bullets`},
 		{"bullet colour", `"bullets": 1`, `"bullets": 1, "bullet_colour": 1`, `"bullet_colour" is 1: it should be 2-15`},
 		{"hidden bombs", `"bullets": 1`, `"bullets": 1, "hidden_bombs": 12`, `"hidden_bombs" is 12: it should be less than the level's 12 bombs`},
+		{"bombs needed", `"bullets": 1`, `"bullets": 1, "bombs_needed": 13`, `"bombs_needed" is 13: it should be 1-12, the level's bombs`},
+		{"bombs needed and hidden", `"bullets": 1`, `"bullets": 1, "bombs_needed": 5, "hidden_bombs": 2`, `"bombs_needed" can't be used with "hidden_bombs"`},
 		{"touch draws", `"bullets": 1`, `"bullets": 1, "touch_draws": [[{"row": 21, "col": 0, "down": true, "tiles": "SS"}]]`, `"touch_draws": drawing 1, stroke 1: from row 21, column 0 it goes outside the map`},
 		{"event outside", `"row": 2,
               "col": 19,`, `"row": 2,
