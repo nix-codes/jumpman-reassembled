@@ -103,6 +103,7 @@ func newJM() *Set {
 	set("bombs/explode", "l03-explode", noise...) // the bombs hazard's
 	set("saucers/fire", "bullet", noise...)       // the saucers hazard's
 	set("saucers/hit", "l06-saucer-hit", noise...)
+	set("pieces/clunk", "l09-girder", noise...) // the pieces hazard's
 	jmCodeSounds(s, play(own("fall", noise...)))
 	return s
 }

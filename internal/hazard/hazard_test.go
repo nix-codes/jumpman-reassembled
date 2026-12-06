@@ -1309,3 +1309,130 @@ func TestPrizes(t *testing.T) {
 		t.Errorf("still shown after 65 frames: %+v", s)
 	}
 }
+
+// pieceLevel is a level drawn in pixels with JMJ's 6x6 girder pieces
+// and two bombs.
+func pieceLevel() Level {
+	girder := &pixel.Shape{Name: "girder", Rows: make([][]byte, 6)}
+	for r := range girder.Rows {
+		girder.Rows[r] = []byte{2, 2, 2, 2, 2, 2}
+	}
+	small := &pixel.Shape{Name: "small", Rows: [][]byte{{2, 2, 2, 2}}}
+	l := Level{Pixels: &pixel.Level{
+		Shapes: []*pixel.Shape{girder, small},
+		Bombs:  []pixel.Bomb{{X: 14, Y: 36}, {X: 98, Y: 36}},
+	}}
+	for _, b := range l.Pixels.Bombs {
+		l.Bombs = append(l.Bombs, Cell{Row: (b.Y + 3) / 8, Col: (b.X + 3) / 8})
+	}
+	return l
+}
+
+const piecesJSON = `{"kind": "pieces", "colour": 14,
+	"drops": [{"bomb": {"x": 14, "y": 36}, "shape": "girder", "x": 32, "y": 42}]}`
+
+// TestPieces: taking the drop's bomb takes the piece out and it falls 4
+// lines a tick; meeting green it goes 6 lower, the girder there erased
+// and drawn where it was, with the clunk; for 24 frames it goes through
+// green; at the bottom it's gone. It kills on touch.
+func TestPieces(t *testing.T) {
+	lv := pieceLevel()
+	for _, c := range []struct{ json, want string }{
+		{`{"kind": "pieces", "drops": []}`, `"drops" is empty`},
+		{`{"kind": "pieces", "drops": [{"shape": "girder", "x": 32, "y": 42}]}`, `drop 1: "bomb" is missing`},
+		{`{"kind": "pieces", "drops": [{"bomb": {"x": 15, "y": 36}, "shape": "girder", "x": 32, "y": 42}]}`, `drop 1: there's no bomb at x 15, y 36`},
+		{`{"kind": "pieces", "drops": [{"bomb": {"x": 14, "y": 36}, "shape": "beam", "x": 32, "y": 42}]}`, `"shape" is "beam": the level has no such shape`},
+		{`{"kind": "pieces", "drops": [{"bomb": {"x": 14, "y": 36}, "shape": "small", "x": 32, "y": 42}]}`, `"shape" "small" is 4x1: a piece is 6x6`},
+		{`{"kind": "pieces", "drops": [{"bomb": {"x": 14, "y": 36}, "shape": "girder", "x": 33, "y": 42}]}`, `"x" is 33: it should be even`},
+		{`{"kind": "pieces", "drops": [{"bomb": {"x": 14, "y": 36}, "shape": "girder", "x": 32, "y": 42, "from": 170}]}`, `"from" is 170`},
+		{`{"kind": "pieces", "colour": 1, "drops": [{"bomb": {"x": 14, "y": 36}, "shape": "girder", "x": 32, "y": 42}]}`, `"colour" is 1`},
+		{`{"kind": "pieces", "drops": [{"bomb": {"x": 14, "y": 36}, "shape": "girder", "x": 32, "y": 42}, {"bomb": {"x": 14, "y": 36}, "shape": "girder", "x": 44, "y": 42}]}`, `drop 2: the bomb at x 14, y 36 already drops a piece`},
+	} {
+		if _, _, err := Parse([]byte(c.json), lv); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.json, err, c.want)
+		}
+	}
+	if _, _, err := Parse([]byte(piecesJSON), Level{}); err == nil || !strings.Contains(err.Error(), "a level drawn in pixels") {
+		t.Errorf("on a map: %v, want refused", err)
+	}
+	c, n, err := Parse([]byte(piecesJSON), lv)
+	if err != nil || n != 1 {
+		t.Fatalf("%v, %d sprites", err, n)
+	}
+	h, _ := c.New(lv)
+	// A girder 32 lines lower, lines 74-79.
+	w := &fakeWorld{pix: map[[2]int]byte{}}
+	for x := range 256 {
+		for y := 74; y < 80; y++ {
+			w.pix[[2]int{x, y}] = 2
+		}
+	}
+	h.Start(w)
+	f, taker := h.(Framer), h.(BombTaker)
+	s := make([]screen.Sprite, 1)
+	draw := func() screen.Sprite { h.Draw(s); return s[0] }
+
+	taker.BombTaken(w, lv.Bombs[1].Row, lv.Bombs[1].Col)
+	if h.Tick(w); draw().Y != hiddenY || len(w.drawn) != 0 {
+		t.Fatal("a bomb without a drop dropped a piece")
+	}
+	taker.BombTaken(w, lv.Bombs[0].Row, lv.Bombs[0].Col)
+	h.Tick(w)
+	if !reflect.DeepEqual(w.drawn, []drawnShape{{name: "girder", x: 32, y: 42, erase: true}}) {
+		t.Fatalf("drawn %+v, want the piece erased at 32,42", w.drawn)
+	}
+	if got := draw(); got != (screen.Sprite{X: 32, Y: 45, Pattern: piecePattern, Colour: 14}) {
+		t.Fatalf("sprite %+v, want at 32,46 (Y 45), fallen once", got)
+	}
+	for range 6 {
+		h.Tick(w)
+	}
+	if got := draw().Y; got != 69 {
+		t.Fatalf("Y %d, want 69: at line 70, on the girder", got)
+	}
+	w.drawn = nil
+	h.Tick(w)
+	want := []drawnShape{{name: "girder", x: 32, y: 76, erase: true}, {name: "girder", x: 32, y: 70}}
+	if !reflect.DeepEqual(w.drawn, want) || draw().Y != 75 || !reflect.DeepEqual(w.sounds, []int{26}) {
+		t.Fatalf("drawn %+v, Y %d, sounds %v: want the girder erased at line 76 and drawn at 70, Y 75, the clunk", w.drawn, draw().Y, w.sounds)
+	}
+	if !h.Touches(30, 70) || h.Touches(30, 60) || h.Touches(40, 70) {
+		t.Error("touches wrong: the piece at 32, line 76")
+	}
+	// Through green for 24 frames: the girder's pixels are still there
+	// in the fake world.
+	for range 23 {
+		f.Frame(w)
+	}
+	w.drawn = nil
+	h.Tick(w)
+	if len(w.drawn) != 0 || draw().Y != 79 {
+		t.Fatalf("during the cooldown: drawn %+v, Y %d", w.drawn, draw().Y)
+	}
+	// After it, a girder at lines 86-91 is met from line 84: 2 lines
+	// higher.
+	f.Frame(w)
+	for x := range 256 {
+		for y := 86; y < 92; y++ {
+			w.pix[[2]int{x, y}] = 2
+		}
+	}
+	h.Tick(w)
+	if h.Tick(w); !reflect.DeepEqual(w.drawn, []drawnShape{{name: "girder", x: 32, y: 90, erase: true}, {name: "girder", x: 32, y: 84}}) {
+		t.Fatalf("after the cooldown: drawn %+v, want a push through at line 84", w.drawn)
+	}
+	// Off green, to the bottom: from line 90, 4 a tick, gone at 168.
+	w.pix = nil
+	for range 30 {
+		f.Frame(w)
+	}
+	for range 19 {
+		h.Tick(w)
+	}
+	if got := draw().Y; got != 165 {
+		t.Fatalf("Y %d, want 165: at line 166", got)
+	}
+	if h.Tick(w); draw().Y != hiddenY || h.Touches(32, 160) {
+		t.Fatal("not gone at the bottom")
+	}
+}

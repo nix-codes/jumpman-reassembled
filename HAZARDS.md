@@ -147,7 +147,8 @@ Hooks get a `World`: what a hazard can see and do of the game.
 | `Solid(x, y)` | whether the map has a girder or ladder at a pixel, to land on |
 | `PlaySound(e)` | play a sound event, as the cartridge's sound set has it |
 | `AddScore(points)` | add to the player's score, and show it |
-| `DrawShape(name, x, y)` | stamp one of the level's shapes (its `"art"`) into the playfield, on a level drawn in pixels |
+| `DrawShape(name, x, y)`, `EraseShape(name, x, y)` | stamp one of the level's shapes (its `"art"`) into the playfield, or take it off, on a level drawn in pixels |
+| `Pixel(x, y)` | the colour of the playfield's pixel at x, y, on a level drawn in pixels |
 
 ## Rules
 
@@ -179,7 +180,8 @@ Hooks get a `World`: what a hazard can see and do of the game.
   bomb and its explosion, in $BC-$DC, and `blocks` a 4×4 square, in $A4, and `vampires` JM's
   vampire's 7 frames, in $A4-$BC, and `saucers` JM's saucer's 6 frames
   and the player's shot, in $A4-$BC, and `rungs` JM's carried rung, in
-  $A4, and `prizes` JM's "500", in $A8-$AC.
+  $A4, and `prizes` JM's "500", in $A8-$AC, and `pieces` JMJ's girder
+  tile as 6-pixel pieces, in $A4-$A8.
 - **Colours** are the chip's: 0 transparent, 1 black, 2 medium green, 3
   light green, 4 dark blue, 5 light blue, 6 dark red, 7 cyan, 8 medium
   red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13
@@ -242,4 +244,5 @@ input and compares what the player sees at every frame.
 | `saucers` | `count` 1-4, `colours`, `shot_colour` | fly straight, turning at random; kill; the player shoots them down for 25 points, fire shooting instead of jumping (a `Shooter`), at most 4 shots (JM's level 6, INVASION) |
 | `rungs` | `shape`, `x`, `y`, `count`, `dy`, `player_y`, `carry`, `colour` | a carry bomb gives the player a rung; carried to the ladder's column at the next piece's height, it's drawn there as the level's ladder shape: the ladder is built up a piece at a time (JM's level 7, GRAND PUZZLE I; pixel levels only) |
 | `prizes` | `bombs`, `points` | bombs worth `points` more (400), showing JM's flashing "500" over the player (JM's level 7's top bombs; pixel levels only) |
+| `pieces` | `drops`: `bomb`, `shape`, `x`, `y`, `from`; `bottom`, `colour` | a drop's bomb takes a 6×6 piece out of a girder (a hole) and it falls, pushing through each girder it meets, which is redrawn 2-5 lines higher, with a clunk; kills (JM's level 9, LOOK OUT BELOW; pixel levels only) |
 | `patrol` | `from`, `to`, `y`, `speed`, `colour` | paces between two points; kills (this guide's example) |
