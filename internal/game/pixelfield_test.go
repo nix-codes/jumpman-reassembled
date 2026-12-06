@@ -345,10 +345,16 @@ func TestFaithfulLevels(t *testing.T) {
 		{8, "ju w60 L99 D151 L71 ju w40 R113 jr R179 ju w40 R213 R225 U119 R227 ju w40 D119 L193 jl ju w40 " +
 			"L139 jl L83 jl D119 L21 ju w40 D159 R39 L21 U119 R51 U87 L33 ju w60 ju w40 L21 U7 R39 R45 jr " +
 			"D9 R123 w120 R147 D119 R171 jr D119 L195 U87 R219 ju w60 L213 ju w40 R225 U7 L211", "over"},
-		// Level 9: the 14 bombs, by its ladders only (no jumps needed);
-		// (60,18) taken from X 93, short of the y21 girder's end.
-		{9, "U95 R65 L15 D127 R39 D159 R65 R75 U127 R97 R105 U63 L57 L39 U31 L11 R93 L75 U1 R171 D31 " +
-			"L155 R237 L207 D63 L185 R207 D95 L185 R231 D127 L207 D159 L189 L171 U127 L155", "over"},
+		// Level 9: the 14 bombs, with its falling girder pieces: their
+		// holes walked over ("wide_feet"); off the bombs whose pieces
+		// fall onto the player at once (JM's (60,18) from X 91, (120,34)
+		// from X 191); waiting for the bottom bombs' pieces to fall
+		// past the ladders; down from the raised pieces that lift the
+		// player onto a ladder; the one raised 4 lines on the y53
+		// girder (by JM's bomb (152,18)), fatal to step off, jumped.
+		{9, "U95 R65 L41 D95 L15 D127 R39 D159 R65 w150 R75 U127 R97 R105 U63 L57 L39 U31 L11 R91 L75 U1 " +
+			"R171 D31 L155 R237 L207 D63 L191 R207 D95 L185 R205 D95 jr R231 D127 L209 D159 L189 w150 L173 " +
+			"U127 L155", "over"},
 		// Level 8's middle up-ropes carry the player to their ladders'
 		// reach: Up climbs on to the y10 girder.
 		{8, "ju w60 L101 jl w90 U9", "U9 X=75 Y=9 bombs=14"},
