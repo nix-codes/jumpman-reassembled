@@ -768,8 +768,8 @@ func TestBombs(t *testing.T) {
 	if b.state == bombFree && w.songs[soundBombWhistle].Notes[1].Kind != sound.End {
 		t.Fatal("the whistle goes on with no bomb falling")
 	}
-	if len(Sounds()) != 2 || soundBombExplode != len(data.Sounds)+2 {
-		t.Fatalf("%d own sounds, the bang %d", len(Sounds()), soundBombExplode)
+	if soundBombWhistle != len(data.Sounds)+1 || soundBombExplode != len(data.Sounds)+2 {
+		t.Fatalf("the whistle %d, the bang %d: want the first own sounds", soundBombWhistle, soundBombExplode)
 	}
 }
 
@@ -869,5 +869,116 @@ func TestBlocks(t *testing.T) {
 	}
 	if !slices.Equal(seen, blockColours[:]) {
 		t.Errorf("colours %v, want %v", seen, blockColours)
+	}
+}
+
+func TestVampires(t *testing.T) {
+	for _, c := range []struct{ json, want string }{
+		{`{"kind": "vampires", "vampires": []}`, `"vampires" has 0: there should be 1-4`},
+		{`{"kind": "vampires", "vampires": [{"x": 10, "y": 161, "wake": 1}]}`, `vampire 1: it hangs at x 10, y 161`},
+		{`{"kind": "vampires", "vampires": [{"x": 10, "y": 9, "wake": 0}]}`, `vampire 1: "wake" is 0`},
+		{`{"kind": "vampires", "colour": 1, "vampires": [{"x": 10, "y": 9, "wake": 1}]}`, `"colour" is 1: it should be 2-15`},
+	} {
+		if _, _, err := Parse([]byte(c.json), Level{}); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.json, err, c.want)
+		}
+	}
+	h := mustNew(t, `{"kind": "vampires", "vampires": [{"x": 111, "y": 9, "wake": 2}, {"x": 123, "y": 7, "wake": 3}]}`)
+	vs := h.(*vampires)
+	if h.Sprites() != 2 {
+		t.Fatalf("%d sprites, want 2", h.Sprites())
+	}
+	w := &fakeWorld{x: 51, y: 87}
+	h.Start(w)
+	f := h.(Framer)
+	frames := func(n int) {
+		for range n {
+			f.Frame(w)
+		}
+	}
+	// Asleep, they don't move; the second bomb wakes the first only.
+	frames(70)
+	h.(BombTaker).BombTaken(w, 0, 0)
+	frames(70)
+	if v := vs.v[0]; v.x != 111 || v.y != 9 || v.frame != 1 {
+		t.Fatalf("asleep: %+v, want still at 111,9, frame 1", v)
+	}
+	h.(BombTaker).BombTaken(w, 0, 0)
+	frames(7)
+	if v := vs.v[0]; v.x != 111 || v.y != 11 || v.frame != 2 {
+		t.Errorf("awake: %+v, want a step down to 111,11, frame 2", v)
+	}
+	if v := vs.v[1]; v.awake || v.y != 7 {
+		t.Errorf("the second woke at 2 bombs: %+v", v)
+	}
+	if len(w.sounds) != 0 {
+		t.Error("a squeak flying down, not level with the player")
+	}
+	// Down to the player's Y, then across at them with a squeak, 3
+	// pixels a step.
+	frames(7 * 38) // Y 11 + 2*38 = 87
+	if v := vs.v[0]; v.y != 87 || v.x != 111 {
+		t.Fatalf("%+v, want at 111,87", v)
+	}
+	frames(7)
+	if v := vs.v[0]; v.dx != -3 || v.dy != 0 || v.x != 108 || len(w.sounds) != 1 {
+		t.Errorf("level with the player: %+v, %d sounds; want turned left, at 108, a squeak", v, len(w.sounds))
+	}
+	// Within 1 pixel across: up or down at them.
+	vs.v[0].x, vs.v[0].y = 52, 40
+	frames(7)
+	if v := vs.v[0]; v.dx != 0 || v.dy != 2 || v.y != 42 {
+		t.Errorf("above the player, 1 pixel across: %+v, want flying down", v)
+	}
+	vs.v[0].x, vs.v[0].y = 49, 140
+	frames(7)
+	if v := vs.v[0]; v.dx != 0 || v.dy != 2 || v.y != 142 {
+		t.Errorf("2 pixels across: %+v, want its course (down) kept", v)
+	}
+	// Off the bottom, back at the top flying down; up past the top too.
+	vs.v[0].x, vs.v[0].y, vs.v[0].dx, vs.v[0].dy = 200, 159, 0, 2
+	frames(7)
+	if v := vs.v[0]; v.y != -33 || v.dy != 2 {
+		t.Errorf("off the bottom: %+v, want at Y -33 flying down", v)
+	}
+	vs.v[0].y, vs.v[0].dy = -33, -2
+	frames(7)
+	if v := vs.v[0]; v.y != -33 || v.dy != 2 {
+		t.Errorf("up past the top: %+v, want at Y -33 flying down", v)
+	}
+	// Across, off the edges over JM's 256 clocks.
+	vs.v[0].x, vs.v[0].y, vs.v[0].dx, vs.v[0].dy = 318, 30, 3, 0
+	frames(7)
+	if v := vs.v[0]; v.x != -63 {
+		t.Errorf("off the right: X %d, want -63", v.x)
+	}
+	s := make([]screen.Sprite, 2)
+	for _, c := range []struct {
+		x         int
+		sx, sy, c byte
+	}{{-63, 0, hiddenY, 14}, {-10, 22, 30, 14 | screen.EarlyClock}, {255, 255, 30, 14}, {256, 0, hiddenY, 14}} {
+		vs.v[0].x = c.x
+		h.Draw(s)
+		if s[0].Y != c.sy || (c.sy != hiddenY && (s[0].X != c.sx || s[0].Colour != c.c)) {
+			t.Errorf("drawn at X %d: %+v", c.x, s[0])
+		}
+	}
+	vs.v[0].x, vs.v[0].y = 100, -20
+	h.Draw(s)
+	if s[0].Y != 236 {
+		t.Errorf("above the top: Y %d, want 236", s[0].Y)
+	}
+	// The touch: frame 1's pixels (columns 1-8 of the sprite) against the
+	// player's columns 1-7, lines 0-9; asleep too.
+	h = mustNew(t, `{"kind": "vampires", "vampires": [{"x": 123, "y": 7, "wake": 1}]}`)
+	h.Start(w)
+	v := h.(*vampires).v[0] // asleep: its lowest pixels, line 6, at X 127-128
+	for _, c := range []struct {
+		x, y byte
+		want bool
+	}{{123, 7, true}, {123, 13, true}, {123, 14, false}, {119, 13, false}, {120, 13, true}, {127, 13, true}, {128, 13, false}} {
+		if got := h.Touches(c.x, c.y); got != c.want {
+			t.Errorf("vampire at %d,%d, player at %d,%d: touches %v, want %v", v.x, v.y, c.x, c.y, got, c.want)
+		}
 	}
 }

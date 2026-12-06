@@ -20,7 +20,8 @@ import (
 //
 //	0-2  tunes (tone 1, 2, 3); JMJ's songs, which the set falls back to,
 //	     keep their own areas, 0-6
-//	3    tone 1: the bonus tick, a robot released (JM's priority 7)
+//	3    tone 1: the bonus tick, a robot released, a vampire turning (JM's
+//	     priority 7)
 //	4    tone 1: the jump, a bomb taken (8)
 //	5    tone 1: an extra life, an initial entered (higher)
 //	6-7  noise and its rate (tone 3): the step clicks (4)
@@ -86,6 +87,7 @@ func newJM() *Set {
 
 	set(BonusTick.Name, "bonus-tick", 3)
 	set("robots/released", "l02-robot", 3) // the robots hazard's
+	set("vampires/turn", "l05-turn", 3)    // the vampires hazard's
 	set(Jump.Name, "jump", 4)
 	set(BombTake.Name, "bomb", 4)
 	set(ExtraLife.Name, "extra-life", 5)

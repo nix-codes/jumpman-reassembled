@@ -172,7 +172,8 @@ Hooks get a `World`: what a hazard can see and do of the game.
   for the next level and the ending. A level can't have such a kind and
   another that draws with the original's patterns in the same slots;
   the file is refused. `robots` brings JM's robot, in $A4-$B8, and `bombs` JM's falling
-  bomb and its explosion, in $BC-$DC, and `blocks` a 4×4 square, in $A4.
+  bomb and its explosion, in $BC-$DC, and `blocks` a 4×4 square, in $A4, and `vampires` JM's
+  vampire's 7 frames, in $A4-$BC.
 - **Colours** are the chip's: 0 transparent, 1 black, 2 medium green, 3
   light green, 4 dark blue, 5 light blue, 6 dark red, 7 cyan, 8 medium
   red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13
@@ -181,7 +182,8 @@ Hooks get a `World`: what a hazard can see and do of the game.
   and JMJ's sounds for it, numbers in `data.Sounds`:
   `soundset.Songs("stones/bounce", 26)`. A cartridge's sound set can
   give the event other sounds; without, JMJ's play. Those the kinds use:
-  22 and 23 firing, 26 bounce, 34 teleport, 37 chaser, 38 and 39 wind. A
+  22 and 23 firing, 26 bounce, 34 teleport, 37 chaser, 38 and 39 wind
+  (and their own: `bombs`' whistle and bang, `vampires`' squeak). A
   kind can bring its own: `AddSound(song)`, in a package variable's
   setup, adds it to the game's table after the original's and returns
   its number for `soundset.Songs` (`bombs` adds its whistle and bang
@@ -229,4 +231,5 @@ input and compares what the player sees at every frame.
 | `robots` | `robots`: `x`, `y`, `groups` of legs `[dx, dy, steps]`, `colour` | walk their paths a group of legs per bomb taken; kill (JM's level 2, ROBOTS I) |
 | `bombs` | `count` 1-4, `from`, `to`, `bottom` | fall at random Xs through everything, whistling, and explode at the bottom; kill (JM's level 3, BOMBS AWAY) |
 | `blocks` | `count` 1-4 | fly as the bullets do, flashing; a touch bumps the player into a jump, up, right or left (JM's level 4, JUMPING BLOCKS) |
+| `vampires` | `vampires`: `x`, `y`, `wake` (bombs taken); `colour` | hang asleep until woken, then fly a step every 7 frames, turning at the player when level with them; kill, asleep too (JM's level 5, VAMPIRE) |
 | `patrol` | `from`, `to`, `y`, `speed`, `colour` | paces between two points; kills (this guide's example) |
