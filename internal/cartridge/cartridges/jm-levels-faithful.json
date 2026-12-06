@@ -14,6 +14,12 @@
    },
    "bullets": 1,
    "shapes": {
+    "colours": {
+     "2": "4",
+     "4": "A",
+     "6": "A",
+     "8": "D"
+    },
     "art": {
      "girder-2": {
       "pixels": [
@@ -659,6 +665,12 @@
    },
    "bullets": 0,
    "shapes": {
+    "colours": {
+     "2": "4",
+     "4": "A",
+     "6": "A",
+     "8": "D"
+    },
     "art": {
      "girder": {
       "pixels": [
@@ -1361,6 +1373,12 @@
    },
    "bullets": 0,
    "shapes": {
+    "colours": {
+     "2": "4",
+     "4": "A",
+     "6": "A",
+     "8": "D"
+    },
     "art": {
      "girder-2": {
       "pixels": [
