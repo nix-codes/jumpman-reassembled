@@ -15,17 +15,43 @@ type pixelField struct {
 	level  *data.Level
 	shapes *pixel.Level
 	pix    *pixel.Bitmap
+	// shown is the colour each colour is shown in: the level's, with
+	// its cycling colour (if any) at step of its cycle, frames into it.
+	shown        [16]byte
+	step, frames int
 }
 
 func (p *pixelField) build() {
 	p.pix = p.shapes.Build()
 	p.g.BombsLeft = byte(len(p.shapes.Bombs))
+	for c := range p.shown {
+		p.shown[c] = byte(c)
+	}
+	if p.shapes.Shown != nil {
+		p.shown = *p.shapes.Shown
+	}
+	p.step, p.frames = -1, 0
 }
 
 // show: the screen shows the pixels themselves, so what changes them
 // later shows at once.
 func (p *pixelField) show() {
-	p.g.Screen.Pixels, p.g.Screen.PixelColours = p.pix, p.shapes.Shown
+	p.g.Screen.Pixels, p.g.Screen.PixelColours = p.pix, &p.shown
+}
+
+// frame: each frame of play, a cycling colour shows the next of its
+// colours when its frames are up. The first frame shows the first.
+func (p *pixelField) frame() {
+	c := p.shapes.Cycle
+	if c == nil {
+		return
+	}
+	if p.frames--; p.frames > 0 {
+		return
+	}
+	p.frames = c.Frames
+	p.step = (p.step + 1) % len(c.Shown)
+	p.shown[c.Colour] = c.Shown[p.step]
 }
 
 // look: as FindContact on tiles, without the grid. The player's outline

@@ -106,6 +106,30 @@ func TestShapesColours(t *testing.T) {
 	}
 }
 
+// TestShapesCycle: "cycle" shows a colour in each of its colours in
+// turn, every frame if "frames" is left out; it writes and reads back.
+func TestShapesCycle(t *testing.T) {
+	c, err := Parse([]byte(strings.Replace(pixelTest(t), `"shapes": {`, `"shapes": {"cycle": {"colour": "8", "shown": "adc"},`, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &pixel.Cycle{Colour: 8, Shown: []byte{10, 13, 12}, Frames: 1}
+	if got := c.Levels[0].Shapes.Cycle; !reflect.DeepEqual(got, want) {
+		t.Fatalf("cycle %+v, want %+v", got, want)
+	}
+	b, err := Encode(c.Title, c.Levels)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := Parse(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(back.Levels, c.Levels) {
+		t.Errorf("read back differently:\n%s", b)
+	}
+}
+
 // TestShapesErrors: a broken level drawn in pixels is refused, saying
 // what's wrong.
 func TestShapesErrors(t *testing.T) {
@@ -127,6 +151,10 @@ func TestShapesErrors(t *testing.T) {
 		{"bomb outside", `{"x": 216, "y": 150}`, `{"x": 250, "y": 150}`, `bomb 2 at x 250, y 150: its shape goes outside`},
 		{"bombs overlap", `{"x": 216, "y": 150}`, `{"x": 20, "y": 160}`, `bomb 2 at x 20, y 160 overlaps bomb 1`},
 		{"colours", `"shapes": {`, `"shapes": {"colours": {"2": "G"},`, `"colours": "2": "G" should be colours`},
+		{"cycle colour", `"shapes": {`, `"shapes": {"cycle": {"colour": "0", "shown": "A"},`, `"cycle": "colour" is "0"`},
+		{"cycle empty", `"shapes": {`, `"shapes": {"cycle": {"colour": "8", "shown": ""},`, `"cycle": "shown" has 0 colours`},
+		{"cycle shown", `"shapes": {`, `"shapes": {"cycle": {"colour": "8", "shown": "A0"},`, `"cycle": "shown" colour 2 is "0"`},
+		{"cycle frames", `"shapes": {`, `"shapes": {"cycle": {"colour": "8", "shown": "A", "frames": 256},`, `"cycle": "frames" is 256`},
 		{"hidden bombs", `"bullets": 0,`, `"bullets": 0, "hidden_bombs": 4,`, `"hidden_bombs" is 4`},
 	}
 	for _, tt := range tests {

@@ -70,6 +70,18 @@ type Level struct {
 	// keep their own colours, which say what the player touches (green
 	// stood on, dark blue climbed...): only the screen changes.
 	Shown *[16]byte
+	// Cycle, if set, shows a colour in turn in each of a list of
+	// colours, as JM's level 7's bombs cycle through the hues.
+	Cycle *Cycle
+}
+
+// Cycle shows the pixels of colour Colour in each of Shown in turn, the
+// next every Frames frames of play, from the first. Like Level's Shown,
+// it changes only the screen: the pixels keep their colour.
+type Cycle struct {
+	Colour byte
+	Shown  []byte
+	Frames int
 }
 
 // Bitmap is the level's pixels, a colour each.

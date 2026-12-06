@@ -100,6 +100,9 @@ func (c *cartridgeRules) hideBombs() {
 }
 
 func (c *cartridgeRules) frame() {
+	if p, ok := c.g.field.(*pixelField); ok {
+		p.frame()
+	}
 	for _, h := range c.hazards {
 		if f, ok := h.(hazard.Framer); ok {
 			f.Frame(world{c.g})

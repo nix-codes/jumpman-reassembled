@@ -649,6 +649,52 @@ func TestPlayerColours(t *testing.T) {
 	}
 }
 
+// TestPixelCycle: a pixel level's cycling colour shows on the screen as
+// the next of its colours every "frames" frames of play, while the
+// pixels, what the player touches, keep their own.
+func TestPixelCycle(t *testing.T) {
+	c := pixelTest(t)
+	shapes := *c.Levels[0].Shapes
+	shapes.Cycle = &pixel.Cycle{Colour: 8, Shown: []byte{10, 13, 3}, Frames: 2}
+	c.Levels[0].Shapes = &shapes
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 1, Speed: 3, Lives: 4})
+	untilAppeared(t, r)
+	g := r.Game
+	p := g.field.(*pixelField)
+	// The bombs are red until play starts.
+	for n := 0; g.Screen.PixelColours[8] == 8; n++ {
+		if n == 120 {
+			t.Fatal("the bombs are still red 120 frames in")
+		}
+		frames(t, r, 1)
+	}
+	seen := map[byte]int{}
+	last, changes := g.Screen.PixelColours[8], 0
+	for range 60 {
+		frames(t, r, 1)
+		got := g.Screen.PixelColours[8]
+		seen[got]++
+		if got != last {
+			changes++
+			last = got
+		}
+	}
+	if len(seen) != 3 || seen[10] == 0 || seen[13] == 0 || seen[3] == 0 {
+		t.Errorf("the bombs were shown in %v, want 10, 13 and 3", seen)
+	}
+	if changes < 25 || changes > 31 {
+		t.Errorf("the colour changed %d times in 60 frames, want about 30", changes)
+	}
+	if g.Screen.PixelColours[2] != 2 {
+		t.Errorf("green is shown as %d", g.Screen.PixelColours[2])
+	}
+	b := shapes.Bombs[0]
+	if px := p.pix[b.Y+2][b.X+2]; px != 8 && px != 0 {
+		t.Errorf("a bomb's pixel is %d: the pixels changed colour", px)
+	}
+}
+
 // TestFaithfulRungs: level 7's puzzle, as JM's: the 8 carry bombs each
 // give a rung, carried up the middle ladder to its next piece, the
 // floating ones first (their bombs' scripts erase the 4th and 5th

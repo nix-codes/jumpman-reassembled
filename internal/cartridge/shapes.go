@@ -51,7 +51,20 @@ type fileShapes struct {
 	// Colours shows a colour of the art as another, by hex digit: {"2":
 	// "4"} draws green, still stood on, in dark blue.
 	Colours map[string]string `json:"colours,omitempty"`
+	// Cycle shows a colour of the art in each of a list of colours in
+	// turn, the next every "frames" frames (1 if left out): {"colour":
+	// "8", "shown": "ADC", "frames": 1} flashes the red bombs through
+	// dark yellow, magenta and dark green.
+	Cycle *fileCycle `json:"cycle,omitempty"`
 }
+
+type fileCycle struct {
+	Colour string `json:"colour"`
+	Shown  string `json:"shown"`
+	Frames int    `json:"frames,omitempty"`
+}
+
+const maxCycle = 256 // colours in a cycle
 
 type fileShape struct {
 	Column string   `json:"column,omitempty"`
@@ -101,6 +114,30 @@ func (fs *fileShapes) level(l *Level) error {
 			shown[f] = byte(t)
 		}
 		l.Shapes.Shown = shown
+	}
+	if c := fs.Cycle; c != nil {
+		cy := &pixel.Cycle{Frames: 1}
+		if f := hexColour(c.Colour); f < 1 {
+			return fmt.Errorf(`"cycle": "colour" is %q: it should be a colour, a hex digit 1-F`, c.Colour)
+		} else {
+			cy.Colour = byte(f)
+		}
+		if len(c.Shown) == 0 || len(c.Shown) > maxCycle {
+			return fmt.Errorf(`"cycle": "shown" has %d colours: it should have 1-%d`, len(c.Shown), maxCycle)
+		}
+		for i := range len(c.Shown) {
+			t := hexColour(c.Shown[i : i+1])
+			if t < 1 {
+				return fmt.Errorf(`"cycle": "shown" colour %d is %q: it should be a hex digit 1-F`, i+1, c.Shown[i:i+1])
+			}
+			cy.Shown = append(cy.Shown, byte(t))
+		}
+		if c.Frames < 0 || c.Frames > 255 {
+			return fmt.Errorf(`"cycle": "frames" is %d: it should be 1-255`, c.Frames)
+		} else if c.Frames != 0 {
+			cy.Frames = c.Frames
+		}
+		l.Shapes.Cycle = cy
 	}
 	shapes := map[string]*pixel.Shape{}
 	names := make([]string, 0, len(fs.Art))
@@ -241,7 +278,6 @@ func inside(sh *pixel.Shape, x, y int) bool {
 	return x >= 0 && y >= 0 && x+sh.Width() <= screen.Width && y+sh.Height() <= screen.PlayHeight
 }
 
-// encodeShapes is l's shapes as the file has them.
 // hexColour is the colour the hex digit s names, -1 if it isn't one.
 func hexColour(s string) int {
 	if len(s) != 1 {
@@ -250,6 +286,7 @@ func hexColour(s string) int {
 	return strings.Index("0123456789ABCDEF", strings.ToUpper(s))
 }
 
+// encodeShapes is l's shapes as the file has them.
 func encodeShapes(l *pixel.Level) *fileShapes {
 	fs := &fileShapes{Art: map[string]fileShape{}, Bomb: l.Bomb.Name}
 	if l.Shown != nil {
@@ -259,6 +296,16 @@ func encodeShapes(l *pixel.Level) *fileShapes {
 				fs.Colours[string("0123456789ABCDEF"[c])] = string("0123456789ABCDEF"[to])
 			}
 		}
+	}
+	if c := l.Cycle; c != nil {
+		fc := &fileCycle{Colour: string("0123456789ABCDEF"[c.Colour])}
+		for _, t := range c.Shown {
+			fc.Shown += string("0123456789ABCDEF"[t])
+		}
+		if c.Frames != 1 {
+			fc.Frames = c.Frames
+		}
+		fs.Cycle = fc
 	}
 	for _, sh := range l.Shapes {
 		f := fileShape{}
