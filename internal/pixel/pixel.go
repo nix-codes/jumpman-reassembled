@@ -76,8 +76,9 @@ type Level struct {
 }
 
 // Cycle shows the pixels of colour Colour in each of Shown in turn, the
-// next every Frames frames of play, from the first. Like Level's Shown,
-// it changes only the screen: the pixels keep their colour.
+// next every Frames frames while the level is on the screen, from the
+// first. Like Level's Shown, it changes only the screen: the pixels keep
+// their colour.
 type Cycle struct {
 	Colour byte
 	Shown  []byte

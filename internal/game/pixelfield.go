@@ -39,8 +39,9 @@ func (p *pixelField) show() {
 	p.g.Screen.Pixels, p.g.Screen.PixelColours = p.pix, &p.shown
 }
 
-// frame: each frame of play, a cycling colour shows the next of its
-// colours when its frames are up. The first frame shows the first.
+// frame: each frame the level is on the screen (cyclePixels), a cycling
+// colour shows the next of its colours when its frames are up. The first
+// frame shows the first.
 func (p *pixelField) frame() {
 	c := p.shapes.Cycle
 	if c == nil {

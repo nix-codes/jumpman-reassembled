@@ -220,8 +220,18 @@ func (g *Game) waitForInterrupt() {
 	}
 	g.FrameFlag = false
 	g.runner.waits++
+	g.cyclePixels()
 	if g.runner.AfterWait != nil {
 		g.runner.AfterWait()
+	}
+}
+
+// cyclePixels: each frame a pixel level is on the screen (as it opens,
+// in play, as the player dies), its cycling colour steps, as JM's level
+// 7's CycleHandler runs in every vertical blank. (Not in the original.)
+func (g *Game) cyclePixels() {
+	if p, ok := g.field.(*pixelField); ok && g.Screen.Pixels == p.pix && p.pix != nil {
+		p.frame()
 	}
 }
 
