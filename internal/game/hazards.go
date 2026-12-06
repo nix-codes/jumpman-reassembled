@@ -256,6 +256,11 @@ func (w world) AddScore(points int) {
 	w.g.addScore(points)
 	w.g.drawScore()
 }
+func (w world) DrawShape(name string, x, y int) {
+	if p, ok := w.g.field.(*pixelField); ok {
+		p.drawShape(name, x, y)
+	}
+}
 func (w world) MovePlayer(dx, dy int) {
 	w.g.Jumpman.X += byte(dx)
 	w.g.Jumpman.Y += byte(dy)

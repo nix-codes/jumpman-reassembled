@@ -90,6 +90,7 @@ func newJM() *Set {
 	set(BonusTick.Name, "bonus-tick", 3)
 	set("robots/released", "l02-robot", 3) // the robots hazard's
 	set("vampires/turn", "l05-turn", 3)    // the vampires hazard's
+	set("rungs/place", "l07-rung", 3, 2)   // the rungs hazard's: area 2, the title's, is free in play
 	set(Jump.Name, "jump", 4)
 	set(BombTake.Name, "bomb", 4)
 	set(ExtraLife.Name, "extra-life", 5)

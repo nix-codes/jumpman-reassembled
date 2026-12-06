@@ -8,6 +8,7 @@ import (
 
 	"jumpman/internal/data"
 	"jumpman/internal/input"
+	"jumpman/internal/pixel"
 	"jumpman/internal/screen"
 	"jumpman/internal/sound"
 	"jumpman/internal/soundset"
@@ -22,7 +23,15 @@ type fakeWorld struct {
 	sounds   []int
 	songs    map[int]*sound.Song
 	score    int
+	drawn    []drawnShape // DrawShape's
 }
+
+type drawnShape struct {
+	name string
+	x, y int
+}
+
+func (w *fakeWorld) DrawShape(name string, x, y int) { w.drawn = append(w.drawn, drawnShape{name, x, y}) }
 
 func (w *fakeWorld) Random() byte        { w.r += 37; return w.r }
 func (w *fakeWorld) Player() (x, y byte) { return w.x, w.y }
@@ -1125,5 +1134,111 @@ func TestSaucers(t *testing.T) {
 	}
 	if s[1].X != 32-18 || s[1].Y != 27 || s[1].Colour != 13|screen.EarlyClock || s[2].Y != hiddenY {
 		t.Errorf("shots drawn %+v", s[1:])
+	}
+}
+
+// rungLevel is a level drawn in pixels with a 12x8 ladder shape, its
+// start at x 122 (column 123) from y 74, and three bombs: two that
+// will give rungs and one that won't.
+func rungLevel() Level {
+	ladder := &pixel.Shape{Name: "ladder", Column: pixel.Ladder, Rows: make([][]byte, 8)}
+	for r := range ladder.Rows {
+		ladder.Rows[r] = make([]byte, 12)
+	}
+	girder := &pixel.Shape{Name: "girder", Rows: [][]byte{{2, 2, 2, 2}}}
+	l := Level{Pixels: &pixel.Level{
+		Shapes: []*pixel.Shape{girder, ladder},
+		Draw:   []pixel.Stamp{{Shape: ladder, X: 122, Y: 74, Count: 2, DY: 8}},
+		Bombs:  []pixel.Bomb{{X: 14, Y: 76}, {X: 101, Y: 78}, {X: 236, Y: 76}},
+	}}
+	for _, b := range l.Pixels.Bombs {
+		l.Bombs = append(l.Bombs, Cell{Row: (b.Y + 3) / 8, Col: (b.X + 3) / 8})
+	}
+	return l
+}
+
+const rungsJSON = `{"kind": "rungs", "shape": "ladder", "x": 122, "y": 66, "count": 2, "dy": -8, "player_y": 71, "colour": 10,
+	"carry": [{"x": 14, "y": 76}, {"x": 101, "y": 78}]}`
+
+// TestRungs: a carry bomb gives a rung, drawn on the player; carried to
+// the column at the next piece's Y, the piece is drawn and the rung
+// goes; the pieces go up in turn; another bomb gives nothing; a death
+// loses the rung.
+func TestRungs(t *testing.T) {
+	lv := rungLevel()
+	for _, c := range []struct{ json, want string }{
+		{`{"kind": "rungs", "shape": "girder", "x": 122, "y": 66, "count": 1, "player_y": 71, "carry": [{"x": 14, "y": 76}]}`, `"shape" "girder" isn't a ladder`},
+		{`{"kind": "rungs", "shape": "rope", "x": 122, "y": 66, "count": 1, "player_y": 71, "carry": [{"x": 14, "y": 76}]}`, `"shape" is "rope": the level has no such shape`},
+		{`{"kind": "rungs", "shape": "ladder", "x": 100, "y": 66, "count": 1, "player_y": 71, "carry": [{"x": 14, "y": 76}]}`, `the ladder's column, X 101, isn't one of the level's ladders'`},
+		{`{"kind": "rungs", "shape": "ladder", "x": 122, "y": 66, "count": 0, "player_y": 71, "carry": [{"x": 14, "y": 76}]}`, `"count" is 0`},
+		{`{"kind": "rungs", "shape": "ladder", "x": 122, "y": 10, "count": 3, "dy": -8, "player_y": 15, "carry": [{"x": 14, "y": 76}]}`, `piece 3 at x 122, y -6 goes outside the play area`},
+		{`{"kind": "rungs", "shape": "ladder", "x": 122, "y": 66, "count": 1, "player_y": 71, "carry": [{"x": 15, "y": 76}]}`, `carry bomb 1: there's no bomb at x 15, y 76`},
+		{`{"kind": "rungs", "shape": "ladder", "x": 122, "y": 66, "count": 1, "player_y": 71, "carry": []}`, `"carry" is empty`},
+		{`{"kind": "rungs", "shape": "ladder", "x": 122, "y": 66, "count": 1, "player_y": 71, "colour": 1, "carry": [{"x": 14, "y": 76}]}`, `"colour" is 1`},
+	} {
+		if _, _, err := Parse([]byte(c.json), lv); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.json, err, c.want)
+		}
+	}
+	if _, _, err := Parse([]byte(rungsJSON), Level{}); err == nil || !strings.Contains(err.Error(), "a level drawn in pixels") {
+		t.Errorf("on a map: %v, want refused", err)
+	}
+	c, n, err := Parse([]byte(rungsJSON), lv)
+	if err != nil || n != 1 {
+		t.Fatalf("%v, %d sprites", err, n)
+	}
+	h, _ := c.New(lv)
+	w := &fakeWorld{x: 51, y: 87}
+	h.Start(w)
+	f, taker := h.(Framer), h.(BombTaker)
+	s := make([]screen.Sprite, 1)
+	shown := func() bool { h.Draw(s); return s[0].Y != hiddenY }
+
+	// The third bomb gives nothing; the first a rung, on the player.
+	taker.BombTaken(w, lv.Bombs[2].Row, lv.Bombs[2].Col)
+	if f.Frame(w); shown() {
+		t.Fatal("a rung from a bomb that isn't a carry bomb")
+	}
+	taker.BombTaken(w, lv.Bombs[0].Row, lv.Bombs[0].Col)
+	w.x, w.y = 60, 100
+	f.Frame(w)
+	if !shown() || s[0] != (screen.Sprite{X: 60, Y: 100, Pattern: rungPattern, Colour: 10}) {
+		t.Fatalf("carried rung %+v, want on the player at 60,100", s[0])
+	}
+	// At the column, not at the piece's Y; off the column at its Y:
+	// nothing. At both: the first piece.
+	for _, p := range [][2]byte{{123, 73}, {121, 71}} {
+		w.x, w.y = p[0], p[1]
+		if f.Frame(w); len(w.drawn) != 0 {
+			t.Fatalf("a piece drawn from %d,%d", p[0], p[1])
+		}
+	}
+	w.x, w.y = 123, 71
+	f.Frame(w)
+	if !reflect.DeepEqual(w.drawn, []drawnShape{{"ladder", 122, 66}}) || shown() || !reflect.DeepEqual(w.sounds, []int{24}) {
+		t.Fatalf("drawn %v, rung shown %v, sounds %v: want the first piece at 122,66, the rung gone, a tick", w.drawn, shown(), w.sounds)
+	}
+	// Not carrying, nothing more is drawn there.
+	w.y = 63
+	if f.Frame(w); len(w.drawn) != 1 {
+		t.Fatal("a piece drawn without a rung")
+	}
+	// A death loses the rung; the next carry builds the second piece.
+	taker.BombTaken(w, lv.Bombs[1].Row, lv.Bombs[1].Col)
+	h.(Quieter).Quiet(w)
+	h.(Restarter).Restart(w)
+	if f.Frame(w); shown() || len(w.drawn) != 1 {
+		t.Fatal("the rung kept through a death")
+	}
+	taker.BombTaken(w, lv.Bombs[1].Row, lv.Bombs[1].Col)
+	f.Frame(w)
+	if !reflect.DeepEqual(w.drawn[1:], []drawnShape{{"ladder", 122, 58}}) {
+		t.Fatalf("drawn %v, want the second piece at 122,58", w.drawn)
+	}
+	// All built: carrying on draws nothing more.
+	taker.BombTaken(w, lv.Bombs[0].Row, lv.Bombs[0].Col)
+	w.y = 55
+	if f.Frame(w); len(w.drawn) != 2 {
+		t.Fatal("a piece past the last")
 	}
 }

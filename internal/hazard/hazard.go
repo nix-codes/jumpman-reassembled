@@ -125,6 +125,43 @@ type Cell struct {
 // HasBomb reports whether the level has a bomb at c.
 func (l Level) HasBomb(c Cell) bool { return slices.Contains(l.Bombs, c) }
 
+// PixelBomb is the cell of the bomb at x, y (its shape's top-left
+// corner, as the level's "bombs" have it) on a level drawn in pixels: the
+// cell BombTaken is told. ok is false if there's no bomb there, or if
+// another bomb is in the same cell, so that the two couldn't be told
+// apart.
+func (l Level) PixelBomb(x, y int) (c Cell, ok bool) {
+	if l.Pixels == nil {
+		return c, false
+	}
+	i := slices.IndexFunc(l.Pixels.Bombs, func(b pixel.Bomb) bool { return b.X == x && b.Y == y })
+	if i < 0 || i >= len(l.Bombs) {
+		return c, false
+	}
+	c = l.Bombs[i]
+	n := 0
+	for _, o := range l.Bombs {
+		if o == c {
+			n++
+		}
+	}
+	return c, n == 1
+}
+
+// Shape is the level's shape called name, on a level drawn in pixels;
+// nil if there's none.
+func (l Level) Shape(name string) *pixel.Shape {
+	if l.Pixels == nil {
+		return nil
+	}
+	for _, sh := range l.Pixels.Shapes {
+		if sh.Name == name {
+			return sh
+		}
+	}
+	return nil
+}
+
 // World is what a hazard can see and do of the game.
 type World interface {
 	// Random is a random byte, from the game's random numbers: the
@@ -156,6 +193,12 @@ type World interface {
 	PlaySoundAt(e soundset.Event, height byte)
 	// AddScore adds points to the player's score, and shows it.
 	AddScore(points int)
+	// DrawShape stamps the level's shape name (its "art") at x, y,
+	// the shape's top-left corner, into the playfield: on screen at
+	// once, and touched as the level's own shapes are. Only on a level
+	// drawn in pixels, with that shape (checked by the kind, as it's
+	// made): otherwise it does nothing.
+	DrawShape(name string, x, y int)
 }
 
 // sounds are the kinds' own sounds, numbered on from data.Sounds.

@@ -109,6 +109,17 @@ func (p *pixelField) removeBomb(i int) { p.shapes.PutBomb(p.pix, i, true) }
 
 func (p *pixelField) drawEvent(i int) { p.shapes.DrawEvent(p.pix, i) }
 
+// drawShape stamps the level's shape name at x, y (a hazard's
+// World.DrawShape); nothing if the level has no such shape.
+func (p *pixelField) drawShape(name string, x, y int) {
+	for _, sh := range p.shapes.Shapes {
+		if sh.Name == name {
+			pixel.Paint(p.pix, pixel.Stamp{Shape: sh, X: x, Y: y, Count: 1})
+			return
+		}
+	}
+}
+
 // solid: as on tiles, whether the pixel at x or x+1, on the line below
 // sprite Y y, is green or dark blue.
 func (p *pixelField) solid(x, y byte) bool {
