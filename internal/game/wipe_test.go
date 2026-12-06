@@ -110,3 +110,31 @@ func TestLevelWipe(t *testing.T) {
 		}
 	}
 }
+
+// TestFirstLevelWipeBlack: the game's first level, with the display off
+// before it, wipes in over black, not the stray backdrop (light red)
+// LEVEL_SCREEN leaves before any level.
+func TestFirstLevelWipeBlack(t *testing.T) {
+	var faithful *cartridge.Cartridge
+	for _, c := range cartridge.Included() {
+		if c.Title == "JM LEVELS FAITHFUL" {
+			faithful = c
+		}
+	}
+	r := startLevel(t, faithful, new([2]input.Controller), LevelPlay{Level: 1, Speed: 3, Lives: 4, Game: true})
+	g := r.Game
+	black := screen.Palette[1]
+	pix := make([]byte, screen.Width*screen.Height*4)
+	for f := 1; f <= wipeSteps*wipeFrames/2; f++ {
+		frames(t, r, 1)
+		s := g.Screen
+		s.Sprites[0].Y = screen.SpriteListEnd
+		s.Render(pix)
+		for x := range screen.Width {
+			i := ((screen.PlayHeight-1)*screen.Width + x) * 4
+			if pix[i] != black.R || pix[i+1] != black.G || pix[i+2] != black.B {
+				t.Fatalf("frame %d: the play area's bottom line at x=%d is %v, want black", f, x, pix[i:i+3])
+			}
+		}
+	}
+}

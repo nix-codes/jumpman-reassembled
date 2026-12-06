@@ -14,6 +14,8 @@ const (
 	wipeSteps  = 88
 	wipeLines  = screen.PlayHeight / wipeSteps // pixel lines a step
 	wipeFrames = 4                             // frames a step
+
+	blackOnBlack = 0x11
 )
 
 // levelWipe is Jumpman's LevelWipeIn ($5590), for a new level: the
@@ -29,8 +31,20 @@ const (
 // and colour lines are rewritten each step; Graphics II's colour for each
 // line of a tile keeps both pictures' colours exact. The tiles are put
 // back when it's over.
+//
+// Before the first level the display is off, its backdrop still LEVEL_
+// SCREEN's stray one (data.NoLevelBackdrop, light red): there's no old
+// screen, and what goes out at the bottom is black, as Jumpman's blank
+// screen is.
 func (g *Game) levelWipe() {
 	old := g.Screen.PlayLines()
+	if !g.Screen.On {
+		for y := range old {
+			for x := range old[y] {
+				old[y][x] = screen.TileLine{Colour: blackOnBlack}
+			}
+		}
+	}
 	var oldPixels *screen.Bitmap
 	if p := g.Screen.Pixels; p != nil {
 		c := *p
