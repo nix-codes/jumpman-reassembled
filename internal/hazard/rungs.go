@@ -37,7 +37,10 @@ import (
 // fall ends (JM: as it starts), and the player starts again empty-handed
 // (JM: white again). The check runs every frame, as JM's VBI does,
 // whatever the player is doing. The state is JM's: whether carrying
-// (Carrying), the next piece (RungIndex), where the rung is drawn.
+// (Carrying) and the next piece (RungIndex). The rung is drawn where the
+// player is as the sprites are drawn, after the player's move (JM's
+// RungHandler copies the player's position), so Draw asks the World
+// Start was given.
 type rungs struct {
 	shape    string
 	x, y, dy int
@@ -48,8 +51,8 @@ type rungs struct {
 	carry    []Cell
 
 	carrying bool
-	next     int  // the next piece (RungIndex)
-	rx, ry   byte // where the carried rung is drawn: on the player
+	next     int   // the next piece (RungIndex)
+	w        World // the World from Start, for Draw
 }
 
 const (
@@ -160,7 +163,7 @@ func newRungs(settings []byte, level Level) (Hazard, error) {
 func (h *rungs) Sprites() int { return 1 }
 
 // Start: nothing carried, nothing built.
-func (h *rungs) Start(World) { h.carrying, h.next = false, 0 }
+func (h *rungs) Start(w World) { h.carrying, h.next, h.w = false, 0, w }
 
 // Restart: the player starts again empty-handed (JM: white again).
 func (h *rungs) Restart(World) { h.carrying = false }
@@ -169,23 +172,21 @@ func (h *rungs) Restart(World) { h.carrying = false }
 func (h *rungs) Quiet(World) { h.carrying = false }
 
 // BombTaken: a carry bomb gives a rung (CarryBomb).
-func (h *rungs) BombTaken(w World, row, col int) {
+func (h *rungs) BombTaken(_ World, row, col int) {
 	if slices.Contains(h.carry, Cell{Row: row, Col: col}) {
 		h.carrying = true
-		h.rx, h.ry = w.Player()
 	}
 }
 
 func (h *rungs) Tick(World) {}
 
-// Frame: the carried rung follows the player (RungHandler); at the
-// column, at the next piece's Y, it becomes that piece (PlaceRung).
+// Frame: carried to the column, at the next piece's Y, the rung becomes
+// that piece (PlaceRung).
 func (h *rungs) Frame(w World) {
 	if !h.carrying {
 		return
 	}
 	x, y := w.Player()
-	h.rx, h.ry = x, y
 	if h.next >= h.count || x != h.column || int(y) != h.playerY+h.next*h.dy {
 		return
 	}
@@ -195,12 +196,14 @@ func (h *rungs) Frame(w World) {
 	w.PlaySound(rungPlaceSound)
 }
 
+// Draw: the carried rung on the player (RungHandler).
 func (h *rungs) Draw(s []screen.Sprite) {
 	if !h.carrying {
 		s[0] = screen.Sprite{Y: hiddenY}
 		return
 	}
-	s[0] = screen.Sprite{Y: h.ry, X: h.rx, Pattern: rungPattern, Colour: h.colour}
+	x, y := h.w.Player()
+	s[0] = screen.Sprite{Y: y, X: x, Pattern: rungPattern, Colour: h.colour}
 }
 
 // Touches: a rung never kills.
