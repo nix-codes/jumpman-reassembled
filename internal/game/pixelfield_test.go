@@ -688,20 +688,17 @@ func TestPixelCycle(t *testing.T) {
 	}
 }
 
-// TestFaithfulLooks: the faithful cartridge's player is all white where
-// the ladders or girders are dark yellow (levels 1-4, 6 and 7), JMJ's
-// outfit on level 5; level 7's bombs cycle through JM's 16 hues, one a
-// frame.
+// TestFaithfulLooks: the faithful cartridge's player is white and cyan
+// on every level (the cartridge's outfit; JMJ's dark yellow is the
+// ladders' colour on most of them); level 7's bombs cycle through JM's
+// 16 hues, one a frame.
 func TestFaithfulLooks(t *testing.T) {
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for i, l := range c.Levels {
-		want := [2]byte{15, 15}
-		if i+1 == 5 {
-			want = [2]byte{}
-		}
+		want := [2]byte{15, 7}
 		if l.PlayerColours != want {
 			t.Errorf("level %d: player colours %v, want %v", i+1, l.PlayerColours, want)
 		}
