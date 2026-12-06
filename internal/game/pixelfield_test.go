@@ -251,6 +251,12 @@ func TestFaithfulLevels(t *testing.T) {
 			"R51 U63 L41 jl U19 R41 ju L15 D63 R19 jr D95 R77 jr", "over"},
 		{3, "L27 U103 R97 L27 U71 R97 L27 U39 R97 L27 D71 L13 R27 D159 L13 R27 U133 jr jl L27 D159 " +
 			"R219 U103 L151 R219 U71 L151 R219 U39 L151 R219 D71 R233 L219 D159 R233 L219 U133 jl", "over"},
+		// Level 4: the floating bombs jumped for, the side girders and the
+		// centre girders reached by jumping the gaps, the up-ropes caught
+		// by jumping from the floor.
+		{4, "U39 L97 jl L45 jl L11 R21 jr R63 U1 L13 R105 L63 D39 R67 jr R123 D79 jl L61 ju w30 L45 D119 " +
+			"R107 ju w30 R105 D159 L45 ju w30 L13 ju w150 R21 jr R67 jr R149 jr R201 jr R235 L225 jl L183 U1 " +
+			"R233 L141 R183 D39 L179 jl L123 D79 jr R185 ju w30 R201 D119 L139 ju w30 L141 D159 R201 ju w30 R233", "over"},
 		// Level 3's wavy line carries the player from the top girder down
 		// to the floor, where they walk off it.
 		{3, "L27 U1 R43 jr R81 jr R125 w20 D159 w30 L99", "L99 X=99 Y=159 bombs=12"},
