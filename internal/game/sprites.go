@@ -57,6 +57,22 @@ func (g *Game) takeLevelSprites() {
 	owners = append(owners, g.rules.owners()...)
 	g.takeSprites(owners...)
 	g.colourBullets()
+	g.colourPlayer()
+}
+
+// colourPlayer gives the player the level's colours, or the starting
+// ones, so that no level's are left on them for the next. (Not in the
+// original, whose player is always white and dark yellow.)
+func (g *Game) colourPlayer() {
+	colours := g.cartLevel().PlayerColours
+	for i, n := range []int{playerSprite1, playerSprite2} {
+		c := data.InitialSprites[n-1].Colour & 0x0F
+		if colours[i] != 0 {
+			c = colours[i]
+		}
+		s := &g.SpriteAttrs[n]
+		s.Colour = s.Colour&earlyClock | c
+	}
 }
 
 // colourBullets gives the level's bullets its bullet colour, and the

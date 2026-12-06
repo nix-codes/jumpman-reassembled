@@ -103,6 +103,9 @@ type Level struct {
 	// BulletColour is the bullets' colour, 2-15; 0 leaves them white,
 	// as the original's are.
 	BulletColour byte
+	// PlayerColours are the player's sprites' colours, 2-15: the head
+	// and hands, then the body. 0, 0 leaves them the original's.
+	PlayerColours [2]byte
 	// Dark keeps the map off the screen: the player sees only what's
 	// around them, as on level 9.
 	Dark bool

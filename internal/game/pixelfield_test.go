@@ -621,6 +621,34 @@ func TestFaithfulBulletColour(t *testing.T) {
 	}
 }
 
+// TestPlayerColours: a level's "player_colours" colour the player's two
+// sprites, and a level without them gives them back their starting
+// colours, white and dark yellow.
+func TestPlayerColours(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Levels[0].PlayerColours = [2]byte{15, 15}
+	c.Levels[1].PlayerColours = [2]byte{}
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 1, Speed: 3, Lives: 4})
+	frames(t, r, 60)
+	g := r.Game
+	colours := func() [2]byte {
+		s := g.spriteTable()
+		return [2]byte{s[playerSprite1].Colour & 0x0F, s[playerSprite2].Colour & 0x0F}
+	}
+	if got := colours(); got != [2]byte{15, 15} {
+		t.Errorf("on level 1 the player is %v, want [15 15]", got)
+	}
+	g.Level = 2
+	g.takeLevelSprites()
+	if got := colours(); got != [2]byte{15, 10} {
+		t.Errorf("on level 2 the player is %v, want [15 10]", got)
+	}
+}
+
 // TestFaithfulRungs: level 7's puzzle, as JM's: the 8 carry bombs each
 // give a rung, carried up the middle ladder to its next piece, the
 // floating ones first (their bombs' scripts erase the 4th and 5th

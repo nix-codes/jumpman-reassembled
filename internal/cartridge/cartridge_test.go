@@ -196,6 +196,8 @@ func TestErrors(t *testing.T) {
 		{"weave without bullets", `"bullets": 1`, `"bullets": 0, "weave": true`, `"weave" is set, but the level has no bullets`},
 		{"bullet colour without bullets", `"bullets": 1`, `"bullets": 0, "bullet_colour": 3`, `"bullet_colour" is set, but the level has no bullets`},
 		{"bullet colour", `"bullets": 1`, `"bullets": 1, "bullet_colour": 1`, `"bullet_colour" is 1: it should be 2-15`},
+		{"player colours count", `"bullets": 1`, `"bullets": 1, "player_colours": [15]`, `"player_colours" has 1 colours: it should have 2`},
+		{"player colour", `"bullets": 1`, `"bullets": 1, "player_colours": [15, 1]`, `"player_colours" 2 is 1: it should be 2-15`},
 		{"hidden bombs", `"bullets": 1`, `"bullets": 1, "hidden_bombs": 12`, `"hidden_bombs" is 12: it should be less than the level's 12 bombs`},
 		{"bombs needed", `"bullets": 1`, `"bullets": 1, "bombs_needed": 13`, `"bombs_needed" is 13: it should be 1-12, the level's bombs`},
 		{"bombs needed and hidden", `"bullets": 1`, `"bullets": 1, "bombs_needed": 5, "hidden_bombs": 2`, `"bombs_needed" can't be used with "hidden_bombs"`},
@@ -274,5 +276,26 @@ func TestScenesRoundTrip(t *testing.T) {
 	}
 	if !reflect.DeepEqual(c.TitleScreen, title) || !reflect.DeepEqual(c.Ending, ending) {
 		t.Fatalf("read back %+v and %+v", c.TitleScreen, c.Ending)
+	}
+}
+
+// TestPlayerColoursRoundTrip: a level's "player_colours" are written and
+// read back; left out, they're 0, 0 (the original's).
+func TestPlayerColoursRoundTrip(t *testing.T) {
+	levels := Levels(data.Levels[:2])
+	levels[0].PlayerColours = [2]byte{15, 15}
+	b, err := Encode("ROUND TRIP", levels)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Parse(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Levels[0].PlayerColours; got != [2]byte{15, 15} {
+		t.Errorf("level 1's player colours are %v, want [15 15]", got)
+	}
+	if got := c.Levels[1].PlayerColours; got != [2]byte{} {
+		t.Errorf("level 2's player colours are %v, want none", got)
 	}
 }
