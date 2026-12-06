@@ -276,9 +276,12 @@ func TestFaithfulLevels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Level 3's bombs fall at random: the routes are its layout's, played
-	// without them (TestFaithfulBombs plays them).
-	c.Levels[2].Hazards, c.Levels[2].Sprites = nil, data.SpriteRange{}
+	// Level 3's bombs fall, and level 4's blocks fly, at random: the
+	// routes are their layouts', played without them (TestFaithfulBombs
+	// and TestFaithfulBlocks play them).
+	for _, l := range []int{3, 4} {
+		c.Levels[l-1].Hazards, c.Levels[l-1].Sprites = nil, data.SpriteRange{}
+	}
 	for i, tt := range routes {
 		level, steps, want := tt.level, tt.steps, tt.want
 		t.Run(fmt.Sprint(i+1, " level ", level, " ", strings.Fields(want)[0]), func(t *testing.T) {
@@ -322,6 +325,42 @@ func TestFaithfulBombs(t *testing.T) {
 	}
 	if !exploded || r.Game.Players.Cur().Lives == 4 {
 		t.Fatalf("exploded %v, %d lives", exploded, r.Game.Players.Cur().Lives)
+	}
+}
+
+// TestFaithfulBlocks: on level 4, standing at the start, the blocks
+// flash and a block bumps the player into a jump, without killing them:
+// the stick isn't touched.
+func TestFaithfulBlocks(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 4, Speed: 3, Lives: 4})
+	untilAppeared(t, r)
+	g := r.Game
+	jumps := 0
+	colours := map[byte]bool{}
+	jumping := false
+	for i := 0; i < 20000 && jumps < 3; i++ {
+		frames(t, r, 1)
+		s := g.SpriteAttrs[cartridge.FirstHazardSprite]
+		if s.Pattern != 0xA4 {
+			t.Fatalf("a block's pattern $%02X", s.Pattern)
+		}
+		colours[s.Colour&0x0F] = true
+		j := g.Jumpman.Jump.Dir != 0
+		if j && !jumping {
+			jumps++
+		}
+		jumping = j
+		if g.Players.Cur().Lives < 4 && jumps == 0 {
+			t.Fatal("a life lost before a bump")
+		}
+	}
+	if jumps < 3 || len(colours) != 8 {
+		t.Fatalf("%d jumps, %d colours", jumps, len(colours))
 	}
 }
 
