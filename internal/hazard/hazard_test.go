@@ -31,7 +31,9 @@ type drawnShape struct {
 	x, y int
 }
 
-func (w *fakeWorld) DrawShape(name string, x, y int) { w.drawn = append(w.drawn, drawnShape{name, x, y}) }
+func (w *fakeWorld) DrawShape(name string, x, y int) {
+	w.drawn = append(w.drawn, drawnShape{name, x, y})
+}
 
 func (w *fakeWorld) Random() byte        { w.r += 37; return w.r }
 func (w *fakeWorld) Player() (x, y byte) { return w.x, w.y }
@@ -1240,5 +1242,62 @@ func TestRungs(t *testing.T) {
 	w.y = 55
 	if f.Frame(w); len(w.drawn) != 2 {
 		t.Fatal("a piece past the last")
+	}
+}
+
+// TestPrizes: a prize bomb adds its points and shows the "500" (two
+// sprites) 9 lines above the player for 64 frames, in the cycling
+// colours; another bomb doesn't.
+func TestPrizes(t *testing.T) {
+	lv := rungLevel()
+	for _, c := range []struct{ json, want string }{
+		{`{"kind": "prizes", "bombs": []}`, `"bombs" is empty`},
+		{`{"kind": "prizes", "bombs": [{"x": 1, "y": 2}]}`, `bomb 1: there's no bomb at x 1, y 2`},
+		{`{"kind": "prizes", "bombs": [{"x": 14, "y": 76}, {"x": 14, "y": 76}]}`, `bomb 2 at x 14, y 76 is listed twice`},
+		{`{"kind": "prizes", "points": 0, "bombs": [{"x": 14, "y": 76}]}`, `"points" is 0: it should be 1-9999`},
+	} {
+		if _, _, err := Parse([]byte(c.json), lv); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.json, err, c.want)
+		}
+	}
+	if _, _, err := Parse([]byte(`{"kind": "prizes", "bombs": [{"x": 14, "y": 76}]}`), Level{}); err == nil {
+		t.Error("prizes on a map: not refused")
+	}
+	c, n, err := Parse([]byte(`{"kind": "prizes", "bombs": [{"x": 14, "y": 76}]}`), lv)
+	if err != nil || n != 2 {
+		t.Fatalf("%v, %d sprites", err, n)
+	}
+	h, _ := c.New(lv)
+	w := &fakeWorld{x: 51, y: 87}
+	h.Start(w)
+	f, taker := h.(Framer), h.(BombTaker)
+	s := make([]screen.Sprite, 2)
+	taker.BombTaken(w, lv.Bombs[1].Row, lv.Bombs[1].Col)
+	if h.Draw(s); w.score != 0 || s[0].Y != hiddenY || s[1].Y != hiddenY {
+		t.Fatalf("not a prize: score %d, sprites %+v", w.score, s)
+	}
+	taker.BombTaken(w, lv.Bombs[0].Row, lv.Bombs[0].Col)
+	w.x, w.y = 70, 40 // it stays where it started
+	f.Frame(w)
+	h.Draw(s)
+	want := []screen.Sprite{{X: 51, Y: 78, Pattern: 0xA8, Colour: 13}, {X: 51, Y: 94, Pattern: 0xAC, Colour: 13}}
+	if w.score != 400 || !reflect.DeepEqual(s, want) {
+		t.Fatalf("score %d, sprites %+v: want 400, %+v", w.score, s, want)
+	}
+	for range 7 {
+		f.Frame(w)
+	}
+	if h.Draw(s); s[0].Colour != 5 || s[1].Colour != 5 {
+		t.Errorf("after 8 frames colour %d, want 5, the next cycling colour", s[0].Colour)
+	}
+	for range 56 {
+		f.Frame(w)
+	}
+	if h.Draw(s); s[0].Y == hiddenY {
+		t.Error("gone within 64 frames")
+	}
+	f.Frame(w)
+	if h.Draw(s); s[0].Y != hiddenY || s[1].Y != hiddenY {
+		t.Errorf("still shown after 65 frames: %+v", s)
 	}
 }

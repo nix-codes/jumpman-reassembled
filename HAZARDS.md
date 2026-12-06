@@ -179,7 +179,7 @@ Hooks get a `World`: what a hazard can see and do of the game.
   bomb and its explosion, in $BC-$DC, and `blocks` a 4×4 square, in $A4, and `vampires` JM's
   vampire's 7 frames, in $A4-$BC, and `saucers` JM's saucer's 6 frames
   and the player's shot, in $A4-$BC, and `rungs` JM's carried rung, in
-  $A4.
+  $A4, and `prizes` JM's "500", in $A8-$AC.
 - **Colours** are the chip's: 0 transparent, 1 black, 2 medium green, 3
   light green, 4 dark blue, 5 light blue, 6 dark red, 7 cyan, 8 medium
   red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13
@@ -241,4 +241,5 @@ input and compares what the player sees at every frame.
 | `vampires` | `vampires`: `x`, `y`, `wake` (bombs taken); `colour` | hang asleep until woken, then fly a step every 7 frames, turning at the player when level with them; kill, asleep too (JM's level 5, VAMPIRE) |
 | `saucers` | `count` 1-4, `colours`, `shot_colour` | fly straight, turning at random; kill; the player shoots them down for 25 points, fire shooting instead of jumping (a `Shooter`), at most 4 shots (JM's level 6, INVASION) |
 | `rungs` | `shape`, `x`, `y`, `count`, `dy`, `player_y`, `carry`, `colour` | a carry bomb gives the player a rung; carried to the ladder's column at the next piece's height, it's drawn there as the level's ladder shape: the ladder is built up a piece at a time (JM's level 7, GRAND PUZZLE I; pixel levels only) |
+| `prizes` | `bombs`, `points` | bombs worth `points` more (400), showing JM's flashing "500" over the player (JM's level 7's top bombs; pixel levels only) |
 | `patrol` | `from`, `to`, `y`, `speed`, `colour` | paces between two points; kills (this guide's example) |
