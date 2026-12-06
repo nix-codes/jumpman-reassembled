@@ -122,6 +122,7 @@ A hazard implements these if it needs them:
 | `BombTaker` | `BombTaken(w, row, col)` | when the bomb at row, col is taken |
 | `Ladder` | `LadderColumns()` | as the file is read: its sprites are ladders, climbed at these X positions |
 | `Pusher` | `Push(w)` | as the joystick is read (each tick unless jumping or falling, and as a jump lands): a direction to jump in instead, with fire, or 0 |
+| `Shooter` | `Shoot(w, stick, fire)` | each tick, before the hazards' `Tick`s, whatever the player is doing: the joystick's direction and fire. While a level has one, fire never jumps |
 
 A `Ladder`'s columns are asked for once, as the file is read, and join
 the map's for the whole level: they can't change in play, so a ladder
@@ -144,6 +145,7 @@ Hooks get a `World`: what a hazard can see and do of the game.
 | `SpritesTouching()` | the video chip's collision flag on the last frame: any two sprites touching |
 | `Solid(x, y)` | whether the map has a girder or ladder at a pixel, to land on |
 | `PlaySound(e)` | play a sound event, as the cartridge's sound set has it |
+| `AddScore(points)` | add to the player's score, and show it |
 
 ## Rules
 

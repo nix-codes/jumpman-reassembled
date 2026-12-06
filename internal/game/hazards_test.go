@@ -217,3 +217,74 @@ func TestRobotsInPlay(t *testing.T) {
 		t.Fatal("the next level doesn't have the original's sprite patterns back")
 	}
 }
+
+// gun is a hazard for the tests that shoots (hazard.Shooter): it counts
+// the ticks fire is held with the stick right, and scores 25 the first
+// time.
+type gun struct{ fired int }
+
+func init() {
+	hazard.Register(hazard.Kind{Name: "test-gun", New: func([]byte, hazard.Level) (hazard.Hazard, error) {
+		return &gun{}, nil
+	}})
+}
+
+func (g *gun) Sprites() int           { return 0 }
+func (g *gun) Start(hazard.World)     {}
+func (g *gun) Tick(hazard.World)      {}
+func (g *gun) Touches(x, y byte) bool { return false }
+func (g *gun) Draw([]screen.Sprite)   {}
+func (g *gun) Shoot(w hazard.World, stick byte, fire bool) {
+	if fire && stick == input.StickRight {
+		if g.fired++; g.fired == 1 {
+			w.AddScore(25)
+		}
+	}
+}
+
+// TestShooterInPlay: on a level with a hazard that shoots, fire with
+// right walks the player right instead of jumping, and the hazard gets
+// the joystick on each tick and can score. Without one, it jumps.
+func TestShooterInPlay(t *testing.T) {
+	for _, shooting := range []bool{true, false} {
+		l := cartridge.Level{Level: standingLevel()}
+		var g *gun
+		if shooting {
+			c, _, err := hazard.Parse([]byte(`{"kind": "test-gun"}`), hazard.Level{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			l.Hazards = []hazard.Config{c}
+		}
+		in := new([2]input.Controller)
+		r := Start(&cartridge.Cartridge{Title: "GUN", Levels: []cartridge.Level{l}}, psg.NewPSG(), in)
+		frames(t, r, 100)
+		r.GoToLevel(1)
+		untilAppeared(t, r)
+		if shooting {
+			g = r.Game.rules.(*cartridgeRules).hazards[0].(*gun)
+		}
+		x0, y0, score := r.Game.Jumpman.X, r.Game.Jumpman.Y, r.Game.Players.Cur().Score
+		in[0] = input.Controller{Right: true, FireLeft: true}
+		jumped := false
+		for range 60 {
+			frames(t, r, 1)
+			jumped = jumped || r.Game.Jumpman.Y != y0
+		}
+		if jumped != !shooting {
+			t.Fatalf("with a shooter %v, the player jumped %v", shooting, jumped)
+		}
+		if !shooting {
+			continue
+		}
+		if r.Game.Jumpman.X <= x0 {
+			t.Fatalf("the player didn't walk right: X %d, from %d", r.Game.Jumpman.X, x0)
+		}
+		if g.fired < 10 {
+			t.Fatalf("the gun saw fire with right on %d ticks", g.fired)
+		}
+		if got := r.Game.Players.Cur().Score - score; got != 25 {
+			t.Fatalf("the gun scored %d, want 25", got)
+		}
+	}
+}

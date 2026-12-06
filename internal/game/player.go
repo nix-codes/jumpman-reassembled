@@ -84,13 +84,18 @@ func (g *Game) xInList(xs []byte, offset byte) bool {
 
 // READ_JOYSTICK: a direction with fire jumps; otherwise the stick moves
 // the player. A cartridge level's hazard can push them (hazard.Pusher):
-// its direction, with fire, instead of the joystick.
+// its direction, with fire, instead of the joystick. On a level whose
+// hazards take the fire button (hazard.Shooter), the player's own fire
+// doesn't jump.
 func (g *Game) readJoystick() {
-	stick, fire := g.Input[0].Decode(false)
-	if f := g.forced; f != nil {
-		stick, fire = f.stick, f.fire
-	} else if d := g.rules.push(); d != 0 {
-		stick, fire = d, 1
+	stick, fire := g.joystick()
+	if g.forced == nil {
+		if g.rules.takesFire() {
+			fire = 0
+		}
+		if d := g.rules.push(); d != 0 {
+			stick, fire = d, 1
+		}
 	}
 	if stick&0x0F != 0 {
 		g.idleReset()
@@ -100,6 +105,14 @@ func (g *Game) readJoystick() {
 		}
 	}
 	g.stickMove(stick)
+}
+
+// joystick is the player's joystick, or the one a scene's demo holds.
+func (g *Game) joystick() (stick, fire byte) {
+	if f := g.forced; f != nil {
+		return f.stick, f.fire
+	}
+	return g.Input[0].Decode(false)
 }
 
 // STICK_MOVE: up and down climb a ladder, left and right walk along what

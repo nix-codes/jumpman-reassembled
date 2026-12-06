@@ -90,6 +90,15 @@ type Pusher interface {
 	Push(w World) byte
 }
 
+// Shooter is a Hazard that takes the fire button: while a level has one,
+// fire never jumps (the stick still walks and climbs), and on each tick,
+// before the hazards' Ticks, Shoot gets the joystick: its direction bits
+// (input.StickUp, StickRight, StickDown, StickLeft) and whether fire is
+// held. It's asked whatever the player is doing, falling too.
+type Shooter interface {
+	Shoot(w World, stick byte, fire bool)
+}
+
 // Framer is a Hazard that does something on every frame of play (60 a
 // second), whatever the game's speed: animations, mostly.
 type Framer interface {
@@ -145,6 +154,8 @@ type World interface {
 	// PlaySoundAt plays event e's sounds, which follow height
 	// (soundset.Context.Height).
 	PlaySoundAt(e soundset.Event, height byte)
+	// AddScore adds points to the player's score, and shows it.
+	AddScore(points int)
 }
 
 // sounds are the kinds' own sounds, numbered on from data.Sounds.

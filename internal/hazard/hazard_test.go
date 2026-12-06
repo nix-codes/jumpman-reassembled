@@ -21,6 +21,7 @@ type fakeWorld struct {
 	x, y     byte
 	sounds   []int
 	songs    map[int]*sound.Song
+	score    int
 }
 
 func (w *fakeWorld) Random() byte        { w.r += 37; return w.r }
@@ -51,6 +52,7 @@ func (w *fakeWorld) PlaySoundAt(e soundset.Event, height byte) {
 
 func (w *fakeWorld) MovePlayer(dx, dy int) { w.x += byte(dx); w.y += byte(dy) }
 func (w *fakeWorld) PlacePlayer(x, y byte) { w.x, w.y = x, y }
+func (w *fakeWorld) AddScore(points int)   { w.score += points }
 func (w *fakeWorld) QuickRandom() byte     { return w.Random() }
 func (w *fakeWorld) SpritesTouching() bool { return w.touching }
 func (w *fakeWorld) Solid(x, y byte) bool  { return w.floor != 0 && y >= w.floor && y < w.floor+8 }

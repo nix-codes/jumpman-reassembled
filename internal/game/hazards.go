@@ -106,10 +106,18 @@ func (c *cartridgeRules) frame() {
 func (c *cartridgeRules) timer() {}
 
 // tick: weaving bullets weave first, as level 7's do, then the hazards
-// tick.
+// that shoot get the joystick, then the hazards tick.
 func (c *cartridgeRules) tick() {
 	if c.level.Weave {
 		c.g.weave(&c.weaveSteps)
+	}
+	if c.takesFire() {
+		stick, fire := c.g.joystick()
+		for _, h := range c.hazards {
+			if s, ok := h.(hazard.Shooter); ok {
+				s.Shoot(world{c.g}, stick&0x0F, fire != 0)
+			}
+		}
 	}
 	for _, h := range c.hazards {
 		h.Tick(world{c.g})
@@ -137,6 +145,16 @@ func (c *cartridgeRules) push() byte {
 		}
 	}
 	return 0
+}
+
+// takesFire: whether one of the hazards shoots (hazard.Shooter).
+func (c *cartridgeRules) takesFire() bool {
+	for _, h := range c.hazards {
+		if _, ok := h.(hazard.Shooter); ok {
+			return true
+		}
+	}
+	return false
 }
 
 // bombTouched: the next of the touch_draws is drawn (as L6_BOMB_TOUCHED
@@ -230,6 +248,10 @@ func (w world) PlaySound(e soundset.Event) { w.g.play(e) }
 func (w world) PlaySoundAt(e soundset.Event, height byte) { w.g.playAt(e, height) }
 func (w world) PlacePlayer(x, y byte)                     { w.g.Jumpman.X, w.g.Jumpman.Y = x, y }
 func (w world) Solid(x, y byte) bool                      { return w.g.field.solid(x, y) }
+func (w world) AddScore(points int) {
+	w.g.addScore(points)
+	w.g.drawScore()
+}
 func (w world) MovePlayer(dx, dy int) {
 	w.g.Jumpman.X += byte(dx)
 	w.g.Jumpman.Y += byte(dy)
