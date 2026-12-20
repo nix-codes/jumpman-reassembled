@@ -157,7 +157,9 @@ func wipe(cart *cartridge.Cartridge, starts, ends [][playRows * 32]tile, bombs [
 	}
 	var most [3]int
 	for i, w := range keys {
-		for j := -1; j < len(keys); j++ {
+		// The openings the ROM plays: from a blank screen, and from the
+		// level before's end (the last's before the first).
+		for _, j := range []int{-1, (i + len(keys) - 1) % len(keys)} {
 			name, old := fmt.Sprintf("blank -> %d", i+1), (*wipeKeys)(nil)
 			if j >= 0 {
 				name, old = fmt.Sprintf("%d -> %d", j+1, i+1), keys[j]
