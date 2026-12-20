@@ -407,6 +407,85 @@ func TestFaithfulLevels(t *testing.T) {
 	}
 }
 
+// TestJumpRules: the cartridge's rules of movement, Jumpman's and Jumpman
+// Junior's. A jump straight up on level 3's wavy line, or on its
+// left ladder, ends lower than it started, or caught at its top; a jump off
+// level 1's floor at either side never shows the player at the other.
+func TestJumpRules(t *testing.T) {
+	for _, jm := range []bool{false, true} {
+		c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Rules = cartridge.Rules{EdgeFalls: jm, JumpUpPassesLadders: jm, JumpUpPassesRopes: jm}
+		c.Levels[2].Hazards, c.Levels[2].Sprites = nil, data.SpriteRange{}
+		c.Levels[0].Bullets, c.Levels[2].Bullets = 0, 0
+		start := func(t *testing.T, level byte, in *[2]input.Controller, steps string) *Runner {
+			r := startLevel(t, c, in, LevelPlay{Level: level, Speed: 3, Lives: 4})
+			untilAppeared(t, r)
+			lines := route(t, r, in, steps, nil)
+			if len(lines) != len(strings.Fields(steps)) {
+				t.Fatalf("the route to the jump ends early:\n%s", strings.Join(lines, "\n"))
+			}
+			return r
+		}
+		for _, tt := range []struct {
+			name  string
+			level byte
+			steps string
+		}{
+			{"rope", 3, "L27 U1 R43 jr R81 jr R125 w20"},
+			{"ladder", 3, "L27 D159 U137"},
+		} {
+			t.Run(fmt.Sprint(tt.name, " JM ", jm), func(t *testing.T) {
+				var in [2]input.Controller
+				r := start(t, tt.level, &in, tt.steps)
+				j := &r.Game.Jumpman
+				for i := 0; j.Jump.Dir == 0; i++ {
+					if i > 20 {
+						t.Fatal("no jump")
+					}
+					in[0] = input.Controller{Up: true, FireLeft: true}
+					frames(t, r, 1)
+				}
+				in[0] = input.Controller{}
+				y0 := int(j.Y) + 2 // before the jump's first step
+				for i := 0; j.Jump.Dir != 0 && !j.Fall.Falling; i++ {
+					if i > 300 {
+						t.Fatal("the jump doesn't end")
+					}
+					frames(t, r, 1)
+				}
+				if dy := int(j.Y) - y0; j.Fall.Falling || jm && dy < 12 || !jm && dy > -8 {
+					t.Errorf("the jump from Y %d ends at %d, falling %v", y0, j.Y, j.Fall.Falling)
+				}
+			})
+		}
+		for _, side := range []string{"L27 D159 L9 jl", "R219 D159 R231 jr"} {
+			t.Run(fmt.Sprint(side, " JM ", jm), func(t *testing.T) {
+				var in [2]input.Controller
+				steps := strings.Fields(side)
+				r := start(t, 1, &in, strings.Join(steps[:3], " "))
+				g := r.Game
+				left, crossed := g.Jumpman.X < 128, false
+				lines := route(t, r, &in, steps[3]+" w300", func() {
+					frames(t, r, 1)
+					x := g.Jumpman.X
+					if g.Players.Cur().Lives == 4 && x < offScreenX && (x < 128) != left {
+						crossed = true
+					}
+				})
+				if crossed == jm {
+					t.Errorf("came in at the other side: %v", crossed)
+				}
+				if got := lines[len(lines)-1]; jm && got != "died" && got != "falling" {
+					t.Errorf("the jump ends %q, want a fall", got)
+				}
+			})
+		}
+	}
+}
+
 // TestFaithfulBombs: on level 3, standing at the start, the bombs fall
 // and explode on the floor, 4 lines below the player's Y, and in time one
 // kills them.

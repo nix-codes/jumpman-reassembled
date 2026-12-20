@@ -46,6 +46,10 @@ import (
 // out), Jumpman Junior's walk-in, or "wipe", the Atari 800 Jumpman's
 // level sliding down in from the top.
 //
+// "edge_falls", "jump_up_passes_ladders" and "jump_up_passes_ropes", true,
+// give the player Jumpman's rules of movement (Rules); left out, they're
+// Jumpman Junior's.
+//
 // A level has a "map" or, drawn in pixels, "shapes" (shapes.go), never
 // both. The map is the play area in the characters of data.MapChars (as in
 // internal/data/levels.go), with the bombs drawn as '*'. An event is what
@@ -97,6 +101,7 @@ type file struct {
 	Title   string `json:"title"`
 	Sounds  string `json:"sounds,omitempty"`
 	Opening string `json:"opening,omitempty"`
+	Rules
 	// PlayerColours are the levels' "player_colours" where a level has
 	// none of its own.
 	PlayerColours []int `json:"player_colours,omitempty"`
@@ -193,7 +198,7 @@ func Parse(b []byte) (*Cartridge, error) {
 	if err != nil {
 		return nil, fmt.Errorf(`"sounds": %w`, err)
 	}
-	c := &Cartridge{Title: f.Title, SoundSet: set}
+	c := &Cartridge{Title: f.Title, SoundSet: set, Rules: f.Rules}
 	if f.Opening != "" {
 		o, ok := openings[f.Opening]
 		if !ok {
@@ -629,7 +634,7 @@ func Encode(title string, levels []Level) ([]byte, error) {
 // EncodeCartridge writes c as a cartridge file: its title, its scenes
 // and its levels. Its sound set is written if it isn't the default.
 func EncodeCartridge(c *Cartridge) ([]byte, error) {
-	f := file{Format: Format, Title: c.Title}
+	f := file{Format: Format, Title: c.Title, Rules: c.Rules}
 	if c.SoundSet != nil && c.SoundSet.Name != soundset.Default {
 		f.Sounds = c.SoundSet.Name
 	}

@@ -237,11 +237,16 @@ func (g *Game) setJump(dir byte) {
 
 // JUMP_STEP: one step along JUMP_ARC, plus 2 pixels sideways for a jump
 // left or right. From the 8th step on, landing on something, a ladder or
-// a line ends the jump. Past the end of the arc the player falls.
+// a line ends the jump; but by the cartridge's rules a jump straight up
+// can go past ladders and wavy lines, and end on one only at the arc's
+// end. Past the end of the arc the player falls.
 func (g *Game) jumpStep() {
 	if g.Jumpman.Jump.Pos >= 8 {
 		c := g.Jumpman.Contact
-		if c.has(standing) || c.has(touchDotted) || c.has(onLadder) || c.has(onWavyLine) {
+		up, rules := g.Jumpman.Jump.Dir == input.StickUp, g.Cartridge.Rules
+		if c.has(standing) || c.has(touchDotted) ||
+			c.has(onLadder) && !(up && rules.JumpUpPassesLadders) ||
+			c.has(onWavyLine) && !(up && rules.JumpUpPassesRopes) {
 			g.endJump()
 			return
 		}
@@ -249,15 +254,35 @@ func (g *Game) jumpStep() {
 	dy, end := arcStep(data.JumpArc, g.Jumpman.Jump.Pos)
 	g.Jumpman.Jump.Pos++
 	if end {
+		if c := g.Jumpman.Contact; c.has(onLadder) || c.has(onWavyLine) {
+			g.endJump() // a jump up, on what it passed
+			return
+		}
 		g.startFall()
 		return
 	}
 	g.Jumpman.Y += dy
 	if g.Jumpman.Jump.Dir&input.StickRight != 0 {
-		g.Jumpman.X += 2
+		g.airStep(2)
 	}
 	if g.Jumpman.Jump.Dir&input.StickLeft != 0 {
-		g.Jumpman.X -= 2
+		g.airStep(-2)
+	}
+}
+
+// offScreenX is the player's X from which their outline is off the right
+// edge: where a step off either side of the screen takes them.
+const offScreenX = 0xFE
+
+// offScreen: the player has gone off the side of the screen, on a
+// cartridge where they don't come in at the other (Rules.EdgeFalls).
+func (g *Game) offScreen() bool { return g.Cartridge.Rules.EdgeFalls && g.Jumpman.X >= offScreenX }
+
+// airStep is a jump's or a bounce's step sideways. Off the screen the
+// player stays there, to fall, touching nothing.
+func (g *Game) airStep(dx int) {
+	if !g.offScreen() {
+		g.Jumpman.X += byte(dx)
 	}
 }
 
@@ -352,9 +377,9 @@ func (g *Game) bounceStep() (died bool) {
 	}
 	switch g.Jumpman.Fall.BounceDir {
 	case 1:
-		g.Jumpman.X += 2
+		g.airStep(2)
 	case 2:
-		g.Jumpman.X -= 2
+		g.airStep(-2)
 	}
 	g.tumbleFrame()
 	return false

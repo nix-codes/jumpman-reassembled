@@ -3,6 +3,9 @@
  "title": "JM LEVELS FAITHFUL",
  "sounds": "jm",
  "opening": "wipe",
+ "edge_falls": true,
+ "jump_up_passes_ladders": true,
+ "jump_up_passes_ropes": true,
  "player_colours": [
   15,
   7

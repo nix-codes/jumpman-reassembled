@@ -193,6 +193,9 @@ func (g *Game) setPlayerFrame(p byte) {
 func (g *Game) addPlayer() {
 	for _, n := range []int{playerSprite1, playerSprite2} {
 		g.SpriteAttrs[n].Y, g.SpriteAttrs[n].X = g.Jumpman.Y, g.Jumpman.X
+		if g.offScreen() {
+			g.SpriteAttrs[n].Y = hiddenY
+		}
 	}
 	g.addSprites(2, playerSprite1)
 }

@@ -29,6 +29,9 @@ type Cartridge struct {
 	// Opening is how a level comes on screen: WalkIn, Jumpman Junior's,
 	// unless the cartridge picks another.
 	Opening Opening
+	// Rules are how the player moves where Jumpman's and Jumpman
+	// Junior's differ.
+	Rules Rules
 	// TitleScreen and Ending are the cartridge's own title screen and
 	// ending, or nil for none: the game starts at the selection menu,
 	// and after the last level goes straight on. (The original, the
@@ -40,6 +43,20 @@ type Cartridge struct {
 	// they carry over from level to level included). The levels of
 	// other cartridges have no routines, and start clean.
 	Original bool
+}
+
+// Rules are the Atari 800 Jumpman's rules of movement a cartridge can
+// have; each left false is Jumpman Junior's.
+type Rules struct {
+	// EdgeFalls makes a jump or a bounce off the screen's side fall out
+	// of sight. Jumpman Junior's player comes in at the other side.
+	EdgeFalls bool `json:"edge_falls,omitempty"`
+	// JumpUpPassesLadders and JumpUpPassesRopes: a jump straight up
+	// doesn't catch a ladder or a wavy line (JumpCheckGrab $3CBF); it
+	// ends on one only at its arc's end. Jumpman Junior's player catches
+	// them from any jump, and so can climb a wavy line by jumping.
+	JumpUpPassesLadders bool `json:"jump_up_passes_ladders,omitempty"`
+	JumpUpPassesRopes   bool `json:"jump_up_passes_ropes,omitempty"`
 }
 
 // Opening is how a new level comes on screen.
