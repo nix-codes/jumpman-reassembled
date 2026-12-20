@@ -99,6 +99,13 @@ type Shooter interface {
 	Shoot(w World, stick byte, fire bool)
 }
 
+// Jumper is a Hazard that does something when the player jumps: Jumped
+// comes after the jump's first step, whatever they jump from, and for
+// the jumps hazards make them take too.
+type Jumper interface {
+	Jumped(w World)
+}
+
 // Framer is a Hazard that does something on every frame of play (60 a
 // second), whatever the game's speed: animations, mostly.
 type Framer interface {

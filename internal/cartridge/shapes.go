@@ -65,6 +65,9 @@ type fileShapes struct {
 	// of their outline's width, not only the middle 4 (pixel.Level's
 	// WideFeet): "wide_feet": true.
 	WideFeet bool `json:"wide_feet,omitempty"`
+	// LadderRails has a ladder's rails hold the player too, not only its
+	// rungs (pixel.Level's LadderRails): "ladder_rails": true.
+	LadderRails bool `json:"ladder_rails,omitempty"`
 }
 
 type fileCycle struct {
@@ -149,7 +152,7 @@ func (fs *fileShapes) level(l *Level) error {
 		}
 		l.Shapes.Cycle = cy
 	}
-	l.Shapes.WideFeet = fs.WideFeet
+	l.Shapes.WideFeet, l.Shapes.LadderRails = fs.WideFeet, fs.LadderRails
 	shapes := map[string]*pixel.Shape{}
 	names := make([]string, 0, len(fs.Art))
 	for name := range fs.Art {
@@ -334,7 +337,7 @@ func hexColour(s string) int {
 
 // encodeShapes is l's shapes as the file has them.
 func encodeShapes(l *pixel.Level) *fileShapes {
-	fs := &fileShapes{Art: map[string]fileShape{}, Bomb: l.Bomb.Name, WideFeet: l.WideFeet}
+	fs := &fileShapes{Art: map[string]fileShape{}, Bomb: l.Bomb.Name, WideFeet: l.WideFeet, LadderRails: l.LadderRails}
 	if l.Shown != nil {
 		fs.Colours = map[string]string{}
 		for c, to := range l.Shown {

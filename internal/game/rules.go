@@ -22,6 +22,7 @@ type levelRules interface {
 	hits() bool          // whether the level's hazards touch the player (LEVEL_HAZARDS)
 	push() byte          // a direction the level's hazards jump the player in, or 0
 	takesFire() bool     // the level's hazards take the fire button: it doesn't jump
+	jumped()             // the player has jumped: after the jump's first step
 	bombTouched()        // a bomb is touched, before it's taken (BOMB_TOUCH_HOOKS)
 	bombTaken(bomb int)  // bomb, its index in the level's bombs, is taken (BOMB_TAKEN_HOOKS)
 	fallEnded()          // the player's fall has reached the bottom, before the death tune
@@ -81,6 +82,7 @@ func (o originalRules) hits() bool {
 
 func (o originalRules) push() byte      { return 0 }
 func (o originalRules) takesFire() bool { return false }
+func (o originalRules) jumped()         {}
 
 func (o originalRules) bombTouched() {
 	if f := o.routines.bombTouched; f != nil {

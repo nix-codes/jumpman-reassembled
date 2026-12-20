@@ -161,6 +161,14 @@ func (c *cartridgeRules) takesFire() bool {
 	return false
 }
 
+func (c *cartridgeRules) jumped() {
+	for _, h := range c.hazards {
+		if j, ok := h.(hazard.Jumper); ok {
+			j.Jumped(world{c.g})
+		}
+	}
+}
+
 // bombTouched: the next of the touch_draws is drawn (as L6_BOMB_TOUCHED
 // turns level 6's centre climb wavy or dotted), the hazards are told,
 // and at the first touch the hidden bombs come off BombsLeft.

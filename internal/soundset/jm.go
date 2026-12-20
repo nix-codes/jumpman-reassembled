@@ -46,8 +46,14 @@ const (
 func newJM() *Set {
 	s := &Set{Name: "jm", Areas: 12, TuneBeforeAppear: true, Events: map[string]Sounds{}}
 	// own adds JM's sound name, its songs in areas, and returns their
-	// numbers among the set's own.
+	// numbers among the set's own. Events sharing a sound in the same
+	// areas share its songs: the BIOS can't number many more.
+	added := map[string][]int{}
 	own := func(name string, areas ...int) []int {
+		key := fmt.Sprint(name, areas)
+		if ids := added[key]; ids != nil {
+			return ids
+		}
 		songs := jmSounds[name]
 		if len(songs) != len(areas) {
 			panic(fmt.Sprintf("soundset: JM's %s has %d songs, given %d areas", name, len(songs), len(areas)))
@@ -58,6 +64,7 @@ func newJM() *Set {
 			ids = append(ids, len(s.Songs))
 			s.Songs = append(s.Songs, song)
 		}
+		added[key] = ids
 		return ids
 	}
 	play := func(ids []int) Sounds {
@@ -104,6 +111,7 @@ func newJM() *Set {
 	set("saucers/fire", "bullet", noise...)       // the saucers hazard's
 	set("saucers/hit", "l06-saucer-hit", noise...)
 	set("pieces/clunk", "l09-girder", noise...) // the pieces hazard's
+	set("flames/start", "l10-flame", noise...)  // the flames hazard's
 	jmCodeSounds(s, play(own("fall", noise...)))
 	return s
 }

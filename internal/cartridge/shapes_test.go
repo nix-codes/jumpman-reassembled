@@ -130,15 +130,15 @@ func TestShapesCycle(t *testing.T) {
 	}
 }
 
-// TestShapesWideFeet: "wide_feet" sets the level's WideFeet; it writes
+// TestShapesWideFeet: "wide_feet" and "ladder_rails" set the level's; it writes
 // and reads back.
 func TestShapesWideFeet(t *testing.T) {
-	c, err := Parse([]byte(strings.Replace(pixelTest(t), `"shapes": {`, `"shapes": {"wide_feet": true,`, 1)))
+	c, err := Parse([]byte(strings.Replace(pixelTest(t), `"shapes": {`, `"shapes": {"wide_feet": true, "ladder_rails": true,`, 1)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !c.Levels[0].Shapes.WideFeet {
-		t.Fatal("WideFeet isn't set")
+	if s := c.Levels[0].Shapes; !s.WideFeet || !s.LadderRails {
+		t.Fatal("WideFeet or LadderRails isn't set")
 	}
 	b, err := Encode(c.Title, c.Levels)
 	if err != nil {

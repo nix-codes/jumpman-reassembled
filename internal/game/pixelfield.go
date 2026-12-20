@@ -77,6 +77,28 @@ func (p *pixelField) look(bool) {
 	if feet&touchDotted != 0 {
 		j.Contact |= standing
 	}
+	if p.shapes.LadderRails && p.onRails() {
+		j.Contact |= touchLadder
+	}
+}
+
+// onRails: on a level with LadderRails, whether the player, on a ladder's
+// column, touches its rails, the 2 pixels either side of their outline.
+// Not at the top of the screen (Y under 3), where rails reaching higher
+// than the rungs would take the climb off it.
+func (p *pixelField) onRails() bool {
+	j := &p.g.Jumpman
+	if j.Y < 3 || j.Y > bottomY || !p.g.xInList(p.ladderColumns(), 0) {
+		return false
+	}
+	for dy := range 10 {
+		for _, dx := range [4]int{0, 1, 8, 9} {
+			if colourContact(p.at(int(j.X)+dx, int(j.Y)+1+dy)) == touchLadder {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // outline calls f for each pixel of the player's outline, then those of

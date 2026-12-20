@@ -217,6 +217,9 @@ func (g *Game) startJump(stick byte) {
 	}
 	g.play(soundset.Jump)
 	g.setJump(dir)
+	if g.forced == nil { // not in a scene's demo, which has no level
+		g.rules.jumped()
+	}
 }
 
 // SET_JUMP: starts a jump in direction dir: its frame, and the start of

@@ -121,6 +121,7 @@ A hazard implements these if it needs them:
 | `Framer` | `Frame(w)` | every frame of play (60 a second), whatever the speed: for animations |
 | `BombToucher` | `BombTouched(w)` | when the player touches a bomb, before it's taken |
 | `BombTaker` | `BombTaken(w, row, col)` | when the bomb at row, col is taken |
+| `Jumper` | `Jumped(w)` | after the first step of any jump |
 | `Ladder` | `LadderColumns()` | as the file is read: its sprites are ladders, climbed at these X positions |
 | `Pusher` | `Push(w)` | as the joystick is read (each tick unless jumping or falling, and as a jump lands): a direction to jump in instead, with fire, or 0 |
 | `Shooter` | `Shoot(w, stick, fire)` | each tick, before the hazards' `Tick`s, whatever the player is doing: the joystick's direction and fire. While a level has one, fire never jumps |
@@ -181,7 +182,8 @@ Hooks get a `World`: what a hazard can see and do of the game.
   vampire's 7 frames, in $A4-$BC, and `saucers` JM's saucer's 6 frames
   and the player's shot, in $A4-$BC, and `rungs` JM's carried rung, in
   $A4, and `prizes` JM's "500", in $A8-$AC, and `pieces` JMJ's girder
-  tile as 6-pixel pieces, in $A4-$A8.
+  tile as 6-pixel pieces, in $A4-$A8, and `flames` JM's flame, in
+  $A4-$B8.
 - **Colours** are the chip's: 0 transparent, 1 black, 2 medium green, 3
   light green, 4 dark blue, 5 light blue, 6 dark red, 7 cyan, 8 medium
   red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13
@@ -245,4 +247,5 @@ input and compares what the player sees at every frame.
 | `rungs` | `shape`, `x`, `y`, `count`, `dy`, `player_y`, `carry`, `colour` | a carry bomb gives the player a rung; carried to the ladder's column at the next piece's height, it's drawn there as the level's ladder shape: the ladder is built up a piece at a time (JM's level 7, GRAND PUZZLE I; pixel levels only) |
 | `prizes` | `bombs`, `points` | bombs worth `points` more (400), showing JM's flashing "500" over the player (JM's level 7's top bombs; pixel levels only) |
 | `pieces` | `drops`: `bomb`, `shape`, `x`, `y`, `from`; `bottom`, `colour` | a drop's bomb takes a 6×6 piece out of a girder (a hole) and it falls, pushing through each girder it meets, which is redrawn 2-5 lines higher, with a clunk; kills (JM's level 9, LOOK OUT BELOW; pixel levels only) |
+| `flames` | `shape`, `colours` | each jump starts a flame under the player's feet, which burns the level's shape out of what's there, girder or ladder; doesn't kill (JM's level 10, HOT FOOT; pixel levels only) |
 | `patrol` | `from`, `to`, `y`, `speed`, `colour` | paces between two points; kills (this guide's example) |

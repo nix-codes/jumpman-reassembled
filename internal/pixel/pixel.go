@@ -81,6 +81,9 @@ type Level struct {
 	// them stands the player, as JM's player stands on more of a girder
 	// than JMJ's. A hole 6 pixels wide at an even x is then walked over.
 	WideFeet bool
+	// LadderRails: on a ladder's column its rails hold the player, as
+	// JM's do, not only its rungs: they climb past a missing rung.
+	LadderRails bool
 }
 
 // Cycle shows the pixels of colour Colour in each of Shown in turn, the

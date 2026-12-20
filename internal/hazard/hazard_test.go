@@ -1436,3 +1436,91 @@ func TestPieces(t *testing.T) {
 		t.Fatal("not gone at the bottom")
 	}
 }
+
+// TestFlames: a jump starts a flame the next frame, with its sound; it
+// waits for the jump's next step, then burns the hole under where the
+// player was, centred on their feet, and is gone, without killing. A jump
+// while it burns starts no other.
+func TestFlames(t *testing.T) {
+	lv := pieceLevel()
+	hole := &pixel.Shape{Name: "burn"}
+	for range 6 {
+		hole.Rows = append(hole.Rows, make([]byte, 9))
+	}
+	lv.Pixels.Shapes = append(lv.Pixels.Shapes, hole)
+	for _, c := range []struct{ json, want string }{
+		{`{"kind": "flames"}`, `"shape" is missing`},
+		{`{"kind": "flames", "shape": "hole"}`, `the level has no such shape`},
+		{`{"kind": "flames", "shape": "burn", "colours": [13, 9]}`, `"colours" has 2`},
+		{`{"kind": "flames", "shape": "burn", "colours": [13, 9, 1, 9, 13]}`, `"colours" has 1: they`},
+	} {
+		if _, _, err := Parse([]byte(c.json), lv); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.json, err, c.want)
+		}
+	}
+	const json = `{"kind": "flames", "shape": "burn"}`
+	if _, _, err := Parse([]byte(json), Level{}); err == nil || !strings.Contains(err.Error(), "a level drawn in pixels") {
+		t.Errorf("on a map: %v, want refused", err)
+	}
+	c, n, err := Parse([]byte(json), lv)
+	if err != nil || n != 2 {
+		t.Fatalf("%v, %d sprites", err, n)
+	}
+	h, _ := c.New(lv)
+	w := &fakeWorld{x: 123, y: 3} // a step up from Y 5, on a girder at line 16
+	h.Start(w)
+	f, j := h.(Framer), h.(Jumper)
+	s := make([]screen.Sprite, 2)
+	h.Tick(w)
+	f.Frame(w)
+	if h.Draw(s); s[0].Y != hiddenY || s[1].Y != hiddenY || len(w.sounds) != 0 {
+		t.Fatal("a flame without a jump")
+	}
+	j.Jumped(w)
+	f.Frame(w)
+	want := []screen.Sprite{{X: 116, Y: 15, Pattern: 0xA4, Colour: 13}, {X: 132, Y: 15, Pattern: 0xA8, Colour: 13}}
+	if h.Draw(s); !reflect.DeepEqual(s, want) || !reflect.DeepEqual(w.sounds, []int{22}) {
+		t.Fatalf("the flame %+v, sounds %v, want %+v and its sound", s, w.sounds, want)
+	}
+	w.x, w.y = 130, 1
+	for range 3 {
+		f.Frame(w) // still the jump's first step
+	}
+	h.Tick(w)
+	j.Jumped(w) // ignored: one's burning
+	f.Frame(w)
+	h.Tick(w)
+	for range 6 {
+		f.Frame(w)
+	}
+	if len(w.drawn) != 0 {
+		t.Fatalf("burnt at 7: %+v", w.drawn)
+	}
+	f.Frame(w)
+	if !reflect.DeepEqual(w.drawn, []drawnShape{{name: "burn", x: 123, y: 16, erase: true}}) {
+		t.Fatalf("burnt %+v, want the hole at 123,16", w.drawn)
+	}
+	if h.Draw(s); s[0].Pattern != 0xB4 || s[0].X != 116 || s[0].Colour != 10 {
+		t.Errorf("as it burns, %+v, want the third picture where it started", s[0])
+	}
+	if h.Touches(123, 5) {
+		t.Error("it kills")
+	}
+	for range 11 {
+		f.Frame(w)
+	}
+	if h.Draw(s); s[0].Pattern != 0xA4 || s[0].Y != 15 {
+		t.Errorf("at 19, %+v, want the first picture again", s[0])
+	}
+	f.Frame(w)
+	if h.Draw(s); s[0].Y != hiddenY || s[1].Y != hiddenY || len(w.sounds) != 1 {
+		t.Error("not gone at 20")
+	}
+	// At the left edge, drawn with the early clock.
+	w.x = 5
+	j.Jumped(w)
+	f.Frame(w)
+	if h.Draw(s); s[0].X != 30 || s[0].Colour != 13|screen.EarlyClock || s[1].X != 14 || s[1].Colour != 13 {
+		t.Errorf("at the left edge: %+v", s)
+	}
+}

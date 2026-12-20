@@ -355,14 +355,14 @@ func TestFaithfulLevels(t *testing.T) {
 		{9, "U95 R65 L41 D95 L15 D127 R39 D159 R65 w150 R75 U127 R97 R105 U63 L57 L39 U31 L11 R91 L75 U1 " +
 			"R171 D31 L155 R237 L207 D63 L191 R207 D95 L185 R205 D95 jr R231 D127 L209 D159 L189 w150 L173 " +
 			"U127 L155", "over"},
-		// Level 10: the 14 bombs, without its flame. The floor's outer bombs
+		// Level 10: the 14 bombs, its flames burning where it jumps. The floor's outer bombs
 		// before the bumps drawn over them, the inner ones jumped until
 		// then; the y48 girders by their ladders before the bombs across
 		// cut them; the top gaps jumped once their bombs have narrowed
 		// them; the middle girder's last, by the lower left slope, as
 		// their pillars wall the centre ladder's foot in.
 		{10, "D159 L111 jl L51 L27 U37 L15 ju w60 R45 jr R107 R147 L123 D159 R143 jr R201 R219 U37 R237 ju w60 " +
-			"L209 jl L123 D159 R159 R187 jr D159 R219 U101 R237 L219 D159 L211 jl L93 L63 jl D159 L27 U101 L15 " +
+			"L209 jl L123 D159 R159 R187 jr D159 R219 U101 R237 L219 D159 L211 jl L93 L59 jl D159 L27 U101 L15 " +
 			"R45 jr R87 jr R147", "over"},
 		// Level 10's centre ladder, cut by two of the floor's bombs: past
 		// either cut the player climbs, up and down; both stop them.
@@ -933,5 +933,46 @@ func TestFaithfulRungs(t *testing.T) {
 		if f.at(123, y+4) != 4 {
 			t.Errorf("no ladder piece at 122,%d", y)
 		}
+	}
+}
+
+// TestFaithfulFlames: level 10's flames, as JM's (measured in its Go
+// port): a jump at the start burns the checker out of the girder and the
+// ladder under the player; whatever jumps burn around the ladder, they
+// climb down it and back up; one or two burns hold them.
+func TestFaithfulFlames(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Levels[9].Bullets = 0
+	for _, tt := range []struct{ name, steps, want string }{
+		{"one", "ju w60 D37 U5", "U5 X=123 Y=5 bombs=14"},
+		{"same place", "ju w60 ju w60 D37 U5", "U5 X=123 Y=5 bombs=14"},
+		{"right", "ju w60 R125 ju w60 L123 D37 U5", "U5 X=123 Y=5 bombs=14"},
+		{"left", "ju w60 L121 ju w60 R123 D37 U5", "U5 X=123 Y=5 bombs=14"},
+		{"two beside", "L119 ju w60 R127 ju w60 L123 D37 U5", "U5 X=123 Y=5 bombs=14"},
+		{"two off the ladder", "L117 ju w60 L115 ju w60 L111", "L111 X=111 Y=5 bombs=14"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var in [2]input.Controller
+			r := startLevel(t, c, &in, LevelPlay{Level: 10, Speed: 3, Lives: 4})
+			untilAppeared(t, r)
+			lines := route(t, r, &in, tt.steps, nil)
+			if got := lines[len(lines)-1]; got != tt.want {
+				t.Fatalf("the route ends %q, want %q:\n%s", got, tt.want, strings.Join(lines, "\n"))
+			}
+			if tt.name != "one" {
+				return
+			}
+			pix := r.Game.field.(*pixelField).pix
+			for i, hole := range []string{"000...000", "000...000", "...000...", "...000...", "000...000", "000...000"} {
+				for dx, h := range hole {
+					if h == '0' && pix[16+i][123+dx] != 0 {
+						t.Errorf("the pixel at %d,%d isn't burnt", 123+dx, 16+i)
+					}
+				}
+			}
+		})
 	}
 }
