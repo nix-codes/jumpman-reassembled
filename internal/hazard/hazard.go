@@ -106,6 +106,14 @@ type Jumper interface {
 	Jumped(w World)
 }
 
+// BombHolder is a Hazard that holds bombs of its own, not the level's:
+// Bombs are added to the bombs left as the level starts, and taken with
+// World.DefuseBomb. A level drawn in pixels with one can have no
+// "bombs".
+type BombHolder interface {
+	Bombs() int
+}
+
 // Framer is a Hazard that does something on every frame of play (60 a
 // second), whatever the game's speed: animations, mostly.
 type Framer interface {
@@ -210,6 +218,9 @@ type World interface {
 	// (all but its '.'s) set to 0, as a stamp's "erase" does. Like
 	// DrawShape, only on a level drawn in pixels, with that shape.
 	EraseShape(name string, x, y int)
+	// DefuseBomb counts one of a BombHolder's bombs as taken: the bomb's
+	// sound, 100 points, and one bomb fewer left; the last ends the level.
+	DefuseBomb()
 	// Pixel is the colour of the playfield's pixel at screen x, y, on a
 	// level drawn in pixels: what the player would touch there. 0 off
 	// the play area, or on a level drawn in tiles.

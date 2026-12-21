@@ -541,7 +541,7 @@ func (fl fileLevel) shapesLevel(l Level) (Level, error) {
 	if err := fl.Shapes.level(&l); err != nil {
 		return l, fmt.Errorf(`"shapes": %w`, err)
 	}
-	if fl.Hidden < 0 || fl.Hidden >= len(l.Bombs) {
+	if fl.Hidden < 0 || fl.Hidden > 0 && fl.Hidden >= len(l.Bombs) {
 		return l, fmt.Errorf(`"hidden_bombs" is %d: it should be less than the level's %d bombs`, fl.Hidden, len(l.Bombs))
 	}
 	l.HiddenBombs = fl.Hidden
@@ -550,6 +550,13 @@ func (fl fileLevel) shapesLevel(l Level) (Level, error) {
 	}
 	if err := fl.hazards(&l); err != nil {
 		return l, err
+	}
+	if len(l.Bombs) == 0 && !slices.ContainsFunc(l.Hazards, func(c hazard.Config) bool {
+		h, _ := c.New(l.HazardLevel())
+		_, ok := h.(hazard.BombHolder)
+		return ok
+	}) {
+		return l, errors.New(`"shapes": "bombs" is empty, and no hazard holds bombs: the level could never end`)
 	}
 	return l, nil
 }
@@ -701,6 +708,9 @@ func EncodeCartridge(c *Cartridge) ([]byte, error) {
 			}
 			fl.Spell = fs
 		}
+		for _, h := range l.Hazards {
+			fl.Hazards = append(fl.Hazards, h.JSON)
+		}
 		if l.Shapes != nil {
 			fl.Shapes = encodeShapes(l.Shapes)
 			f.Levels = append(f.Levels, fl)
@@ -723,9 +733,6 @@ func EncodeCartridge(c *Cartridge) ([]byte, error) {
 		}
 		for _, row := range rows {
 			fl.Map = append(fl.Map, string(row))
-		}
-		for _, h := range l.Hazards {
-			fl.Hazards = append(fl.Hazards, h.JSON)
 		}
 		f.Levels = append(f.Levels, fl)
 	}

@@ -25,6 +25,7 @@ type fakeWorld struct {
 	score    int
 	drawn    []drawnShape    // DrawShape's and EraseShape's
 	pix      map[[2]int]byte // Pixel's colours, 0 where not set
+	defused  int
 }
 
 type drawnShape struct {
@@ -72,6 +73,7 @@ func (w *fakeWorld) PlaySoundAt(e soundset.Event, height byte) {
 func (w *fakeWorld) MovePlayer(dx, dy int) { w.x += byte(dx); w.y += byte(dy) }
 func (w *fakeWorld) PlacePlayer(x, y byte) { w.x, w.y = x, y }
 func (w *fakeWorld) AddScore(points int)   { w.score += points }
+func (w *fakeWorld) DefuseBomb()           { w.defused++ }
 func (w *fakeWorld) QuickRandom() byte     { return w.Random() }
 func (w *fakeWorld) SpritesTouching() bool { return w.touching }
 func (w *fakeWorld) Solid(x, y byte) bool  { return w.floor != 0 && y >= w.floor && y < w.floor+8 }
@@ -1522,5 +1524,137 @@ func TestFlames(t *testing.T) {
 	f.Frame(w)
 	if h.Draw(s); s[0].X != 30 || s[0].Colour != 13|screen.EarlyClock || s[1].X != 14 || s[1].Colour != 13 {
 		t.Errorf("at the left edge: %+v", s)
+	}
+}
+
+// runWorld is a fakeWorld whose random bytes are given, then 0.
+type runWorld struct {
+	*fakeWorld
+	rs []byte
+}
+
+func (w *runWorld) Random() byte {
+	if len(w.rs) == 0 {
+		return 0
+	}
+	b := w.rs[0]
+	w.rs = w.rs[1:]
+	return b
+}
+
+// pick is the random bytes that pick JM's square col, row.
+func pick(col, row int) []byte { return []byte{byte(col << 5), byte(row << 1)} }
+
+func runLevel() Level {
+	lv := pieceLevel()
+	c := byte(pixel.Clear)
+	sitting := &pixel.Shape{Name: "sitting", Rows: [][]byte{{c, 10, 10, c}, {10, c, c, 10}}}
+	red := &pixel.Shape{Name: "red", Rows: [][]byte{{8, 8}}}
+	lv.Pixels.Shapes = append(lv.Pixels.Shapes, sitting, red)
+	return lv
+}
+
+// Spots A (14,6), B (53,6) and C (14,36) are in squares (1,1), (2,1)
+// and (1,2).
+const runJSON = `{"kind": "runaways", "shape": "sitting", "count": 2,
+	"spots": [{"x": 14, "y": 6}, {"x": 53, "y": 6}, {"x": 14, "y": 36}]}`
+
+func TestRunaways(t *testing.T) {
+	lv := runLevel()
+	for _, c := range []struct{ json, want string }{
+		{`{"kind": "runaways", "count": 1, "spots": [{"x": 14, "y": 6}]}`, `"shape" is missing`},
+		{`{"kind": "runaways", "shape": "red", "count": 1, "spots": [{"x": 14, "y": 6}]}`, `not green (2)`},
+		{`{"kind": "runaways", "shape": "sitting", "count": 1}`, `"spots" is missing`},
+		{`{"kind": "runaways", "shape": "sitting", "count": 2, "spots": [{"x": 14, "y": 6}]}`, `"count" is 2: it should be 1-1`},
+		{`{"kind": "runaways", "shape": "sitting", "count": 1, "spots": [{"x": 14, "y": 6}, {"x": 20, "y": 10}]}`, `spots 1 and 2 are in the same square`},
+		{`{"kind": "runaways", "shape": "sitting", "count": 1, "spots": [{"x": 254, "y": 6}]}`, `goes outside the play area`},
+		{`{"kind": "runaways", "shape": "sitting", "count": 1, "colour": 1, "spots": [{"x": 14, "y": 6}]}`, `"colour" is 1`},
+	} {
+		if _, _, err := Parse([]byte(c.json), lv); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.json, err, c.want)
+		}
+	}
+	if _, _, err := Parse([]byte(runJSON), Level{}); err == nil || !strings.Contains(err.Error(), "a level drawn in pixels") {
+		t.Errorf("on a map: %v, want refused", err)
+	}
+	c, n, err := Parse([]byte(runJSON), lv)
+	if err != nil || n != 2 {
+		t.Fatalf("%v, %d sprites", err, n)
+	}
+	h, _ := c.New(lv)
+	if b, ok := h.(BombHolder); !ok || b.Bombs() != 2 {
+		t.Fatalf("holds %v bombs, want 2", h)
+	}
+	start := func(rs ...byte) (*runWorld, Framer) {
+		// Square (0,0) has no spot, (2,1) none free once B is taken.
+		w := &runWorld{&fakeWorld{x: 200, y: 150}, append(append(pick(0, 0), pick(1, 1)...), append(pick(1, 1), pick(1, 2)...)...)}
+		h.Start(w)
+		if want := []drawnShape{{name: "sitting", x: 14, y: 6}, {name: "sitting", x: 14, y: 36}}; !slices.Equal(w.drawn, want) {
+			t.Fatalf("placed %v, want %v", w.drawn, want)
+		}
+		w.drawn, w.rs = nil, rs
+		return w, h.(Framer)
+	}
+	s := make([]screen.Sprite, 2)
+
+	// A runs right (direction 1), 3 pixels a tick, and sits down on B
+	// after 13 ticks.
+	w, _ := start(append(pick(1, 1), 1)...)
+	h.Tick(w)
+	if want := []drawnShape{{name: "sitting", x: 14, y: 6, erase: true}}; !slices.Equal(w.drawn, want) {
+		t.Fatalf("started: %v, want %v", w.drawn, want)
+	}
+	h.Draw(s)
+	if s[0].X != 17 || s[0].Y != 5 || s[0].Pattern != runPattern || s[0].Colour != 10 || s[1].Y != hiddenY {
+		t.Fatalf("running: sprites %+v", s)
+	}
+	for range 12 {
+		h.Tick(w)
+	}
+	if want := (drawnShape{name: "sitting", x: 53, y: 6}); w.drawn[len(w.drawn)-1] != want {
+		t.Fatalf("after 13 ticks: %v, want B drawn", w.drawn)
+	}
+	if h.Draw(s); s[0].Y != hiddenY {
+		t.Fatalf("sat down, still shown: %+v", s[0])
+	}
+
+	// A runs down (direction 2); the player on it catches it: defused,
+	// and the next catch waits 5 frames.
+	w, f := start(append(pick(1, 1), 2, 0, 0, 0, 0)...)
+	h.Tick(w)
+	w.x, w.y = 12, 7
+	f.Frame(w)
+	if w.defused != 1 {
+		t.Fatalf("on the runner: %d defused, want 1", w.defused)
+	}
+	if h.Draw(s); s[0].Y != hiddenY {
+		t.Fatalf("caught, still shown: %+v", s[0])
+	}
+
+	// Nothing in the picked square: the bomb in the player's square,
+	// C's, runs, scared, with its sound. On a sitting bomb's pixel, no
+	// bomb starts.
+	w, _ = start(append(pick(0, 0), 0)...)
+	w.x, w.y = 20, 40
+	w.pix = map[[2]int]byte{{22, 41}: 1}
+	h.Tick(w)
+	if want := []drawnShape{{name: "sitting", x: 14, y: 36, erase: true}}; !slices.Equal(w.drawn, want) || len(w.sounds) == 0 {
+		t.Fatalf("scared: %v, sounds %v", w.drawn, w.sounds)
+	}
+	w, _ = start(pick(1, 1)...)
+	w.pix = map[[2]int]byte{{203, 155}: 10}
+	h.Tick(w)
+	if len(w.drawn) != 0 {
+		t.Fatalf("on a sitting bomb: %v, want nothing started", w.drawn)
+	}
+
+	// Up off the top (y -32, JM's sprite Y 0), it comes back in there,
+	// going down: 19 ticks up from y 6, one back to -32, one down.
+	w, _ = start(append(pick(1, 1), 0)...)
+	for range 21 {
+		h.Tick(w)
+	}
+	if h.Draw(s); s[0].Y != 256-31 {
+		t.Fatalf("up past the top: sprite Y %d, want %d (y -30)", s[0].Y, 256-31)
 	}
 }

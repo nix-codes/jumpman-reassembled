@@ -44,6 +44,8 @@ import (
 // until then it can't be taken. Each hidden bomb is drawn by exactly one
 // other bomb's event, and an event stamps the bomb shape only where a
 // hidden bomb is, so no bomb is drawn twice.
+// "bombs" can be empty only if a hazard holds the level's bombs (a
+// hazard.BombHolder, as "runaways").
 //
 // The tile-only settings ("events", "spell", "touch_draws", "dark")
 // can't be used on a level drawn in pixels yet. Hazards can: they're told
@@ -198,9 +200,6 @@ func (fs *fileShapes) level(l *Level) error {
 		}
 	}
 	l.Shapes.Bomb = bomb
-	if len(fs.Bombs) == 0 {
-		return errors.New(`"bombs" is empty: the level could never end`)
-	}
 	if len(fs.Bombs) > maxBombs {
 		return fmt.Errorf(`"bombs" has %d bombs: the most is %d`, len(fs.Bombs), maxBombs)
 	}

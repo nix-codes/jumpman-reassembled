@@ -1,6 +1,7 @@
 package game
 
 import (
+	"encoding/json"
 	"fmt"
 	"jumpman/internal/data"
 	"jumpman/internal/pixel"
@@ -365,11 +366,6 @@ func TestFaithfulLevels(t *testing.T) {
 		{10, "D159 L111 jl L51 L27 U37 L15 ju w60 R45 jr R107 R147 L123 D159 R143 jr R201 R219 U37 R237 ju w60 " +
 			"L209 jl L123 D159 R159 R187 jr D159 R219 U101 R237 L219 D159 L211 jl L93 L59 jl D159 L27 U101 L15 " +
 			"R45 jr R87 jr R147", "over"},
-		// Level 11, its layout without its runaways: 12 of the 18 bombs
-		// (LVL_BOMBS_LEFT, bombs_needed), the top girder's and the y31's
-		// from the centre ladder, the y95's below them, the y127's left
-		// half by the left lower ladder.
-		{11, "L15 R237 L123 D31 L15 R237 L123 D95 L97 R153 L75 D127 L15", "over"},
 		// Level 10's centre ladder, cut by two of the floor's bombs: past
 		// either cut the player climbs, up and down; both stop them.
 		{10, "D159 L85 R123 U69 D159", "D159 X=123 Y=159 bombs=13"},
@@ -952,6 +948,101 @@ func TestFaithfulRungs(t *testing.T) {
 // port): a jump at the start burns the checker out of the girder and the
 // ladder under the player; whatever jumps burn around the ladder, they
 // climb down it and back up; one or two burns hold them.
+// TestFaithfulRunaways: level 11's 12 bombs sit on 12 of its 18 spots,
+// drawn in dark yellow, and touching one does nothing; standing still,
+// the player sees them start running and sit down again; caught as
+// they run (the player put on each runner for a frame, then back at
+// the start), they're defused, 100 points each, and the twelfth ends
+// the level.
+func TestFaithfulRunaways(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	spots := c.Levels[10].Hazards[0]
+	var set struct {
+		Spots []struct{ X, Y int }
+	}
+	if err := json.Unmarshal(spots.JSON, &set); err != nil || len(set.Spots) != 18 {
+		t.Fatalf("level 11's runaways: %v, %d spots", err, len(set.Spots))
+	}
+	c.Levels[10].Bullets = 0
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 11, Speed: 3, Lives: 4})
+	untilAppeared(t, r)
+	g := r.Game
+	p := g.field.(*pixelField)
+	sitting := func() int {
+		n := 0
+		for _, sp := range set.Spots {
+			if p.at(sp.X+2, sp.Y) == 10 {
+				n++
+			}
+		}
+		return n
+	}
+	if n := sitting(); n != 12 || g.BombsLeft != 12 {
+		t.Fatalf("%d bombs sitting, %d left, want 12", n, g.BombsLeft)
+	}
+	runners := func() []screen.Sprite {
+		var out []screen.Sprite
+		for _, s := range g.SpriteAttrs[cartridge.FirstHazardSprite : cartridge.FirstHazardSprite+2] {
+			if s.Pattern == 0xA4 && s.Y != 0xDF && s.Colour&screen.EarlyClock == 0 {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	ran, sat := false, false
+	for i, n := 0, 12; i < 3000 && !sat; i++ {
+		frames(t, r, 1)
+		ran = ran || len(runners()) > 0
+		m := sitting()
+		sat, n = m > n, m
+	}
+	if !ran || !sat {
+		t.Fatalf("standing still: ran %v, sat down again %v", ran, sat)
+	}
+
+	// Every girder is reached, runners or not: the centre girder, the
+	// y95's ends, the floor's, both halves of the y127's.
+	lines := route(t, r, &in, "D63 L101 R147 L123 D95 L67 R185 L171 D159 L15 R237 L219 U127 L153 R237 L219 U31 R237 L123 U1", nil)
+	if got := lines[len(lines)-1]; !strings.HasPrefix(got, "U1 X=123 Y=1 ") || g.Players.Cur().Lives != 4 {
+		t.Fatalf("the route ends %q, %d lives:\n%s", got, g.Players.Cur().Lives, strings.Join(lines, "\n"))
+	}
+
+	score := g.Players.Cur().Score - 100*int(12-g.BombsLeft)
+	for i := 0; r.Outcome() == Playing; i++ {
+		if i == 50000 {
+			t.Fatalf("%d bombs left after %d frames", g.BombsLeft, i)
+		}
+		if rs := runners(); len(rs) > 0 && rs[0].Y < screen.PlayHeight-10 {
+			// Up to 8 frames: a catch waits 5 after the last.
+			left, standing := g.BombsLeft, g.Jumpman
+			for k := 0; k < 8 && g.BombsLeft == left && r.Outcome() == Playing; k++ {
+				if rs = runners(); len(rs) == 0 {
+					break
+				}
+				g.Jumpman.X, g.Jumpman.Y = rs[0].X-2, rs[0].Y
+				frames(t, r, 1)
+			}
+			if r.Outcome() == Playing {
+				g.Jumpman = standing
+			}
+			if g.BombsLeft != left-1 {
+				t.Fatalf("put on a runner at %d,%d: %d bombs left, want %d", rs[0].X, rs[0].Y, g.BombsLeft, left-1)
+			}
+			frames(t, r, 6)
+			continue
+		}
+		frames(t, r, 1)
+	}
+	if r.Outcome() != Completed || g.Players.Cur().Lives != 4 || g.Players.Cur().Score-score < 1200 {
+		// The bonus is added as the level ends: at least the 12 catches.
+		t.Fatalf("outcome %v, %d lives, %d points", r.Outcome(), g.Players.Cur().Lives, g.Players.Cur().Score-score)
+	}
+}
+
 func TestFaithfulFlames(t *testing.T) {
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
 	if err != nil {

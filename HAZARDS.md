@@ -122,6 +122,7 @@ A hazard implements these if it needs them:
 | `BombToucher` | `BombTouched(w)` | when the player touches a bomb, before it's taken |
 | `BombTaker` | `BombTaken(w, row, col)` | when the bomb at row, col is taken |
 | `Jumper` | `Jumped(w)` | after the first step of any jump |
+| `BombHolder` | `Bombs()` | as the level starts: bombs of its own, added to the bombs left, taken with `World.DefuseBomb`. A level drawn in pixels with one can have no `"bombs"` |
 | `Ladder` | `LadderColumns()` | as the file is read: its sprites are ladders, climbed at these X positions |
 | `Pusher` | `Push(w)` | as the joystick is read (each tick unless jumping or falling, and as a jump lands): a direction to jump in instead, with fire, or 0 |
 | `Shooter` | `Shoot(w, stick, fire)` | each tick, before the hazards' `Tick`s, whatever the player is doing: the joystick's direction and fire. While a level has one, fire never jumps |
@@ -148,6 +149,7 @@ Hooks get a `World`: what a hazard can see and do of the game.
 | `Solid(x, y)` | whether the map has a girder or ladder at a pixel, to land on |
 | `PlaySound(e)` | play a sound event, as the cartridge's sound set has it |
 | `AddScore(points)` | add to the player's score, and show it |
+| `DefuseBomb()` | take one of a `BombHolder`'s bombs: the bomb's sound, 100 points, one bomb fewer left; the last ends the level |
 | `DrawShape(name, x, y)`, `EraseShape(name, x, y)` | stamp one of the level's shapes (its `"art"`) into the playfield, or take it off, on a level drawn in pixels |
 | `Pixel(x, y)` | the colour of the playfield's pixel at x, y, on a level drawn in pixels |
 
@@ -183,7 +185,7 @@ Hooks get a `World`: what a hazard can see and do of the game.
   and the player's shot, in $A4-$BC, and `rungs` JM's carried rung, in
   $A4, and `prizes` JM's "500", in $A8-$AC, and `pieces` JMJ's girder
   tile as 6-pixel pieces, in $A4-$A8, and `flames` JM's flame, in
-  $A4-$B8.
+  $A4-$B8, and `runaways` JM's running bomb, in $A4.
 - **Colours** are the chip's: 0 transparent, 1 black, 2 medium green, 3
   light green, 4 dark blue, 5 light blue, 6 dark red, 7 cyan, 8 medium
   red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13
@@ -248,4 +250,5 @@ input and compares what the player sees at every frame.
 | `prizes` | `bombs`, `points` | bombs worth `points` more (400), showing JM's flashing "500" over the player (JM's level 7's top bombs; pixel levels only) |
 | `pieces` | `drops`: `bomb`, `shape`, `x`, `y`, `from`; `bottom`, `colour` | a drop's bomb takes a 6×6 piece out of a girder (a hole) and it falls, pushing through each girder it meets, which is redrawn 2-5 lines higher, with a clunk; kills (JM's level 9, LOOK OUT BELOW; pixel levels only) |
 | `flames` | `shape`, `colours` | each jump starts a flame under the player's feet, which burns the level's shape out of what's there, girder or ladder; doesn't kill (JM's level 10, HOT FOOT; pixel levels only) |
+| `runaways` | `shape`, `spots`, `count`, `colour` | the level's bombs sit on random spots, drawn as `shape` (a colour that means nothing: touching one does nothing), and run away, at random and when the player comes into their square; a runner caught by touching it is defused. They don't kill (JM's level 11, RUNAWAY; pixel levels only) |
 | `patrol` | `from`, `to`, `y`, `speed`, `colour` | paces between two points; kills (this guide's example) |

@@ -79,7 +79,8 @@ func (g *Game) playTurn() (completed bool) {
 		g.levelTimer()
 		g.bonusTick()
 		g.field.look(true)
-		if g.collectBomb() {
+		// A hazard's defused bombs (World.DefuseBomb) can take the last.
+		if g.collectBomb() || g.BombsLeft == 0 {
 			return true
 		}
 		if g.fallStep() {

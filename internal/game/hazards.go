@@ -62,6 +62,9 @@ func (c *cartridgeRules) start() {
 	}
 	for _, h := range c.hazards {
 		h.Start(world{c.g})
+		if b, ok := h.(hazard.BombHolder); ok {
+			c.g.BombsLeft += byte(b.Bombs())
+		}
 	}
 }
 
@@ -264,6 +267,16 @@ func (w world) AddScore(points int) {
 	w.g.addScore(points)
 	w.g.drawScore()
 }
+
+// DefuseBomb: as COLLECT_BOMB, but for a hazard's own bomb, with
+// nothing to take off the playfield.
+func (w world) DefuseBomb() {
+	w.g.play(soundset.BombTake)
+	w.g.addScore(100)
+	w.g.drawScore()
+	w.g.BombsLeft--
+}
+
 func (w world) DrawShape(name string, x, y int) {
 	if p, ok := w.g.field.(*pixelField); ok {
 		p.drawShape(name, x, y)
