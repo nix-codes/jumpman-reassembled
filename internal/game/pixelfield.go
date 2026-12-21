@@ -201,13 +201,15 @@ func (p *pixelField) ladderFoot() bool {
 // ladderFoot, with no green in their outline's last line), without
 // bouncing: pixel levels' floors are girders, higher than the original's
 // floor lines, and the player would end up lying sunk in them. Falling
-// past a floor's end, touching its side, isn't landing on it.
+// past a floor's end, touching its side, isn't landing on it. With
+// Rules.FloorBounces, as in JM, the player bounces off the floor too and
+// the fall ends only at the bottom, sunk in it.
 func (p *pixelField) fallEnds() bool {
 	j := &p.g.Jumpman
 	if j.Y == p.bottom() {
 		return true
 	}
-	if !j.Contact.has(standing) || j.Y < ladderFoot {
+	if p.g.Cartridge.Rules.FloorBounces || !j.Contact.has(standing) || j.Y < ladderFoot {
 		return false
 	}
 	for dx := range 6 {

@@ -6,6 +6,7 @@
  "edge_falls": true,
  "jump_up_passes_ladders": true,
  "jump_up_passes_ropes": true,
+ "floor_bounces": true,
  "player_colours": [
   15,
   7

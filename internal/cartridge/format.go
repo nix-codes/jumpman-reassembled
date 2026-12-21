@@ -46,7 +46,8 @@ import (
 // out), Jumpman Junior's walk-in, or "wipe", the Atari 800 Jumpman's
 // level sliding down in from the top.
 //
-// "edge_falls", "jump_up_passes_ladders" and "jump_up_passes_ropes", true,
+// "edge_falls", "jump_up_passes_ladders", "jump_up_passes_ropes" and
+// "floor_bounces", true,
 // give the player Jumpman's rules of movement (Rules); left out, they're
 // Jumpman Junior's.
 //

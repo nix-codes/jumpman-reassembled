@@ -57,6 +57,12 @@ type Rules struct {
 	// them from any jump, and so can climb a wavy line by jumping.
 	JumpUpPassesLadders bool `json:"jump_up_passes_ladders,omitempty"`
 	JumpUpPassesRopes   bool `json:"jump_up_passes_ropes,omitempty"`
+	// FloorBounces: a fall onto a pixel level's bottom floor bounces, as
+	// on any girder, and ends sunk in it, at the bottom of the play area
+	// (in JM the floor is a girder 6 lines above where falls end). A
+	// bounce can carry the player over a bomb, which is taken. Jumpman
+	// Junior's player lies dead on the floor where they land.
+	FloorBounces bool `json:"floor_bounces,omitempty"`
 }
 
 // Opening is how a new level comes on screen.

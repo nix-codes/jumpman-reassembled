@@ -12,6 +12,7 @@ import (
 	"jumpman/internal/cartridge"
 	"jumpman/internal/hazard"
 	"jumpman/internal/input"
+	"jumpman/internal/rand"
 	"jumpman/internal/screen"
 )
 
@@ -682,21 +683,27 @@ func TestFaithfulBlocks(t *testing.T) {
 
 // TestFaithfulDeathPlace: a deadly fall ends where the player lies on
 // something: in a pit, on the status panel's top (Y 165), even past a
-// floor's end, touching its side; on the bottom floor, a girder, on top
-// of it (level 2's, Y 159), not sunk in it.
+// floor's end, touching its side. On the bottom floor, a girder, with
+// Rules.FloorBounces (the faithful cartridge's, as in JM) the player
+// bounces off it and sinks in it to Y 165; without, they lie on top of it
+// (level 2's, Y 159).
 func TestFaithfulDeathPlace(t *testing.T) {
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, tt := range []struct {
-		steps string
-		want  byte
+		steps  string
+		bounce bool
+		want   byte
 	}{
-		{"L211", 165},           // into the pit left of the start
-		{"R231 U127 L150", 159}, // off the y69 girder's end onto the floor
+		{"L211", true, 165}, // into the pit left of the start
+		{"L211", false, 165},
+		{"R231 U127 L150", true, 165}, // off the y69 girder's end onto the floor
+		{"R231 U127 L150", false, 159},
 	} {
 		c.Levels[1].Bullets = 0
+		c.Rules.FloorBounces = tt.bounce
 		var in [2]input.Controller
 		r := startLevel(t, c, &in, LevelPlay{Level: 2, Speed: 3, Lives: 4})
 		untilAppeared(t, r)
@@ -711,7 +718,7 @@ func TestFaithfulDeathPlace(t *testing.T) {
 			frames(t, r, 1)
 		}
 		if g.Players.Cur().Lives != 3 || y != tt.want {
-			t.Errorf("%s: lies dead at Y %d (lives %d), want %d", tt.steps, y, g.Players.Cur().Lives, tt.want)
+			t.Errorf("%s, floor bounces %v: lies dead at Y %d (lives %d), want %d", tt.steps, tt.bounce, y, g.Players.Cur().Lives, tt.want)
 		}
 	}
 }
@@ -974,5 +981,81 @@ func TestFaithfulFlames(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestFloorBounces: level 10's floor bomb under the bump that taking bomb
+// 11 draws, as in JM, is taken only as the player dies. Stepping off the
+// bump's right end, the player falls on to the floor and, with
+// Rules.FloorBounces, bounces off it: to the left, over the bomb, which
+// is taken, right or straight down, sinking into the floor to the bottom
+// of the play area. Without the rule the fall ends on the floor.
+func TestFloorBounces(t *testing.T) {
+	for _, tt := range []struct {
+		rule  bool
+		dir   byte // the bounce forced
+		bombs byte // left after the death
+		y     byte // where the player lies dead
+	}{
+		{true, 1, 13, bottomY + 2},
+		{true, 2, 12, bottomY + 2},
+		{true, 3, 13, bottomY + 2},
+		{false, 2, 13, 159},
+	} {
+		t.Run(fmt.Sprint("rule ", tt.rule, " bounce ", tt.dir), func(t *testing.T) {
+			c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.Rules.FloorBounces = tt.rule
+			c.Levels[9].Bullets = 0
+			var in [2]input.Controller
+			r := startLevel(t, c, &in, LevelPlay{Level: 10, Speed: 3, Lives: 4})
+			untilAppeared(t, r)
+			if lines := route(t, r, &in, "D159 L85 L45", nil); lines[len(lines)-1] != "L45 X=45 Y=151 bombs=13" {
+				t.Fatalf("the route to the bump:\n%s", strings.Join(lines, "\n"))
+			}
+			g := r.Game
+			j := &g.Jumpman
+			in[0] = input.Controller{Right: true}
+			for i := 0; !j.Fall.Falling; i++ {
+				if i > 100 {
+					t.Fatal("no fall off the bump's right end")
+				}
+				frames(t, r, 1)
+			}
+			in[0] = input.Controller{}
+			if j.X != 61 {
+				t.Fatalf("the fall starts at X %d, want 61", j.X)
+			}
+			lives := g.Players.Cur().Lives
+			var y byte
+			bounced := false
+			for i := 0; g.Players.Cur().Lives == lives; i++ {
+				if i > 600 {
+					t.Fatal("no life lost")
+				}
+				if j.Fall.Falling {
+					y = j.Y
+					bounced = bounced || j.Fall.BounceDir != 0
+					g.Rand = randFor(tt.dir)
+				}
+				frames(t, r, 1)
+			}
+			if g.BombsLeft != tt.bombs || y != tt.y || bounced != tt.rule {
+				t.Errorf("bombs left %d, dead at Y %d, bounced %v; want %d, %d, %v", g.BombsLeft, y, bounced, tt.bombs, tt.y, tt.rule)
+			}
+		})
+	}
+}
+
+// randFor is a random number state whose next number picks bounce dir
+// (START_BOUNCE).
+func randFor(dir byte) rand.Rand {
+	for s := rand.Rand(1); ; s++ {
+		n := s
+		if n.Next()&3 == dir {
+			return s
+		}
 	}
 }
