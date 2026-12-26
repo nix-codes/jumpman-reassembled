@@ -194,13 +194,15 @@ func TestAtariBounces(t *testing.T) {
 	}
 }
 
-// atariLevel11 is the faithful cartridge's level 11 with the player there.
+// atariLevel11 is the faithful cartridge's level 11 with the player there, and no
+// bullets.
 func atariLevel11(t *testing.T, pads *[2]input.Controller) *Runner {
 	t.Helper()
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
 	if err != nil {
 		t.Fatal(err)
 	}
+	c.Levels[10].Bullets = 0
 	r := startLevel(t, c, pads, LevelPlay{Level: 11, Speed: 3, Lives: 4})
 	untilAppeared(t, r)
 	return r
@@ -255,7 +257,7 @@ func TestAtariBomb(t *testing.T) {
 	at := g.Jumpman.Atari.Clock + 3
 	for _, line := range []int{10, 9} {
 		for x := range 2 {
-			p.touch[int(g.Jumpman.Y)+1+line][at+x] = 8
+			p.touch[g.Jumpman.signedY()+1+line][at+x] = 8
 		}
 		g.Jumpman.Atari.BombWait = 0x80
 		p.look(false)
@@ -312,6 +314,30 @@ func TestAtariEdges(t *testing.T) {
 		g.atariDraw()
 		if g.Jumpman.X != tt.x || s.X != tt.spriteX || s.Colour&earlyClock != 0 != tt.fromLeft {
 			t.Errorf("clock %d: X %d, sprite %d (from the left %v), want %+v", tt.clock, g.Jumpman.X, s.X, s.Colour&earlyClock != 0, tt)
+		}
+	}
+}
+
+// TestAtariBounceLeft: a life lost in a bounce leaves its steps to the next
+// fall, but down, whichever way it went: a fall starts with BouncePath 0.
+func TestAtariBounceLeft(t *testing.T) {
+	g := atariLevel11(t, new([2]input.Controller)).Game
+	j := &g.Jumpman
+	for way := byte(1); way <= 3; way++ {
+		j.Atari.BouncePath, j.Atari.BounceStep = way, 3
+		j.Y = 60
+		g.atariStart()
+		if j.Atari.BounceStep != 3 {
+			t.Errorf("bounce %d: a new life starts at its step %d, want 3", way, j.Atari.BounceStep)
+		}
+		j.Fall.Falling, j.Atari.Body = true, 0
+		clock, y := j.Atari.Clock, j.Y
+		for range 7 { // steps 3-9: 2 up, 2 lines down each of the other 6
+			g.atariFall()
+		}
+		if j.Atari.BounceStep != 0 || j.Atari.Clock != clock || j.Y != y+10 {
+			t.Errorf("bounce %d: the next fall goes on to step %d, %d clocks aside and %d lines down, want 0, 0 and 10",
+				way, j.Atari.BounceStep, j.Atari.Clock-clock, int(j.Y)-int(y))
 		}
 	}
 }

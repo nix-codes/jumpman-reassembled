@@ -33,8 +33,9 @@ type atari struct {
 
 	// The fall: whether it's moving yet (FallStage), frames to its next
 	// step, and the bounce, its path and its step, 0 for none
-	// (BouncePath, BounceCounter). A life lost in a bounce leaves it to the
-	// next fall, which starts by going on with it, as in that game.
+	// (BouncePath, BounceCounter). A life lost in a bounce leaves its step
+	// to the next fall, which goes on from it, but straight down, as in
+	// that game.
 	Moving     bool
 	FallWait   byte
 	BouncePath byte
@@ -491,6 +492,7 @@ func (g *Game) atariFall() {
 			return
 		}
 		a.Moving = true
+		a.BouncePath = 1
 		g.startWhistle()
 	}
 	g.fallPitch()
