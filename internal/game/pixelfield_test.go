@@ -63,9 +63,9 @@ func route(t *testing.T, r *Runner, in *[2]input.Controller, steps string, frame
 		case 'R':
 			c.Right, done = true, func() bool { return int(g.Jumpman.X) >= n }
 		case 'U':
-			c.Up, done = true, func() bool { return int(g.Jumpman.Y) <= n }
+			c.Up, done = true, func() bool { return g.Jumpman.signedY() <= n }
 		case 'D':
-			c.Down, done = true, func() bool { return int(g.Jumpman.Y) >= n }
+			c.Down, done = true, func() bool { return g.Jumpman.signedY() >= n }
 		case 'w':
 			max = n
 		case 'j':
@@ -85,7 +85,7 @@ func route(t *testing.T, r *Runner, in *[2]input.Controller, steps string, frame
 		for k := 0; k < settle && r.Outcome() == Playing; k++ {
 			frame()
 		}
-		line := fmt.Sprintf("%s X=%d Y=%d bombs=%d", s, g.Jumpman.X, g.Jumpman.Y, g.BombsLeft)
+		line := fmt.Sprintf("%s X=%d Y=%d bombs=%d", s, g.Jumpman.X, g.Jumpman.signedY(), g.BombsLeft)
 		out = append(out, line)
 		switch {
 		case g.Players.Cur().Lives != lives:
@@ -659,7 +659,7 @@ func TestWideWalk(t *testing.T) {
 			{1, 123, 47, 186, true}, {1, 123, 47, 183, false},
 			{1, 123, 79, 162, true}, {1, 123, 79, 159, false},
 			{10, 123, 5, 96, true}, {10, 123, 5, 99, false},
-			{11, 123, 1, 240, true}, {11, 123, 1, 237, false},
+			{11, 123, 255, 240, true}, {11, 123, 255, 237, false}, // Y -1
 			// Touching a ladder they turn to it, with their feet apart.
 			{4, 123, 79, 114, false}, {4, 123, 79, 132, false}, {9, 39, 159, 30, false},
 		} {
@@ -1245,8 +1245,8 @@ func TestFaithfulRunaways(t *testing.T) {
 
 	// Every girder is reached, runners or not: the centre girder, the
 	// y95's ends, the floor's, both halves of the y127's.
-	lines := route(t, r, &in, "D63 L101 R147 L123 D95 L67 R185 L171 D159 L15 R237 L219 U127 L153 R237 L219 U31 R237 L123 U1", nil)
-	if got := lines[len(lines)-1]; !strings.HasPrefix(got, "U1 X=123 Y=1 ") || g.Players.Cur().Lives != 4 {
+	lines := route(t, r, &in, "D63 L101 R147 L123 D95 L67 R185 L171 D159 L15 R237 L219 U127 L153 R237 L219 U31 R237 L123 U-1", nil)
+	if got := lines[len(lines)-1]; !strings.HasPrefix(got, "U-1 X=123 Y=-1 ") || g.Players.Cur().Lives != 4 {
 		t.Fatalf("the route ends %q, %d lives:\n%s", got, g.Players.Cur().Lives, strings.Join(lines, "\n"))
 	}
 
