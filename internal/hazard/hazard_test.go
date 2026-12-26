@@ -1631,6 +1631,19 @@ func TestRunaways(t *testing.T) {
 		t.Fatalf("caught, still shown: %+v", s[0])
 	}
 
+	// As far to the sides as in JM: its steps put a runner's corner 3k - 1
+	// pixels from the player's X, and those from -4 to 8 touch, seen from
+	// JM's sprite -3 to 9.
+	for d := -10; d <= 14; d += 3 {
+		w, f := start(append(pick(1, 1), 2, 0, 0, 0, 0)...)
+		h.Tick(w) // at 14,8
+		w.x, w.y = byte(14-d), 7
+		f.Frame(w)
+		if got, want := w.defused == 1, d >= -4 && d <= 8; got != want {
+			t.Errorf("a runner %d pixels from the player's X is caught: %v, want %v", d, got, want)
+		}
+	}
+
 	// Nothing in the picked square: the bomb in the player's square,
 	// C's, runs, scared, with its sound. On a sitting bomb's pixel, no
 	// bomb starts.

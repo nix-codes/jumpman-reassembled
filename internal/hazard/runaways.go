@@ -49,10 +49,15 @@ import (
 //   - after a lost life the runners go on, and the bombs stay where they
 //     are (no Restarter).
 //
-// A runner touches the player when one of its pixels is in their
-// outline's box (6 by 10, from their sprite position 2 right and 1 down),
-// as JM's sprites' collision; the player touches a sitting bomb when a
-// pixel of its colour is in that box.
+// A runner touches the player when one of its pixels is in a box 10 wide
+// and 10 high, from their sprite position 1 down: their outline's (6 wide,
+// from 2 right) and 2 pixels more to each side. JM's sprites touch from
+// 3 pixels left of the player's to 9 right, a step further out than the
+// outline would, measured (game-recomp's docs/level-tiles/trace/level11.py);
+// a runner is 3 pixels a step, and so is JM's walk, so with 2 more pixels
+// it's the same steps, also for a player a pixel off JM's places. The
+// player touches a sitting bomb when a pixel of its colour is in the
+// outline's box.
 type runaways struct {
 	shape  string
 	colour byte // the sitting bomb's pixels'
@@ -93,6 +98,7 @@ const (
 	runDY       = 2
 	runSize     = 6
 	runCooldown = 5
+	runReach    = 2 // how far a touch goes past the player's outline, across
 )
 
 // runArt is JM's RunawayGfx (#..#, .##., #..#, 2 lines each), its 4
@@ -345,7 +351,7 @@ func (h *runaways) caught(w World) int {
 		for dy, line := range runArt {
 			for dx := range line {
 				x, y := r.x+dx, r.y+dy
-				if line[dx] == '#' && x >= x0 && x < x0+6 && y >= y0 && y < y0+10 {
+				if line[dx] == '#' && x >= x0-runReach && x < x0+6+runReach && y >= y0 && y < y0+10 {
 					return i
 				}
 			}
