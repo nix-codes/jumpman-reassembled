@@ -33,6 +33,13 @@ import (
 // climbed, or carries the player down, where the player is centred on
 // it, as the map's ladders and wavy lines.
 //
+// On a level with "atari_player", "touch" is the shape as the Atari 800's
+// Jumpman has it, which is what its player touches (pixel.Touch): the same
+// digits, but each a colour clock wide, a pixel and a half, and 2 lines
+// high. A ladder there is ["44....44", "44....44", "44444444",
+// "44....44"]. Every shape with a colour that means something, or that
+// erases (0), needs it; one without is only seen.
+//
 // "draw" stamps shapes at pixel positions (x, y: the shape's top-left
 // corner in screen pixels, the play area being 256 by 176), each "count"
 // times (1 if left out), moving "dx", "dy" each time. "erase": true
@@ -83,6 +90,7 @@ const maxCycle = 256 // colours in a cycle
 type fileShape struct {
 	Column string   `json:"column,omitempty"`
 	Pixels []string `json:"pixels"`
+	Touch  []string `json:"touch,omitempty"`
 }
 
 type fileStamp struct {
@@ -272,30 +280,64 @@ func (f fileShape) shape(name string) (*pixel.Shape, error) {
 	if len(f.Pixels) == 0 || len(f.Pixels[0]) == 0 {
 		return nil, errors.New(`"pixels" is empty`)
 	}
-	if len(f.Pixels) > maxShape || len(f.Pixels[0]) > maxShape {
-		return nil, fmt.Errorf("it's %d by %d pixels: the most is %d by %d", len(f.Pixels[0]), len(f.Pixels), maxShape, maxShape)
-	}
 	sh := &pixel.Shape{Name: name, Column: col}
-	for r, row := range f.Pixels {
-		if len(row) != len(f.Pixels[0]) {
-			return nil, fmt.Errorf("row %d is %d pixels wide, row 1 %d: they should all be the same", r+1, len(row), len(f.Pixels[0]))
+	var err error
+	if sh.Rows, err = pixelRows(f.Pixels); err != nil {
+		return nil, err
+	}
+	if sh.Touch, err = pixelRows(f.Touch); err != nil {
+		return nil, fmt.Errorf(`"touch": %w`, err)
+	}
+	return sh, nil
+}
+
+// pixelRows checks rows of pixels and converts them.
+func pixelRows(rows []string) (out [][]byte, err error) {
+	if len(rows) > maxShape || len(rows) > 0 && len(rows[0]) > maxShape {
+		return nil, fmt.Errorf("it's %d by %d pixels: the most is %d by %d", len(rows[0]), len(rows), maxShape, maxShape)
+	}
+	for r, row := range rows {
+		if len(row) != len(rows[0]) {
+			return nil, fmt.Errorf("row %d is %d pixels wide, row 1 %d: they should all be the same", r+1, len(row), len(rows[0]))
 		}
-		out := make([]byte, len(row))
+		pixels := make([]byte, len(row))
 		for c := range len(row) {
 			switch ch := row[c]; {
 			case ch == '.':
-				out[c] = pixel.Clear
+				pixels[c] = pixel.Clear
 			case ch >= '0' && ch <= '9':
-				out[c] = ch - '0'
+				pixels[c] = ch - '0'
 			case ch >= 'A' && ch <= 'F':
-				out[c] = ch - 'A' + 10
+				pixels[c] = ch - 'A' + 10
 			default:
 				return nil, fmt.Errorf("row %d, pixel %d: %q isn't a colour (0-9, A-F) or '.'", r+1, c+1, ch)
 			}
 		}
-		sh.Rows = append(sh.Rows, out)
+		out = append(out, pixels)
 	}
-	return sh, nil
+	return out, nil
+}
+
+// check checks the player's columns, and that the level's shapes say what
+// this player touches.
+func (p *AtariPlayer) check(l *pixel.Level) error {
+	for _, x := range slices.Concat(p.Ladders, p.Ropes) {
+		if x < 0 || x > 255 || x%3 != 0 {
+			return fmt.Errorf("a ladder or rope at X %d: it should be 0-255, a whole number of the player's 3-pixel steps", x)
+		}
+	}
+	means := func(row []byte) bool {
+		return slices.ContainsFunc(row, func(c byte) bool { return c <= 8 && c%2 == 0 })
+	}
+	for _, sh := range l.Shapes {
+		if sh.Touch == nil && slices.ContainsFunc(sh.Rows, means) {
+			return fmt.Errorf(`shape %q has colours the player touches (0, 2, 4, 6 or 8), so it needs "touch"`, sh.Name)
+		}
+	}
+	if !slices.ContainsFunc(l.Bomb.Touch, func(r []byte) bool { return slices.Contains(r, 8) }) {
+		return fmt.Errorf(`the bomb shape %q has no red (8) in its "touch": it couldn't be taken`, l.Bomb.Name)
+	}
+	return nil
 }
 
 // stamp checks a stamp: its shape is in shapes, and each copy inside the
@@ -334,6 +376,22 @@ func hexColour(s string) int {
 	return strings.Index("0123456789ABCDEF", strings.ToUpper(s))
 }
 
+// encodeRows is rows of pixels as the file has them.
+func encodeRows(rows [][]byte) (out []string) {
+	for _, row := range rows {
+		var b strings.Builder
+		for _, c := range row {
+			if c == pixel.Clear {
+				b.WriteByte('.')
+			} else {
+				b.WriteByte("0123456789ABCDEF"[c])
+			}
+		}
+		out = append(out, b.String())
+	}
+	return out
+}
+
 // encodeShapes is l's shapes as the file has them.
 func encodeShapes(l *pixel.Level) *fileShapes {
 	fs := &fileShapes{Art: map[string]fileShape{}, Bomb: l.Bomb.Name, WideFeet: l.WideFeet, LadderRails: l.LadderRails}
@@ -362,17 +420,7 @@ func encodeShapes(l *pixel.Level) *fileShapes {
 				f.Column = name
 			}
 		}
-		for _, row := range sh.Rows {
-			var b strings.Builder
-			for _, c := range row {
-				if c == pixel.Clear {
-					b.WriteByte('.')
-				} else {
-					b.WriteByte("0123456789ABCDEF"[c])
-				}
-			}
-			f.Pixels = append(f.Pixels, b.String())
-		}
+		f.Pixels, f.Touch = encodeRows(sh.Rows), encodeRows(sh.Touch)
 		fs.Art[sh.Name] = f
 	}
 	stamps := func(ss []pixel.Stamp) []fileStamp {

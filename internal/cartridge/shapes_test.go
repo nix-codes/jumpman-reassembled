@@ -320,3 +320,88 @@ func TestReport(t *testing.T) {
 		t.Errorf("the original's report: %q", got)
 	}
 }
+
+// atariTest is the pixel test cartridge with the Atari's player: "touch"
+// on every shape.
+func atariTest(t *testing.T) string {
+	t.Helper()
+	s := strings.Replace(pixelTest(t), `"shapes": {`, `"atari_player": {"ladders": [123], "ropes": [63]}, "shapes": {`, 1)
+	s = strings.Replace(s, `"start": {"x": 41, "y": 159}`, `"start": {"x": 24, "y": -11}`, 1)
+	n := 0
+	for _, touch := range []string{`"2222", "2020"`, `"44....44"`, `"6.", ".6"`, `"0880", "8008"`} {
+		i := strings.Index(s[n:], `"pixels": [`)
+		if i < 0 {
+			t.Fatal("the test's file has too few shapes")
+		}
+		n += i
+		s = s[:n] + `"touch": [` + touch + `], ` + s[n:]
+		n += len(touch) + 30
+	}
+	return s
+}
+
+// TestAtariPlayer: "atari_player" and "touch" are read, and written back
+// as they were.
+func TestAtariPlayer(t *testing.T) {
+	c, err := Parse([]byte(atariTest(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := c.Levels[0]
+	if want := (&AtariPlayer{Ladders: []int{123}, Ropes: []int{63}}); !reflect.DeepEqual(l.AtariPlayer, want) {
+		t.Errorf("the player is %+v, want %+v", l.AtariPlayer, want)
+	}
+	if l.StartY != 256-11 {
+		t.Errorf("starts at Y %d, want -11 (245)", l.StartY)
+	}
+	touch := l.Shapes.BuildTouch()
+	// The floor's pieces, 4 clocks each: the one at x 8 is at clocks 0-3,
+	// the one at x 240, the last on the playfield, at 155-158.
+	for _, tt := range []struct {
+		clock, y int
+		want     byte
+	}{{0, 170, 2}, {3, 171, 2}, {4, 170, 0}, {1, 172, 0}, {0, 174, 0}, {154, 170, 0}, {155, 170, 2}, {158, 170, 2}, {159, 170, 0}} {
+		if got := touch.At(tt.clock, tt.y); got != tt.want {
+			t.Errorf("the floor at clock %d, line %d touches as %d, want %d", tt.clock, tt.y, got, tt.want)
+		}
+	}
+	b, err := Encode(c.Title, c.Levels)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := Parse(b)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, b)
+	}
+	if !reflect.DeepEqual(back.Levels, c.Levels) {
+		t.Errorf("read back differently:\n%s", b)
+	}
+}
+
+// TestAtariPlayerErrors: what "atari_player" asks for.
+func TestAtariPlayerErrors(t *testing.T) {
+	good := atariTest(t)
+	for _, tt := range []struct{ name, old, new, want string }{
+		{"no touch", `"touch": ["44....44"], `, ``, `so it needs "touch"`},
+		{"bomb not red", `"0880", "8008"`, `"0220", "2002"`, `has no red (8) in its "touch"`},
+		{"ragged touch", `"2222", "2020"`, `"2222", "202"`, `"touch": row 2 is 3 pixels wide`},
+		{"ladder between steps", `"ladders": [123]`, `"ladders": [124]`, `a ladder or rope at X 124`},
+		{"start between steps", `"x": 24, "y": -11`, `"x": 25, "y": -11`, `"start" is x 25`},
+		{"start too high", `"x": 24, "y": -11`, `"x": 24, "y": -12`, `"start" is x 24, y -12`},
+	} {
+		if !strings.Contains(good, tt.old) {
+			t.Fatalf("%s: the test's file has no %q", tt.name, tt.old)
+		}
+		if _, err := Parse([]byte(strings.Replace(good, tt.old, tt.new, 1))); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: got %v, want an error with %q", tt.name, err, tt.want)
+		}
+	}
+	tiles := `{"format": 1, "title": "T", "levels": [{"name": "N", "start": {"x": 0, "y": 1}, "atari_player": {"ladders": [], "ropes": []}, "map": []}]}`
+	if _, err := Parse([]byte(tiles)); err == nil || !strings.Contains(err.Error(), "isn't drawn in pixels") {
+		t.Errorf("on a level of tiles: got %v", err)
+	}
+	junior := strings.Replace(pixelTest(t), `"y": 159}`, `"y": -1}`, 1)
+	if _, err := Parse([]byte(junior)); err == nil || !strings.Contains(err.Error(), `"start" is x`) {
+		t.Errorf("Junior's player above the top: got %v", err)
+	}
+}

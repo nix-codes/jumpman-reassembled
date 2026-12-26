@@ -18,6 +18,10 @@ type Shape struct {
 	Name   string
 	Rows   [][]byte
 	Column Column
+	// Touch is what the Atari 800's Jumpman's player touches of it, on
+	// the levels that have that player (type Touch): cells a colour clock
+	// wide and 2 lines high.
+	Touch [][]byte
 }
 
 // Column is what a shape lets the player do at its column.
@@ -138,9 +142,28 @@ func (l *Level) Build() *Bitmap {
 	return b
 }
 
+// BuildTouch is what the Atari's player touches as the level starts.
+func (l *Level) BuildTouch() *Touch {
+	t := new(Touch)
+	for _, s := range l.Draw {
+		t.Paint(s)
+	}
+	for i, bm := range l.Bombs {
+		if !bm.Hidden {
+			t.Paint(l.BombStamp(i, false))
+		}
+	}
+	return t
+}
+
 // PutBomb draws bomb i, or with erase takes it off.
 func (l *Level) PutBomb(b *Bitmap, i int, erase bool) {
-	put(b, l.Bomb, l.Bombs[i].X, l.Bombs[i].Y, erase)
+	Paint(b, l.BombStamp(i, erase))
+}
+
+// BombStamp is what draws bomb i, or with erase takes it off.
+func (l *Level) BombStamp(i int, erase bool) Stamp {
+	return Stamp{Shape: l.Bomb, X: l.Bombs[i].X, Y: l.Bombs[i].Y, Count: 1, Erase: erase}
 }
 
 // DrawEvent draws bomb i's event.

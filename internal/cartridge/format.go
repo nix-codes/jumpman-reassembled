@@ -50,6 +50,12 @@ import (
 // "floor_bounces" and "wide_walk", true, give the player Jumpman's rules
 // of movement (Rules); left out, they're Jumpman Junior's.
 //
+// "atari_player" gives a level drawn in pixels the Atari 800 Jumpman's
+// player, with all of its rules of movement, in place of the cartridge's
+// (AtariPlayer): {"ladders": [27, 75], "ropes": []}, the player's X on
+// each ladder and on each rope that carries them down. Its shapes then
+// need "touch" (shapes.go).
+//
 // A level has a "map" or, drawn in pixels, "shapes" (shapes.go), never
 // both. The map is the play area in the characters of data.MapChars (as in
 // internal/data/levels.go), with the bombs drawn as '*'. An event is what
@@ -112,22 +118,23 @@ type file struct {
 }
 
 type fileLevel struct {
-	Name          string      `json:"name"`
-	Bonus         int         `json:"bonus"`
-	Backdrop      int         `json:"backdrop"`
-	Start         point       `json:"start"`
-	Bullets       int         `json:"bullets"`
-	Weave         bool        `json:"weave,omitempty"`
-	BulletColour  int         `json:"bullet_colour,omitempty"`
-	PlayerColours []int       `json:"player_colours,omitempty"`
-	Dark          bool        `json:"dark,omitempty"`
-	Hidden        int         `json:"hidden_bombs,omitempty"`
-	Needed        int         `json:"bombs_needed,omitempty"`
-	Spell         *spell      `json:"spell,omitempty"`
-	Touch         [][]stroke  `json:"touch_draws,omitempty"`
-	Map           []string    `json:"map,omitempty"`
-	Shapes        *fileShapes `json:"shapes,omitempty"`
-	Events        []event     `json:"events,omitempty"`
+	Name          string       `json:"name"`
+	Bonus         int          `json:"bonus"`
+	Backdrop      int          `json:"backdrop"`
+	Start         point        `json:"start"`
+	Bullets       int          `json:"bullets"`
+	Weave         bool         `json:"weave,omitempty"`
+	BulletColour  int          `json:"bullet_colour,omitempty"`
+	PlayerColours []int        `json:"player_colours,omitempty"`
+	Dark          bool         `json:"dark,omitempty"`
+	Hidden        int          `json:"hidden_bombs,omitempty"`
+	Needed        int          `json:"bombs_needed,omitempty"`
+	Spell         *spell       `json:"spell,omitempty"`
+	Touch         [][]stroke   `json:"touch_draws,omitempty"`
+	Map           []string     `json:"map,omitempty"`
+	Shapes        *fileShapes  `json:"shapes,omitempty"`
+	AtariPlayer   *AtariPlayer `json:"atari_player,omitempty"`
+	Events        []event      `json:"events,omitempty"`
 	// Hazards are each a JSON object, read by package hazard.
 	Hazards []json.RawMessage `json:"hazards,omitempty"`
 }
@@ -162,6 +169,7 @@ const (
 	maxBonus   = 9999 // the status panel's 4 digits
 	maxBullets = 3    // the game's bullet sprites
 	maxStartY  = 175  // sprite Y: the bottom of the play area
+	minAtariY  = -11  // the Atari's player can stand on the play area's top line
 	maxBombs   = 255
 	nameRow    = 22 // the row level names are shown on, centred
 	nameBlock  = "\x75"
@@ -311,7 +319,10 @@ func (fl fileLevel) level() (l Level, err error) {
 		return l, fmt.Errorf(`"backdrop" is %d: it should be a colour, 0-15`, fl.Backdrop)
 	case fl.Bullets < 0 || fl.Bullets > maxBullets:
 		return l, fmt.Errorf(`"bullets" is %d: it should be 0-%d`, fl.Bullets, maxBullets)
-	case fl.Start.X < 0 || fl.Start.X > 255 || fl.Start.Y < 0 || fl.Start.Y > maxStartY:
+	case fl.AtariPlayer != nil && (fl.Start.X < 0 || fl.Start.X > 255 || fl.Start.X%3 != 0 || fl.Start.Y < minAtariY || fl.Start.Y > maxStartY):
+		return l, fmt.Errorf(`"start" is x %d, y %d: with "atari_player" x should be 0-255, a whole number of 3-pixel steps, and y %d to %d`,
+			fl.Start.X, fl.Start.Y, minAtariY, maxStartY)
+	case fl.AtariPlayer == nil && (fl.Start.X < 0 || fl.Start.X > 255 || fl.Start.Y < 0 || fl.Start.Y > maxStartY):
 		return l, fmt.Errorf(`"start" is x %d, y %d: x should be 0-255 and y 0-%d`, fl.Start.X, fl.Start.Y, maxStartY)
 	}
 	chars := []byte(nameBlock + fl.Name)
@@ -333,6 +344,8 @@ func (fl fileLevel) level() (l Level, err error) {
 	}
 
 	switch {
+	case fl.AtariPlayer != nil && fl.Shapes == nil:
+		return l, errors.New(`"atari_player" is set, but the level isn't drawn in pixels ("shapes")`)
 	case fl.Shapes != nil && fl.Map != nil:
 		return l, errors.New(`the level has both "map" and "shapes": it should have one`)
 	case fl.Shapes != nil:
@@ -540,6 +553,12 @@ func (fl fileLevel) shapesLevel(l Level) (Level, error) {
 	if err := fl.Shapes.level(&l); err != nil {
 		return l, fmt.Errorf(`"shapes": %w`, err)
 	}
+	if p := fl.AtariPlayer; p != nil {
+		if err := p.check(l.Shapes); err != nil {
+			return l, fmt.Errorf(`"atari_player": %w`, err)
+		}
+		l.AtariPlayer = p
+	}
 	if fl.Hidden < 0 || fl.Hidden > 0 && fl.Hidden >= len(l.Bombs) {
 		return l, fmt.Errorf(`"hidden_bombs" is %d: it should be less than the level's %d bombs`, fl.Hidden, len(l.Bombs))
 	}
@@ -638,6 +657,14 @@ func Encode(title string, levels []Level) ([]byte, error) {
 	return EncodeCartridge(&Cartridge{Title: title, Levels: levels})
 }
 
+// startY is the level's start's Y: above the top, negative.
+func startY(l Level) int {
+	if y := int(l.StartY); y <= maxStartY {
+		return y
+	}
+	return int(l.StartY) - 256
+}
+
 // EncodeCartridge writes c as a cartridge file: its title, its scenes
 // and its levels. Its sound set is written if it isn't the default.
 func EncodeCartridge(c *Cartridge) ([]byte, error) {
@@ -682,7 +709,7 @@ func EncodeCartridge(c *Cartridge) ([]byte, error) {
 			Name:         strings.TrimPrefix(l.Name.Chars, nameBlock),
 			Bonus:        l.Bonus,
 			Backdrop:     int(l.Backdrop),
-			Start:        point{X: int(l.StartX), Y: int(l.StartY)},
+			Start:        point{X: int(l.StartX), Y: startY(l)},
 			Bullets:      l.Bullets,
 			Weave:        l.Weave,
 			BulletColour: int(l.BulletColour),
@@ -711,7 +738,7 @@ func EncodeCartridge(c *Cartridge) ([]byte, error) {
 			fl.Hazards = append(fl.Hazards, h.JSON)
 		}
 		if l.Shapes != nil {
-			fl.Shapes = encodeShapes(l.Shapes)
+			fl.Shapes, fl.AtariPlayer = encodeShapes(l.Shapes), l.AtariPlayer
 			f.Levels = append(f.Levels, fl)
 			continue
 		}

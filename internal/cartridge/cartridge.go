@@ -163,6 +163,20 @@ type Level struct {
 	// these shapes, not the map (which is then empty). Its bombs are
 	// also in data.Level's, in the cells of their shapes' centres.
 	Shapes *pixel.Level
+	// AtariPlayer, if set, has the Atari 800 Jumpman's player on the
+	// level, which must be drawn in pixels.
+	AtariPlayer *AtariPlayer
+}
+
+// AtariPlayer is what a level tells the Atari 800 Jumpman's player: the
+// player's X at its ladders (LVL_LADDER_X) and at the ropes that carry them
+// down (LVL_SLIDE_X), each used from a step either side too. That player
+// has all of that game's rules of movement, its walk, jumps, climbs, ropes
+// and falls, whatever the cartridge's Rules, and touches the shapes as that
+// game has them (pixel.Touch).
+type AtariPlayer struct {
+	Ladders []int `json:"ladders"`
+	Ropes   []int `json:"ropes"`
 }
 
 // Spell is a spelling level's panel: each bomb taken adds its letter to
