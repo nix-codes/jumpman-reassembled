@@ -42,6 +42,11 @@ type atari struct {
 	BounceStep byte
 	Dead       bool // they've left the screen without falling
 
+	// NoLegs: the line under the body isn't there. Dying takes it away
+	// (StopDeathFall gives it picture 0), and a life after it starts without:
+	// its first tick puts it back.
+	NoLegs bool
+
 	BonusFrames byte // BonusTick: frames of play towards the bonus's next 100
 
 	WasClock int // OldX, OldY: where the tick found them
@@ -175,7 +180,7 @@ func (g *Game) atariLook(p *pixelField) {
 	a.Body, a.Legs = 0, 0
 	for dy, line := range atariPictures[a.Picture-1] {
 		for dx := range line {
-			if line[dx] != '#' {
+			if line[dx] != '#' || dy == 10 && a.NoLegs {
 				continue
 			}
 			c := colourContact(p.touch.At(a.Clock+dx, j.signedY()+1+dy))
@@ -233,6 +238,7 @@ func (g *Game) atariTick() {
 		g.atariFall()
 		return
 	}
+	a.NoLegs = false
 	a.WasClock, a.WasY = a.Clock, j.Y
 	defer func() { g.setPlayerFrame(atariFrames[a.Picture]) }()
 	stick, fire := g.stickAndFire()
@@ -482,12 +488,14 @@ func (g *Game) atariBonusFrame() {
 func (g *Game) atariFallFrame() (died bool) {
 	a := &g.Jumpman.Atari
 	if !a.Moving {
+		a.NoLegs = a.NoLegs || a.Dead
 		return a.Dead
 	}
 	if a.FallWait--; a.FallWait != 0 {
 		return false
 	}
 	if g.Jumpman.signedY() >= atariBottomY {
+		a.NoLegs = true
 		return g.reachedBottom()
 	}
 	g.atariFall()

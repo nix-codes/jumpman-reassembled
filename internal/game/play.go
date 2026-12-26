@@ -238,7 +238,7 @@ func (g *Game) levelSetup() {
 	g.Bonus = g.level().Bonus
 	g.Clock.Frames = 0
 	g.Clock.BonusTick = false
-	g.Jumpman.Atari.BonusFrames = 0
+	g.Jumpman.Atari.BonusFrames, g.Jumpman.Atari.NoLegs = 0, false
 	draw := g.Flags.DrawLevel
 	g.Flags.DrawLevel = false
 	if draw {

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"jumpman/internal/cartridge"
+	"jumpman/internal/data"
 	"jumpman/internal/input"
 	"jumpman/internal/pixel"
 	"jumpman/internal/rand"
@@ -392,5 +393,41 @@ func TestAtariBonus(t *testing.T) {
 	}
 	if n := untilLess(); n != 256-int(count)-1 {
 		t.Errorf("100 comes off %d frames into the new life, want the %d left before the fall", n, 256-int(count)-1)
+	}
+}
+
+// TestAtariSecondLife: a life after a death starts without the line under
+// the body, so on level 12, where nothing touches the body at the start,
+// its first tick drops the player 2 lines and the next lifts them again. In
+// the original so: Y 63, 65, 63 there; the first life stands still, and so do
+// all on level 11, where they start on a ladder.
+func TestAtariSecondLife(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for level, want := range map[byte][2]string{11: {"-1", "-1"}, 12: {"63", "63 65 63"}} {
+		if l := &c.Levels[level-1]; level == 12 {
+			l.Hazards, l.Sprites = nil, data.SpriteRange{}
+		} else {
+			l.Bullets = 0 // its runaways, its only bombs, don't kill
+		}
+		var pads [2]input.Controller
+		r := startLevel(t, c, &pads, LevelPlay{Level: level, Speed: 4, Lives: 4})
+		g := r.Game
+		for life, want := range want {
+			untilAppeared(t, r)
+			var ys []string
+			for range 200 {
+				if y := fmt.Sprint(g.Jumpman.signedY()); len(ys) == 0 || ys[len(ys)-1] != y {
+					ys = append(ys, y)
+				}
+				frames(t, r, 1)
+			}
+			if got := strings.Join(ys, " "); got != want {
+				t.Errorf("level %d, life %d: the player starts at Y %s, want %s", level, life+1, got, want)
+			}
+			g.startFall()
+		}
 	}
 }
