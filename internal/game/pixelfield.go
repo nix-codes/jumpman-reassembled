@@ -78,6 +78,16 @@ func (p *pixelField) look(bool) {
 	if feet&touchDotted != 0 {
 		j.Contact |= standing
 	}
+	if p.g.Cartridge.Rules.WideWalk && j.Jump.Dir == 0 && !j.Fall.Falling {
+		for dy, line := range j.Figure.shins() {
+			for dx, on := range line {
+				if on == '#' {
+					j.Contact |= colourContact(p.at(int(j.X)-1+dx, int(j.Y)+9+dy)) & touchDotted
+				}
+			}
+		}
+	}
+	j.Figure.OnLadder = p.g.Cartridge.Rules.WideWalk && p.figureOnLadder()
 	if (p.shapes.LadderRails || p.g.Cartridge.Rules.WideWalk) && p.onRails() {
 		j.Contact |= touchLadder
 	}
@@ -110,42 +120,60 @@ func (p *pixelField) onRails() bool {
 func (p *pixelField) outline(f func(x, y int, underfoot bool)) {
 	j := &p.g.Jumpman
 	x0, y0 := int(j.X)+2, int(j.Y)+1
-	for dy := range 11 {
+	for dx, on := range p.feet() {
+		if on == '#' {
+			f(int(j.X)-1+dx, y0+10, true)
+		}
+	}
+	for dy := range 10 {
 		from, to := 0, 6
-		switch {
-		case dy == 10:
-			from, to = p.feet()
-		case dy >= 8 && !j.Fall.Falling:
+		if dy >= 8 && !j.Fall.Falling {
 			from, to = 1, 5
 		}
 		for dx := from; dx < to; dx++ {
-			f(x0+dx, y0+dy, dy == 10)
+			f(x0+dx, y0+dy, false)
 		}
 	}
 }
 
-// feet is how far the line under the player's feet reaches, across, from
-// the outline's left side: 4 pixels, or 6 falling or on a level with
-// WideFeet. With Rules.WideWalk it's 10 while the player isn't jumping,
-// about Jumpman's 7 colour clocks: measured, walking off a girder's end
-// holds the original's player up a 3-pixel step further than 4 or 6 would,
-// level 8's narrow gaps are walked over, and level 9's 6-pixel holes hold
-// a player standing exactly over them. The original's feet are narrower
-// landing from a jump; but on a level with WideFeet 10 also hold a jump
-// straight up, or level 10's burns, a step apart, would let the player
-// through far more often than they do there.
-func (p *pixelField) feet() (from, to int) {
+// feet is the line under the player's feet, # what holds them up: 12
+// pixels, from the one left of X. 4 are feet, or 6 falling or on a level
+// with WideFeet; with Rules.WideWalk they're Jumpman's (figure), but in a
+// jump: then on a level with WideFeet a jump straight up has 10, or level
+// 10's burns, a step apart, would let the player through far more often
+// than they do there.
+func (p *pixelField) feet() string {
 	j := &p.g.Jumpman
-	wide := p.shapes.WideFeet
+	wide, walk := p.shapes.WideFeet, p.g.Cartridge.Rules.WideWalk
 	switch {
 	case j.Fall.Falling:
-		return 0, 6
-	case p.g.Cartridge.Rules.WideWalk && (j.Jump.Dir == 0 || wide && j.Jump.Dir == input.StickUp):
-		return -2, 8
+		return "...######..."
+	case walk && j.Jump.Dir == 0:
+		return j.Figure.feet()
+	case walk && wide && j.Jump.Dir == input.StickUp:
+		return ".##########."
 	case wide:
-		return 0, 6
+		return "...######..."
 	}
-	return 1, 5
+	return "....####...."
+}
+
+// figureOnLadder: whether Jumpman's figure, 8 colour clocks wide (6
+// standing), touches a ladder or a rope down, anywhere.
+func (p *pixelField) figureOnLadder() bool {
+	j := &p.g.Jumpman
+	from, to := -1, 11
+	if j.Figure.Pose == idle && !j.Figure.OnLadder {
+		from, to = 0, 10
+	}
+	for dy := range 11 {
+		for dx := from; dx < to; dx++ {
+			if colourContact(p.at(int(j.X)+dx, int(j.Y)+1+dy))&(touchLadder|touchWavy) != 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // at is the colour of the pixel at screen x, y; 0 off the play area.

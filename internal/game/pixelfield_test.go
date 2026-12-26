@@ -324,7 +324,7 @@ func TestFaithfulLevels(t *testing.T) {
 		// (125,20) by jumping across the valley (straight up, the valley's
 		// floor goes with the bomb and the fall is deadly, as in JM), the
 		// wavy lines down from the top side girders.
-		{5, "D119 L99 jl L33 D159 L19 ju R55 jr R161 jr R227 ju L213 U119 L185 jl jr R213 U87 L167 ju " +
+		{5, "D119 L99 jl L33 D159 L19 ju R55 jr R161 jr R227 ju L213 U119 L195 jl jr R213 U87 L167 ju " +
 			"R183 U15 R201 jr R237 w60 L227 L183 U15 L105 jr R183 D55 L173 jl L123 w10 L113 jl L63 U15 " +
 			"L53 jl L11 w60 R21 R63 D87 R77 ju", "over"},
 		// Level 6: no jumps (JM's trigger fires instead there): every
@@ -349,14 +349,14 @@ func TestFaithfulLevels(t *testing.T) {
 			"D9 R123 w120 R147 D119 R171 jr D119 L195 U87 R219 ju w60 L213 ju w40 R225 U7 L211", "over"},
 		// Level 9: the 14 bombs, with its falling girder pieces: their
 		// holes walked over ("wide_feet"); off the bombs whose pieces
-		// fall onto the player at once (JM's (60,18) from X 91, (98,34)
-		// walked past to X 144, its raised piece jumped, onto the ladder,
-		// (120,34) from X 189); waiting for the bottom bombs' pieces to fall
+		// fall onto the player at once (JM's (60,18) from X 91, (120,34)
+		// from X 155: the jump before it is for that X, off the 3-pixel
+		// grid); waiting for the bottom bombs' pieces to fall
 		// past the ladders; down from the raised pieces that lift the
 		// player onto a ladder; the one raised 4 lines on the y53
 		// girder (by JM's bomb (152,18)), fatal to step off, jumped.
 		{9, "U95 R65 L41 D95 L15 D127 R39 D159 R65 w150 R75 U127 R97 R105 U63 L57 L39 U31 L11 R91 L75 U1 " +
-			"R171 D31 L144 jr D31 R237 L207 D63 L191 R207 D95 L185 R205 D95 jr L231 D127 L209 D159 L189 w150 L173 " +
+			"R171 D31 R174 jr L155 R237 L207 D63 L191 R207 D95 L185 R205 D95 jr L231 D127 L209 D159 L189 w150 L173 " +
 			"U127 L155", "over"},
 		// Level 10: the 14 bombs, its flames burning where it jumps. The floor's outer bombs
 		// before the bumps drawn over them, the inner ones jumped until
@@ -539,6 +539,36 @@ func TestWideWalk(t *testing.T) {
 		}
 	}
 
+	// playWait puts the player at x, y on level, with a 6-pixel hole under
+	// each of holes, waits, calls each before every frame, to set the
+	// joystick, until it returns false, and then end.
+	playWait := func(t *testing.T, level, x, y byte, wait int, each func(j *Jumpman, pad *input.Controller) bool, end func(j *Jumpman), holes ...int) {
+		t.Helper()
+		c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Levels[level-1].Bullets = 0
+		var pads [2]input.Controller
+		r := startLevel(t, c, &pads, LevelPlay{Level: level, Speed: 3, Lives: 4})
+		untilAppeared(t, r)
+		for _, h := range holes {
+			for i := range 6 * 6 {
+				r.Game.field.(*pixelField).pix[int(y)+11+i/6][h+2+i%6] = 0
+			}
+		}
+		j := &r.Game.Jumpman
+		j.X, j.Y = x, y
+		frames(t, r, 3+wait) // a tick, and wait
+		for i := 0; each(j, &pads[0]); i++ {
+			if i == 600 {
+				t.Fatal("nothing after 600 frames")
+			}
+			frames(t, r, 1)
+		}
+		end(j)
+	}
+
 	t.Run("steps", func(t *testing.T) {
 		// Level 1's bottom floor to its right end: the last X stood on,
 		// and the one the fall starts from.
@@ -617,28 +647,96 @@ func TestWideWalk(t *testing.T) {
 		}
 	})
 
+	t.Run("stops", func(t *testing.T) {
+		// The original's player, traced: walking on they get to a girder's
+		// end; stopping short of it, they stand with their feet together,
+		// and fall from the last step the walk still held them at, also on
+		// a level with WideFeet (10). Each walks from x to stop and stops.
+		for _, tt := range []struct {
+			level, x, y, stop byte
+			falls             bool
+		}{
+			{1, 123, 47, 60, true}, {1, 123, 47, 63, false},
+			{1, 123, 47, 186, true}, {1, 123, 47, 183, false},
+			{1, 123, 79, 162, true}, {1, 123, 79, 159, false},
+			{10, 123, 5, 96, true}, {10, 123, 5, 99, false},
+			{11, 123, 1, 240, true}, {11, 123, 1, 237, false},
+			// Touching a ladder they turn to it, with their feet apart.
+			{4, 123, 79, 114, false}, {4, 123, 79, 132, false}, {9, 39, 159, 30, false},
+		} {
+			for wait := range 2 { // either of the walk's pictures
+				in := input.Controller{Left: tt.stop < tt.x, Right: tt.stop > tt.x}
+				stopped := 0
+				playWait(t, tt.level, tt.x, tt.y, 3*wait, func(j *Jumpman, pad *input.Controller) bool {
+					if *pad = in; stopped > 0 || j.X == tt.stop {
+						*pad = input.Controller{}
+						stopped++
+					}
+					return stopped < 40
+				}, func(j *Jumpman) {
+					if j.Fall.Falling != tt.falls || j.X != tt.stop && !tt.falls {
+						t.Errorf("level %d, from %d,%d, stopping at %d: at %d,%d, falling %v, want %v",
+							tt.level, tt.x, tt.y, tt.stop, j.X, j.Y, j.Fall.Falling, tt.falls)
+					}
+				})
+			}
+		}
+	})
+
+	t.Run("ends", func(t *testing.T) {
+		// Level 1's middle girder ends right at X 189, where the player is
+		// already off it, though they walk on. The original's doesn't jump
+		// from there; turned back, they're on the girder again.
+		for _, tt := range []struct {
+			name  string
+			in    input.Controller
+			falls bool
+		}{
+			{"up with fire", input.Controller{Up: true, FireLeft: true}, true},
+			{"right with fire", input.Controller{Right: true, FireLeft: true}, true},
+			{"left", input.Controller{Left: true}, false},
+		} {
+			for wait := range 2 {
+				off, top := 0, byte(255)
+				playWait(t, 1, 123, 47, 3*wait, func(j *Jumpman, pad *input.Controller) bool {
+					if *pad = (input.Controller{Right: true}); off > 0 || j.X == 189 {
+						*pad = tt.in
+						off++
+						top = min(top, j.Y)
+					}
+					return off < 30 && !j.Fall.Falling
+				}, func(j *Jumpman) {
+					if j.Fall.Falling != tt.falls || top < 39 {
+						t.Errorf("%s at the end: at %d,%d, falling %v, want %v; up to Y %d", tt.name, j.X, j.Y, j.Fall.Falling, tt.falls, top)
+					}
+				})
+			}
+		}
+	})
+
 	t.Run("holes", func(t *testing.T) {
-		// Level 9's girder pieces leave 6-pixel holes, which a 3-pixel
-		// step can stop exactly over: the player stands.
-		for x := byte(157); x <= 162; x++ {
-			c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
-			if err != nil {
-				t.Fatal(err)
-			}
-			var pads [2]input.Controller
-			r := startLevel(t, c, &pads, LevelPlay{Level: 9, Speed: 3, Lives: 4})
-			untilAppeared(t, r)
-			f := r.Game.field.(*pixelField)
-			for y := 42; y < 48; y++ {
-				for dx := range 6 {
-					f.pix[y][int(x)+2+dx] = 0
-				}
-			}
-			j := &r.Game.Jumpman
-			j.X, j.Y = x, 31
-			frames(t, r, 40)
-			if j.X != x || j.Y != 31 {
-				t.Errorf("over a hole at X %d the player is at %d,%d", x, j.X, j.Y)
+		// Level 9's girder pieces leave 6-pixel holes. As in the original,
+		// the player walks over one either way, and falls standing right
+		// over it.
+		for _, tt := range []struct {
+			in    input.Controller
+			x     byte
+			falls bool
+		}{
+			{input.Controller{}, 156, true}, {input.Controller{}, 159, false}, {input.Controller{}, 153, false},
+			{input.Controller{Right: true}, 144, false}, {input.Controller{Left: true}, 168, false},
+		} {
+			for wait := range 2 {
+				n := 0
+				playWait(t, 11, tt.x, 95, 3*wait, func(j *Jumpman, pad *input.Controller) bool {
+					*pad = tt.in
+					n++
+					return n < 24
+				}, func(j *Jumpman) {
+					if j.Fall.Falling != tt.falls {
+						t.Errorf("a hole at X 156, from X %d, %+v: at %d,%d, falling %v, want %v", tt.x, tt.in, j.X, j.Y, j.Fall.Falling, tt.falls)
+					}
+				}, 156)
 			}
 		}
 	})
@@ -719,7 +817,7 @@ func TestFaithfulVampires(t *testing.T) {
 	r = startLevel(t, c, &in, LevelPlay{Level: 5, Speed: 3, Lives: 4})
 	untilAppeared(t, r)
 	n := 0
-	lines = route(t, r, &in, "D119 L99 jl L33 D159 L19 ju R55 jr R161 jr w145 R227 ju L213 U119 L185 jl jr R213 "+
+	lines = route(t, r, &in, "D119 L99 jl L33 D159 L19 ju R55 jr R161 jr w180 R227 ju L213 U119 L195 jl jr R213 "+
 		"U87 L167 ju R183 U15 R201 jr R237 w60 L227 L183 U15 L105 jr R183 D55 L173 jl L123 w10 L113 jl L63 U15 "+
 		"L53 jl L11 w60 R21 R63 D87 R77 ju", func() { frames(t, r, 1); n++ })
 	if got := lines[len(lines)-1]; got != "over" || r.Outcome() != Completed {

@@ -80,6 +80,7 @@ type Level struct {
 	// outline's width, not the 4 of its last lines: green under any of
 	// them stands the player, as JM's player stands on more of a girder
 	// than JMJ's. A hole 6 pixels wide at an even x is then walked over.
+	// With the cartridge's rule WideWalk it counts only in a jump.
 	WideFeet bool
 	// LadderRails: on a ladder's column its rails hold the player, as
 	// JM's do, not only its rungs: they climb past a missing rung.

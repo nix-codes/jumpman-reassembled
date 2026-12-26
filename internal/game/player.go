@@ -52,6 +52,7 @@ func (g *Game) spriteLadders() {
 		return
 	}
 	if g.Cartridge.Rules.WideWalk {
+		g.Jumpman.Figure.Phase++
 		g.wideWalkColumns()
 	} else {
 		g.findColumns()
@@ -149,7 +150,9 @@ func (g *Game) readJoystick() {
 	}
 	if stick&0x0F != 0 {
 		g.idleReset()
-		if fire != 0 {
+		// Jumpman's player jumps only from what holds them up (OnGround).
+		grounded := !g.Cartridge.Rules.WideWalk || g.Jumpman.Contact.supported()
+		if fire != 0 && grounded {
 			g.startJump(stick)
 			return
 		}
@@ -177,6 +180,9 @@ func (g *Game) stickMove(stick byte) {
 	}
 
 	wide := g.Cartridge.Rules.WideWalk
+	if wide {
+		defer g.idleFigure(g.Jumpman.X, g.Jumpman.Y)
+	}
 	if wide && !c.supported() && !g.Jumpman.Fall.SteppedOffEdge {
 		// FirstAirFrame: the drop, and the player still walks as if they
 		// stood. (Jumpman's climb on too, and fall off the top of a ladder
@@ -211,14 +217,17 @@ func (g *Game) stickMove(stick byte) {
 				g.Jumpman.X += 2
 			}
 		}
+		g.Jumpman.Figure.Pose = climbing
 		g.stepFrame(data.ClimbFrames, &soundset.Climb)
 	} else {
 		switch {
 		case c.has(touchWavy | atWavyColumn):
 			g.Jumpman.Y += 2
+			g.Jumpman.Figure.Pose = riding
 			g.lineFrame()
 		case c.has(touchDotted) && !c.has(touchLadder):
 			g.Jumpman.Y -= 2
+			g.Jumpman.Figure.Pose = riding
 			g.lineFrame()
 		}
 		if c.has(touchDotted) || c.has(standing) {
@@ -251,9 +260,11 @@ func (g *Game) walk(stick byte) {
 	switch {
 	case stick&input.StickLeft != 0:
 		g.walkBy(-1)
+		g.Jumpman.Figure.Pose = walkingLeft
 		g.stepFrame(data.WalkLeftFrames, &soundset.Walk)
 	case stick&input.StickRight != 0:
 		g.walkBy(1)
+		g.Jumpman.Figure.Pose = walkingRight
 		g.stepFrame(data.WalkRightFrames, &soundset.Walk)
 	}
 }

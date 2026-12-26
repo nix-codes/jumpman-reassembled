@@ -141,7 +141,8 @@ type Jumpman struct {
 	// SpriteLadders found a ladder 2 pixels off on (1 left of the
 	// player, 0 right).
 	NudgeSide contact
-	Steps     byte // STEP_COUNT: its steps, for StepFrame
+	Steps     byte   // STEP_COUNT: its steps, for StepFrame
+	Figure    figure // with Rules.WideWalk: Jumpman's, for its feet
 	Jump      jump
 	Fall      fall
 }

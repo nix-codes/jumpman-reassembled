@@ -67,9 +67,10 @@ type Rules struct {
 	// clocks), Jumpman Junior's 2. With it goes what Jumpman's walk
 	// needs: a ladder or a rope is used from its column or a step either
 	// side of it, a climb starting on the column at once; stepping off an
-	// edge, the player still walks in the first tick, as they drop; and
-	// on a pixel level anything under the 10 pixels of their feet holds
-	// them up, but in a jump, and a ladder does by its rails too.
+	// edge, the player still walks in the first tick, as they drop, and
+	// can't jump; and on a pixel level the feet that hold them up, but in
+	// a jump, are those of Jumpman's figure, apart walking and together
+	// standing, and a ladder holds them by its rails too.
 	WideWalk bool `json:"wide_walk,omitempty"`
 }
 
