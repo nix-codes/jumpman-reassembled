@@ -263,7 +263,7 @@ func (g *Game) frameService() {
 func (g *Game) frameTick() {
 	g.Clock.Frames++
 	g.Clock.FrameTicked = true
-	if g.Clock.Frames&0xFF == 0 {
+	if g.Clock.Frames&0xFF == 0 && g.atariField() == nil { // or atariBonusFrame's
 		g.Clock.BonusTick = true
 	}
 	if g.Clock.Frames&1 == 0 {

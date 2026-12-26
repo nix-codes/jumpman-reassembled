@@ -102,6 +102,9 @@ func (g *Game) playTurn() (completed bool) {
 			}
 			g.moveBullets()
 		}
+		if g.atariField() != nil {
+			g.atariBonusFrame()
+		}
 		g.buildSpriteList()
 		g.Rand.Next()
 		g.idleTick()
@@ -235,6 +238,7 @@ func (g *Game) levelSetup() {
 	g.Bonus = g.level().Bonus
 	g.Clock.Frames = 0
 	g.Clock.BonusTick = false
+	g.Jumpman.Atari.BonusFrames = 0
 	draw := g.Flags.DrawLevel
 	g.Flags.DrawLevel = false
 	if draw {

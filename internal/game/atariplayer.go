@@ -42,6 +42,8 @@ type atari struct {
 	BounceStep byte
 	Dead       bool // they've left the screen without falling
 
+	BonusFrames byte // BonusTick: frames of play towards the bonus's next 100
+
 	WasClock int // OldX, OldY: where the tick found them
 	WasY     byte
 }
@@ -459,6 +461,19 @@ func (g *Game) atariJumpMove(stick byte) {
 		return
 	}
 	a.Phase++
+}
+
+// atariBonusFrame counts a frame of play for the bonus (BonusTimer): 100 off
+// every 256. A fall stops the count until the next life (BonusTimerOn).
+func (g *Game) atariBonusFrame() {
+	a := &g.Jumpman.Atari
+	if a.Moving || a.Dead {
+		return
+	}
+	if a.BonusFrames++; a.BonusFrames == 0 {
+		g.Clock.BonusTick = true
+		g.bonusTick()
+	}
 }
 
 // atariFallFrame is a frame of a fall that's moving: a step every other

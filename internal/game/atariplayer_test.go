@@ -341,3 +341,56 @@ func TestAtariBounceLeft(t *testing.T) {
 		}
 	}
 }
+
+// TestAtariBonus: the bonus loses 100 every 256 frames of play, and none of
+// a fall's, the death's and the next life's entry's (BonusTimerOn): traced,
+// it comes off at the same frames of play as the original's.
+func TestAtariBonus(t *testing.T) {
+	r := atariLevel11(t, new([2]input.Controller))
+	g := r.Game
+	j := &g.Jumpman
+	bonus := g.Bonus
+	untilLess := func() (n int) {
+		for was := g.Bonus; g.Bonus == was; n++ {
+			if n == 1000 {
+				t.Fatal("the bonus stands still in play")
+			}
+			frames(t, r, 1)
+		}
+		return n
+	}
+	untilLess()
+	if n := untilLess(); n != 256 || g.Bonus != bonus-200 {
+		t.Errorf("100 comes off after %d frames, want 256; the bonus is %d, was %d", n, g.Bonus, bonus)
+	}
+
+	frames(t, r, 200)
+	left := g.Players.Cur().Lives
+	g.startFall()
+	falling := 0
+	for ; !j.Atari.Moving; falling++ {
+		frames(t, r, 1)
+	}
+	count := j.Atari.BonusFrames
+	for range 300 {
+		frames(t, r, 1)
+		if !j.Atari.Moving {
+			break
+		}
+		if j.Atari.BonusFrames != count {
+			t.Fatalf("the fall counts for the bonus: %d frames, then %d", count, j.Atari.BonusFrames)
+		}
+	}
+	for i := 0; j.Atari.BonusFrames == count; i++ {
+		if i == 1000 {
+			t.Fatal("no play after the fall")
+		}
+		frames(t, r, 1)
+	}
+	if g.Players.Cur().Lives != left-1 || g.Bonus != bonus-200 {
+		t.Errorf("%d lives, bonus %d after the fall, want %d and %d", g.Players.Cur().Lives, g.Bonus, left-1, bonus-200)
+	}
+	if n := untilLess(); n != 256-int(count)-1 {
+		t.Errorf("100 comes off %d frames into the new life, want the %d left before the fall", n, 256-int(count)-1)
+	}
+}
