@@ -95,7 +95,11 @@ func (g *Game) playTurn() (completed bool) {
 			g.checkHits()
 			g.levelSpecial()
 			g.spriteLadders()
-			g.checkHits()
+			// On the Atari what's drawn hits: the player and the bullets
+			// each after their move, as the next tick finds them.
+			if g.atariField() == nil {
+				g.checkHits()
+			}
 			g.moveBullets()
 		}
 		g.buildSpriteList()
@@ -275,6 +279,9 @@ func (g *Game) playerStart() {
 	g.Jumpman.Jump.Dir = 0
 	g.Jumpman.Fall.BounceDir = 0
 	g.Jumpman.Fall.Falling = false
+	if g.atariField() != nil {
+		g.atariStart()
+	}
 	g.hideObjects()
 	g.playerAppears()
 }

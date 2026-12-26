@@ -540,8 +540,9 @@ func TestWideWalk(t *testing.T) {
 	}
 
 	// playWait puts the player at x, y on level, with a 6-pixel hole under
-	// each of holes, waits, calls each before every frame, to set the
-	// joystick, until it returns false, and then end.
+	// each of holes (a piece of level 11's girder off), waits, calls each
+	// before every frame, to set the joystick, until it returns false, and
+	// then end.
 	playWait := func(t *testing.T, level, x, y byte, wait int, each func(j *Jumpman, pad *input.Controller) bool, end func(j *Jumpman), holes ...int) {
 		t.Helper()
 		c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
@@ -553,9 +554,7 @@ func TestWideWalk(t *testing.T) {
 		r := startLevel(t, c, &pads, LevelPlay{Level: level, Speed: 3, Lives: 4})
 		untilAppeared(t, r)
 		for _, h := range holes {
-			for i := range 6 * 6 {
-				r.Game.field.(*pixelField).pix[int(y)+11+i/6][h+2+i%6] = 0
-			}
+			r.Game.field.(*pixelField).eraseShape("girder-2", h+2, int(y)+11)
 		}
 		j := &r.Game.Jumpman
 		j.X, j.Y = x, y

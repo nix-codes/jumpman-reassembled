@@ -1,0 +1,276 @@
+package game
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"jumpman/internal/cartridge"
+	"jumpman/internal/input"
+	"jumpman/internal/pixel"
+	"jumpman/internal/rand"
+)
+
+// atariProbes are moves of the Atari 800 Jumpman's player as the original
+// makes them, on the playfields of its levels 8 and 11, written by
+// game-recomp's docs/level-tiles/trace/player.py --write; that compares
+// the two on all the levels, at far more places.
+type atariProbes struct {
+	Cartridge json.RawMessage
+	Probes    []struct {
+		Level   byte // the cartridge's
+		Name    string
+		Hold    string   // what's held (h, or f with fire) and for how many frames; w: nothing
+		Phase   byte     // the pictures' cycle as it starts
+		Bounces []byte   // the random numbers of the bounces
+		Moves   []string // clock, Y, whether falling, picture, and for how many frames; the last "dead" and the clock
+	}
+}
+
+// atariHeld reads a step of a Hold.
+func atariHeld(t *testing.T, s string) (in input.Controller, frames int) {
+	t.Helper()
+	i := strings.IndexAny(s, "0123456789")
+	if _, err := fmt.Sscan(s[i:], &frames); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range s[:i] {
+		switch c {
+		case 'f':
+			in.FireLeft = true
+		case 'u':
+			in.Up = true
+		case 'd':
+			in.Down = true
+		case 'l':
+			in.Left = true
+		case 'r':
+			in.Right = true
+		}
+	}
+	return in, frames
+}
+
+// atariBounce has the game's next random number send a bounce way (1-3).
+func atariBounce(g *Game, way byte) {
+	for s := rand.Rand(1); ; s++ {
+		g.Rand = s
+		if g.random7()&3 == way {
+			g.Rand = s
+			return
+		}
+	}
+}
+
+// TestAtariPlayer plays the probes and goes through the original's places,
+// with its figure's pictures, each for as many frames, to the clock and
+// the line.
+func TestAtariPlayer(t *testing.T) {
+	b, err := os.ReadFile("testdata/atari-player.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var probes atariProbes
+	if err := json.Unmarshal(b, &probes); err != nil {
+		t.Fatal(err)
+	}
+	c, err := cartridge.Parse(probes.Cartridge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const speed = 4
+	for level := byte(1); level <= 2; level++ {
+		var pads [2]input.Controller
+		r := startLevel(t, c, &pads, LevelPlay{Level: level, Speed: speed, Lives: 4})
+		untilAppeared(t, r)
+		g := r.Game
+		g.BombsLeft = 9 // the level's only one is out of reach
+		j := &g.Jumpman
+		ticked := func() bool { return g.Clock.SpeedCountdown == speed }
+		alive := *j
+		for _, p := range probes.Probes {
+			if p.Level != level {
+				continue
+			}
+			var clock, y, falling, picture, n int
+			if _, err := fmt.Sscan(p.Moves[0], &clock, &y, &falling, &picture, &n); err != nil {
+				t.Fatal(err)
+			}
+			for pads[0] = (input.Controller{}); !ticked(); {
+				*j = alive
+				frames(t, r, 1)
+			}
+			*j = alive
+			g.atariTo(clock, int8(y-int(j.Y)))
+			j.Atari.Picture, j.Atari.Phase = byte(picture), p.Phase
+
+			type place struct{ clock, y, falling, picture int }
+			at := func() place {
+				q := place{j.Atari.Clock, j.signedY(), 0, int(j.Atari.Picture)}
+				if j.Fall.Falling {
+					q.falling = 1
+				}
+				return q
+			}
+			was, stood := at(), 0
+			got := []string{fmt.Sprint(was.clock, was.y, was.falling, was.picture, 0)}
+			bounces := p.Bounces
+			dead := false
+			for _, s := range strings.Fields(p.Hold) {
+				in, n := atariHeld(t, s)
+				pads[0] = in
+				for range n {
+					if dead {
+						break
+					}
+					next := len(bounces) > 0 && j.Fall.Falling && j.Atari.BounceStep == 0
+					if next {
+						atariBounce(g, bounces[0])
+					}
+					frames(t, r, 1)
+					if next && j.Atari.BounceStep != 0 {
+						bounces = bounces[1:]
+					}
+					stood++
+					if j.Atari.Dead || j.Fall.Falling && j.signedY() >= atariBottomY {
+						dead = true
+					}
+					if now := at(); now != was {
+						if len(got) > 1 {
+							got[len(got)-1] += fmt.Sprint(" ", stood)
+						}
+						got = append(got, fmt.Sprint(now.clock, now.y, now.falling, now.picture))
+						was, stood = now, 0
+					}
+				}
+			}
+			want := slices.Clone(p.Moves)
+			if strings.HasPrefix(want[len(want)-1], "dead") {
+				if !dead {
+					t.Errorf("level %d, %s, %s: alive at %v, want dead", level, p.Name, p.Hold, was)
+				}
+				want = want[:len(want)-1]
+			}
+			// The last place's time is up to when it was looked at.
+			if len(got) > 1 {
+				got[len(got)-1] += " 0"
+			}
+			want[len(want)-1] = want[len(want)-1][:strings.LastIndexByte(want[len(want)-1], ' ')] + " 0"
+			for i := range max(len(got), len(want)) {
+				if i >= len(got) || i >= len(want) || got[i] != want[i] {
+					t.Errorf("level %d, %s, %s from %d,%d: at step %d\n%q, want\n%q", level, p.Name, p.Hold, clock, y, i,
+						got[max(i-2, 0):min(i+3, len(got))], want[max(i-2, 0):min(i+3, len(want))])
+					break
+				}
+			}
+		}
+	}
+}
+
+// TestAtariBounces: a bounce goes each way a third of the time. Traced over
+// 3456 bounces of the original's: down 37%, right 31%, left 32%.
+func TestAtariBounces(t *testing.T) {
+	r := atariLevel11(t, new([2]input.Controller))
+	g := r.Game
+	const n = 6000
+	var ways [4]int
+	for range n {
+		g.Jumpman.Fall.Falling = true
+		g.Jumpman.Y, g.Jumpman.Atari.Body, g.Jumpman.Atari.BounceStep = 60, touchDotted, 0
+		g.atariFall()
+		ways[g.Jumpman.Atari.BouncePath]++
+	}
+	for way, k := range ways[1:] {
+		if k < n*28/100 || k > n*39/100 {
+			t.Errorf("%d of %d bounces go way %d, want about a third", k, n, way+1)
+		}
+	}
+	if ways[0] != 0 {
+		t.Errorf("%d bounces go nowhere", ways[0])
+	}
+}
+
+// atariLevel11 is the faithful cartridge's level 11 with the player there.
+func atariLevel11(t *testing.T, pads *[2]input.Controller) *Runner {
+	t.Helper()
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := startLevel(t, c, pads, LevelPlay{Level: 11, Speed: 3, Lives: 4})
+	untilAppeared(t, r)
+	return r
+}
+
+// TestAtariBomb: the line under the body doesn't take a bomb, the body does.
+func TestAtariBomb(t *testing.T) {
+	g := atariLevel11(t, new([2]input.Controller)).Game
+	p := g.atariField()
+	p.touch = new(pixel.Touch)
+	at := g.Jumpman.Atari.Clock + 3
+	for _, line := range []int{10, 9} {
+		for x := range 2 {
+			p.touch[int(g.Jumpman.Y)+1+line][at+x] = 8
+		}
+		g.Jumpman.Atari.BombWait = 0x80
+		p.look(false)
+		if got := g.Jumpman.Contact&touchBomb != 0; got != (line == 9) {
+			t.Errorf("a bomb at the figure's line %d: taken %v", line, got)
+		}
+	}
+	// Not again within 6 frames of the last, while on one.
+	g.Jumpman.Atari.BombWait = 0
+	for i := 1; i <= 6; i++ {
+		p.look(false)
+		if got := g.Jumpman.Contact&touchBomb != 0; got != (i == 6) {
+			t.Errorf("%d frames after a bomb: another taken %v", i, got)
+		}
+	}
+}
+
+// TestAtariPlayerOnlyFaithful: the faithful cartridge's levels 1-10 keep
+// Jumpman Junior's player with the cartridge's rules, and so does every
+// other cartridge.
+func TestAtariPlayerOnlyFaithful(t *testing.T) {
+	files, err := filepath.Glob("../cartridge/cartridges/*.json")
+	if err != nil || len(files) == 0 {
+		t.Fatal("no cartridges: ", err)
+	}
+	for _, f := range files {
+		c, err := cartridge.Load(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, l := range c.Levels {
+			want := filepath.Base(f) == "jm-levels-faithful.json" && i+1 >= 11
+			if got := l.AtariPlayer != nil; got != want {
+				t.Errorf("%s, level %d: the Atari's player %v, want %v", f, i+1, got, want)
+			}
+		}
+	}
+}
+
+// TestAtariEdges: past the playfield's edges the figure is still drawn, and
+// off the screen it's nowhere for the rest of the game.
+func TestAtariEdges(t *testing.T) {
+	g := atariLevel11(t, new([2]input.Controller)).Game
+	s := &g.SpriteAttrs[playerSprite1]
+	for _, tt := range []struct {
+		clock    int
+		x        byte
+		spriteX  byte
+		fromLeft bool
+	}{
+		{100, 159, 159, false}, {-6, 0, 0, false}, {-8, offScreenX, 29, true}, {158, 246, 246, false}, {160, offScreenX, 249, false},
+	} {
+		g.atariTo(tt.clock, 0)
+		g.atariDraw()
+		if g.Jumpman.X != tt.x || s.X != tt.spriteX || s.Colour&earlyClock != 0 != tt.fromLeft {
+			t.Errorf("clock %d: X %d, sprite %d (from the left %v), want %+v", tt.clock, g.Jumpman.X, s.X, s.Colour&earlyClock != 0, tt)
+		}
+	}
+}

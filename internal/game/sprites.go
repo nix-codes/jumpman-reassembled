@@ -197,6 +197,9 @@ func (g *Game) addPlayer() {
 			g.SpriteAttrs[n].Y = hiddenY
 		}
 	}
+	if g.atariField() != nil {
+		g.atariDraw()
+	}
 	g.addSprites(2, playerSprite1)
 }
 

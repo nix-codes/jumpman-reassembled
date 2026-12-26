@@ -41,6 +41,10 @@ const (
 // level 3 a sprite collision counts as touching a ladder: its ladders are
 // sprites. So it does on other cartridges' levels with ladder hazards.
 func (g *Game) spriteLadders() {
+	if g.atariField() != nil {
+		g.atariTick()
+		return
+	}
 	if g.Jumpman.Fall.Falling {
 		return
 	}
@@ -412,7 +416,15 @@ func (g *Game) startFall() {
 		return
 	}
 	g.Jumpman.Fall.Falling = true
+	if g.atariField() != nil {
+		return // it moves on their next tick (atariTick)
+	}
 	g.tumbleFrame()
+	g.startWhistle()
+}
+
+// startWhistle starts the falling whistle.
+func (g *Game) startWhistle() {
 	g.fallSong().Notes = slices.Clone(data.FallNoteTemplate)
 	g.fallPitch()
 	g.playAt(soundset.Fall, g.Jumpman.Y)
@@ -423,6 +435,9 @@ func (g *Game) startFall() {
 // down the level. It returns true when the fall reaches the bottom: every
 // death ends this way.
 func (g *Game) fallStep() (died bool) {
+	if g.atariField() != nil {
+		return g.atariFallFrame()
+	}
 	if !g.Jumpman.Fall.Falling {
 		return false
 	}
@@ -532,6 +547,9 @@ func (g *Game) playerAppears() {
 	g.field.look(false)
 	g.Jumpman.Contact |= atLadderColumn
 	g.standFrame()
+	if g.atariField() != nil {
+		g.setPlayerFrame(patternStanding)
+	}
 	g.play(soundset.Appear)
 	masks := g.SpriteAttrs[maskSprite : maskSprite+4]
 	for i := range masks {

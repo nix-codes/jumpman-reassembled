@@ -145,6 +145,7 @@ type Jumpman struct {
 	Figure    figure // with Rules.WideWalk: Jumpman's, for its feet
 	Jump      jump
 	Fall      fall
+	Atari     atari // on levels with the Atari 800 Jumpman's player
 }
 
 // jump is a jump under way.

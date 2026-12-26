@@ -1,6 +1,7 @@
 package game
 
 import (
+	"jumpman/internal/cartridge"
 	"jumpman/internal/data"
 	"jumpman/internal/input"
 	"jumpman/internal/pixel"
@@ -20,10 +21,26 @@ type pixelField struct {
 	// its cycling colour (if any) at step of its cycle, frames into it.
 	shown        [16]byte
 	step, frames int
+	// atari is set on a level with the Atari 800 Jumpman's player
+	// (atariplayer.go), who touches touch, the same shapes as that game
+	// has them, instead of pix.
+	atari *cartridge.AtariPlayer
+	touch *pixel.Touch
+}
+
+// paint draws s into what's seen, and what the Atari's player touches.
+func (p *pixelField) paint(s pixel.Stamp) {
+	pixel.Paint(p.pix, s)
+	if p.touch != nil {
+		p.touch.Paint(s)
+	}
 }
 
 func (p *pixelField) build() {
 	p.pix = p.shapes.Build()
+	if p.atari != nil {
+		p.touch = p.shapes.BuildTouch()
+	}
 	p.g.BombsLeft = byte(len(p.shapes.Bombs))
 	for c := range p.shown {
 		p.shown[c] = byte(c)
@@ -64,6 +81,10 @@ func (p *pixelField) frame() {
 // stands: on green.
 // There's nothing to reveal: pixel levels aren't dark.
 func (p *pixelField) look(bool) {
+	if p.atari != nil {
+		p.g.atariLook(p)
+		return
+	}
 	j := &p.g.Jumpman
 	j.Contact = 0
 	var feet contact
@@ -189,11 +210,15 @@ func (p *pixelField) at(x, y int) byte {
 // found; were it not, the game resets, as the original's jump to $0000.
 func (p *pixelField) takeBomb() int {
 	i := -1
-	p.outline(func(x, y int, underfoot bool) {
-		if i < 0 && !underfoot && p.at(x, y) == 8 {
-			i = p.bombAt(x, y)
-		}
-	})
+	if p.atari != nil {
+		i = p.atariTakeBomb()
+	} else {
+		p.outline(func(x, y int, underfoot bool) {
+			if i < 0 && !underfoot && p.at(x, y) == 8 {
+				i = p.bombAt(x, y)
+			}
+		})
+	}
 	if i < 0 {
 		p.g.reset()
 		return -1
@@ -214,9 +239,13 @@ func (p *pixelField) bombAt(x, y int) int {
 	return -1
 }
 
-func (p *pixelField) removeBomb(i int) { p.shapes.PutBomb(p.pix, i, true) }
+func (p *pixelField) removeBomb(i int) { p.paint(p.shapes.BombStamp(i, true)) }
 
-func (p *pixelField) drawEvent(i int) { p.shapes.DrawEvent(p.pix, i) }
+func (p *pixelField) drawEvent(i int) {
+	for _, s := range p.shapes.Bombs[i].Event {
+		p.paint(s)
+	}
+}
 
 // drawShape stamps the level's shape name at x, y (a hazard's
 // World.DrawShape); nothing if the level has no such shape.
@@ -229,7 +258,7 @@ func (p *pixelField) eraseShape(name string, x, y int) { p.stamp(name, x, y, tru
 func (p *pixelField) stamp(name string, x, y int, erase bool) {
 	for _, sh := range p.shapes.Shapes {
 		if sh.Name == name {
-			pixel.Paint(p.pix, pixel.Stamp{Shape: sh, X: x, Y: y, Count: 1, Erase: erase})
+			p.paint(pixel.Stamp{Shape: sh, X: x, Y: y, Count: 1, Erase: erase})
 			return
 		}
 	}

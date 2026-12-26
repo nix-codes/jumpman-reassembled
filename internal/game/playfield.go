@@ -57,7 +57,7 @@ type playfield interface {
 // newPlayfield is the current level's playfield, empty.
 func (g *Game) newPlayfield() playfield {
 	if s := g.cartLevel().Shapes; s != nil {
-		return &pixelField{g: g, level: g.level(), shapes: s}
+		return &pixelField{g: g, level: g.level(), shapes: s, atari: g.cartLevel().AtariPlayer}
 	}
 	return &tileField{g: g, level: g.level()}
 }
