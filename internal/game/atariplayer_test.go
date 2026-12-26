@@ -206,6 +206,47 @@ func atariLevel11(t *testing.T, pads *[2]input.Controller) *Runner {
 	return r
 }
 
+// TestAtariBullets: a bullet hits what the original's does: any of the
+// body's pixels with its 2 clocks by 2 lines. The map is the original's,
+// facing a ladder, by the bullet's place from the figure's top left.
+func TestAtariBullets(t *testing.T) {
+	const left, top = -4, -2
+	hits := strings.Fields(`
+		...............
+		...##.###.##...
+		...#########...
+		....#######....
+		.....#####.....
+		......###......
+		......###......
+		.....#####.....
+		.....#####.....
+		....###.###....
+		...###...###...
+		...###...###...
+		...............
+		...............`)
+	g := atariLevel11(t, new([2]input.Controller)).Game
+	j := &g.Jumpman
+	g.atariTo(76, 0)
+	j.Y, j.Atari.Picture = 80, atariLadder
+	b := &g.Bullets.list[0]
+	for i, row := range hits {
+		for k := range row {
+			dx, dy := left+k, top+i
+			b.X, b.Y = byte(atariX(j.Atari.Clock+dx-3)), byte(int(j.Y)+dy-5)
+			for _, b.FromLeft = range []bool{false, true} {
+				if b.FromLeft {
+					b.X += 32
+				}
+				if got := g.atariHit(1); got != (row[k] == '#') {
+					t.Errorf("a bullet %d,%d from the figure (from the left %v): hits %v", dx, dy, b.FromLeft, got)
+				}
+			}
+		}
+	}
+}
+
 // TestAtariBomb: the line under the body doesn't take a bomb, the body does.
 func TestAtariBomb(t *testing.T) {
 	g := atariLevel11(t, new([2]input.Controller)).Game

@@ -220,7 +220,11 @@ func (g *Game) random7() byte {
 // hazards (the level's rules: LEVEL_HAZARDS, or package hazard's). A
 // hit starts a fall.
 func (g *Game) checkHits() {
-	if n := g.bulletCount(); n != 0 && g.hitTest(n, bulletSprite, data.BulletHitbox) {
+	hit := func(n int) bool { return g.hitTest(n, bulletSprite, data.BulletHitbox) }
+	if g.atariField() != nil {
+		hit = g.atariHit
+	}
+	if n := g.bulletCount(); n != 0 && hit(n) {
 		g.startFall()
 		return
 	}

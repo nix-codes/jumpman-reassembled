@@ -519,6 +519,32 @@ func (g *Game) atariFall() {
 	}
 }
 
+// atariHit: whether one of the n bullets touches the player's body
+// (P0PL). It's 2 clocks by 2 lines there, and Junior's dot is drawn over
+// its middle.
+func (g *Game) atariHit(n int) bool {
+	j := &g.Jumpman
+	body := atariPictures[j.Atari.Picture-1][:10]
+	for _, b := range g.Bullets.list[:n] {
+		if b.Y == hiddenY {
+			continue
+		}
+		left := int(b.X)
+		if b.FromLeft {
+			left -= 32
+		}
+		x, y := pixel.Clock(left-1)+3-j.Atari.Clock, signed(b.Y)+5-j.signedY()
+		for dy := max(y, 0); dy < min(y+2, len(body)); dy++ {
+			for dx := max(x, 0); dx < min(x+2, len(body[dy])); dx++ {
+				if body[dy][dx] == '#' {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 // atariDraw puts the player's sprites where the figure is: past the
 // playfield's edges, where Jumpman.X can't say, they're still seen partly.
 func (g *Game) atariDraw() {
