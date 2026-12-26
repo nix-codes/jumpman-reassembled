@@ -51,6 +51,20 @@ func (g *Game) spriteLadders() {
 		g.startFall()
 		return
 	}
+	if g.Cartridge.Rules.WideWalk {
+		g.wideWalkColumns()
+	} else {
+		g.findColumns()
+	}
+	if g.Jumpman.Jump.Dir != 0 {
+		g.jumpStep()
+		return
+	}
+	g.readJoystick()
+}
+
+// SPRITE_LADDERS.columns: what the level's columns add to Contact.
+func (g *Game) findColumns() {
 	if g.xInList(g.field.ladderColumns(), 0) {
 		g.Jumpman.Contact |= atLadderColumn
 	}
@@ -65,11 +79,47 @@ func (g *Game) spriteLadders() {
 	if g.xInList(g.field.wavyColumns(), 0) {
 		g.Jumpman.Contact |= atWavyColumn
 	}
-	if g.Jumpman.Jump.Dir != 0 {
-		g.jumpStep()
-		return
+}
+
+// Rules.WideWalk's steps, in pixels. In Jumpman the player's X, walking or
+// jumping, is always a whole number of walking steps (2 colour clocks)
+// from every ladder's and rope's: exactly on it or a step or more off.
+// Here jumps go 2 pixels at a time, and leave the player up to a pixel
+// beside those places; "within a step" is so within wideReach.
+const (
+	walkStep  = 2
+	wideStep  = 3
+	wideReach = wideStep + 1 // a step either side of a column, and the pixel
+	jumpReach = 1            // on the column, and the pixel
+)
+
+// wideWalkColumns: findColumns with Rules.WideWalk, as in Jumpman: a
+// ladder or a rope can be used from its column and from a walking step
+// either side (FindLadder, SlideDown), but a jump to the side ends
+// only on the column itself (JumpGrabLadder).
+func (g *Game) wideWalkColumns() {
+	reach := wideReach
+	if g.Jumpman.Jump.Dir&(input.StickLeft|input.StickRight) != 0 {
+		reach = jumpReach
 	}
-	g.readJoystick()
+	if _, ok := g.columnNear(g.field.ladderColumns(), reach); ok {
+		g.Jumpman.Contact |= atLadderColumn
+	}
+	if _, ok := g.columnNear(g.field.wavyColumns(), reach); ok {
+		g.Jumpman.Contact |= atWavyColumn
+	}
+}
+
+// columnNear is the column nearest to the player's X, and whether it's
+// no more than reach away.
+func (g *Game) columnNear(xs []byte, reach int) (x byte, ok bool) {
+	for _, c := range xs {
+		d := int(c) - int(g.Jumpman.X)
+		if d = max(d, -d); d <= reach {
+			x, ok, reach = c, true, d-1
+		}
+	}
+	return x, ok
 }
 
 // X_IN_LIST: whether PlayerX is one of xs, plus offset.
@@ -126,6 +176,17 @@ func (g *Game) stickMove(stick byte) {
 		g.Jumpman.Steps++
 	}
 
+	wide := g.Cartridge.Rules.WideWalk
+	if wide && !c.supported() && !g.Jumpman.Fall.SteppedOffEdge {
+		// FirstAirFrame: the drop, and the player still walks as if they
+		// stood. (Jumpman's climb on too, and fall off the top of a ladder
+		// if up is held there; here they stay at it, as Junior's.)
+		g.Jumpman.Fall.SteppedOffEdge = true
+		g.Jumpman.Y += 2
+		g.walk(stick)
+		return
+	}
+
 	// What CHECK_FOOTING tests: Contact, except after a nudge onto a
 	// ladder, when the original's pointer has moved on to NudgeSide.
 	footing := &g.Jumpman.Contact
@@ -140,7 +201,9 @@ func (g *Game) stickMove(stick byte) {
 		climb = true
 	}
 	if climb {
-		if c.has(nearLadderColumn) {
+		if x, ok := g.columnNear(g.field.ladderColumns(), wideReach); wide && ok {
+			g.Jumpman.X = x
+		} else if c.has(nearLadderColumn) {
 			footing = &g.Jumpman.NudgeSide
 			if g.Jumpman.NudgeSide.has(nudgeLeft) {
 				g.Jumpman.X -= 2
@@ -158,20 +221,14 @@ func (g *Game) stickMove(stick byte) {
 			g.Jumpman.Y -= 2
 			g.lineFrame()
 		}
-		footed := c.has(touchDotted) || c.has(standing)
-		switch {
-		case stick&input.StickLeft != 0 && footed:
-			g.Jumpman.X -= 2
-			g.stepFrame(data.WalkLeftFrames, &soundset.Walk)
-		case stick&input.StickRight != 0 && footed:
-			g.Jumpman.X += 2
-			g.stepFrame(data.WalkRightFrames, &soundset.Walk)
+		if c.has(touchDotted) || c.has(standing) {
+			g.walk(stick)
 		}
 	}
 
 	// STICK_MOVE.check_footing
 	f := *footing
-	if f.has(touchDotted) || f.has(touchWavy) || f.has(standing) || f.has(onLadder) {
+	if f.supported() {
 		g.Jumpman.Fall.SteppedOffEdge = false
 		return
 	}
@@ -182,6 +239,37 @@ func (g *Game) stickMove(stick byte) {
 	}
 	g.Jumpman.Fall.SteppedOffEdge = true
 	g.Jumpman.Y += 2
+}
+
+// supported: whether c holds the player up.
+func (c contact) supported() bool {
+	return c.has(touchDotted) || c.has(touchWavy) || c.has(standing) || c.has(onLadder)
+}
+
+// STICK_MOVE.walk: a step left or right, if the stick says so.
+func (g *Game) walk(stick byte) {
+	switch {
+	case stick&input.StickLeft != 0:
+		g.walkBy(-1)
+		g.stepFrame(data.WalkLeftFrames, &soundset.Walk)
+	case stick&input.StickRight != 0:
+		g.walkBy(1)
+		g.stepFrame(data.WalkRightFrames, &soundset.Walk)
+	}
+}
+
+// walkBy moves the player a step in direction dir, -1 or 1. A wide step
+// off the screen's side ends where airStep's do.
+func (g *Game) walkBy(dir int) {
+	if !g.Cartridge.Rules.WideWalk {
+		g.Jumpman.X += byte(dir * walkStep)
+		return
+	}
+	x := int(g.Jumpman.X) + dir*wideStep
+	if g.Cartridge.Rules.EdgeFalls && (x < 0 || x > offScreenX) {
+		x = offScreenX
+	}
+	g.Jumpman.X = byte(x)
 }
 
 // STAND_FRAME: the player standing, or facing the ladder when on one.
@@ -250,6 +338,7 @@ func (g *Game) jumpStep() {
 		if c.has(standing) || c.has(touchDotted) ||
 			c.has(onLadder) && !(up && rules.JumpUpPassesLadders) ||
 			c.has(onWavyLine) && !(up && rules.JumpUpPassesRopes) {
+			g.ontoColumn(c)
 			g.endJump()
 			return
 		}
@@ -270,6 +359,21 @@ func (g *Game) jumpStep() {
 	}
 	if g.Jumpman.Jump.Dir&input.StickLeft != 0 {
 		g.airStep(-2)
+	}
+}
+
+// ontoColumn: with Rules.WideWalk, a jump to the side that a ladder or a
+// rope ends is on its column, as Jumpman's are, not a pixel beside it.
+func (g *Game) ontoColumn(c contact) {
+	if !g.Cartridge.Rules.WideWalk || c.has(standing) || c.has(touchDotted) {
+		return
+	}
+	xs := g.field.wavyColumns()
+	if c.has(onLadder) {
+		xs = g.field.ladderColumns()
+	}
+	if x, ok := g.columnNear(xs, jumpReach); ok {
+		g.Jumpman.X = x
 	}
 }
 

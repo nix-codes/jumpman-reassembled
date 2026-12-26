@@ -2,6 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
+	"jumpman/internal/input"
 	"jumpman/internal/pixel"
 	"jumpman/internal/screen"
 )
@@ -59,8 +60,8 @@ func (p *pixelField) frame() {
 // is 10 lines from the line below Y (where the sprite is drawn): 6
 // pixels wide from X+2, the last 2 lines 4 wide from X+3 unless falling.
 // Whatever colour it covers counts. Below that, the line under the feet,
-// in the narrower shape (6 wide on a level with WideFeet), decides
-// whether the player stands: on green.
+// in the narrower shape or a wider one (feet), decides whether the player
+// stands: on green.
 // There's nothing to reveal: pixel levels aren't dark.
 func (p *pixelField) look(bool) {
 	j := &p.g.Jumpman
@@ -77,13 +78,16 @@ func (p *pixelField) look(bool) {
 	if feet&touchDotted != 0 {
 		j.Contact |= standing
 	}
-	if p.shapes.LadderRails && p.onRails() {
+	if (p.shapes.LadderRails || p.g.Cartridge.Rules.WideWalk) && p.onRails() {
 		j.Contact |= touchLadder
 	}
 }
 
-// onRails: on a level with LadderRails, whether the player, on a ladder's
-// column, touches its rails, the 2 pixels either side of their outline.
+// onRails: on a level with LadderRails, or with Rules.WideWalk (a jump
+// then ends exactly on a ladder's column, where the player fits between
+// its rails and only the rungs would hold them), whether the player, on a
+// ladder's column, touches its rails, the 2 pixels either side of their
+// outline.
 // Not at the top of the screen (Y under 3), where rails reaching higher
 // than the rungs would take the climb off it.
 func (p *pixelField) onRails() bool {
@@ -102,19 +106,46 @@ func (p *pixelField) onRails() bool {
 }
 
 // outline calls f for each pixel of the player's outline, then those of
-// the line under their feet, with underfoot set.
+// the line under their feet (feet), with underfoot set.
 func (p *pixelField) outline(f func(x, y int, underfoot bool)) {
 	j := &p.g.Jumpman
 	x0, y0 := int(j.X)+2, int(j.Y)+1
 	for dy := range 11 {
 		from, to := 0, 6
-		if dy >= 8 && !j.Fall.Falling && !(dy == 10 && p.shapes.WideFeet) {
+		switch {
+		case dy == 10:
+			from, to = p.feet()
+		case dy >= 8 && !j.Fall.Falling:
 			from, to = 1, 5
 		}
 		for dx := from; dx < to; dx++ {
 			f(x0+dx, y0+dy, dy == 10)
 		}
 	}
+}
+
+// feet is how far the line under the player's feet reaches, across, from
+// the outline's left side: 4 pixels, or 6 falling or on a level with
+// WideFeet. With Rules.WideWalk it's 10 while the player isn't jumping,
+// about Jumpman's 7 colour clocks: measured, walking off a girder's end
+// holds the original's player up a 3-pixel step further than 4 or 6 would,
+// level 8's narrow gaps are walked over, and level 9's 6-pixel holes hold
+// a player standing exactly over them. The original's feet are narrower
+// landing from a jump; but on a level with WideFeet 10 also hold a jump
+// straight up, or level 10's burns, a step apart, would let the player
+// through far more often than they do there.
+func (p *pixelField) feet() (from, to int) {
+	j := &p.g.Jumpman
+	wide := p.shapes.WideFeet
+	switch {
+	case j.Fall.Falling:
+		return 0, 6
+	case p.g.Cartridge.Rules.WideWalk && (j.Jump.Dir == 0 || wide && j.Jump.Dir == input.StickUp):
+		return -2, 8
+	case wide:
+		return 0, 6
+	}
+	return 1, 5
 }
 
 // at is the colour of the pixel at screen x, y; 0 off the play area.

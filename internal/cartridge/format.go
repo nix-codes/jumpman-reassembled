@@ -46,10 +46,9 @@ import (
 // out), Jumpman Junior's walk-in, or "wipe", the Atari 800 Jumpman's
 // level sliding down in from the top.
 //
-// "edge_falls", "jump_up_passes_ladders", "jump_up_passes_ropes" and
-// "floor_bounces", true,
-// give the player Jumpman's rules of movement (Rules); left out, they're
-// Jumpman Junior's.
+// "edge_falls", "jump_up_passes_ladders", "jump_up_passes_ropes",
+// "floor_bounces" and "wide_walk", true, give the player Jumpman's rules
+// of movement (Rules); left out, they're Jumpman Junior's.
 //
 // A level has a "map" or, drawn in pixels, "shapes" (shapes.go), never
 // both. The map is the play area in the characters of data.MapChars (as in

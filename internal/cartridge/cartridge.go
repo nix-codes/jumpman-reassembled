@@ -63,6 +63,14 @@ type Rules struct {
 	// bounce can carry the player over a bomb, which is taken. Jumpman
 	// Junior's player lies dead on the floor where they land.
 	FloorBounces bool `json:"floor_bounces,omitempty"`
+	// WideWalk: the player walks 3 pixels a game tick (Jumpman's 2 colour
+	// clocks), Jumpman Junior's 2. With it goes what Jumpman's walk
+	// needs: a ladder or a rope is used from its column or a step either
+	// side of it, a climb starting on the column at once; stepping off an
+	// edge, the player still walks in the first tick, as they drop; and
+	// on a pixel level anything under the 10 pixels of their feet holds
+	// them up, but in a jump, and a ladder does by its rails too.
+	WideWalk bool `json:"wide_walk,omitempty"`
 }
 
 // Opening is how a new level comes on screen.

@@ -309,7 +309,7 @@ func TestFaithfulLevels(t *testing.T) {
 	}{
 		{1, "L27 D159 L15 R111 jl R131 R135 jr R231 L219 U127 L159 R183 ju w60 ju R187 jr U47 R231 ju " +
 			"L219 U7 R235 L211 jl L141 L139 jl L75 D39 R123 D79 L99 D111 L65 ju w60 ju L61 jl U47 L15 ju R27 U7 L11", "over"},
-		{2, "R231 U127 L177 U95 R195 R231 U17 L209 ju L123 U1 L90 R157 w120 L123 D31 R153 D63 R200 L140 " +
+		{2, "R231 U127 L177 U95 R195 R231 U17 L209 ju L123 U1 L90 R157 w120 L123 D31 R153 D63 R200 w90 L140 " +
 			"R231 D95 L177 D159 L160 R177 U95 R231 U63 L64 w30 L51 D95 L15 D159 R41 L15 U127 R50 w150 L15 U95 " +
 			"R51 U63 L41 jl U19 R41 ju L15 D63 R19 jr D95 R77 jr", "over"},
 		{3, "L27 U103 R97 L27 U71 R97 L27 U39 R97 L27 D71 L13 R27 D159 L13 R27 U133 jr jl L27 D159 " +
@@ -324,7 +324,7 @@ func TestFaithfulLevels(t *testing.T) {
 		// (125,20) by jumping across the valley (straight up, the valley's
 		// floor goes with the bomb and the fall is deadly, as in JM), the
 		// wavy lines down from the top side girders.
-		{5, "D119 L99 jl L33 D159 L19 ju R55 jr R163 jr R227 ju L213 U119 L185 jl jr R213 U87 L167 ju " +
+		{5, "D119 L99 jl L33 D159 L19 ju R55 jr R161 jr R227 ju L213 U119 L185 jl jr R213 U87 L167 ju " +
 			"R183 U15 R201 jr R237 w60 L227 L183 U15 L105 jr R183 D55 L173 jl L123 w10 L113 jl L63 U15 " +
 			"L53 jl L11 w60 R21 R63 D87 R77 ju", "over"},
 		// Level 6: no jumps (JM's trigger fires instead there): every
@@ -349,13 +349,14 @@ func TestFaithfulLevels(t *testing.T) {
 			"D9 R123 w120 R147 D119 R171 jr D119 L195 U87 R219 ju w60 L213 ju w40 R225 U7 L211", "over"},
 		// Level 9: the 14 bombs, with its falling girder pieces: their
 		// holes walked over ("wide_feet"); off the bombs whose pieces
-		// fall onto the player at once (JM's (60,18) from X 91, (120,34)
-		// from X 191); waiting for the bottom bombs' pieces to fall
+		// fall onto the player at once (JM's (60,18) from X 91, (98,34)
+		// walked past to X 144, its raised piece jumped, onto the ladder,
+		// (120,34) from X 189); waiting for the bottom bombs' pieces to fall
 		// past the ladders; down from the raised pieces that lift the
 		// player onto a ladder; the one raised 4 lines on the y53
 		// girder (by JM's bomb (152,18)), fatal to step off, jumped.
 		{9, "U95 R65 L41 D95 L15 D127 R39 D159 R65 w150 R75 U127 R97 R105 U63 L57 L39 U31 L11 R91 L75 U1 " +
-			"R171 D31 L155 R237 L207 D63 L191 R207 D95 L185 R205 D95 jr R231 D127 L209 D159 L189 w150 L173 " +
+			"R171 D31 L144 jr D31 R237 L207 D63 L191 R207 D95 L185 R205 D95 jr L231 D127 L209 D159 L189 w150 L173 " +
 			"U127 L155", "over"},
 		// Level 10: the 14 bombs, its flames burning where it jumps. The floor's outer bombs
 		// before the bumps drawn over them, the inner ones jumped until
@@ -382,16 +383,17 @@ func TestFaithfulLevels(t *testing.T) {
 		{5, "D119 L99 jl L33 U87 R63 U15 R81 jr w60", "w60 X=121 Y=31 bombs=13"},
 		// Level 3's wavy line carries the player from the top girder down
 		// to the floor, where they walk off it.
-		{3, "L27 U1 R43 jr R81 jr R125 w20 D159 w30 L99", "L99 X=99 Y=159 bombs=12"},
+		{3, "L27 U1 R43 jr R81 jr R125 w20 D159 w30 L99", "L99 X=97 Y=159 bombs=12"},
 		// Off the floor's left end: the fall ends at the bottom, a life
-		// lost (with an even Y, standing, it would wrap round forever).
-		{1, "L27 D159 L5", "died"},
+		// lost (with an even Y, standing, it would wrap round forever). Left
+		// is held until then: X never gets to -1.
+		{1, "L27 D159 L-1", "died"},
 		// Down at a ladder's foot on the bottom floor, the player stays
 		// standing: the step never gets there. On a girder above, as on
 		// the original's, they sink into it (6 lines here, 4 on tiles),
 		// and walking lifts them out.
 		{1, "L27 D159 D161", "stuck"},
-		{1, "R147 U79 D117 R157", "R157 X=157 Y=111 bombs=12"},
+		{1, "R147 U79 D117 R157", "R157 X=159 Y=111 bombs=12"},
 		// A ladder crossing a girder is climbed down through it.
 		{1, "R147 U79 L123 U47 D79", "D79 X=123 Y=79 bombs=12"},
 	}
@@ -502,6 +504,146 @@ func TestJumpRules(t *testing.T) {
 	}
 }
 
+// TestWideWalk: Rules.WideWalk's walk, against the original's as traced
+// (game-recomp's docs/level-tiles/trace/walk.py compares the two at
+// length), and Jumpman Junior's without it.
+func TestWideWalk(t *testing.T) {
+	// play puts the player at x, y on level, holds in and calls each after
+	// every frame, until it returns false.
+	play := func(t *testing.T, wide bool, level, x, y byte, in input.Controller, each func(j *Jumpman) bool) {
+		t.Helper()
+		c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Rules.WideWalk = wide
+		c.Levels[level-1].Bullets = 0
+		var pads [2]input.Controller
+		r := startLevel(t, c, &pads, LevelPlay{Level: level, Speed: 3, Lives: 4})
+		untilAppeared(t, r)
+		j := &r.Game.Jumpman
+		j.X, j.Y = x, y
+		for dx := range 6 { // a piece of girder to stand on, where there's none
+			r.Game.field.(*pixelField).pix[y+11][int(x)+2+dx] = 2
+		}
+		frames(t, r, 1) // what they touch there
+		pads[0] = in
+		for i := 0; each(j); i++ {
+			if i == 600 {
+				t.Fatal("nothing after 600 frames")
+			}
+			if j.Jump.Dir != 0 {
+				pads[0] = input.Controller{} // one jump
+			}
+			frames(t, r, 1)
+		}
+	}
+
+	t.Run("steps", func(t *testing.T) {
+		// Level 1's bottom floor to its right end: the last X stood on,
+		// and the one the fall starts from.
+		for _, tt := range []struct {
+			wide             bool
+			step, last, fall int
+		}{{true, 3, 243, 246}, {false, 2, 239, 239}} {
+			x, last := 219, 0
+			play(t, tt.wide, 1, 219, 159, input.Controller{Right: true}, func(j *Jumpman) bool {
+				if d := int(j.X) - x; d != 0 && d != tt.step {
+					t.Errorf("wide %v: a step of %d", tt.wide, d)
+				}
+				x = int(j.X)
+				if j.Y == 159 {
+					last = x
+				}
+				return !j.Fall.Falling
+			})
+			if last != tt.last || x != tt.fall {
+				t.Errorf("wide %v: stood until X %d and fell at %d, want %d and %d", tt.wide, last, x, tt.last, tt.fall)
+			}
+		}
+	})
+
+	t.Run("ladders", func(t *testing.T) {
+		// Level 1's ladder at 27, up from the floor. The original's player
+		// climbs from its column and a 3-pixel step either side; every X
+		// here is within a pixel of one of its places.
+		for _, wide := range []bool{true, false} {
+			for d := -9; d <= 9; d++ {
+				want := d >= -4 && d <= 4
+				if !wide {
+					want = d == 0 || d == 2 || d == -2
+				}
+				n := 0
+				play(t, wide, 1, byte(27+d), 159, input.Controller{Up: true}, func(j *Jumpman) bool {
+					n++
+					if n < 20 {
+						return true
+					}
+					if got := j.Y < 159; got != want || got && j.X != 27 {
+						t.Errorf("wide %v, %d pixels off the ladder: at %d,%d, climbing should be %v", wide, d, j.X, j.Y, want)
+					}
+					return false
+				})
+			}
+		}
+	})
+
+	t.Run("jumps", func(t *testing.T) {
+		// Onto level 10's centre ladder from the floor, and the top of a
+		// ladder of level 8's, where only its rails are. The original jumps
+		// from X 93 and 99; the pixel either side is where jumps leave the
+		// player.
+		for _, tt := range []struct {
+			level, from, y byte
+			in             input.Controller
+			ladder         byte
+		}{
+			{10, 93, 159, input.Controller{Right: true, FireLeft: true}, 123},
+			{8, 99, 15, input.Controller{Left: true, FireLeft: true}, 75},
+		} {
+			for x := tt.from - 1; x <= tt.from+1; x++ {
+				jumped := false
+				play(t, true, tt.level, x, tt.y, tt.in, func(j *Jumpman) bool {
+					if jumped && j.Jump.Dir == 0 {
+						if j.X != tt.ladder || j.Y >= tt.y {
+							t.Errorf("level %d: the jump from X %d ends at %d,%d, not on the ladder at %d", tt.level, x, j.X, j.Y, tt.ladder)
+						}
+						return false
+					}
+					jumped = jumped || j.Jump.Dir != 0
+					return true
+				})
+			}
+		}
+	})
+
+	t.Run("holes", func(t *testing.T) {
+		// Level 9's girder pieces leave 6-pixel holes, which a 3-pixel
+		// step can stop exactly over: the player stands.
+		for x := byte(157); x <= 162; x++ {
+			c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var pads [2]input.Controller
+			r := startLevel(t, c, &pads, LevelPlay{Level: 9, Speed: 3, Lives: 4})
+			untilAppeared(t, r)
+			f := r.Game.field.(*pixelField)
+			for y := 42; y < 48; y++ {
+				for dx := range 6 {
+					f.pix[y][int(x)+2+dx] = 0
+				}
+			}
+			j := &r.Game.Jumpman
+			j.X, j.Y = x, 31
+			frames(t, r, 40)
+			if j.X != x || j.Y != 31 {
+				t.Errorf("over a hole at X %d the player is at %d,%d", x, j.X, j.Y)
+			}
+		}
+	})
+}
+
 // TestFaithfulBombs: on level 3, standing at the start, the bombs fall
 // and explode on the floor, 4 lines below the player's Y, and in time one
 // kills them.
@@ -552,7 +694,7 @@ func TestFaithfulVampires(t *testing.T) {
 		}
 	}
 	lines := route(t, r, &in, "D119 L99 jl L33 D159 L19 ju R55 jr", nil)
-	if got := lines[len(lines)-1]; got != "jr X=87 Y=159 bombs=11" {
+	if got := lines[len(lines)-1]; got != "jr X=89 Y=159 bombs=11" {
 		t.Fatalf("the route ends %q:\n%s", got, strings.Join(lines, "\n"))
 	}
 	turned := false
@@ -573,13 +715,13 @@ func TestFaithfulVampires(t *testing.T) {
 	}
 
 	// All 14 bombs in one life with the vampires flying: the layout's
-	// route (TestFaithfulLevels), waiting twice for a vampire to pass.
+	// route (TestFaithfulLevels), waiting once for a vampire to pass.
 	r = startLevel(t, c, &in, LevelPlay{Level: 5, Speed: 3, Lives: 4})
 	untilAppeared(t, r)
 	n := 0
-	lines = route(t, r, &in, "D119 L99 jl L33 D159 L19 ju R55 jr R163 jr R227 ju L213 U119 L185 jl w200 jr R213 "+
+	lines = route(t, r, &in, "D119 L99 jl L33 D159 L19 ju R55 jr R161 jr w145 R227 ju L213 U119 L185 jl jr R213 "+
 		"U87 L167 ju R183 U15 R201 jr R237 w60 L227 L183 U15 L105 jr R183 D55 L173 jl L123 w10 L113 jl L63 U15 "+
-		"L53 w120 jl L11 w60 R21 R63 D87 R77 ju", func() { frames(t, r, 1); n++ })
+		"L53 jl L11 w60 R21 R63 D87 R77 ju", func() { frames(t, r, 1); n++ })
 	if got := lines[len(lines)-1]; got != "over" || r.Outcome() != Completed {
 		t.Fatalf("the route with the vampires ends %q, outcome %v:\n%s", got, r.Outcome(), strings.Join(lines, "\n"))
 	}
@@ -639,7 +781,7 @@ func TestFaithfulSaucers(t *testing.T) {
 
 	r = startLevel(t, c, &in, LevelPlay{Level: 6, Speed: 3, Lives: 4})
 	untilAppeared(t, r)
-	lines := route(t, r, &in, "R219 D39 R235 L123 L109 R123 D79 U39 D79 L9 R235 L27 D119 L9 R133 L27 D159 L9 R123 U119 "+
+	lines := route(t, r, &in, "w75 R219 D39 R235 L123 L109 R123 D79 U39 D79 L9 R235 L27 D119 L9 R133 L27 D159 L9 R123 U119 "+
 		"D159 R235", nil)
 	if got := lines[len(lines)-1]; got != "over" || r.Outcome() != Completed {
 		t.Fatalf("the route with the saucers ends %q, outcome %v:\n%s", got, r.Outcome(), strings.Join(lines, "\n"))
@@ -698,8 +840,8 @@ func TestFaithfulDeathPlace(t *testing.T) {
 		bounce bool
 		want   byte
 	}{
-		{"L211", true, 165}, // into the pit left of the start
-		{"L211", false, 165},
+		{"L205", true, 165}, // into the pit left of the start
+		{"L205", false, 165},
 		{"R231 U127 L150", true, 165}, // off the y69 girder's end onto the floor
 		{"R231 U127 L150", false, 159},
 	} {
@@ -916,7 +1058,7 @@ func TestFaithfulRungs(t *testing.T) {
 	player := g.SpriteAttrs[playerSprite1]
 	lines := route(t, r, &in, "U95 L99 ju R123 U71 D95 R147 ju L123 U63 D159 R225 U71 R237 L225 D159 L123 U55 D159 L21 U71 L11 R21 D159 R123 U4"+
 		"7 D159 R237 L123 U39 D159 L11 R123 U31 D159 L21 U127 R45 L21 D159 R123 U23 D159 R225 U127 L207 R225 D159 L123 U15 "+
-		"jl w30 jl w30 L61 jr w30 L91 jr w30 U15 jr w30 R187", func() {
+		"jl w30 jl w30 L56 jr w30 L89 jr w30 U15 jr w30 R187", func() {
 		player = g.SpriteAttrs[playerSprite1]
 		frames(t, r, 1)
 		hz := g.SpriteAttrs[cartridge.FirstHazardSprite : cartridge.FirstHazardSprite+3]
@@ -1055,7 +1197,7 @@ func TestFaithfulFlames(t *testing.T) {
 		{"right", "ju w60 R125 ju w60 L123 D37 U5", "U5 X=123 Y=5 bombs=14"},
 		{"left", "ju w60 L121 ju w60 R123 D37 U5", "U5 X=123 Y=5 bombs=14"},
 		{"two beside", "L119 ju w60 R127 ju w60 L123 D37 U5", "U5 X=123 Y=5 bombs=14"},
-		{"two off the ladder", "L117 ju w60 L115 ju w60 L111", "L111 X=111 Y=5 bombs=14"},
+		{"two off the ladder", "L117 ju w60 L115 ju w60 L108", "L108 X=108 Y=5 bombs=13"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var in [2]input.Controller
@@ -1121,8 +1263,8 @@ func TestFloorBounces(t *testing.T) {
 				frames(t, r, 1)
 			}
 			in[0] = input.Controller{}
-			if j.X != 61 {
-				t.Fatalf("the fall starts at X %d, want 61", j.X)
+			if j.X != 66 { // as the original's, traced
+				t.Fatalf("the fall starts at X %d, want 66", j.X)
 			}
 			lives := g.Players.Cur().Lives
 			var y byte

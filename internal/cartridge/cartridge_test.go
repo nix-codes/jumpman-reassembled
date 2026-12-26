@@ -77,6 +77,25 @@ func TestIncluded(t *testing.T) {
 	}
 }
 
+// TestWideWalkOnlyFaithful: only the faithful cartridge has Jumpman's
+// walk; Jumpman Junior and the others keep Jumpman Junior's.
+func TestWideWalkOnlyFaithful(t *testing.T) {
+	found := false
+	for _, c := range Included() {
+		faithful := c.Title == "JM LEVELS FAITHFUL"
+		found = found || faithful
+		if c.Rules.WideWalk != faithful {
+			t.Errorf("%s: WideWalk is %v", c.Title, c.Rules.WideWalk)
+		}
+		if c.Original && c.Rules != (Rules{}) {
+			t.Errorf("%s has rules: %+v", c.Title, c.Rules)
+		}
+	}
+	if !found {
+		t.Error("the faithful cartridge isn't included")
+	}
+}
+
 // TestSoundSets: the faithful cartridge plays JM's sounds, the others
 // JMJ's; and the events JM's set changes are events of the game or of a
 // kind of hazard, so that none is misspelt.
