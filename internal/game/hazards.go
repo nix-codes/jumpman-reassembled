@@ -349,6 +349,17 @@ func (w world) BulletTouches() bool {
 	return ok && c.bullets != nil && c.bullets.TouchPlayer(w)
 }
 
+func (w world) HazardWakes() bool {
+	if c, ok := w.g.rules.(*cartridgeRules); ok {
+		for _, h := range c.hazards {
+			if k, ok := h.(hazard.Waker); ok && k.Wakes() {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (w world) TouchesField(art []string, x, y int) bool {
 	drawn := func(dx, line int) bool { // on tiles
 		px := x + dx*3/2

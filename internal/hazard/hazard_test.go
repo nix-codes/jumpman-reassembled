@@ -40,6 +40,7 @@ type fakeWorld struct {
 
 func (w *fakeWorld) Joystick() (dx, dy int, fire bool) { return w.dx, w.dy, w.fire }
 func (w *fakeWorld) BulletTouches() bool               { return w.shot }
+func (w *fakeWorld) HazardWakes() bool                 { return false }
 func (w *fakeWorld) PlayerMoves() bool                 { return !w.still }
 func (w *fakeWorld) PlayerFalling() bool               { return w.falling }
 func (w *fakeWorld) ColourPlayer(c int)                { w.shown = c }

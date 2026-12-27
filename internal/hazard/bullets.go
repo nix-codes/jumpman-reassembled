@@ -123,7 +123,7 @@ func (b *AtariBullets) DeadFrame(w World, p DeadPhase) {
 	if !b.out && p != Alive { // the player appears in the first life
 		return
 	}
-	on, tick := b.woken.dead(w, b.TouchPlayer(w), p)
+	on, tick := b.woken.dead(w, b.TouchPlayer(w) || w.HazardWakes(), p)
 	b.count(w)
 	if b.due && on && !(p == Lying && tick) {
 		b.move(w)

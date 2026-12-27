@@ -2,7 +2,6 @@ package hazard
 
 import (
 	"encoding/json"
-	"fmt"
 
 	"jumpman/internal/data"
 	"jumpman/internal/pixel"
@@ -31,32 +30,15 @@ import (
 //     are, and once the last bomb is taken, but while a bullet touches the
 //     player (DeadFrame).
 type platforms struct {
-	net *pathNet
-	p   []platform
-
-	began   bool // play has
-	out     bool // shown
-	wait    int  // frames to the next step
-	picture int  // 0-3
-	woken   waking
-}
-
-type platform struct {
-	startX, startY int // in clocks and lines
-	colour         byte
-	start          int // the step its path starts at
-
-	pathWalker         // in clocks and lines
-	shown      Footing // as the last frame showed it
+	rounds
+	shown []Footing // as the last frame showed them
 }
 
 const (
-	maxPlatforms    = 4
 	platformPattern = 0xA4
 	platformClocks  = 16
 	platformWidth   = 24 // pixels: two sprites
 	platformHeight  = 6
-	platformColour  = 15
 )
 
 // platformArt are its pictures (PlatformGfx, at double width), a character a
@@ -93,48 +75,17 @@ func platformSprites() map[byte]data.Sprite {
 
 func newPlatforms(settings []byte, _ Level) (Hazard, error) {
 	var s struct {
-		Platforms []struct {
-			X      int    `json:"x"`
-			Y      int    `json:"y"`
-			Colour *int   `json:"colour"`
-			Path   string `json:"path"`
-		} `json:"platforms"`
-		Paths map[string][]json.RawMessage `json:"paths"`
+		Platforms []roundStart                 `json:"platforms"`
+		Paths     map[string][]json.RawMessage `json:"paths"`
 	}
 	if err := Decode(settings, &s); err != nil {
 		return nil, err
 	}
-	if len(s.Platforms) == 0 || len(s.Platforms) > maxPlatforms {
-		return nil, fmt.Errorf(`"platforms" has %d: there should be 1-%d`, len(s.Platforms), maxPlatforms)
-	}
-	net, err := parsePaths(s.Paths, nil)
+	r, err := newRounds("platform", s.Platforms, s.Paths, platformClocks, platformHeight)
 	if err != nil {
 		return nil, err
 	}
-	p := &platforms{net: net}
-	for i, sp := range s.Platforms {
-		c := platformColour
-		if sp.Colour != nil {
-			if c = *sp.Colour; c < 2 || c > 15 {
-				return nil, fmt.Errorf(`platform %d: "colour" is %d: it should be 2-15`, i+1, c)
-			}
-		}
-		clock := pixel.Clock(sp.X)
-		if err := net.check(sp.Path, clock, sp.Y, platformPlace); err != nil {
-			return nil, fmt.Errorf("platform %d: %w", i+1, err)
-		}
-		p.p = append(p.p, platform{startX: clock, startY: sp.Y, colour: byte(c), start: net.start[sp.Path]})
-	}
-	return p, nil
-}
-
-// platformPlace: a platform stays on the play area.
-func platformPlace(clock, y int) error {
-	if x := clockPixel(clock); clock < 0 || clock > pixel.TouchWidth-platformClocks || y < 0 || y > screen.PlayHeight-platformHeight {
-		return fmt.Errorf("x %d, y %d: x should be %d-%d and y 0-%d", x, y,
-			clockPixel(0), clockPixel(pixel.TouchWidth-platformClocks), screen.PlayHeight-platformHeight)
-	}
-	return nil
+	return &platforms{rounds: r}, nil
 }
 
 // clockPixel is the pixel that a clock from the playfield's left starts at.
@@ -142,16 +93,9 @@ func clockPixel(clock int) int { return clock*3>>1 + pixel.TouchLeft }
 
 func (p *platforms) Sprites() int { return 2 * len(p.p) }
 
-// Start: at their places (LevelInit), not shown until the first tick, which
-// comes as the hail's.
 func (p *platforms) Start(w World) {
-	p.began, p.out, p.picture, p.woken = false, false, 2, waking{}
-	p.wait = max(w.Speed()-3, 1)
-	for i := range p.p {
-		o := &p.p[i]
-		o.pathWalker = pathWalker{x: o.startX, y: o.startY, at: o.start}
-		o.shown = Footing{}
-	}
+	p.start(w)
+	p.shown = nil
 }
 
 // Frame: what the last frame showed is what the player stands on in this one;
@@ -160,10 +104,10 @@ func (p *platforms) Start(w World) {
 func (p *platforms) Frame(w World) {
 	p.woken = waking{}
 	shot := w.BulletTouches()
-	for i := range p.p {
-		o := &p.p[i]
-		if o.shown = (Footing{}); p.out && !shot {
-			o.shown = Footing{Art: platformArt[p.picture&1], X: clockPixel(o.x), Y: o.y}
+	p.shown = nil
+	for _, o := range p.p {
+		if p.out && !shot {
+			p.shown = append(p.shown, Footing{Art: platformArt[p.picture&1], X: clockPixel(o.x), Y: o.y})
 		}
 	}
 	p.began = true
@@ -182,32 +126,8 @@ func (p *platforms) DeadFrame(w World, phase DeadPhase) {
 // Restart: what killed the player is over; the platforms stay where they are.
 func (p *platforms) Restart(World) { p.woken = waking{} }
 
-// count is a frame of their ticks, with a step on the tick if they move.
-func (p *platforms) count(w World, move bool) {
-	if p.wait--; p.wait > 0 {
-		return
-	}
-	p.wait = w.Speed()
-	if !move {
-		return
-	}
-	p.out = true
-	p.picture = (p.picture + 1) & 3
-	for i := range p.p {
-		p.p[i].stride(p.net)
-	}
-}
-
 // Floor is where the last frame showed them.
-func (p *platforms) Floor() []Footing {
-	var fs []Footing
-	for _, o := range p.p {
-		if o.shown.Art != nil {
-			fs = append(fs, o.shown)
-		}
-	}
-	return fs
-}
+func (p *platforms) Floor() []Footing { return p.shown }
 
 func (p *platforms) Tick(World) {}
 

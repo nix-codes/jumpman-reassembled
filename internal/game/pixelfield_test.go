@@ -1790,6 +1790,50 @@ func TestFaithfulRoost(t *testing.T) {
 	}
 }
 
+// TestFaithfulBalls: level 18 can be finished in one life with its balls on
+// (its bullets, which come at random, left out); and a ball knocks the player
+// off, who stands where one comes up the middle ladder.
+func TestFaithfulBalls(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := c.Levels[17].Bullets; n != 2 {
+		t.Errorf("%d bullets, want 2", n)
+	}
+	c.Levels[17].Bullets = 0
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 18, Speed: 4, Lives: 4})
+	untilAppeared(t, r)
+	// The sticks as TestFaithfulPlatforms': level18.py's FINISH.
+	const finish = ".128 u16 .136 d95 l48 l60 U4 .60 .4 l16 U4 .32 .20 l16 u80 .12 r44 r8 R4 .60 r12 r12 R4 .60 r8 r8 R4 .60 r12 r36 .20 d56 .16 " +
+		"l20 L4 .76 .4 u28 .52 r40 L4 .52 .8 r32 U4 .60 r36 d88 L4 .52 .8 U4 .60 l60 U4 .60 l80 U4 .56 l48 U4 .56 l44 d88 l8 r24 U4 .34 " +
+		"R4 .60 r74 u44 .388 d44 r136 U4 .34 L4 .60 r95"
+	frames(t, r, 5)
+	for _, s := range strings.Fields(finish) {
+		n, _ := strconv.Atoi(s[1:])
+		k := s[0] | 32
+		in[0] = input.Controller{Left: k == 'l', Right: k == 'r', Up: k == 'u', Down: k == 'd', FireLeft: s[0] >= 'A' && s[0] < 'a'}
+		for ; n > 0 && r.Outcome() == Playing; n-- {
+			frames(t, r, 1)
+		}
+	}
+	if p := r.Game.Players.Cur(); r.Outcome() != Completed || p.Lives != 4 || p.Score != 1400 {
+		t.Errorf("it ends with %v, %d lives, score %d, %d bombs left; want 4 and 1400", r.Outcome(), p.Lives, p.Score, r.Game.BombsLeft)
+	}
+
+	in = [2]input.Controller{}
+	r = startLevel(t, c, &in, LevelPlay{Level: 18, Speed: 4, Lives: 4})
+	untilAppeared(t, r)
+	n := 0
+	for ; n < 400 && !r.Game.Jumpman.Fall.Falling; n++ {
+		frames(t, r, 1)
+	}
+	if n < 100 || n == 400 {
+		t.Errorf("standing at the start the player falls after %d frames, want a ball to knock them off", n)
+	}
+}
+
 // TestAtariDyingBomb: a bomb the Atari's player touches as they lie dead is
 // taken, and the last ends the level, no life lost.
 func TestAtariDyingBomb(t *testing.T) {

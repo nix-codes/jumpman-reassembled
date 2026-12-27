@@ -157,6 +157,13 @@ type DeadFramer interface {
 	DeadFrame(w World, p DeadPhase)
 }
 
+// Waker is a DeadFramer whose touch on the dead player sets the Atari's bullets
+// going too, as in that game: Wakes, asked after each DeadFrame, is whether it
+// touched the player in it.
+type Waker interface {
+	Wakes() bool
+}
+
 // DeadPhase is how far a DeadFrame is from the next life.
 type DeadPhase int
 
@@ -273,6 +280,9 @@ type World interface {
 	// frame showed them, touches the player: only on a level with the Atari's
 	// player (AtariBullets).
 	BulletTouches() bool
+	// HazardWakes reports whether one of the level's hazards touches the dead
+	// player and sets the bullets going (Waker).
+	HazardWakes() bool
 	// TouchesField reports whether art, a picture as TouchesPlayer's,
 	// touches anything of the playfield, whatever its kind, with its
 	// top-left corner at screen x, y. On a level with the Atari's player it

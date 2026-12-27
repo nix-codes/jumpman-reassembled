@@ -26,7 +26,8 @@ import (
 //	     priority 7)
 //	4    tone 1: the jump, a bomb taken (8)
 //	5    tone 1: an extra life, an initial entered (higher)
-//	6-7  noise and its rate (tone 3): the step clicks (4)
+//	6-7  noise and its rate (tone 3): the step clicks (4), a ball's
+//	     turn (level 18's, 7)
 //	8-9  noise and its rate: a bullet (7), the fall's start (8), the
 //	     thud (8), a falling bomb's explosion (level 3's, 4), a shot and
 //	     a saucer hit (level 6's), a hailstone's bounce (level 13's, 4),
@@ -133,6 +134,7 @@ func newJM() *Set {
 	}
 	set("dragons/sword", "l14-sword", noise...) // the dragons hazard's
 	set("dragons/hit", "fall", noise...)        // JM's own start of a fall
+	set("balls/turn", "l18-turn", 6, 7)         // the balls hazard's: under the fall and the thud, as there
 	jmCodeSounds(s, play(own("fall", noise...)))
 	return s
 }
