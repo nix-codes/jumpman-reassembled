@@ -154,7 +154,8 @@ type figure struct {
 	Phase  float64
 	Turn   float64 // the tumble, radians
 	spin   float64
-	Appear float64 // 0 to 1 as he appears, then 1
+	Appear float64 // how much of him has appeared, from the feet up, 0 to 1
+	Coming bool    // he's appearing
 	Scarf  [8]point
 	scarf  [8]point // where it was
 }
@@ -266,11 +267,16 @@ func (f *figure) update(g *game.Game, t float64) (landed bool) {
 	// As he appears, the game uncovers him from the feet up with masks
 	// (PLAYER_APPEARS), sprites 8-11, which start 6 pixels above and rise
 	// 10. In play they're parked elsewhere.
-	f.Appear = 1
-	if up := int(g.Jumpman.Y) - 6 - int(g.SpriteAttrs[8].Y); f.Pose == standing || f.Pose == climbing {
-		if up >= 0 && up < 10 && g.SpriteAttrs[8].Y != 0xAD {
-			f.Appear = (float64(up) + 0.5) / 10
+	up := int(g.Jumpman.Y) - 6 - int(g.SpriteAttrs[8].Y)
+	was := f.Coming
+	f.Coming = (f.Pose == standing || f.Pose == climbing) && up >= 0 && up < 10
+	if f.Coming { // a tenth every 6 frames, smoothly
+		if !was {
+			f.Appear = 0
 		}
+		f.Appear = min(f.Appear+1.0/60, float64(up+1)/10)
+	} else {
+		f.Appear = 1
 	}
 	f.moveScarf(t)
 	return (f.was == leaping || f.was == jumpingUp) && (f.Pose == standing || f.Pose == running)

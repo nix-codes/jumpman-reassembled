@@ -42,6 +42,7 @@ var (
 	scarfGlow  = rgb{1.0, 0.42, 0.10}
 	visor      = rgb{0.30, 0.95, 1.0}
 	bulletGlow = rgb{0.80, 0.88, 1.0}
+	beamGlow   = rgb{0.25, 0.85, 1.0}
 )
 
 // bulletPattern is the bullets' sprite pattern.
@@ -187,7 +188,7 @@ func (k *Look) readTiles(names *playNames) {
 
 func (k *Look) updateFigure(g *game.Game) {
 	f := &k.figure
-	was := f.Pose
+	was, coming := f.Pose, f.Coming && f.Shown
 	landed := f.update(g, k.time)
 	if !f.Shown {
 		k.hurt *= 0.9
@@ -220,9 +221,22 @@ func (k *Look) updateFigure(g *game.Game) {
 		hurt = 0.55 + 0.25*math.Sin(k.time*7)
 	}
 	k.hurt += (hurt - k.hurt) * 0.12
-	if f.Appear < 1 {
-		k.fx.add(particle{At: f.At.add(point{between(-5, 5), 0}), V: point{0, between(-0.7, -0.25)},
-			Colour: visor.mul(0.7), Size: between(0.2, 0.45), Life: between(15, 32), Streak: 3})
+	if f.Coming {
+		// What he's made of rains down the beam and is drawn in to the line.
+		line := f.scanLine()
+		for range 2 {
+			life := between(14, 26)
+			from := point{f.At.X + between(-11, 11), line - between(8, 46)}
+			to := point{f.At.X + between(-3, 3), line}
+			k.fx.add(particle{At: from, V: to.sub(from).mul(1 / life), Colour: beamGlow.mix(rgb{1, 1, 1}, between(0, 0.5)).mul(0.6),
+				Size: between(0.2, 0.45), Life: life, Streak: 3})
+		}
+	} else if coming && f.Shown { // he's here
+		middle := f.At.add(point{0, -5})
+		k.fx.flash(middle, beamGlow, 85, 26)
+		k.fx.wave(middle, 1.5)
+		k.fx.sparks(middle, 30, beamGlow, 1.1)
+		k.fx.dust(f.At, 10)
 	}
 }
 

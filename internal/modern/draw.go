@@ -243,13 +243,11 @@ func (k *Look) drawFront() {
 
 	f := &k.figure
 	if f.Shown && f.At.Y <= screen.PlayHeight+2 {
-		if f.Appear < 1 {
-			// The beam he comes in on.
-			h := 11 * f.Appear
-			k.glows.spot(shine, f.At.add(point{0, -9}), point{0, 14}, 5.5, visor.mul(0.35*(1-f.Appear)+0.05))
-			k.glows.spot(shine, f.At.add(point{0, -h}), point{7, 0}, 0.9, visor.mul(0.9))
+		if f.Coming {
+			k.drawArrival(front, shine)
+		} else {
+			k.drawFigure(front, shine)
 		}
-		k.drawFigure(front, shine)
 	}
 
 	for _, b := range k.bullet {
@@ -352,7 +350,6 @@ func (k *Look) drawBomb(front, shine canvas, at point, i int) {
 // into shine.
 func (k *Look) drawFigure(front, shine canvas) {
 	f := &k.figure
-	a := f.Appear
 	j := f.Joints
 	hip, chest, head := f.place(j.Hip), f.place(j.Chest), f.place(j.Head)
 	side := f.Facing
@@ -364,8 +361,8 @@ func (k *Look) drawFigure(front, shine canvas) {
 	// The scarf.
 	for i := len(f.Scarf) - 1; i > 0; i-- {
 		w := 1.35 - 0.12*float64(i)
-		front.line(f.Scarf[i-1], f.Scarf[i], w, scarfGlow.mul(0.9).alpha(a))
-		shine.line(f.Scarf[i-1], f.Scarf[i], w*0.6, scarfGlow.mul(0.42*a).opaque())
+		front.line(f.Scarf[i-1], f.Scarf[i], w, scarfGlow.mul(0.9).opaque())
+		shine.line(f.Scarf[i-1], f.Scarf[i], w*0.6, scarfGlow.mul(0.42).opaque())
 	}
 
 	// Falling, he shines more, to be seen where his light doesn't reach.
@@ -376,9 +373,9 @@ func (k *Look) drawFigure(front, shine canvas) {
 	limb := func(from point, to point, length, bends, width float64, col rgb) {
 		end := f.place(to)
 		mid := bend(from, end, length, bends)
-		front.path([]point{from, mid, end}, width+0.45, rgb{0.02, 0.025, 0.04}.alpha(a))
-		front.path([]point{from, mid, end}, width, col.alpha(a))
-		shine.path([]point{from, mid, end}, width*0.5, col.mul(shineBy*a).opaque())
+		front.path([]point{from, mid, end}, width+0.45, rgb{0.02, 0.025, 0.04}.opaque())
+		front.path([]point{from, mid, end}, width, col.opaque())
+		shine.path([]point{from, mid, end}, width*0.5, col.mul(shineBy).opaque())
 	}
 	kneeing := func(i int) float64 {
 		if fromBehind || f.Pose == tumbling {
@@ -393,25 +390,98 @@ func (k *Look) drawFigure(front, shine canvas) {
 	}
 	limb(shoulder, j.Hands[back], 2.3, -kneeing(back), 0.72, suitDark)
 	limb(hip, j.Feet[back], 2.3, kneeing(back), 0.85, suitDark)
-	front.line(hip, chest, 2.45, rgb{0.02, 0.025, 0.04}.alpha(a))
-	front.line(hip, chest, 2.0, gold.alpha(a))
-	shine.line(hip, chest, 1.1, gold.mul(0.26*a).opaque())
+	front.line(hip, chest, 2.45, rgb{0.02, 0.025, 0.04}.opaque())
+	front.line(hip, chest, 2.0, gold.opaque())
+	shine.line(hip, chest, 1.1, gold.mul(0.26).opaque())
 	if fromBehind { // his pack
-		front.line(hip.lerp(chest, 0.45), chest, 1.5, suitDark.alpha(a))
-		shine.circle(chest.lerp(hip, 0.3), 0.4, visor.mul(0.8*a).opaque())
+		front.line(hip.lerp(chest, 0.45), chest, 1.5, suitDark.opaque())
+		shine.circle(chest.lerp(hip, 0.3), 0.4, visor.mul(0.8).opaque())
 	}
 	limb(hip, j.Feet[fore], 2.3, kneeing(fore), 0.9, suit)
 	limb(shoulder, j.Hands[fore], 2.3, -kneeing(fore), 0.75, suit)
 
-	front.circle(head, 1.75, rgb{0.02, 0.025, 0.04}.alpha(a))
-	front.circle(head, 1.5, suit.alpha(a))
-	shine.circle(head, 1.3, suit.mul(0.16*a).opaque())
+	front.circle(head, 1.75, rgb{0.02, 0.025, 0.04}.opaque())
+	front.circle(head, 1.5, suit.opaque())
+	shine.circle(head, 1.3, suit.mul(0.16).opaque())
 	if !fromBehind {
 		sin, cos := math.Sincos(f.Turn)
 		at := func(x, y float64) point { return head.add(point{x*side*cos - y*sin, x*side*sin + y*cos}) }
-		front.line(at(0.3, -0.1), at(1.1, -0.1), 1.1, rgb{0.02, 0.10, 0.14}.alpha(a))
-		shine.line(at(0.35, -0.1), at(1.15, -0.1), 0.75, visor.mul(0.95*a).opaque())
+		front.line(at(0.3, -0.1), at(1.1, -0.1), 1.1, rgb{0.02, 0.10, 0.14}.opaque())
+		shine.line(at(0.35, -0.1), at(1.15, -0.1), 0.75, visor.mul(0.95).opaque())
 	}
+}
+
+// tall is a little more than the figure's height, hands up.
+const tall = 11.5
+
+// scanLine is the height at which he's being put together as he appears:
+// he's there below it.
+func (f *figure) scanLine() float64 { return f.At.Y + 0.5 - tall*f.Appear }
+
+// drawArrival draws Jumpman as he's teleported in: a beam from above, and
+// a line that goes up him, building him from the feet up, as the original
+// uncovers him. Above the line there's only a broken ghost of him.
+func (k *Look) drawArrival(front, shine canvas) {
+	f, l := &k.figure, &k.layers
+	line := f.scanLine()
+	size := l.size
+
+	// The whole of him, to take the pieces from: scene is free until the
+	// layers are put together.
+	l.scene.Clear()
+	k.drawFigure(canvas{l.scene, l.scale}, canvas{l.scene, l.scale})
+	rows := func(from, to float64) image.Rectangle {
+		return image.Rect(0, int(from*l.scale), size.X, int(to*l.scale)).Intersect(image.Rectangle{Max: size})
+	}
+	piece := func(dst *ebiten.Image, from, to, shift float64, c rgb, blend ebiten.Blend) {
+		r := rows(from, to)
+		if r.Empty() {
+			return
+		}
+		o := &ebiten.DrawImageOptions{Blend: blend}
+		o.GeoM.Translate(shift*l.scale, float64(r.Min.Y))
+		o.ColorScale.Scale(float32(c.R), float32(c.G), float32(c.B), 1)
+		dst.DrawImage(l.scene.SubImage(r).(*ebiten.Image), o)
+	}
+
+	// There, and hot where it's new.
+	white := rgb{1, 1, 1}
+	if there := rows(line, screen.PlayHeight); !there.Empty() {
+		clip := func(c canvas) canvas { return canvas{c.img.SubImage(there).(*ebiten.Image), c.scale} }
+		k.drawFigure(clip(front), clip(shine))
+	}
+	const step = 0.5
+	for d := 0.0; d < 2.5; d += step {
+		piece(shine.img, line+d, line+d+step, 0, beamGlow.mix(white, 0.4).mul(0.7*(1-d/2.5)), ebiten.BlendLighter)
+	}
+	// The ghost: rows out of place, more so further up, some missing.
+	for d := step; d < tall*(1-f.Appear)+1; d += step {
+		n := math.Sin(math.Floor(k.time*24)*12.9+d*78.2) * 43758.5
+		n -= math.Floor(n)
+		if n < 0.35 {
+			continue
+		}
+		piece(shine.img, line-d, line-d+step*0.8, (n-0.67)*(0.8+d*0.5), beamGlow.mul(0.5), ebiten.BlendLighter)
+	}
+
+	// The beam opens, stays, and closes to a thread as he's done.
+	open := min(1, f.Appear*7) * min(1, (1-f.Appear)*6+0.12)
+	flicker := 0.88 + 0.12*math.Sin(k.time*61)
+	wide := 1 + 5.5*open
+	for _, x := range []float64{-wide, wide} {
+		top, foot := point{f.At.X + x, -4}, point{f.At.X + x, f.At.Y}
+		k.glows.spot(shine, top.lerp(foot, 0.5), foot.sub(top).mul(0.62), 0.9, beamGlow.mul(0.42*flicker))
+	}
+	k.glows.spot(shine, point{f.At.X, f.At.Y / 2}, point{0, f.At.Y * 0.62}, wide*1.7, beamGlow.mul(0.10*flicker))
+	// Rings of light run down it.
+	for i := range 5 {
+		at := math.Mod(k.time*1.5+float64(i)/5, 1)
+		k.glows.spot(shine, point{f.At.X, at * line}, point{wide * 1.25, 0}, 0.8, beamGlow.mul(0.35*at*open))
+	}
+	// The line, and the ground under him.
+	k.glows.spot(shine, point{f.At.X, line}, point{wide * 1.7, 0}, 0.8, beamGlow.mix(white, 0.55))
+	k.glows.spot(shine, point{f.At.X, line}, point{wide * 3, 0}, 2.2, beamGlow.mul(0.2))
+	k.glows.spot(shine, f.At, point{wide * 2.4, 0}, 1.2, beamGlow.mul(0.35*open))
 }
 
 // drawLight adds up the lights, with their shadows.
@@ -445,6 +515,9 @@ func (k *Look) drawLight() {
 	}
 	if f := &k.figure; f.Shown && f.At.Y <= screen.PlayHeight+2 {
 		light(f.At.add(point{0, -7}), rgb{1.0, 0.86, 0.62}.mul(0.62*f.Appear), 62)
+		if f.Coming {
+			light(point{f.At.X, f.scanLine() - 1}, beamGlow.mul(0.5*min(1, f.Appear*7)), 78)
+		}
 	}
 	for _, b := range k.bullet {
 		if b.Shown {

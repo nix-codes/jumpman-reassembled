@@ -114,6 +114,31 @@ func TestFollowsGame(t *testing.T) {
 	}
 }
 
+// He appears from the feet up, over the second the original takes.
+func TestAppears(t *testing.T) {
+	r := startLevel(t, nil, 1, new([2]input.Controller))
+	var k Look
+	frames, last := 0, 0.0
+	for range 560 {
+		play(t, r, &k, 1)
+		f := &k.figure
+		if !f.Shown || !f.Coming {
+			if frames > 0 && f.Appear != 1 {
+				t.Fatalf("%v of him is there after he appeared", f.Appear)
+			}
+			continue
+		}
+		if f.Appear < last || f.Appear > last+0.02 {
+			t.Fatalf("frame %d of appearing: %v of him is there, after %v", frames, f.Appear, last)
+		}
+		last = f.Appear
+		frames++
+	}
+	if frames < 55 || frames > 62 || last < 0.9 {
+		t.Errorf("he appeared over %d frames, up to %v, want about 60 and 1", frames, last)
+	}
+}
+
 // The scarf of a dead player comes to rest on the floor.
 func TestScarfRests(t *testing.T) {
 	s, err := session.Parse("540-700:left\n2000:none") // off the girder's end
