@@ -4,7 +4,6 @@ import (
 	"math"
 
 	"jumpman/internal/game"
-	"jumpman/internal/modern"
 	"jumpman/internal/screen"
 	"jumpman/internal/sound"
 )
@@ -14,6 +13,7 @@ import (
 const (
 	songBullet    = 22 // and 23, together
 	songBonusTick = 24
+	songStone     = 26 // a hellstone bounces (level 4)
 	songLifeBonus = 27
 	songExtraLife = 28
 	songJump      = 29
@@ -21,9 +21,12 @@ const (
 	songBomb      = 31
 	songFall      = 32 // for as long as he falls
 	songAppear    = 33
+	songTeleport  = 34 // level 10
 	songWalk      = 35
 	songClimb     = 36
-	songDeath     = 9 // its tune starts as he hits the bottom
+	songChaser    = 37 // each of its steps (level 11)
+	songWind      = 38 // and 39, together, for as long as it blows (level 12)
+	songDeath     = 9  // its tune starts as he hits the bottom
 )
 
 // known reports whether there's a modern version of sound n.
@@ -33,7 +36,8 @@ func known(n int) bool {
 	}
 	switch n {
 	case songBullet, songBullet + 1, songBonusTick, songLifeBonus, songExtraLife, songJump,
-		songBounce, songBomb, songFall, songAppear, songWalk, songClimb:
+		songBounce, songBomb, songFall, songAppear, songWalk, songClimb,
+		songStone, songTeleport, songChaser, songWind, songWind + 1:
 		return true
 	}
 	return false
@@ -43,6 +47,7 @@ func known(n int) bool {
 type hit struct {
 	Kind int     // its song, or landing
 	Pan  float64 // -1 left, 1 right
+	From float64 // a teleport: where he was
 	Calm float64 // the share of the bombs taken
 }
 
@@ -69,10 +74,19 @@ type cue struct {
 	Synth *[2]patch // the tune's, if it's played on that
 	At    int       // how many frames it's into it
 	Fall  float64   // the falling whistle's pitch in Hz, 0 for none
+	Wind  gust
 
 	PlayerPan, BulletPan float64
 	Drone                bool
 	Calm                 float64
+}
+
+// gust is the wind on a frame. It's as strong as the original's, which
+// swells and dies down over and over.
+type gust struct {
+	Level float64 // 0 for no wind, 1 at its strongest
+	Freq  float64 // the original's noise's rate in Hz: higher the stronger
+	Pan   float64 // each gust comes from the left and goes off to the right
 }
 
 // silence takes everything out of a cue.
@@ -119,9 +133,12 @@ type watcher struct {
 	was     []playing
 	tune    int    // the tune playing, 0 for none
 	chord   *chord // and its chord
-	bombs   int    // the most there have been
+	bombs   int    // the level's
+	left    int    // and how many were left
 	jumping bool
-	bullet  int // the last one fired
+	bullet  int     // the last one fired
+	player  float64 // where he was heard the frame before
+	stones  [stoneCount]stone
 }
 
 func (w *watcher) watch(g *game.Game) cue {
@@ -137,23 +154,26 @@ func (w *watcher) watch(g *game.Game) cue {
 		was = make([]playing, len(now))
 	}
 
-	c.Covered = g.Cartridge.Original && g.Level == 1 && modern.Shows(g)
+	c.Covered = covers(g)
 	for _, p := range now {
 		if p.song != 0 && !known(p.song) {
 			c.Covered = false
 		}
 	}
 	if !c.Covered {
-		w.tune, w.chord, w.jumping, w.bombs = 0, nil, false, 0
+		w.tune, w.chord, w.jumping, w.bombs, w.left = 0, nil, false, 0, 0
 		return c
 	}
 
-	w.bombs = max(w.bombs, int(g.BombsLeft))
+	w.countBombs(int(g.BombsLeft))
 	if w.bombs > 0 {
 		c.Calm = 1 - float64(g.BombsLeft)/float64(w.bombs)
 	}
 	c.Drone = true
 	c.PlayerPan = pan(float64(g.Jumpman.X) + 5)
+	from := w.player
+	w.player = c.PlayerPan
+	w.watchStones(g)
 
 	tune, frames := 0, 0
 	for i, p := range now {
@@ -162,7 +182,8 @@ func (w *watcher) watch(g *game.Game) cue {
 		}
 		// The driver never starts a sound that's playing, so going back in
 		// it is a new start.
-		started := p.song != was[i].song || p.next < was[i].next
+		started := p.song != was[i].song || p.next < was[i].next ||
+			p.song == songStone // one frame long: it's another each time
 		if t, voice, ok := tuneOf(p.song); ok {
 			tune, frames = t, max(frames, p.frames(g.Sounds[p.song-1].Notes))
 			if freq := frequency(p.tone); freq > 0 {
@@ -172,6 +193,14 @@ func (w *watcher) watch(g *game.Game) cue {
 		switch p.song {
 		case songFall:
 			c.Fall = frequency(p.tone)
+		case songWind:
+			// Its other part is silent: it's the noise's rate.
+			c.Wind.Level = math.Pow(10, -2*float64(p.tone>>12)/20)
+			c.Wind.Pan = -0.65 + 1.3*float64(p.frames(g.Sounds[p.song-1].Notes))/windFrames
+			continue
+		case songWind + 1:
+			c.Wind.Freq = frequency(p.tone & 0x3FF)
+			continue
 		case songBullet + 1: // with songBullet
 			continue
 		}
@@ -182,9 +211,16 @@ func (w *watcher) watch(g *game.Game) cue {
 			continue
 		}
 		h := hit{Kind: p.song, Pan: c.PlayerPan, Calm: c.Calm}
-		if p.song == songBullet {
+		switch p.song {
+		case songBullet:
 			w.bullet = firing(g)
 			h.Pan = bulletPan(g, w.bullet)
+		case songStone:
+			h.Pan = w.landed()
+		case songTeleport:
+			h.From = from
+		case songChaser:
+			h.Pan = pan(float64(g.SpriteAttrs[chaserSprite].X) + 5)
 		}
 		c.Hits = append(c.Hits, h)
 	}
@@ -213,6 +249,64 @@ func (w *watcher) watch(g *game.Game) cue {
 	}
 	w.jumping = jumping
 	return c
+}
+
+// covers reports whether there's modern sound for what g shows: the play
+// screen, on any of the original's levels.
+func covers(g *game.Game) bool {
+	s := &g.Screen
+	return g.Cartridge.Original && g.Level >= 1 && s.On && s.Mode == screen.Play && !s.UseTextNames
+}
+
+// countBombs takes in how many bombs are left. More than there were are
+// another level's. On level 9 the first one touched takes 8 off that were
+// never there.
+func (w *watcher) countBombs(left int) {
+	if left > w.left {
+		w.bombs = left
+	} else if gone := w.left - left; gone > 1 {
+		w.bombs -= gone - 1
+	}
+	w.left = left
+}
+
+// The game's sprites that make sounds.
+const (
+	firstStoneSprite = 4 // level 4's hellstones
+	stoneCount       = 4
+	chaserSprite     = 27 // level 11's chaser
+)
+
+// windFrames is how long the wind's sound is before it repeats.
+const windFrames = 128
+
+// stone is where a hellstone is, and for how many frames it has been.
+type stone struct {
+	x, y  byte
+	still int
+}
+
+func (w *watcher) watchStones(g *game.Game) {
+	for i := range w.stones {
+		s, a := &w.stones[i], g.SpriteAttrs[firstStoneSprite+i]
+		if a.X != s.x || a.Y != s.y {
+			*s = stone{a.X, a.Y, 0}
+		} else {
+			s.still++
+		}
+	}
+}
+
+// landed is where the hellstone is that has just landed: on that tick it's
+// the one that doesn't move.
+func (w *watcher) landed() float64 {
+	s := w.stones[0]
+	for _, o := range w.stones[1:] {
+		if o.still > s.still {
+			s = o
+		}
+	}
+	return pan(float64(s.x) + 5)
 }
 
 // areas is what each of the driver's sound areas plays, as the BIOS would

@@ -6,6 +6,7 @@ import (
 	"math"
 	"testing"
 
+	"jumpman/internal/cartridge"
 	"jumpman/internal/data"
 	"jumpman/internal/game"
 	"jumpman/internal/input"
@@ -18,12 +19,18 @@ import (
 // every frame.
 func run(t *testing.T, level byte, frames int, chip *psg.PSG, each func(f int, g *game.Game)) {
 	t.Helper()
+	runOn(t, nil, level, frames, chip, each)
+}
+
+// runOn is run on a level of cart (the original if nil).
+func runOn(t *testing.T, cart *cartridge.Cartridge, level byte, frames int, chip *psg.PSG, each func(f int, g *game.Game)) {
+	t.Helper()
 	s, err := session.Load("testdata/level1.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var in [2]input.Controller
-	r, err := game.StartLevel(nil, chip, &in, game.LevelPlay{Level: level, Speed: 3, Lives: 4})
+	r, err := game.StartLevel(cart, chip, &in, game.LevelPlay{Level: level, Speed: 3, Lives: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,15 +173,21 @@ func TestChords(t *testing.T) {
 // listen is the original's sound and what Sound makes of it.
 func listen(t *testing.T, level byte, frames int, on func(f int) bool) (original, heard []byte) {
 	t.Helper()
+	return listenOn(t, nil, level, frames, on)
+}
+
+// listenOn is listen on a level of cart (the original if nil).
+func listenOn(t *testing.T, cart *cartridge.Cartridge, level byte, frames int, on func(f int) bool) (original, heard []byte) {
+	t.Helper()
 	chip, alone := psg.NewPSG(), psg.NewPSG()
 	s := New(psg.Stream{PSG: chip, Rate: Rate})
-	run(t, level, frames, chip, func(f int, g *game.Game) {
+	runOn(t, cart, level, frames, chip, func(f int, g *game.Game) {
 		s.Update(g, on(f))
 		buf := make([]byte, frameSamples*4)
 		s.Read(buf)
 		heard = append(heard, buf...)
 	})
-	run(t, level, frames, alone, func(int, *game.Game) {
+	runOn(t, cart, level, frames, alone, func(int, *game.Game) {
 		buf := make([]byte, frameSamples*4)
 		psg.Stream{PSG: alone, Rate: Rate}.Read(buf)
 		original = append(original, buf...)
@@ -185,15 +198,22 @@ func listen(t *testing.T, level byte, frames int, on func(f int) bool) (original
 func always(int) bool { return true }
 func never(int) bool  { return false }
 
-// Switched off, or on a level without modern sound, it's the original's,
+// Switched off, on every level, or in another cartridge, it's the original's,
 // byte for byte.
 func TestOriginal(t *testing.T) {
 	t.Parallel()
-	if want, got := listen(t, 1, 700, never); !bytes.Equal(got, want) {
-		t.Error("switched off, level 1 doesn't sound as the original")
+	for level := byte(1); level <= 12; level++ {
+		if want, got := listen(t, level, 700, never); !bytes.Equal(got, want) {
+			t.Errorf("switched off, level %d doesn't sound as the original", level)
+		}
 	}
-	if want, got := listen(t, 2, 700, always); !bytes.Equal(got, want) {
-		t.Error("level 2 doesn't sound as the original")
+	for _, c := range cartridge.Included() {
+		if c.Original {
+			continue
+		}
+		if want, got := listenOn(t, c, 1, 700, always); !bytes.Equal(got, want) {
+			t.Errorf("%s doesn't sound as it does without modern sound", c.Title)
+		}
 	}
 }
 
@@ -213,7 +233,13 @@ func TestSwitchOff(t *testing.T) {
 // It's neither too quiet nor distorted.
 func TestLevels(t *testing.T) {
 	t.Parallel()
-	_, heard := listen(t, 1, 1100, always)
+	for _, level := range []byte{1, 4, 10, 11, 12} {
+		testLevels(t, level)
+	}
+}
+
+func testLevels(t *testing.T, level byte) {
+	_, heard := listen(t, level, 1100, always)
 	peak, sum := 0.0, 0.0
 	for i := 0; i < len(heard); i += 2 {
 		v := float64(int16(binary.LittleEndian.Uint16(heard[i:]))) / 32768
@@ -221,10 +247,10 @@ func TestLevels(t *testing.T) {
 		sum += v * v
 	}
 	if peak < 0.3 || peak > 0.98 {
-		t.Errorf("the loudest sample is %.2f", peak)
+		t.Errorf("level %d: the loudest sample is %.2f", level, peak)
 	}
 	if rms := math.Sqrt(sum / float64(len(heard)/2)); rms < 0.03 || rms > 0.25 {
-		t.Errorf("it's %.3f loud on average", rms)
+		t.Errorf("level %d: it's %.3f loud on average", level, rms)
 	}
 }
 

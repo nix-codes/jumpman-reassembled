@@ -1,6 +1,6 @@
 package modernsound
 
-// The tunes heard on level 1: the original's two parts, which the game
+// The tunes heard on the levels: the original's two parts, which the game
 // plays, and the harmony added under most of them here.
 
 // mood is how a tune is played.

@@ -30,6 +30,11 @@ func (b *band) play(level, pan, wet, length float64, wave func(t float64) float6
 // bells are the notes bombs ring, up a scale as they're taken.
 var bells = []int{69, 71, 73, 76, 78, 81}
 
+// bellFor is the note for a bomb, with calm of them taken.
+func bellFor(calm float64) int {
+	return bells[min(int(calm*float64(len(bells))), len(bells)-1)]
+}
+
 // hit starts an effect.
 func (b *band) hit(h hit) {
 	switch h.Kind {
@@ -54,6 +59,12 @@ func (b *band) hit(h hit) {
 		b.shoot(h.Pan)
 	case songAppear:
 		b.appear(h.Pan)
+	case songStone:
+		b.stone(h.Pan)
+	case songTeleport:
+		b.teleport(h.From, h.Pan, h.Calm)
+	case songChaser:
+		b.chaser(h.Pan)
 	case songBonusTick:
 		b.bell(0.035, 0, midi(93), 0.09, 0.5)
 	case songLifeBonus:
@@ -161,10 +172,10 @@ func (b *band) bomb(pan, calm float64) {
 	b.play(0.22, pan, 0.4, 0.5, func(t float64) float64 {
 		return air.bandpass(b.noise.next(), 3200*math.Exp(-t/0.16)+250, 1.4) * strike(t, 0.004, 0.10)
 	})
-	n := min(int(calm*float64(len(bells))), len(bells)-1)
-	b.bell(0.17, pan, midi(bells[n]), 0.55, 0.8)
-	b.later(0.07, func() { b.bell(0.13, -pan*0.6, midi(bells[n]+7), 0.7, 0.9) })
-	b.later(0.14, func() { b.bell(0.09, pan*0.3, midi(bells[n]+12), 0.9, 1.0) })
+	n := bellFor(calm)
+	b.bell(0.17, pan, midi(n), 0.55, 0.8)
+	b.later(0.07, func() { b.bell(0.13, -pan*0.6, midi(n+7), 0.7, 0.9) })
+	b.later(0.14, func() { b.bell(0.09, pan*0.3, midi(n+12), 0.9, 1.0) })
 }
 
 // shoot is a bullet fired: a crack, and the bullet going by.
@@ -207,5 +218,71 @@ func (b *band) appear(pan float64) {
 	b.later(length, func() {
 		b.bell(0.15, pan, midi(81), 0.6, 0.9)
 		b.thud(0.16, pan, 70, 0.08)
+	})
+}
+
+// stone is a hellstone bouncing: a knock of rock on metal, and the embers
+// it throws up. There are several a second: it's short, and no two are
+// quite alike.
+func (b *band) stone(pan float64) {
+	pitch := 1 + 0.14*b.noise.next()
+	var body, ring osc
+	var knock, embers filter
+	b.play(0.26, pan, 0.14, 0.22, func(t float64) float64 {
+		n := b.noise.next()
+		return body.sine((150+170*math.Exp(-t/0.010))*pitch)*strike(t, 0.0008, 0.026)*0.8 +
+			knock.bandpass(n, 1050*pitch, 2.5)*strike(t, 0.0005, 0.012)*1.6 +
+			ring.sine(1390*pitch)*strike(t, 0.0005, 0.022)*0.22 +
+			embers.highpass(n, 4200, 0.7)*strike(t, 0.004, 0.045)*0.10
+	})
+}
+
+// teleport is him gone from one place and there in another: a note that
+// shoots up as it crosses over, and the bell a bomb rings, as it's a bomb
+// that sends him.
+func (b *band) teleport(from, to, calm float64) {
+	const length = 0.5 // as long as the original's
+	b.duck(0.35)
+	// The same sound at both ends: one fades as the other comes up.
+	for i, pan := range [2]float64{from, to} {
+		var tone, fifth, wobble osc
+		var soft, air filter
+		b.play(0.34, pan, 0.45, length+0.1, func(t float64) float64 {
+			over := min(1, t/length)
+			f := 280 * math.Pow(2, 2.2*over*over) * (1 + 0.03*wobble.sine(26))
+			v := soft.lowpass(tone.saw(f)+0.6*fifth.saw(f*1.4983), 700+4200*over, 1.1)*0.42 +
+				air.bandpass(b.noise.next(), 900+5000*over, 2)*0.7*over
+			side := math.Cos(over * math.Pi / 2)
+			if i == 1 {
+				side = math.Sin(over * math.Pi / 2)
+			}
+			return v * side * min(1, t/0.01) * max(0, min(1, (length+0.1-t)/0.1))
+		})
+	}
+	b.later(length, func() {
+		n := bellFor(calm)
+		b.thud(0.26, to, 70, 0.09)
+		b.bell(0.17, to, midi(n), 0.55, 0.8)
+		b.later(0.07, func() { b.bell(0.11, to*0.4, midi(n+12), 0.7, 0.9) })
+	})
+}
+
+// chaser is a step of the hatchling's: a chirp that turns up at its end,
+// and the click of its feet. Every other one is lower.
+func (b *band) chaser(pan float64) {
+	b.claw = !b.claw
+	pitch := 1 + 0.02*b.noise.next()
+	if b.claw {
+		pitch *= 0.84
+	}
+	var tone, growl osc
+	var feet, throat filter
+	b.play(0.30, pan, 0.20, 0.24, func(t float64) float64 {
+		up := min(1, t/0.15)
+		f := (430 + 520*up*up) * pitch
+		// One sine bends another: rough at first, then clear.
+		v := math.Sin(2*math.Pi*tone.step(f) + 2.2*(1-0.7*up)*growl.sine(f*0.5))
+		return throat.bandpass(v, f*1.8, 0.8)*strike(t, 0.006, 0.075)*1.1 +
+			feet.bandpass(b.noise.next(), 2600*pitch, 2)*strike(t, 0.0005, 0.007)*0.9
 	})
 }

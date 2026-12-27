@@ -11,10 +11,12 @@ type band struct {
 	shots  []*shot
 	soon   []soon
 	foot   bool
+	claw   bool // the chaser's
 	lead   voice
 	low    voice
 	chords []*pads
 	fall   whistle
+	wind   wind
 	drone  drone
 	analog analog
 	ducked glide // what the drone's turned down to
@@ -88,6 +90,7 @@ func (b *band) cue(c cue) {
 	}
 	b.fall.freq.to, b.fall.on = c.Fall, c.Fall > 0
 	b.fall.pan = c.PlayerPan
+	b.wind.gust(c.Wind)
 	b.drone.level.to = 0
 	if c.Drone {
 		b.drone.level.to = 1
@@ -164,6 +167,11 @@ func (b *band) next() (left, right float64) {
 		right += v * math.Sin(a)
 		hall += v * 0.4
 	}
+
+	wl, wr := b.wind.next(b.noise)
+	left += wl
+	right += wr
+	hall += (wl + wr) * 0.2
 
 	l, r := b.drone.next(b.noise)
 	duck := b.ducked.next()
@@ -310,6 +318,50 @@ func (w *whistle) next(n noise) float64 {
 	}
 	f := w.freq.next() * (1 + 0.012*w.shake.sine(7))
 	return (w.tone.sine(f)*0.45 + w.air.bandpass(n.next(), f*2, 5)*1.3) * level
+}
+
+// wind is level 12's: gusts that come from the left, howl as they pass,
+// and go off to the right. They're as strong as the original's, and as
+// high the stronger they are.
+type wind struct {
+	level glide
+	freq  glide
+	pan   glide
+	rush  [2]filter
+	howl  [2]filter
+	low   [2]filter
+	shake osc
+}
+
+func (w *wind) gust(g gust) {
+	w.level.to = g.Level
+	if g.Level == 0 {
+		w.level.k = over(0.25)
+		return
+	}
+	if w.freq.at == 0 {
+		w.freq.at, w.pan.at = g.Freq, g.Pan
+	}
+	w.level.k, w.freq.k, w.pan.k = over(0.09), over(0.12), over(0.30)
+	w.freq.to, w.pan.to = g.Freq, g.Pan
+}
+
+func (w *wind) next(n noise) (left, right float64) {
+	level := w.level.next()
+	if w.level.to == 0 && level < 0.0005 {
+		w.level.at, w.freq.at = 0, 0
+		return 0, 0
+	}
+	f := w.freq.next() * 0.25 * (1 + 0.04*w.shake.sine(2.3))
+	a := (w.pan.next() + 1) * math.Pi / 4
+	// Air on each side of its own, so that it's wide.
+	side := func(i int) float64 {
+		v := n.next()
+		return w.rush[i].bandpass(v, f*1.6, 0.8)*0.55 +
+			w.howl[i].bandpass(v, f*(1+0.03*float64(i)), 14)*1.5*level +
+			w.low[i].lowpass(v, 220, 0.7)*0.6
+	}
+	return side(0) * level * math.Cos(a), side(1) * level * math.Sin(a)
 }
 
 // drone is the sound of the place: a low fifth that breathes, dark at
