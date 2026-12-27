@@ -203,7 +203,7 @@ Hooks get a `World`: what a hazard can see and do of the game.
   $A4-$B8, and `runaways` JM's running bomb, in $A4, and `hunters` JM's
   robot, in $A4-$B8, and `hail` JM's hailstone, in $A4, and `dragons`
   JM's dragon and sword, in $A4-$C0, and `gates` JM's "500", in $A4-$A8, and `platforms`
-  JM's platform, in $A4-$B0.
+  JM's platform, in $A4-$B0, and `roost` JM's bird, in $A4-$C4.
 - **Colours** are the chip's: 0 transparent, 1 black, 2 medium green, 3
   light green, 4 dark blue, 5 light blue, 6 dark red, 7 cyan, 8 medium
   red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13
@@ -274,4 +274,5 @@ input and compares what the player sees at every frame.
 | `hunters` | `middle`: `x`, `y`; `hunters`: `x`, `y`, `colour`, `path`; `paths`: by name, moves `[dx, dy, steps]` and `{"when": quarter, "go": path}` | walk a network of paths, at its forks turning by the quarter of the screen the player is in, whistling; no chance in it; kill, to the pixel (JM's level 12, ROBOTS II). Another walker on such a network can use `paths.go` with its own conditions |
 | `gates` | `shape`; `gates`: `x`, `y`, `open`, `shut`, `from`, `goes`, `swings`, `guards`; `guard`: `left`, `right`, `y`; `points` (100-9999, 500), `bombs`: `shape`, `x`, `y`, `opens`, `shuts`, `seen`; `actions`: `bomb`, `opens`, `shuts`, `fades` | bars that grow down to shut a way or shrink to open it, a line a tick, by the bombs taken, on their own, or against a player who comes near; bombs of its own behind them, extra ones: they count for the level's, but it doesn't need them; bombs that make the player fade out of sight, and past the guards. The bars kill, to the pixel (JM's level 15, GRAND PUZZLE II; pixel levels only) |
 | `platforms` | `platforms`: `x`, `y`, `colour`, `path`; `paths`: as `hunters`', without forks, a move's `dx` in clocks (a pixel and a half) | 24×6 platforms that go round on paths, a step a tick, through a player's fall too; still while the player is dead; they hold the player up as a girder does (a `Floor`), but don't carry them along; harmless (JM's level 16, RIDE AROUND; levels with `atari_player` only) |
+| `roost` | `y`, `birds`: `x` (1-4), `colours` (2-15 each), `every` (8) | birds that start at the bottom and rise 2 lines a tick, drifting 2 clocks a tick towards the player, through what's drawn a line a tick; level with the player they fly straight at them; out at the top, they start again; one colour for all, the next of `colours` every `every` frames; no chance in it; still while the player is dead; kill, to the pixel (JM's level 17, THE ROOST) |
 | `patrol` | `from`, `to`, `y`, `speed`, `colour` | paces between two points; kills (this guide's example) |

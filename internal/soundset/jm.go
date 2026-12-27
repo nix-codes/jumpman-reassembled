@@ -21,6 +21,7 @@ import (
 //	0-2  tunes (tone 1, 2, 3); JMJ's songs, which the set falls back to,
 //	     keep their own areas, 0-6. Area 2, the title's, is free in play:
 //	     a hunter's fork (6)
+//	1-2  noise and its rate: level 17's birds, in play
 //	3    tone 1: the bonus tick, a robot released, a vampire turning (JM's
 //	     priority 7)
 //	4    tone 1: the jump, a bomb taken (8)
@@ -40,6 +41,7 @@ var JM = newJM()
 
 // JM's set's areas for the sounds it makes by code.
 const (
+	jmHissArea        = 1
 	jmBombWhistleArea = 10
 	jmPlayerToneArea  = 11
 	jmWhistleChannel  = 2
@@ -205,6 +207,25 @@ func jmCodeSounds(s *Set, fallStart Sounds) {
 		c.Own(saucer)
 	}
 	s.Events["saucers/quiet"] = func(c Context) { Release(c.OwnSong(saucer)) }
+
+	// Level 17's birds (BirdSound): every other tick, for as long as it
+	// lasts, a faint noise as they rise (AUDC2 $81, AUDF2 $20), a louder and
+	// higher one as one flies at the player ($84, $10). The roost hazard
+	// plays them with the frames a tick lasts. Under any other noise.
+	hiss := func(audf uint16, vol byte) Sounds {
+		noise := add(sound.Song{Area: jmHissArea, Notes: []sound.Note{
+			{Kind: sound.Plain, Channel: 0, Tone: uint16(PokeyAttenuation(vol))<<12 | 0x0700, Length: 1}, {Kind: sound.End}}})
+		rate := add(sound.Song{Area: jmHissArea + 1, Notes: []sound.Note{ // silent: as cmd/jm-sounds converts noise
+			{Kind: sound.Plain, Channel: 3, Tone: 0xF000 | (7*(audf+1)+2)/4, Length: 1}, {Kind: sound.End, Channel: 3}}})
+		return func(c Context) {
+			for _, i := range []int{noise, rate} {
+				c.OwnSong(i).Notes[0].Length = c.Height
+				c.Own(i)
+			}
+		}
+	}
+	s.Events["roost/rise"] = hiss(0x20, 1)
+	s.Events["roost/chase"] = hiss(0x10, 4)
 }
 
 // JMSound is JM's sound name, converted (jm_data.go): a song for each
