@@ -261,10 +261,7 @@ func New(cart *cartridge.Cartridge, chip sound.Chip, controllers *[2]input.Contr
 	if g.SoundSet == nil {
 		g.SoundSet = soundset.JMJ
 	}
-	t, err := cart.SoundTable()
-	if err != nil {
-		panic(err) // a cartridge file's is checked as it's read
-	}
+	t := cart.SoundTable()
 	g.soundTable = t
 	// Notes and all: sounds made by code change theirs as they play.
 	g.Sounds = make([]sound.Song, len(t.Songs))

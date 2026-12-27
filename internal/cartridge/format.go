@@ -247,9 +247,6 @@ func Parse(b []byte) (*Cartridge, error) {
 		}
 		c.Levels = append(c.Levels, l)
 	}
-	if _, err := c.SoundTable(); err != nil {
-		return nil, err
-	}
 	return c, nil
 }
 

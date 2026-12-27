@@ -116,7 +116,7 @@ func (c *Cartridge) SoundEvents() []soundset.Event {
 
 // SoundTable is the sound driver's table for the cartridge: its sound
 // set's (soundset.Set.Table), with the sounds its levels can play.
-func (c *Cartridge) SoundTable() (soundset.Table, error) {
+func (c *Cartridge) SoundTable() soundset.Table {
 	set := c.SoundSet
 	if set == nil {
 		set = soundset.JMJ

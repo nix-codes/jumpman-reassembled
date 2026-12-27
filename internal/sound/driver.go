@@ -209,9 +209,9 @@ func (s *Driver) Tick() {
 		if !noteOver(a) {
 			continue
 		}
-		before := a.songByte()
+		playing, channel := a.playing, a.channel
 		s.nextNote(a)
-		if a.songByte() != before {
+		if a.playing != playing || a.channel != channel {
 			s.assignChannels()
 		}
 	}

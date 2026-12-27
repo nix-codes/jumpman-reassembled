@@ -193,3 +193,24 @@ func (c *tone2) Out(b byte) {
 		c.latched = false
 	}
 }
+
+// TestTableGap: a table past the BIOS's 61 songs leaves 62 empty, and the
+// set's own numbers go on after it.
+func TestTableGap(t *testing.T) {
+	song := func(n int) sound.Song { return sound.Song{Notes: []sound.Note{{Tone: uint16(n), Length: 1}}} }
+	for _, own := range []int{5, 70} {
+		s := &Set{Name: "test"}
+		for i := range own {
+			s.Songs = append(s.Songs, song(i))
+		}
+		table := s.Table(nil, nil)
+		for i := range own {
+			if got := table.Songs[table.Own(i)-1]; got.Notes[0].Tone != uint16(i) || got.Notes[0].Kind != song(i).Notes[0].Kind {
+				t.Fatalf("%d songs: number %d isn't the set's song %d", own, table.Own(i), i)
+			}
+		}
+		if own > MaxSongs && table.Songs[MaxSongs].Notes[0].Kind != sound.End {
+			t.Error("number 62 isn't empty")
+		}
+	}
+}

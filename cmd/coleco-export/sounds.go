@@ -41,10 +41,7 @@ func sounds(cart *cartridge.Cartridge) string {
 	if set == nil {
 		set = soundset.JMJ
 	}
-	table, err := cart.SoundTable()
-	if err != nil {
-		log.Fatal(err)
-	}
+	table := cart.SoundTable()
 	var events []soundset.Event
 	for _, e := range cart.SoundEvents() {
 		if !slices.ContainsFunc(events, func(f soundset.Event) bool { return f.Name == e.Name }) {
@@ -310,7 +307,7 @@ func (r *recorder) compile(e soundset.Event, rnd byte) []byte {
 		switch o.kind {
 		case opStart:
 			if o.num < 1 || o.num > soundset.MaxSongs {
-				log.Fatalf("sound event %s starts sound %d", e.Name, o.num)
+				log.Fatalf("sound event %s starts sound %d: the BIOS can number 1-%d", e.Name, o.num, soundset.MaxSongs)
 			}
 			list = append(list, byte(o.num))
 		case opHold:
