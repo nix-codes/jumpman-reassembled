@@ -1843,10 +1843,11 @@ func finish(t *testing.T, n int, steps string) *Runner {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b := c.Levels[n-1].Bullets; b != 2 {
-		t.Errorf("%d bullets, want 2", b)
+	if c.Levels[n-1].Bullets == 0 {
+		t.Error("no bullets, want some")
 	}
 	c.Levels[n-1].Bullets = 0
+	score := 100 * len(c.Levels[n-1].Shapes.Bombs)
 	var in [2]input.Controller
 	r := startLevel(t, c, &in, LevelPlay{Level: byte(n), Speed: 4, Lives: 4})
 	untilAppeared(t, r)
@@ -1859,8 +1860,8 @@ func finish(t *testing.T, n int, steps string) *Runner {
 			frames(t, r, 1)
 		}
 	}
-	if p := r.Game.Players.Cur(); r.Outcome() != Completed || p.Lives != 4 || p.Score != 1400 {
-		t.Errorf("it ends with %v, %d lives, score %d, %d bombs left; want 4 and 1400", r.Outcome(), p.Lives, p.Score, r.Game.BombsLeft)
+	if p := r.Game.Players.Cur(); r.Outcome() != Completed || p.Lives != 4 || int(p.Score) != score {
+		t.Errorf("it ends with %v, %d lives, score %d, %d bombs left; want 4 and %d", r.Outcome(), p.Lives, p.Score, r.Game.BombsLeft, score)
 	}
 	return r
 }
@@ -1902,6 +1903,32 @@ func TestFaithfulFigurit(t *testing.T) {
 	} {
 		if got := touch.At(c.x, 2*c.y); got != c.colour {
 			t.Errorf("%s: colour %d at %d,%d, want %d", c.what, got, c.x, c.y, c.colour)
+		}
+	}
+}
+
+// TestFaithfulJumpNRun: level 21 can be finished in one life (the sticks are
+// level21.py's FINISH), its bombs erasing pieces of the ladders and slopes.
+func TestFaithfulJumpNRun(t *testing.T) {
+	r := finish(t, 21, ".9 d54 R4 .152 R4 .68 r60 .8 u12 .8 u44 .8 l84 .12 l4 .8 L4 .68 l160 .8 l4 .8 d160 .8 r44 .16 R4 .88 d18 R4 .86 d160 .12 l52 "+
+		".74 L4 .68 l54 .76 l4 .8 r44 .8 R4 .92 r12 .8 R4 .68 R4 .68 r16 .74 R4 .68 R4 .68 l4 .8 l4 .8 l12 .8 d6 L4 .92 U4 .92 U4 .88 "+
+		"l40 .8 d78 R4 .68 l130 .8 l84 .8 u4 .8 R4 .76 r100 .8 r144 .8 u4 .8 L4 .60")
+	touch := r.Game.field.(*pixelField).touch
+	for _, c := range []struct {
+		what string
+		x, y int // in the original's pixels
+	}{
+		{"the top left slope", 53, 9},
+		{"the top right slope", 93, 6},
+		{"the second left slope", 30, 27},
+		{"the second right slope", 126, 27},
+		{"the middle ladder, upper gap", 76, 23},
+		{"the middle ladder, lower gap", 76, 51},
+		{"the low left ladder", 62, 75},
+		{"the low right ladder", 90, 75},
+	} {
+		if got := touch.At(c.x, 2*c.y); got != 0 {
+			t.Errorf("%s: colour %d at %d,%d, want it erased", c.what, got, c.x, c.y)
 		}
 	}
 }
