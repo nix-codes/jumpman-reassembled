@@ -326,9 +326,6 @@ func (p *AtariPlayer) check(l *pixel.Level) error {
 			return fmt.Errorf("a ladder or rope at X %d: it should be 0-255, a whole number of the player's 3-pixel steps", x)
 		}
 	}
-	if p.BulletsLate < 0 || p.BulletsLate > maxLate {
-		return fmt.Errorf(`"bullets_late" is %d: it should be 0-%d`, p.BulletsLate, maxLate)
-	}
 	means := func(row []byte) bool {
 		return slices.ContainsFunc(row, func(c byte) bool { return c <= 8 && c%2 == 0 })
 	}

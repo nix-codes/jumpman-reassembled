@@ -55,7 +55,7 @@ import (
 // (AtariPlayer): {"ladders": [27, 75], "ropes": []}, the player's X on
 // each ladder and on each rope that carries them down. Its shapes then
 // need "touch" (shapes.go). The level's bullets are Jumpman's too, and can
-// be 4; "bullets_late": 1 there has them start a frame later.
+// be 4.
 //
 // A level has a "map" or, drawn in pixels, "shapes" (shapes.go), never
 // both. The map is the play area in the characters of data.MapChars (as in
@@ -170,7 +170,6 @@ const (
 	maxBonus   = 9999 // the status panel's 4 digits
 	maxBullets = 3    // the game's bullet sprites
 	maxAtari   = 4    // and the Atari's
-	maxLate    = 8    // frames
 	maxStartY  = 175  // sprite Y: the bottom of the play area
 	minAtariY  = -11  // the Atari's player can stand on the play area's top line
 	maxBombs   = 255

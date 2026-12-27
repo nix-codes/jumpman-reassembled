@@ -1689,11 +1689,9 @@ func TestFaithfulBullets(t *testing.T) {
 	untilAppeared(t, r)
 	g := r.Game
 	most, sat := 0, g.BombsLeft
-	for _, s := range strings.Fields("l88 d32 l16 d88 .116 d160 r48 d88 r116 d104 u64 r88 d28 l28 u108 r36 l40 u44 l44 r28 d100 u76 " +
-		"l64 r56 .148 l64 r108 u76 l108 .16 r20 l120 r84 l24 r116 l180 .20 u24 d156 l40 r12 .116 u60 r104 " +
-		"d84 l64 d12 .20 u36 d36 .28 l60 u32 d60 r88 d116 .60 d48 r88 u100 .88 u92 l84 r20 u116 .152 " +
-		"r72 .20 d120 u112 .104 l52 d20 .28 l24 d148 r72 u184 l92 .24 u68 r132 u92 r52 l64 r92 u40 r24 " +
-		"d96 r16 .44 u76 r112 d96 l120 r68 u12 r12 l44 r60 .92") {
+	for _, s := range strings.Fields("d96 d136 d52 d80 r60 .124 d60 r68 r60 .120 d20 d108 l96 .100 u72 l44 r120 u60 l36 r120 u44 u16 " +
+		"l40 .68 d44 .8 d8 r68 l32 .12 u104 d28 u112 l84 d36 l24 .116 l84 l64 .96 u84 r12 d24 .128 r96 " +
+		"r96 .24 r88 l104 l140 u88 u100 d100 r72 d132 d32 r64 d40 u64 r116 l60 u128 .136") {
 		n, _ := strconv.Atoi(s[1:])
 		in[0] = input.Controller{Left: s[0] == 'l', Right: s[0] == 'r', Up: s[0] == 'u', Down: s[0] == 'd'}
 		for ; n > 0 && r.Outcome() == Playing; n-- {

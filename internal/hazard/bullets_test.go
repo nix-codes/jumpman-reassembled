@@ -57,8 +57,9 @@ func TestAtariBullets(t *testing.T) {
 		for _, n := range r.Random {
 			w.random = append(w.random, byte(n))
 		}
-		b := NewAtariBullets(4, 0, 0)
+		b := NewAtariBullets(4, 0)
 		b.Start(w)
+		b.DeadFrame(w, Alive)
 		n := 0
 		for _, m := range r.Moves {
 			var frame int
@@ -94,13 +95,35 @@ func TestAtariBullets(t *testing.T) {
 	}
 }
 
+// TestAtariBulletsStart: the first tick is as far off as the original's, from
+// each of the 5 places its count can be at as play starts: 0 is in the frame
+// before the first of play.
+func TestAtariBulletsStart(t *testing.T) {
+	for speed, want := range map[int][5]int{1: {0, 1, 1, 1, 1}, 3: {0, 2, 1, 1, 1}, 4: {0, 3, 2, 1, 1}, 5: {0, 4, 3, 2, 1}, 8: {0, 7, 6, 5, 4}} {
+		for at, n := range want {
+			w := &bulletWorld{fakeWorld: fakeWorld{speed: speed}, random: append([]byte{byte(at)}, 1, 9, 0)}
+			b := NewAtariBullets(1, 0)
+			b.Start(w)
+			b.DeadFrame(w, Appearing)
+			b.DeadFrame(w, Alive)
+			got := 0
+			for ; !b.due; got++ {
+				b.Frame(w)
+			}
+			if got != n {
+				t.Errorf("speed %d, the count at %d: the first tick in frame %d, want %d", speed, at, got, n)
+			}
+		}
+	}
+}
+
 // TestAtariBulletsDead: past a player lying dead they stand still, but for a
 // touch until the player's tick, every other frame; the next life begins
 // without them.
 func TestAtariBulletsDead(t *testing.T) {
-	w := &bulletWorld{fakeWorld: fakeWorld{speed: 1}}
+	w := &bulletWorld{fakeWorld: fakeWorld{speed: 1}, random: []byte{0}}
 	w.put(100, 100)
-	b := NewAtariBullets(2, 13, 0)
+	b := NewAtariBullets(2, 13)
 	b.Start(w)
 	b.out = true
 	b.list[0] = atariBullet{state: bulletFired, x: 60, y: 50, dy: 3}
@@ -140,7 +163,7 @@ func TestAtariBulletsDead(t *testing.T) {
 // chip looks for it, up to clock $DD: its second clock, at $DE, doesn't count.
 func TestAtariBulletsEdge(t *testing.T) {
 	w := &bulletWorld{touch: true}
-	b := NewAtariBullets(1, 0, 0)
+	b := NewAtariBullets(1, 0)
 	for _, tt := range []struct {
 		x    byte
 		want bool

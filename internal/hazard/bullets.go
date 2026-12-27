@@ -26,7 +26,6 @@ import (
 //     (DeadFrame), and are gone as the next life begins to appear.
 type AtariBullets struct {
 	colour byte
-	late   int // frames their first tick comes later than on other levels
 	list   []atariBullet
 
 	out   bool // play has started
@@ -54,6 +53,8 @@ const (
 const (
 	bulletSpeed = 3 // fired
 
+	bulletIdleTick = 5 // frames a tick until play starts (EnemyDelay 4)
+
 	bulletMinX = 0x04 // left of here it's off the screen
 	bulletMaxX = 0xFB // and from here
 	bulletMaxY = 0xCA // and from here down, or up past 0
@@ -74,20 +75,25 @@ const (
 // bulletClock is one of a bullet's two clocks, a character a line high.
 var bulletClock = []string{"#", "#"}
 
-// NewAtariBullets are n bullets, 1-4, in a colour, 2-15, or 0 for white, their
-// first tick late frames after other levels'.
-func NewAtariBullets(n int, colour byte, late int) *AtariBullets {
+// NewAtariBullets are n bullets, 1-4, in a colour, 2-15, or 0 for white.
+func NewAtariBullets(n int, colour byte) *AtariBullets {
 	if colour == 0 {
 		colour = 15
 	}
-	return &AtariBullets{colour: colour, late: late, list: make([]atariBullet, n)}
+	return &AtariBullets{colour: colour, list: make([]atariBullet, n)}
 }
 
-// Start: none is in. The first tick comes when the hail's does (hail.Start).
+// Start: none is in. That game never sets the count back: until play starts
+// it goes on at 5 frames a tick, whatever the speed, and so is anywhere in
+// those 5 as it does (measured). wait counts from the frame that begins the
+// life (Alive), where a tick due just before play still comes.
 func (b *AtariBullets) Start(w World) {
 	b.Restart(w)
 	b.out, b.due = false, false
-	b.wait = max(w.Speed()-3+b.late, 1)
+	b.wait = 1
+	if at := int(bulletRandom(w) % bulletIdleTick); at != 0 {
+		b.wait += max(w.Speed()-at, 1)
+	}
 }
 
 // Restart: the player is about to appear again: they're all gone (HideBullets).
@@ -114,7 +120,7 @@ func (b *AtariBullets) LateFrame(w World) {
 // moving (waking). The player's tick, which puts that back on one lying dead,
 // comes before theirs.
 func (b *AtariBullets) DeadFrame(w World, p DeadPhase) {
-	if !b.out {
+	if !b.out && p != Alive { // the player appears in the first life
 		return
 	}
 	on, tick := b.woken.dead(w, b.touch(w), p)

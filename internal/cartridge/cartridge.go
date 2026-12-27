@@ -178,10 +178,6 @@ type Level struct {
 type AtariPlayer struct {
 	Ladders []int `json:"ladders"`
 	Ropes   []int `json:"ropes"`
-	// BulletsLate is how many frames later than on that game's other levels
-	// the bullets' first tick comes: a level that takes longer to set up
-	// starts at another point of their count.
-	BulletsLate int `json:"bullets_late,omitempty"`
 }
 
 // Spell is a spelling level's panel: each bomb taken adds its letter to

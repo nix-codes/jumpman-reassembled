@@ -343,7 +343,7 @@ func atariTest(t *testing.T) string {
 // TestAtariPlayer: "atari_player" and "touch" are read, and written back
 // as they were.
 func TestAtariPlayer(t *testing.T) {
-	c, err := Parse([]byte(strings.NewReplacer(`"bullets": 0`, `"bullets": 4`, `"ropes": [63]`, `"ropes": [63], "bullets_late": 1`).Replace(atariTest(t))))
+	c, err := Parse([]byte(strings.NewReplacer(`"bullets": 0`, `"bullets": 4`).Replace(atariTest(t))))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -351,7 +351,7 @@ func TestAtariPlayer(t *testing.T) {
 	if l.Bullets != 4 {
 		t.Errorf("%d bullets, want 4", l.Bullets)
 	}
-	if want := (&AtariPlayer{Ladders: []int{123}, Ropes: []int{63}, BulletsLate: 1}); !reflect.DeepEqual(l.AtariPlayer, want) {
+	if want := (&AtariPlayer{Ladders: []int{123}, Ropes: []int{63}}); !reflect.DeepEqual(l.AtariPlayer, want) {
 		t.Errorf("the player is %+v, want %+v", l.AtariPlayer, want)
 	}
 	if l.StartY != 256-11 {
@@ -392,7 +392,6 @@ func TestAtariPlayerErrors(t *testing.T) {
 		{"start between steps", `"x": 24, "y": -11`, `"x": 25, "y": -11`, `"start" is x 25`},
 		{"five bullets", `"bullets": 0`, `"bullets": 5`, `"bullets" is 5: it should be 0-4`},
 		{"weaving bullets", `"bullets": 0`, `"bullets": 4, "weave": true`, `"weave" can't be used with "atari_player"`},
-		{"bullets too late", `"ropes": [63]`, `"ropes": [63], "bullets_late": 9`, `"bullets_late" is 9`},
 		{"start too high", `"x": 24, "y": -11`, `"x": 24, "y": -12`, `"start" is x 24, y -12`},
 	} {
 		if !strings.Contains(good, tt.old) {

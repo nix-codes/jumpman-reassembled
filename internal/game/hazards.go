@@ -47,7 +47,7 @@ func newCartridgeRules(g *Game) *cartridgeRules {
 		c.hazards = append(c.hazards, h)
 	}
 	if l := c.level; l.AtariPlayer != nil && l.Bullets != 0 {
-		c.bullets = hazard.NewAtariBullets(l.Bullets, l.BulletColour, l.AtariPlayer.BulletsLate)
+		c.bullets = hazard.NewAtariBullets(l.Bullets, l.BulletColour)
 		c.hazards = append(c.hazards, c.bullets)
 	}
 	return c
