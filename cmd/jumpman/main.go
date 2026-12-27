@@ -23,8 +23,8 @@
 // chooses, F10 or Escape closes it.
 //
 // -modern shows Jumpman Junior's first six levels with modern graphics (package
-// modern), and F9 switches between them and the original's at any time.
-// The game itself is the same. With -headless too, a window opens for a
+// modern), and level 1 with modern sound (package modernsound); F9 switches
+// between them and the original's at any time. The game itself is the same. With -headless too, a window opens for a
 // moment: they need the graphics card.
 package main
 
@@ -34,6 +34,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"io"
 	"log"
 	"os"
 	"sync/atomic"
@@ -47,6 +48,7 @@ import (
 	"jumpman/internal/game"
 	"jumpman/internal/input"
 	"jumpman/internal/modern"
+	"jumpman/internal/modernsound"
 	"jumpman/internal/psg"
 	"jumpman/internal/screen"
 	"jumpman/internal/session"
@@ -65,7 +67,7 @@ func main() {
 	level := flag.Int("level", 0, "play only this level of the cartridge, for one player")
 	speed := flag.Int("speed", 3, "with -level, the player's speed, 1-8 (frames between game-speed ticks)")
 	report := flag.Bool("report", false, "with -cartridge, print how its levels drawn in pixels fit the ColecoVision, and exit")
-	modernLook := flag.Bool("modern", false, "show Jumpman Junior's first six levels with modern graphics (F9 toggles)")
+	modernLook := flag.Bool("modern", false, "show Jumpman Junior's first six levels with modern graphics, and level 1 with modern sound (F9 toggles)")
 	flag.Parse()
 
 	m := newMachine()
@@ -111,7 +113,6 @@ func main() {
 	}
 	if *headless {
 		var sound []byte
-		stream := psg.Stream{PSG: m.psg, Rate: sampleRate}
 		for range *frames {
 			if err := m.frame(nil); err != nil {
 				log.Fatal(err)
@@ -119,7 +120,7 @@ func main() {
 			m.look.Update(m.game.Game)
 			if *wav != "" {
 				buf := make([]byte, sampleRate/60*4)
-				stream.Read(buf)
+				m.sound.Read(buf)
 				sound = append(sound, buf...)
 			}
 		}
@@ -181,9 +182,10 @@ type machine struct {
 
 	levelPlay *game.LevelPlay // -level: the first game is a level play
 
-	modern  bool          // the modern graphics are on, for the level they're for
-	look    modern.Look   // kept up to date even when they're off
-	classic *ebiten.Image // the original's picture, when the screen is larger
+	sound   *modernsound.Sound // the original's sound, or the modern one
+	modern  bool               // the modern graphics and sound are on, for the levels they're for
+	look    modern.Look        // kept up to date even when they're off
+	classic *ebiten.Image      // the original's picture, when the screen is larger
 }
 
 // showsModern reports whether the screen shows the modern graphics now.
@@ -192,7 +194,12 @@ func (m *machine) showsModern() bool {
 }
 
 func newMachine() *machine {
-	return &machine{psg: psg.NewPSG(), pixels: make([]byte, screen.Width*screen.Height*4)}
+	chip := psg.NewPSG()
+	return &machine{
+		psg:    chip,
+		sound:  modernsound.New(psg.Stream{PSG: chip, Rate: sampleRate}),
+		pixels: make([]byte, screen.Width*screen.Height*4),
+	}
 }
 
 // start powers the console on with cart in it (the original if nil): a
@@ -237,6 +244,9 @@ func (m *machine) frame(live func() input.Controller) error {
 	m.frames++
 	err := m.game.Frame()
 	m.psg.EndFrame()
+	if err == nil {
+		m.sound.Update(m.game.Game, m.modern)
+	}
 	return err
 }
 
@@ -385,11 +395,11 @@ func keyboard() input.Controller {
 }
 
 // sampleRate is the audio output rate.
-const sampleRate = 48000
+const sampleRate = modernsound.Rate
 
-// playSound plays the sound chip's output until the program ends.
+// playSound plays the game's sound until the program ends.
 func (m *machine) playSound() error {
-	stream := mutable{psg.Stream{PSG: m.psg, Rate: sampleRate}, &m.muted}
+	stream := mutable{m.sound, &m.muted}
 	p, err := audio.NewContext(sampleRate).NewPlayer(stream)
 	if err != nil {
 		return err
@@ -400,9 +410,9 @@ func (m *machine) playSound() error {
 }
 
 // mutable is the sound stream, silent while muted. Muted, it leaves the
-// sound chip alone, so the sound goes on where it was when unmuted.
+// sound alone, so it goes on where it was when unmuted.
 type mutable struct {
-	psg.Stream
+	io.Reader
 	muted *atomic.Bool
 }
 
@@ -412,7 +422,7 @@ func (s mutable) Read(buf []byte) (int, error) {
 		clear(buf[:n])
 		return n, nil
 	}
-	return s.Stream.Read(buf)
+	return s.Reader.Read(buf)
 }
 
 func (m *machine) savePNG(path string) error {

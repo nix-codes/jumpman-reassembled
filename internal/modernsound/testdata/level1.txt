@@ -1,0 +1,8 @@
+; With -level 1: up the ladder, two bombs, a jump, a shot, a fall.
+330-425:up
+426-446:left
+447-500:right
+495-498:fire
+501-560:right
+561-640:left
+600-603:fire

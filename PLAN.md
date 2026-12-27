@@ -48,6 +48,7 @@ architecture cleanup that followed (stage 6) is done too.
 | `reference` | coleco-reveng's ColecoVision emulator, copied unchanged: the tests' reference |
 | `session` | a recorded session's input by frame, for `jumpman -play` (pokes are the tests') |
 | `modern` | a prototype of modern graphics, for the original's levels 1 to 6: it only reads the game (`-modern`) |
+| `modernsound` | a prototype of modern sound, for the original's level 1: synthesized, and it only reads the game (`-modern`) |
 | `cmd/jumpman` | the Ebitengine frontend |
 | `cmd/extract` | writes `data`'s source from the ROM |
 | `cmd/symbols` | writes `sym` from the assembler's symbol table |
@@ -195,7 +196,7 @@ make run      # play
 go run ./cmd/jumpman -play session.txt  # replay a recorded session
 go run ./cmd/jumpman -debug  # a debug menu on F10
 go run ./cmd/jumpman -modern -level 1  # level 1 with modern graphics (internal/modern), F9 toggles
-go run ./cmd/jumpman -headless -frames 780 -wav title.wav  # record the sound
+go run ./cmd/jumpman -headless -frames 780 -wav title.wav  # record the sound (with -modern, the modern one)
 go run ./cmd/jumpman -headless -frames 400 -screenshot title.png  # save a frame
 make test     # the tests: need the ROM (make rom) and coleco-bios.rom
 make linux    # build/jumpman

@@ -52,6 +52,7 @@ In the game:
   of them works.
 - **F9** switches Jumpman Junior's first six levels between the original's
   graphics and modern ones, a prototype (`-modern` starts with them on).
+  Level 1 has modern sound too.
 
 ### Debug keys (`-debug`)
 
