@@ -384,6 +384,10 @@ func TestFaithfulLevels(t *testing.T) {
 		// both sides.
 		{14, "L21 D39 R225 D79 L21 D119 R225 D159 L24", "over"},
 		{14, "L21 D39 R225 D79 L21 D119 R225 D159 R237 w250 L225 L21 D39 L9 w100 R21", "R21 X=21 Y=-1 bombs=1"},
+		// Level 15: its table's ten bombs; and over the gaps in both split
+		// floors, along their middles.
+		{15, "L21 R33 D39 L21 R33 D119 L21 ju R33 D159 R213 U119 R231 ju L213 U39 R231 L213 U-1 R231 L183", "over"},
+		{15, "L33 D39 R63 jr R150 R159 jr R213 D119 L183 jl L87 jl L33", "L33 X=33 Y=119 bombs=9"},
 		// Level 10's centre ladder, cut by two of the floor's bombs: past
 		// either cut the player climbs, up and down; both stop them.
 		{10, "D159 L85 R123 U69 D159", "D159 X=123 Y=159 bombs=13"},
@@ -1421,8 +1425,8 @@ func TestPixelCycle(t *testing.T) {
 
 // TestFaithfulLooks: the faithful cartridge's player is white and cyan
 // on every level (the cartridge's outfit; JMJ's dark yellow is the
-// ladders' colour on most of them); level 7's bombs cycle through JM's
-// 16 hues, one a frame.
+// ladders' colour on most of them); level 7's and 15's bombs cycle through
+// JM's 16 hues, one a frame.
 func TestFaithfulLooks(t *testing.T) {
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
 	if err != nil {
@@ -1434,10 +1438,10 @@ func TestFaithfulLooks(t *testing.T) {
 			t.Errorf("level %d: player colours %v, want %v", i+1, l.PlayerColours, want)
 		}
 		cy := l.Shapes.Cycle
-		switch {
-		case i+1 == 7 && (cy == nil || cy.Colour != 8 || len(cy.Shown) != 16 || cy.Frames != 1):
-			t.Errorf("level 7's bombs cycle as %+v", cy)
-		case i+1 != 7 && cy != nil:
+		switch cycles := i+1 == 7 || i+1 == 15; {
+		case cycles && (cy == nil || cy.Colour != 8 || len(cy.Shown) != 16 || cy.Frames != 1):
+			t.Errorf("level %d's bombs cycle as %+v", i+1, cy)
+		case !cycles && cy != nil:
 			t.Errorf("level %d has a cycle", i+1)
 		}
 	}
