@@ -1873,6 +1873,39 @@ func TestFaithfulSlideladder(t *testing.T) {
 		"d64 r56 d64 r176 u64 r56 u64 .16 l88 U4 .9")
 }
 
+// TestFaithfulFigurit: level 20 can be finished in one life (the sticks are
+// level20.py's FINISH), its bombs drawing and erasing what the player goes by,
+// or can't, after them.
+func TestFaithfulFigurit(t *testing.T) {
+	r := finish(t, 20, "u127 .8 r64 R4 .80 d84 .8 r128 U4 .102 L2 .152 l60 r12 U4 .102 U2 .72 r128 .12 l76 U4 .112 L4 .80 l140 .12 r32 d56 .8 r32 "+
+		"d192 .8 L4 .116 r8 R4 .64 r4 u192 .8 r184 .8 l296 .8 r112 d64 L4 .80 l52 .8 l20 U4 .92 U4 .100 r116 d192 .8 r28 R4 .92 R4 "+
+		".172 r44 R4 .84 r28 .8 l24 d64 .8 l36 r36 u64 .10 l22 L4 .80 l48 L4 .84 l20 u64 .8 L4 .100 l68 .8 r16 d128 .8 l16 .12 r157")
+	touch := r.Game.field.(*pixelField).touch
+	for _, c := range []struct {
+		what   string
+		x, y   int // in the original's pixels
+		colour byte
+	}{
+		{"the down-rope from the top girder", 45, 1, 6},
+		{"the up-rope at the left", 5, 24, 2},
+		{"the top girder, erased", 48, 5, 0},
+		{"the third girder's end, erased", 32, 37, 0},
+		{"the slope down, erased", 92, 6, 0},
+		{"the slope up", 88, 20, 2},
+		{"the girder it leads to", 148, 5, 2},
+		{"the girder moved down, erased", 80, 69, 0},
+		{"the girder moved down", 80, 73, 2},
+		{"the right ladder's gap", 140, 49, 0},
+		{"the left ladder's gap", 12, 61, 0},
+		{"the step, erased", 32, 73, 0},
+		{"the floor's hole", 120, 85, 0},
+	} {
+		if got := touch.At(c.x, 2*c.y); got != c.colour {
+			t.Errorf("%s: colour %d at %d,%d, want %d", c.what, got, c.x, c.y, c.colour)
+		}
+	}
+}
+
 // TestAtariDyingBomb: a bomb the Atari's player touches as they lie dead is
 // taken, and the last ends the level, no life lost.
 func TestAtariDyingBomb(t *testing.T) {
