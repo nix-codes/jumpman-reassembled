@@ -114,6 +114,43 @@ func TestFollowsGame(t *testing.T) {
 	}
 }
 
+// The scarf of a dead player comes to rest on the floor.
+func TestScarfRests(t *testing.T) {
+	s, err := session.Parse("540-700:left\n2000:none") // off the girder's end
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, nil, 1, &in)
+	var k Look
+	dead := 0
+	for f := range 1100 {
+		in[0] = s.At(f)
+		was := k.figure.Scarf
+		play(t, r, &k, 1)
+		if k.figure.Pose != lying {
+			if dead > 0 {
+				break
+			}
+			continue
+		}
+		if dead++; dead < 90 {
+			continue
+		}
+		for i, p := range k.figure.Scarf {
+			if d := p.sub(was[i]).len(); d > 0.02 {
+				t.Fatalf("dead for %d frames, the scarf's point %d still moves %.3f pixels a frame", dead, i, d)
+			}
+			if p.Y > k.figure.At.Y {
+				t.Fatalf("the scarf's point %d is under the floor", i)
+			}
+		}
+	}
+	if dead < 150 {
+		t.Errorf("the player lay dead for %d frames, want 150 or more", dead)
+	}
+}
+
 // Only the original's first level has the modern look.
 func TestShows(t *testing.T) {
 	shows := func(cart *cartridge.Cartridge, n byte) bool {

@@ -291,14 +291,23 @@ func (f *figure) place(j point) point {
 	return point{f.At.X + x*cos + y*sin, f.At.Y - middle + low - (y*cos - x*sin)}
 }
 
-// moveScarf lets the scarf trail from the neck.
+// moveScarf lets the scarf trail from the neck, in the wind. Once he lies
+// dead it drops to the floor, out past his head, and stays there.
 func (f *figure) moveScarf(t float64) {
 	const link = 0.95
+	floor := f.At.Y - 0.5 // where it lies, half its width up
 	neck := f.place(f.Joints.Chest.lerp(f.Joints.Head, 0.35))
+	out := math.Copysign(0.05, f.place(f.Joints.Head).X-f.place(f.Joints.Chest).X)
 	for i := 1; i < len(f.Scarf); i++ {
 		v := f.Scarf[i].sub(f.scarf[i]).mul(0.86)
 		f.scarf[i] = f.Scarf[i]
 		wind := point{-f.facing * (0.030 + 0.02*math.Sin(t*3)), 0.030 + 0.045*math.Sin(t*7+float64(i)*0.9)}
+		if f.Pose == lying {
+			wind = point{out, 0.06} // its weight
+			if f.Scarf[i].Y >= floor {
+				v.X *= 0.5
+			}
+		}
 		f.Scarf[i] = f.Scarf[i].add(v).add(wind)
 	}
 	f.Scarf[0] = neck
@@ -307,6 +316,9 @@ func (f *figure) moveScarf(t float64) {
 			d := f.Scarf[i].sub(f.Scarf[i-1])
 			if l := d.len(); l > link {
 				f.Scarf[i] = f.Scarf[i-1].add(d.mul(link / l))
+			}
+			if f.Pose == lying {
+				f.Scarf[i].Y = min(f.Scarf[i].Y, floor)
 			}
 		}
 	}
