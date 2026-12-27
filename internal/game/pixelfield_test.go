@@ -1581,11 +1581,10 @@ func TestFaithfulRungs(t *testing.T) {
 // ladder under the player; whatever jumps burn around the ladder, they
 // climb down it and back up; one or two burns hold them.
 // TestFaithfulRunaways: level 11's 12 bombs sit on 12 of its 18 spots,
-// drawn in dark yellow, and touching one does nothing; standing still,
-// the player sees them start running and sit down again; caught as
-// they run (the player put on each runner for a frame, then back at
-// the start), they're defused, 100 points each, and the twelfth ends
-// the level.
+// drawn in dark yellow; standing still, the player sees them start running
+// and sit down again; one they touch sitting is defused at once, 100 points,
+// in a fall too; and so are those caught as they run (the player put on each
+// runner for a frame, then back at the start); the twelfth ends the level.
 func TestFaithfulRunaways(t *testing.T) {
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
 	if err != nil {
@@ -1634,6 +1633,21 @@ func TestFaithfulRunaways(t *testing.T) {
 	}
 	if !ran || !sat {
 		t.Fatalf("standing still: ran %v, sat down again %v", ran, sat)
+	}
+
+	// On two sitting ones, standing and falling, each for a frame.
+	for _, falling := range []bool{false, true} {
+		i := slices.IndexFunc(set.Spots, func(sp struct{ X, Y int }) bool { return sp.Y < 140 && p.at(sp.X+2, sp.Y) == 10 })
+		sp, was, left, score := set.Spots[i], g.Jumpman, g.BombsLeft, g.Players.Cur().Score
+		g.Jumpman.X, g.Jumpman.Y = byte(sp.X-2), byte(sp.Y-1)
+		g.atariPlace()
+		g.Jumpman.Fall.Falling = falling
+		frames(t, r, 1)
+		if p.at(sp.X+2, sp.Y) != 0 || g.BombsLeft != left-1 || g.Players.Cur().Score != score+100 {
+			t.Fatalf("on the bomb at %d,%d, falling %v: %d bombs left of %d, %d points", sp.X, sp.Y, falling, g.BombsLeft, left, g.Players.Cur().Score-score)
+		}
+		g.Jumpman = was
+		frames(t, r, 1)
 	}
 
 	// Every girder is reached, runners or not: the centre girder, the
@@ -1689,9 +1703,9 @@ func TestFaithfulBullets(t *testing.T) {
 	untilAppeared(t, r)
 	g := r.Game
 	most, sat := 0, g.BombsLeft
-	for _, s := range strings.Fields("d96 d136 d52 d80 r60 .124 d60 r68 r60 .120 d20 d108 l96 .100 u72 l44 r120 u60 l36 r120 u44 u16 " +
-		"l40 .68 d44 .8 d8 r68 l32 .12 u104 d28 u112 l84 d36 l24 .116 l84 l64 .96 u84 r12 d24 .128 r96 " +
-		"r96 .24 r88 l104 l140 u88 u100 d100 r72 d132 d32 r64 d40 u64 r116 l60 u128 .136") {
+	for _, s := range strings.Fields("d16 .92 r96 .56 r20 u140 u100 u44 u44 l124 .88 r88 u124 d24 d16 r68 l120 .36 u136 r64 u100 u136 " +
+		"l96 l128 .140 r44 d68 r64 l64 d80 r100 .76 u124 r72 l88 d108 d84 d140 u108 d40 u80 r112 l44 l44 " +
+		".76 l52 u28 u48 l56 r116 r92 r132 u112") {
 		n, _ := strconv.Atoi(s[1:])
 		in[0] = input.Controller{Left: s[0] == 'l', Right: s[0] == 'r', Up: s[0] == 'u', Down: s[0] == 'd'}
 		for ; n > 0 && r.Outcome() == Playing; n-- {

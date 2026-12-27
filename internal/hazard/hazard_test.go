@@ -1686,20 +1686,12 @@ func TestRunaways(t *testing.T) {
 	}
 
 	// Nothing in the picked square: the bomb in the player's square,
-	// C's, runs, scared, with its sound. On a sitting bomb's pixel, no
-	// bomb starts.
+	// C's, runs, scared, with its sound.
 	w, _ = start(append(pick(0, 0), 0)...)
 	w.x, w.y = 20, 40
-	w.pix = map[[2]int]byte{{22, 41}: 1}
 	h.Tick(w)
 	if want := []drawnShape{{name: "sitting", x: 14, y: 36, erase: true}}; !slices.Equal(w.drawn, want) || len(w.sounds) == 0 {
 		t.Fatalf("scared: %v, sounds %v", w.drawn, w.sounds)
-	}
-	w, _ = start(pick(1, 1)...)
-	w.pix = map[[2]int]byte{{203, 155}: 10}
-	h.Tick(w)
-	if len(w.drawn) != 0 {
-		t.Fatalf("on a sitting bomb: %v, want nothing started", w.drawn)
 	}
 
 	// Up off the top (y -32, JM's sprite Y 0), it comes back in there,
@@ -1710,5 +1702,75 @@ func TestRunaways(t *testing.T) {
 	}
 	if h.Draw(s); s[0].Y != 256-31 {
 		t.Fatalf("up past the top: sprite Y %d, want %d (y -30)", s[0].Y, 256-31)
+	}
+}
+
+// TestRunawaysSitting: a sitting bomb the player touches is defused at once,
+// whether none, one or two others run and just after one is caught, and no
+// bomb starts running in that frame. While they still touch another they wait
+// 6 frames for it; once they've touched none, they don't.
+func TestRunawaysSitting(t *testing.T) {
+	// D and E, in squares (2,2) and (3,2), touch the player at 81,37 both.
+	const json = `{"kind": "runaways", "shape": "sitting", "count": 5,
+		"spots": [{"x": 14, "y": 6}, {"x": 53, "y": 6}, {"x": 14, "y": 36}, {"x": 78, "y": 36}, {"x": 80, "y": 36}]}`
+	lv := runLevel()
+	c, _, err := Parse([]byte(json), lv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hz, _ := c.New(lv)
+	h := hz.(*runaways)
+	start := func(running int) *runWorld {
+		w := &runWorld{&fakeWorld{x: 200, y: 150}, nil}
+		for _, p := range [][]byte{pick(1, 1), pick(2, 1), pick(1, 2), pick(2, 2), pick(3, 2)} {
+			w.rs = append(w.rs, p...)
+		}
+		h.Start(w)
+		for i := range running {
+			w.rs = append(pick(1+i, 1), 0) // A, B: up
+			h.Tick(w)
+		}
+		h.Frame(w) // away from them all
+		w.drawn = nil
+		return w
+	}
+	for running := range 3 {
+		w := start(running)
+		w.x, w.y = 16, 36 // on C
+		h.Frame(w)
+		if want := []drawnShape{{name: "sitting", x: 14, y: 36, erase: true}}; w.defused != 1 || !slices.Equal(w.drawn, want) || h.running() != running {
+			t.Errorf("%d running: %d defused, %v, %d running after", running, w.defused, w.drawn, h.running())
+		}
+		w.rs = append(pick(2, 2), 0)
+		if h.Tick(w); h.running() != running {
+			t.Errorf("%d running: one starts in the frame a sitting bomb is taken", running)
+		}
+		h.Frame(w)
+		w.rs = append(pick(2, 2), 0)
+		if h.Tick(w); w.defused != 1 || h.running() != min(running+1, maxRunners) {
+			t.Errorf("%d running: %d defused and %d running a frame later", running, w.defused, h.running())
+		}
+	}
+
+	// A caught, C the frame after.
+	w := start(1)
+	w.x, w.y = byte(h.run[0].x-2), byte(h.run[0].y-1)
+	h.Frame(w)
+	w.x, w.y = 16, 36
+	if h.Frame(w); w.defused != 2 || h.running() != 0 {
+		t.Errorf("after a catch: %d defused, want 2, %d running", w.defused, h.running())
+	}
+
+	w = start(0)
+	w.x, w.y = 81, 37
+	var at []int
+	for i := range 10 {
+		n := w.defused
+		if h.Frame(w); w.defused != n {
+			at = append(at, i)
+		}
+	}
+	if !slices.Equal(at, []int{0, 6}) {
+		t.Errorf("on two at once: taken in frames %v, want 0 and 6", at)
 	}
 }
