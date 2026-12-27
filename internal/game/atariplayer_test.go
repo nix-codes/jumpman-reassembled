@@ -212,8 +212,8 @@ func atariLevel11(t *testing.T, pads *[2]input.Controller) *Runner {
 }
 
 // TestAtariBullets: a bullet hits what the original's does: any of the
-// body's pixels with its 2 clocks by 2 lines. The map is the original's,
-// facing a ladder, by the bullet's place from the figure's top left.
+// body's pixels with its 2 clocks by 2 lines (World.TouchesPlayer). The map
+// is the original's, facing a ladder, by the bullet's place from the figure's top left.
 func TestAtariBullets(t *testing.T) {
 	const left, top = -4, -2
 	hits := strings.Fields(`
@@ -235,18 +235,12 @@ func TestAtariBullets(t *testing.T) {
 	j := &g.Jumpman
 	g.atariTo(76, 0)
 	j.Y, j.Atari.Picture = 80, atariLadder
-	b := &g.Bullets.list[0]
 	for i, row := range hits {
 		for k := range row {
 			dx, dy := left+k, top+i
-			b.X, b.Y = byte(atariX(j.Atari.Clock+dx-3)), byte(int(j.Y)+dy-5)
-			for _, b.FromLeft = range []bool{false, true} {
-				if b.FromLeft {
-					b.X += 32
-				}
-				if got := g.atariHit(1); got != (row[k] == '#') {
-					t.Errorf("a bullet %d,%d from the figure (from the left %v): hits %v", dx, dy, b.FromLeft, got)
-				}
+			x := (j.Atari.Clock+dx)*3>>1 + pixel.TouchLeft
+			if got := (world{g}).TouchesPlayer([]string{"##", "##"}, x, int(j.Y)+1+dy); got != (row[k] == '#') {
+				t.Errorf("a bullet %d,%d from the figure: hits %v", dx, dy, got)
 			}
 		}
 	}

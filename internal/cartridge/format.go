@@ -54,7 +54,8 @@ import (
 // player, with all of its rules of movement, in place of the cartridge's
 // (AtariPlayer): {"ladders": [27, 75], "ropes": []}, the player's X on
 // each ladder and on each rope that carries them down. Its shapes then
-// need "touch" (shapes.go).
+// need "touch" (shapes.go). The level's bullets are Jumpman's too, and can
+// be 4; "bullets_late": 1 there has them start a frame later.
 //
 // A level has a "map" or, drawn in pixels, "shapes" (shapes.go), never
 // both. The map is the play area in the characters of data.MapChars (as in
@@ -168,6 +169,8 @@ const (
 	maxName    = 31   // characters: a row, less the block before the name
 	maxBonus   = 9999 // the status panel's 4 digits
 	maxBullets = 3    // the game's bullet sprites
+	maxAtari   = 4    // and the Atari's
+	maxLate    = 8    // frames
 	maxStartY  = 175  // sprite Y: the bottom of the play area
 	minAtariY  = -11  // the Atari's player can stand on the play area's top line
 	maxBombs   = 255
@@ -309,13 +312,17 @@ func (fl fileLevel) level() (l Level, err error) {
 	if err := checkText("name", fl.Name, maxName); err != nil {
 		return l, err
 	}
+	bullets := maxBullets
+	if fl.AtariPlayer != nil {
+		bullets = maxAtari
+	}
 	switch {
 	case fl.Bonus < 0 || fl.Bonus > maxBonus:
 		return l, fmt.Errorf(`"bonus" is %d: it should be 0-%d`, fl.Bonus, maxBonus)
 	case fl.Backdrop < 0 || fl.Backdrop > 15:
 		return l, fmt.Errorf(`"backdrop" is %d: it should be a colour, 0-15`, fl.Backdrop)
-	case fl.Bullets < 0 || fl.Bullets > maxBullets:
-		return l, fmt.Errorf(`"bullets" is %d: it should be 0-%d`, fl.Bullets, maxBullets)
+	case fl.Bullets < 0 || fl.Bullets > bullets:
+		return l, fmt.Errorf(`"bullets" is %d: it should be 0-%d`, fl.Bullets, bullets)
 	case fl.AtariPlayer != nil && (fl.Start.X < 0 || fl.Start.X > 255 || fl.Start.X%3 != 0 || fl.Start.Y < minAtariY || fl.Start.Y > maxStartY):
 		return l, fmt.Errorf(`"start" is x %d, y %d: with "atari_player" x should be 0-255, a whole number of 3-pixel steps, and y %d to %d`,
 			fl.Start.X, fl.Start.Y, minAtariY, maxStartY)
@@ -328,6 +335,9 @@ func (fl fileLevel) level() (l Level, err error) {
 	l.StartX, l.StartY = byte(fl.Start.X), byte(fl.Start.Y)
 	if fl.Weave && fl.Bullets == 0 {
 		return l, errors.New(`"weave" is set, but the level has no bullets`)
+	}
+	if fl.Weave && fl.AtariPlayer != nil {
+		return l, errors.New(`"weave" can't be used with "atari_player", whose bullets don't`)
 	}
 	switch {
 	case fl.BulletColour != 0 && fl.Bullets == 0:

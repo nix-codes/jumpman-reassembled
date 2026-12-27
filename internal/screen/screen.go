@@ -93,6 +93,10 @@ type Screen struct {
 	// are over it. With OverlayBehind it shows only where Pixels is 0.
 	Overlay       *Bitmap
 	OverlayBehind bool
+	// Dots are drawn over all that and under the sprites, however many are on
+	// a line, and stay where they are as the sprites do: the Atari 800
+	// Jumpman's bullets. Only the PC shows them.
+	Dots []Dot
 	// Up is how many lines higher than usual the tiles and Pixels are shown,
 	// the sprites staying where they are: the Atari 800 Jumpman's jolt.
 	// Only the PC shows it.
@@ -104,6 +108,13 @@ type Screen struct {
 // PlayHeight is the play area's height in pixels: the 22 rows of tiles
 // above the status panel.
 const PlayHeight = 22 * 8
+
+// Dot is a block of a colour with its top-left corner at X, Y, partly or
+// wholly off the play area if need be.
+type Dot struct {
+	X, Y, Width, Height int
+	Colour              byte
+}
 
 // Bitmap is a colour (0-15) for each pixel of the play area.
 type Bitmap [PlayHeight][Width]byte
@@ -125,7 +136,7 @@ func (s *Screen) Reset() {
 	s.On, s.Interrupts, s.BigSprites = false, false, false
 	s.Backdrop = 0
 	s.Pixels, s.PixelColours, s.Up = nil, nil, 0
-	s.Overlay, s.OverlayBehind = nil, false
+	s.Overlay, s.OverlayBehind, s.Dots = nil, false, nil
 }
 
 // Clear empties all the tables.

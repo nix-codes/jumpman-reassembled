@@ -201,6 +201,16 @@ func (s *Screen) Render(pix []byte) {
 		}
 	}
 
+	if inPixels {
+		for _, d := range s.Dots {
+			for y := max(d.Y, 0); y < min(d.Y+d.Height, PlayHeight); y++ {
+				for x := max(d.X, 0); x < min(d.X+d.Width, Width); x++ {
+					set(x, y, Palette[d.Colour&0x0F])
+				}
+			}
+		}
+	}
+
 	// Lowest priority first, so sprite 0 ends up on top.
 	ss := s.shownSprites()
 	lines, _ := s.spriteLines(ss)

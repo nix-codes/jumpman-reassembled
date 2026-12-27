@@ -5523,7 +5523,8 @@
      75,
      171
     ],
-    "ropes": []
+    "ropes": [],
+    "bullets_late": 1
    },
    "shapes": {
     "colours": {

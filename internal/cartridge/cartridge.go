@@ -173,10 +173,15 @@ type Level struct {
 // down (LVL_SLIDE_X), each used from a step either side too. That player
 // has all of that game's rules of movement, its walk, jumps, climbs, ropes
 // and falls, whatever the cartridge's Rules, and touches the shapes as that
-// game has them (pixel.Touch).
+// game has them (pixel.Touch). The level's bullets are that game's too
+// (hazard.AtariBullets), up to 4.
 type AtariPlayer struct {
 	Ladders []int `json:"ladders"`
 	Ropes   []int `json:"ropes"`
+	// BulletsLate is how many frames later than on that game's other levels
+	// the bullets' first tick comes: a level that takes longer to set up
+	// starts at another point of their count.
+	BulletsLate int `json:"bullets_late,omitempty"`
 }
 
 // Spell is a spelling level's panel: each bomb taken adds its letter to

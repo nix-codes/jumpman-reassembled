@@ -616,52 +616,15 @@ func (g *Game) atariLevelEnd() {
 	g.play(soundset.FallEnd)
 	g.soundLasts = 0
 	g.play(soundset.LevelEnd)
-	shot := false
 	for g.soundLasts > 0 || g.Sound.Playing() {
 		g.soundLasts--
 		if a.EndTick--; a.EndTick == 0 {
 			a.EndTick = atariEndTicks
 		}
 		g.rules.deadFrames(1, hazard.Ended)
-		if n := g.bulletCount(); n != 0 {
-			shot = shot || g.atariHit(n)
-			if g.Clock.SpeedCountdown--; g.Clock.SpeedCountdown == 0 {
-				g.Clock.SpeedCountdown = g.Players.Cur().Speed
-				if shot {
-					g.moveBullets()
-				}
-			}
-			g.updateSprites()
-		}
 		g.keypadCommands()
 	}
 	a.EndTick = 0
-}
-
-// atariHit: whether one of the n bullets touches the player's body
-// (P0PL). It's 2 clocks by 2 lines there, and Junior's dot is drawn over
-// its middle.
-func (g *Game) atariHit(n int) bool {
-	j := &g.Jumpman
-	body := atariPictures[j.Atari.Picture-1][:10]
-	for _, b := range g.Bullets.list[:n] {
-		if b.Y == hiddenY {
-			continue
-		}
-		left := int(b.X)
-		if b.FromLeft {
-			left -= 32
-		}
-		x, y := pixel.Clock(left-1)+3-j.Atari.Clock, signed(b.Y)+5-j.signedY()
-		for dy := max(y, 0); dy < min(y+2, len(body)); dy++ {
-			for dx := max(x, 0); dx < min(x+2, len(body[dy])); dx++ {
-				if body[dy][dx] == '#' {
-					return true
-				}
-			}
-		}
-	}
-	return false
 }
 
 // atariBodyTouches: whether a # of art, a picture in clocks and lines with

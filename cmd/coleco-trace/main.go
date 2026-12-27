@@ -146,7 +146,11 @@ func main() {
 				p.Score, r.Game.Bonus, p.Lives)
 			// The level's bullets (after a level's end, the list keeps
 			// the last level's until the next has its own).
-			for i := range min(r.Game.Bullets.Count(), r.Game.Cartridge.Levels[r.Game.Level-1].Bullets) {
+			n := min(r.Game.Bullets.Count(), r.Game.Cartridge.Levels[r.Game.Level-1].Bullets)
+			if r.Game.Cartridge.Levels[r.Game.Level-1].AtariPlayer != nil {
+				n = 0 // the Atari's, which aren't sprites
+			}
+			for i := range n {
 				x, y, early := r.Game.Bullets.Sprite(i)
 				e := 0
 				if early {

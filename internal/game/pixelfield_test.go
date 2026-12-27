@@ -1675,6 +1675,45 @@ func TestFaithfulRunaways(t *testing.T) {
 	}
 }
 
+// TestFaithfulBullets: level 11 can be finished in one life with its
+// runaways and its two bullets on, the bullets shown over the playfield, in
+// the original's colour. (The route was searched for; r24 holds the
+// stick right for 24 frames, .24 leaves it.)
+func TestFaithfulBullets(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 11, Speed: 4, Lives: 4})
+	untilAppeared(t, r)
+	g := r.Game
+	most, sat := 0, g.BombsLeft
+	for _, s := range strings.Fields("l88 d32 l16 d88 .116 d160 r48 d88 r116 d104 u64 r88 d28 l28 u108 r36 l40 u44 l44 r28 d100 u76 " +
+		"l64 r56 .148 l64 r108 u76 l108 .16 r20 l120 r84 l24 r116 l180 .20 u24 d156 l40 r12 .116 u60 r104 " +
+		"d84 l64 d12 .20 u36 d36 .28 l60 u32 d60 r88 d116 .60 d48 r88 u100 .88 u92 l84 r20 u116 .152 " +
+		"r72 .20 d120 u112 .104 l52 d20 .28 l24 d148 r72 u184 l92 .24 u68 r132 u92 r52 l64 r92 u40 r24 " +
+		"d96 r16 .44 u76 r112 d96 l120 r68 u12 r12 l44 r60 .92") {
+		n, _ := strconv.Atoi(s[1:])
+		in[0] = input.Controller{Left: s[0] == 'l', Right: s[0] == 'r', Up: s[0] == 'u', Down: s[0] == 'd'}
+		for ; n > 0 && r.Outcome() == Playing; n-- {
+			frames(t, r, 1)
+			if g.Players.Cur().Lives != 4 || g.Jumpman.Atari.Dead {
+				t.Fatalf("killed at %s, %d bombs left", s, g.BombsLeft)
+			}
+			most = max(most, len(g.Screen.Dots))
+			for _, d := range g.Screen.Dots {
+				if d.Width != 3 || d.Height != 2 || d.Colour != 13 {
+					t.Fatalf("a bullet shows as %+v", d)
+				}
+			}
+		}
+	}
+	if r.Outcome() != Completed || sat != 12 || most != 2 {
+		t.Errorf("outcome %v, %d bombs left of %d, %d bullets at most, want 2", r.Outcome(), g.BombsLeft, sat, most)
+	}
+}
+
 func TestFaithfulFlames(t *testing.T) {
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
 	if err != nil {

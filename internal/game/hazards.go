@@ -18,6 +18,9 @@ type cartridgeRules struct {
 	g       *Game
 	level   *cartridge.Level
 	hazards []hazard.Hazard
+	// bullets are the Atari's, on a level with its player that has any, and
+	// nil on others. They're the last of hazards.
+	bullets *hazard.AtariBullets
 
 	// weaveSteps are the bullets' steps along WEAVE_TABLE, when they
 	// weave (as level 7's do).
@@ -42,6 +45,10 @@ func newCartridgeRules(g *Game) *cartridgeRules {
 			panic(err) // checked when the cartridge was read
 		}
 		c.hazards = append(c.hazards, h)
+	}
+	if l := c.level; l.AtariPlayer != nil && l.Bullets != 0 {
+		c.bullets = hazard.NewAtariBullets(l.Bullets, l.BulletColour, l.AtariPlayer.BulletsLate)
+		c.hazards = append(c.hazards, c.bullets)
 	}
 	return c
 }
@@ -271,6 +278,13 @@ func (c *cartridgeRules) ending() {
 
 func (c *cartridgeRules) dark() bool          { return c.level.Dark }
 func (c *cartridgeRules) spriteLadders() bool { return c.level.SpriteLadders }
+
+func (c *cartridgeRules) dots() []screen.Dot {
+	if c.bullets == nil {
+		return nil
+	}
+	return c.bullets.Dots()
+}
 
 // hazardSprites draws the hazards into their slots. They keep their own
 // state, so there's nothing to take from the slots.

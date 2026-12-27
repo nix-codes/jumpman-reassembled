@@ -1,6 +1,9 @@
 package game
 
-import "jumpman/internal/hazard"
+import (
+	"jumpman/internal/hazard"
+	"jumpman/internal/screen"
+)
 
 // A level's rules are what it does beyond what every level does, at the
 // points of play where the original's levels have routines of their own.
@@ -34,6 +37,7 @@ type levelRules interface {
 	died()              // the player has died, before they start again
 	// deadFrames waits n frames between a death and the next life.
 	deadFrames(n byte, p hazard.DeadPhase)
+	dots() []screen.Dot  // what shows besides the sprites: the Atari's bullets
 	letterBonus()        // the level is complete: before the life bonus
 	ending()             // the ending comes next, after this level
 	dark() bool          // the map stays off the screen (level 9)
@@ -71,6 +75,8 @@ func (o originalRules) start() {
 func (o originalRules) frame() {}
 
 func (o originalRules) lateFrame() {}
+
+func (o originalRules) dots() []screen.Dot { return nil }
 
 func (o originalRules) timer() {
 	if f := o.routines.timer; f != nil {
