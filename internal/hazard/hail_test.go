@@ -140,3 +140,32 @@ func TestHailDeath(t *testing.T) {
 		t.Errorf("in the next life it fell %d lines in 4 frames, want 2", got)
 	}
 }
+
+// TestHailLying: a touch on a player lying dead sets the hail falling until
+// the player's next tick, every other frame: at speed 1 that can be a step
+// after the one that ended the touch, at no other.
+func TestHailLying(t *testing.T) {
+	for _, tt := range []struct {
+		speed, before int // before: frames lying before the touch
+		want          int // steps
+	}{{1, 1, 1}, {1, 2, 2}, {2, 1, 1}, {2, 2, 1}} {
+		h, w, step := aHail(t)
+		step(30)
+		w.speed = tt.speed
+		w.x, w.y = 200, 150
+		for range tt.before {
+			h.DeadFrame(w, Lying)
+		}
+		h.wait = 1
+		was := h.stones[0]
+		w.x, w.y = byte(was.x()), byte(was.y)
+		h.DeadFrame(w, Lying)
+		w.x, w.y = 200, 150
+		for range 9 {
+			h.DeadFrame(w, Lying)
+		}
+		if got := (h.stones[0].y - was.y) / hailFall; got != tt.want {
+			t.Errorf("speed %d, touched after %d frames: %d steps, want %d", tt.speed, tt.before, got, tt.want)
+		}
+	}
+}

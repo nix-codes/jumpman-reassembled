@@ -39,7 +39,7 @@ type hail struct {
 	wait   int  // frames to the next step
 	colour int  // the one of colours that shows
 	hit    bool // one has touched the player since the last tick
-	woken  bool // falling though the player is dead
+	woken  waking
 }
 
 type hailstone struct {
@@ -119,16 +119,17 @@ func (h *hail) Sprites() int { return len(h.stones) }
 // at speed 4 until play starts.
 func (h *hail) Start(w World) {
 	clear(h.stones)
-	h.out, h.hit, h.woken = false, false, false
+	h.out, h.hit, h.woken = false, false, waking{}
 	h.colour = max(len(h.colours)-2, 0)
 	h.wait = max(w.Speed()-3, 1)
 }
 
 // Restart: what killed the player is over; the stones stay where they are.
-func (h *hail) Restart(World) { h.hit, h.woken = false, false }
+func (h *hail) Restart(World) { h.hit, h.woken = false, waking{} }
 
 // Frame: a look at what touches, the next colour, and on their tick a step.
 func (h *hail) Frame(w World) {
+	h.woken = waking{}
 	h.hit = h.hit || h.touch(w)
 	h.out = true
 	h.count(w, true)
@@ -142,8 +143,8 @@ func (h *hail) DeadFrame(w World, p DeadPhase) {
 	if !h.out {
 		return
 	}
-	h.woken = h.touch(w) || h.woken && p != Lying || p == Alive
-	h.count(w, h.woken)
+	on, _ := h.woken.dead(h.touch(w), p)
+	h.count(w, on)
 }
 
 // touch: whether what the last frame showed touches the player

@@ -62,8 +62,7 @@ type dragons struct {
 	struck int  // hits so far (HitCount)
 	fallen int  // walls taken down (WallIndex)
 	hit    bool // one has touched the player since the last tick
-	woken  bool // walking though the player is dead
-	lying  int  // frames the player has lain dead
+	woken  waking
 }
 
 // sword is the player's: thrown while step isn't 0.
@@ -224,8 +223,8 @@ func (d *dragons) ShootsAside() {}
 // Start: the dragons at their places (DragonSetup). Their first tick, which
 // reads their first moves, comes as the hail's.
 func (d *dragons) Start(w World) {
-	d.out, d.hit, d.woken = false, false, false
-	d.toggle, d.sword, d.struck, d.fallen, d.lying = 0, sword{}, 0, 0, 0
+	d.out, d.hit, d.woken = false, false, waking{}
+	d.toggle, d.sword, d.struck, d.fallen = 0, sword{}, 0, 0
 	d.wait = max(w.Speed()-3, 1)
 	for i := range d.d {
 		d.d[i].home()
@@ -238,12 +237,12 @@ func (d *dragons) Start(w World) {
 func (o *hunter) home() { o.pathWalker = pathWalker{x: o.startX, y: o.startY, at: o.start} }
 
 // Restart: what killed the player is over; all stay where they are.
-func (d *dragons) Restart(World) { d.hit, d.woken, d.lying = false, false, 0 }
+func (d *dragons) Restart(World) { d.hit, d.woken = false, waking{} }
 
 // Frame: a look at what touches, then on their ticks the dragons' step and
 // the sword's.
 func (d *dragons) Frame(w World) {
-	d.woken, d.lying = false, 0
+	d.woken = waking{}
 	d.hit = d.hit || d.touch(w)
 	d.strike(w)
 	d.out = true
@@ -262,17 +261,11 @@ func (d *dragons) DeadFrame(w World, p DeadPhase) {
 	if !d.out {
 		return
 	}
-	d.woken = d.touch(w) || d.woken || p == Alive
+	on, tick := d.woken.dead(d.touch(w), p)
 	d.strike(w)
-	d.count(w, d.woken)
-	if p != Lying {
-		return
-	}
-	if d.lying++; d.lying%2 == 0 {
-		if d.woken {
-			d.swing(w)
-		}
-		d.woken = false
+	d.count(w, on)
+	if on && tick {
+		d.swing(w)
 	}
 }
 

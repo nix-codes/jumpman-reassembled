@@ -143,6 +143,29 @@ const (
 	Alive                      // the frame the next life begins with
 )
 
+// waking is what sets the Atari 800 Jumpman's hazards going while the player
+// is dead: a touch makes the player's state falling there, not dead. Past a
+// player lying dead that's until their next tick, every other frame, which
+// puts it back; once one has touched a player appearing, until the life
+// starts. The zero value is a life's.
+type waking struct {
+	on    bool
+	lying int // frames lying dead
+}
+
+// dead is a DeadFrame's, with whether something touches the player: whether
+// the hazards go on this frame, and whether it has the player's tick.
+func (k *waking) dead(touch bool, p DeadPhase) (on, tick bool) {
+	k.on = k.on || touch || p == Alive
+	on = k.on
+	if p == Lying {
+		if k.lying++; k.lying%2 == 0 {
+			k.on, tick = false, true
+		}
+	}
+	return on, tick
+}
+
 // Level is what a hazard is told of its level as it's made: its
 // playfield, and where its bombs are. A level drawn as a map has Map, the
 // play area in data.MapChars, and Pixels nil. A level drawn in pixels has

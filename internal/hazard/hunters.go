@@ -42,7 +42,7 @@ type hunters struct {
 	wait   int  // frames to the next step
 	toggle int  // flips each step: the walk's second picture (RobotAnimToggle)
 	hit    bool // one has touched the player since the last tick
-	woken  bool // walking though the player is dead
+	woken  waking
 }
 
 type hunter struct {
@@ -168,7 +168,7 @@ func (h *hunters) Sprites() int { return len(h.h) }
 // Start is RobotSetup, and the first of its steps, which reads the first
 // moves: the next is hunterEvery frames into play.
 func (h *hunters) Start(World) {
-	h.out, h.hit, h.woken = false, false, false
+	h.out, h.hit, h.woken = false, false, waking{}
 	h.toggle, h.wait = 1, hunterEvery+1
 	for i := range h.h {
 		o := &h.h[i]
@@ -179,10 +179,11 @@ func (h *hunters) Start(World) {
 }
 
 // Restart: what killed the player is over; the hunters stay where they are.
-func (h *hunters) Restart(World) { h.hit, h.woken = false, false }
+func (h *hunters) Restart(World) { h.hit, h.woken = false, waking{} }
 
 // Frame: a look at what touches, and every 4th frame a step.
 func (h *hunters) Frame(w World) {
+	h.woken = waking{}
 	h.hit = h.hit || h.touch(w)
 	h.out = true
 	h.count(w, true)
@@ -197,8 +198,8 @@ func (h *hunters) DeadFrame(w World, p DeadPhase) {
 	if !h.out {
 		return
 	}
-	h.woken = h.touch(w) || h.woken && p != Lying || p == Alive
-	h.count(w, h.woken)
+	on, _ := h.woken.dead(h.touch(w), p)
+	h.count(w, on)
 }
 
 // touch: whether what the last frame showed touches the player
