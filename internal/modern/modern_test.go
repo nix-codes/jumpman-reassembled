@@ -9,6 +9,7 @@ import (
 	"jumpman/internal/game"
 	"jumpman/internal/input"
 	"jumpman/internal/psg"
+	"jumpman/internal/screen"
 	"jumpman/internal/session"
 )
 
@@ -142,7 +143,7 @@ func TestRunsForwards(t *testing.T) {
 // He appears from the feet up, over the second the original takes,
 // on each level: level 2 starts at the very top of the screen.
 func TestAppears(t *testing.T) {
-	for _, n := range []byte{1, 2, 3} {
+	for _, n := range []byte{1, 2, 3, 4} {
 		r := startLevel(t, nil, n, new([2]input.Controller))
 		var k Look
 		frames, last := 0, 0.0
@@ -204,7 +205,7 @@ func TestScarfRests(t *testing.T) {
 	}
 }
 
-// Only the original's first three levels have the modern look.
+// Only the original's first four levels have the modern look.
 func TestShows(t *testing.T) {
 	shows := func(cart *cartridge.Cartridge, n byte) bool {
 		var k Look
@@ -221,8 +222,11 @@ func TestShows(t *testing.T) {
 	if !shows(nil, 3) {
 		t.Error("level 3 isn't shown")
 	}
-	if shows(nil, 4) {
-		t.Error("level 4 is shown")
+	if !shows(nil, 4) {
+		t.Error("level 4 isn't shown")
+	}
+	if shows(nil, 5) {
+		t.Error("level 5 is shown")
 	}
 	for _, c := range cartridge.Included() {
 		if !c.Original && shows(c, 1) {
@@ -371,5 +375,121 @@ func TestMovingLadders(t *testing.T) {
 	}
 	if !turned {
 		t.Error("no bomb was taken")
+	}
+}
+
+// Level 4's stones are the four dots the screen shows, on every frame, and
+// drawn a step behind at most. They land on something, and none are taken for bullets. The other levels have none.
+func TestStones(t *testing.T) {
+	for _, n := range []byte{1, 2, 3} {
+		var k Look
+		r := startLevel(t, nil, n, new([2]input.Controller))
+		for range 700 {
+			play(t, r, &k, 1)
+			for _, s := range k.stones {
+				if s.Shown {
+					t.Fatalf("level %d has a stone at %v", n, s.At)
+				}
+			}
+		}
+	}
+
+	r := startLevel(t, nil, 4, new([2]input.Controller))
+	var k Look
+	landed, dropped := 0, 0
+	for f := range 1500 {
+		was := k.stones
+		play(t, r, &k, 1)
+		if !Shows(r.Game) {
+			continue
+		}
+		dots := map[point]int{}
+		for _, a := range r.Game.Screen.Sprites {
+			if a.Y == screen.SpriteListEnd {
+				break
+			}
+			if at, shown := stoneAt(a); shown {
+				dots[at.add(point{0, -stoneLift})]++
+			}
+		}
+		for i, s := range k.stones {
+			if !s.Shown {
+				continue
+			}
+			if dots[s.target]--; dots[s.target] < 0 {
+				t.Fatalf("frame %d: stone %d is at %v, where the screen has none", f, i, s.target)
+			}
+			if d := s.At.sub(s.target).len(); d > 2.9 {
+				t.Fatalf("frame %d: stone %d is drawn %.1f pixels from the game's", f, i, d)
+			}
+			if !was[i].Shown {
+				continue
+			}
+			switch d := s.At.sub(was[i].At).len(); {
+			case d > 100 && s.At.Y < 0:
+				dropped++
+			case d > 2.9:
+				t.Fatalf("frame %d: stone %d jumps %.1f pixels", f, i, d)
+			}
+			if s.rising && !was[i].rising {
+				landed++
+				foot := was[i].target.add(point{0, stoneSize})
+				if foot.Y > 0 && !k.level.lands(foot) {
+					t.Fatalf("frame %d: stone %d bounces at %v, off nothing", f, i, foot)
+				}
+			}
+		}
+		for at, n := range dots {
+			if n > 0 {
+				t.Fatalf("frame %d: the screen's stone at %v isn't shown", f, at)
+			}
+		}
+		for _, b := range k.bullet {
+			if b.Shown {
+				t.Fatalf("frame %d: a stone is taken for a bullet", f)
+			}
+		}
+	}
+	if landed < 20 || dropped < 4 {
+		t.Errorf("%d landings and %d drops, want 20 and 4 at least", landed, dropped)
+	}
+}
+
+// lands reports whether something whose foot is at p is on a girder or a
+// ladder: the stones bounce off both.
+func (l *level) lands(p point) bool {
+	on := l.solid(p.add(point{0, 2}))
+	for _, d := range l.Ladders {
+		on = on || p.X >= d.Left-1 && p.X <= d.Left+railGap+1 && p.Y+2 >= d.Top && p.Y <= d.Bottom
+	}
+	return on
+}
+
+// A player a stone hits burns as they fall; one who falls off a girder
+// doesn't.
+func TestStoneBurns(t *testing.T) {
+	for _, c := range []struct {
+		script string
+		burns  bool
+	}{
+		{"560-606:up\n610-620:left\n4000:none", true},   // up the ladder, and waiting there
+		{"560-606:up\n610-910:right\n4000:none", false}, // off the end
+	} {
+		s, err := session.Parse(c.script)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var in [2]input.Controller
+		r := startLevel(t, nil, 4, &in)
+		var k Look
+		fell := false
+		for f := 0; f < 1000 && !fell; f++ {
+			in[0] = s.At(f)
+			play(t, r, &k, 1)
+			fell = k.figure.Shown && k.figure.Pose == tumbling
+		}
+		if burnt := k.burn > 0; !fell || burnt != c.burns {
+			t.Errorf("%q: fell %v, burnt %v, want true and %v", c.script, fell, burnt, c.burns)
+		}
 	}
 }

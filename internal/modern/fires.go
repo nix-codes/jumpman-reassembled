@@ -82,7 +82,7 @@ func (k *Look) updateFires(s *screen.Screen) {
 	}
 	k.fires = keep
 
-	// A player who falls from a fire burns on the way down.
+	// A player who falls from a fire, or a hellstone, burns on the way down.
 	if k.burn > 0 {
 		k.burn--
 		if k.figure.Shown {
@@ -93,7 +93,7 @@ func (k *Look) updateFires(s *screen.Screen) {
 	}
 }
 
-// burnTime is how long a player who touched a fire burns, in frames.
+// burnTime is how long a player who touched a fire or a hellstone burns, in frames.
 const burnTime = 110
 
 // atFire reports whether a player whose feet are at p is at a fire.
