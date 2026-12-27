@@ -1834,6 +1834,45 @@ func TestFaithfulBalls(t *testing.T) {
 	}
 }
 
+// finish plays level n of the faithful cartridge in one life, its bullets, which
+// come at random, left out, with the sticks held as steps says, as
+// TestFaithfulPlatforms' are.
+func finish(t *testing.T, n int, steps string) *Runner {
+	t.Helper()
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := c.Levels[n-1].Bullets; b != 2 {
+		t.Errorf("%d bullets, want 2", b)
+	}
+	c.Levels[n-1].Bullets = 0
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: byte(n), Speed: 4, Lives: 4})
+	untilAppeared(t, r)
+	frames(t, r, 5)
+	for _, s := range strings.Fields(steps) {
+		n, _ := strconv.Atoi(s[1:])
+		k := s[0] | 32
+		in[0] = input.Controller{Left: k == 'l', Right: k == 'r', Up: k == 'u', Down: k == 'd', FireLeft: s[0] >= 'A' && s[0] < 'a'}
+		for ; n > 0 && r.Outcome() == Playing; n-- {
+			frames(t, r, 1)
+		}
+	}
+	if p := r.Game.Players.Cur(); r.Outcome() != Completed || p.Lives != 4 || p.Score != 1400 {
+		t.Errorf("it ends with %v, %d lives, score %d, %d bombs left; want 4 and 1400", r.Outcome(), p.Lives, p.Score, r.Game.BombsLeft)
+	}
+	return r
+}
+
+// TestFaithfulSlideladder: level 19 can be finished in one life with its sliding
+// ladder and marks on. The sticks are level19.py's FINISH.
+func TestFaithfulSlideladder(t *testing.T) {
+	finish(t, 19, ".152 l87 u64 r8 R4 .92 l124 L4 .184 r12 R4 .80 r40 R4 .120 r48 .8 u64 l32 U4 .104 l196 U4 .124 r12 u64 .132 r32 U4 .124 l172 "+
+		"u64 r112 R4 .100 R4 .100 r92 d64 l96 U4 .136 r104 d52 r56 d64 l56 d64 r60 .8 l292 .100 r56 u64 l56 u64 .24 r88 U4 .140 l160 "+
+		"d64 r56 d64 r176 u64 r56 u64 .16 l88 U4 .9")
+}
+
 // TestAtariDyingBomb: a bomb the Atari's player touches as they lie dead is
 // taken, and the last ends the level, no life lost.
 func TestAtariDyingBomb(t *testing.T) {
