@@ -590,7 +590,10 @@ func (g *Game) atariDying() {
 	}
 }
 
-const atariEndTicks = 9 // frames a tick of the player's as a level ends (PlayerDelay 8)
+const (
+	atariEndTicks   = 9 // frames a tick of the player's as a level ends (PlayerDelay 8)
+	atariNextFrames = 2 // from the end of its tune to the next level's screen, the disk's time aside
+)
 
 // atariLevelEnd is a level's end until its tune is over (EndLevelSequence).
 // The player stays as the last bomb found them, in the air too, and the

@@ -188,7 +188,8 @@ func (g *Game) outOfLives() {
 }
 
 // LEVEL_COMPLETE: the bonus goes to the score, one of the four level-end
-// tunes plays, then the life bonus. After the last level (the first
+// tunes plays, then the life bonus (none on a level with the Atari 800
+// Jumpman's player, as in that game). After the last level (the first
 // time) comes the ending: the original's, or a cartridge's own, if it
 // has one.
 func (g *Game) levelComplete() {
@@ -201,10 +202,13 @@ func (g *Game) levelComplete() {
 		g.drawScore()
 		g.play(soundset.LevelEnd)
 		g.waitFrames(390)
+		g.lifeBonus()
 	}
-	g.lifeBonus()
 	g.spriteListReset()
 	g.updateSprites()
+	if g.atariField() != nil {
+		g.waitFrames(atariNextFrames)
+	}
 	if g.Flags.RandomLevels || g.Level != g.lastLevel() {
 		return
 	}

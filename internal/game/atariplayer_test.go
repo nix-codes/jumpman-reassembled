@@ -536,6 +536,19 @@ func TestAtariLevelEnd(t *testing.T) {
 			if n != tune && !(touched && level == 13 && n > tune && n <= tune+4) || !slices.Contains([]int{205, 353, 293, 401, 289, 365}, tune) {
 				t.Errorf("level %d's end is %d frames, the tune %d", level, n, tune)
 			}
+			// Then the next level, with no life bonus (ends.py).
+			score, opens := g.Players.Cur().Score, 0
+			r.At = func(c Checkpoint) {
+				if c == LevelOpens {
+					opens = n
+				}
+			}
+			for n = 1; n < 10 && opens == 0; n++ {
+				frames(t, r, 1)
+			}
+			if want := c.Levels[level-1].Bonus; opens != 2 || score != want || g.Players.Cur().Score != want {
+				t.Errorf("level %d: the next opens %d frames after the tune, the score %d, then %d; want 2 and the bonus, %d", level, opens, score, g.Players.Cur().Score, want)
+			}
 			if g.Jumpman.X != x || g.Jumpman.Y != y || g.Players.Cur().Lives != 4 {
 				t.Errorf("level %d, touched %v: the player went from %d,%d to %d,%d, with %d lives", level, touched, x, y, g.Jumpman.X, g.Jumpman.Y, g.Players.Cur().Lives)
 			}
