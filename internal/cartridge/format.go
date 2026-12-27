@@ -474,6 +474,9 @@ func (fl fileLevel) hazards(l *Level) error {
 		if _, ok := h.(hazard.Floor); ok && l.AtariPlayer == nil {
 			return fmt.Errorf(`hazard %d (%s) is something to stand on: that takes "atari_player"`, i+1, c.Kind)
 		}
+		if _, ok := h.(hazard.Carrier); ok && l.AtariPlayer == nil {
+			return fmt.Errorf(`hazard %d (%s) carries the player: that takes "atari_player"`, i+1, c.Kind)
+		}
 	}
 	if err := hazard.CheckSprites(l.Hazards); err != nil {
 		return err

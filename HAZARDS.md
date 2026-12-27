@@ -128,6 +128,7 @@ A hazard implements these if it needs them:
 | `BombHolder` | `Bombs()` | as the level starts: bombs of its own, added to the bombs left, taken with `World.DefuseBomb`. A level drawn in pixels with one can have no `"bombs"` |
 | `Ladder` | `LadderColumns()` | as the file is read: its sprites are ladders, climbed at these X positions |
 | `Floor` | `Floor()` | every frame, after `Frame`, on a level with `atari_player` only: pictures that hold the player up as a girder does, and where the last frame showed them |
+| `Carrier` | `Carry()`, `Column()` | every frame, after `Frame` and before the player's move, on a level with `atari_player` only: whether the player is on its moving ladder and how many clocks it takes them across, and the X they climb it at |
 | `Pusher` | `Push(w)` | as the joystick is read (each tick unless jumping or falling, and as a jump lands): a direction to jump in instead, with fire, or 0 |
 | `Shooter` | `Shoot(w, stick, fire)` | each tick, before the hazards' `Tick`s, whatever the player is doing: the joystick's direction and fire. While a level has one, fire never jumps |
 | `SideShooter` | `ShootsAside()` | never called: having it, fire with the joystick to a side doesn't jump, and is the hazard's (`World.Joystick`); with the stick up or let go it's the player's as ever |
@@ -205,7 +206,7 @@ Hooks get a `World`: what a hazard can see and do of the game.
   robot, in $A4-$B8, and `hail` JM's hailstone, in $A4, and `dragons`
   JM's dragon and sword, in $A4-$C0, and `gates` JM's "500", in $A4-$A8, and `platforms`
   JM's platform, in $A4-$B0, and `roost` JM's bird, in $A4-$C4, and `balls`
-  JM's ball, in $A4-$B0.
+  JM's ball, in $A4-$B0, and `slideladder` JM's rungs and mark, in $A4-$AC.
 - **Colours** are the chip's: 0 transparent, 1 black, 2 medium green, 3
   light green, 4 dark blue, 5 light blue, 6 dark red, 7 cyan, 8 medium
   red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13
@@ -278,4 +279,5 @@ input and compares what the player sees at every frame.
 | `platforms` | `platforms`: `x`, `y`, `colour`, `path`; `paths`: as `hunters`', without forks, a move's `dx` in clocks (a pixel and a half) | 24×6 platforms that go round on paths, a step a tick, through a player's fall too; still while the player is dead; they hold the player up as a girder does (a `Floor`), but don't carry them along; harmless (JM's level 16, RIDE AROUND; levels with `atari_player` only) |
 | `roost` | `y`, `birds`: `x` (1-4), `colours` (2-15 each), `every` (8) | birds that start at the bottom and rise 2 lines a tick, drifting 2 clocks a tick towards the player, through what's drawn a line a tick; level with the player they fly straight at them; out at the top, they start again; one colour for all, the next of `colours` every `every` frames; no chance in it; still while the player is dead; kill, to the pixel (JM's level 17, THE ROOST) |
 | `balls` | `balls`: `x`, `y`, `colour`, `path`; `paths`: as `platforms`', and `{"rest": steps}` stands still | balls that roll round on paths, a step a tick, through a player's fall too; at each step of its path one clicks and flashes white; no chance in it; still while the player is dead; kill, to the pixel (JM's level 18, ROLL ME OVER) |
+| `slideladder` | `x`, `y`, `rungs`, `left`, `right`, `colour`; `marks`: `x`, `y`; `colours` (2-15 each), `every` (8) | a ladder that slides 3 pixels a tick from `left` to `right` and back, through a player's fall too, climbed at its middle; the player goes with it on each of their ticks they touch it, jumping and falling too (a `Carrier`); still while the player is dead; the marks, 12×2, hang still and kill, to the pixel, white, but flashing in `colours` while the player is on the ladder (JM's level 19, LADDER CHALLENGE; levels with `atari_player` only) |
 | `patrol` | `from`, `to`, `y`, `speed`, `colour` | paces between two points; kills (this guide's example) |

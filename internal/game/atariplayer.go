@@ -60,6 +60,7 @@ type atari struct {
 
 	WasClock int // OldX, OldY: where the tick found them
 	WasY     byte
+	Carried  int // clocks a moving ladder took them across since the last frame: a move, to them
 }
 
 // The player's Y (Jumpman's, 33 less than that game's) where things end.
@@ -222,6 +223,35 @@ func (g *Game) atariLook(p *pixelField) {
 	}
 }
 
+// atariCarried: a moving ladder the player's body touches counts as one they
+// touch, and takes them along, before their own move (RideHandler).
+func (g *Game) atariCarried() {
+	j := &g.Jumpman
+	j.Atari.Carried = 0
+	for _, c := range g.rules.carriers() {
+		if on, clocks := c.Carry(); on {
+			j.Atari.Body |= touchLadder
+			j.Contact |= touchLadder
+			if clocks != 0 {
+				g.atariStep(int8(clocks), 0)
+				j.Atari.Carried += clocks
+			}
+		}
+	}
+}
+
+// atariLadders are the player's columns on the level's ladders, those that
+// move last (LadderX).
+func (g *Game) atariLadders() []int {
+	xs := g.atariField().atari.Ladders
+	for _, c := range g.rules.carriers() {
+		if x, ok := c.Column(); ok {
+			xs = append(xs[:len(xs):len(xs)], x)
+		}
+	}
+	return xs
+}
+
 // atariTakeBomb is the bomb the body touches, or -1.
 func (p *pixelField) atariTakeBomb() int {
 	j := &p.g.Jumpman
@@ -260,7 +290,7 @@ func (g *Game) atariTick() {
 		return
 	}
 	a.NoLegs = false
-	a.WasClock, a.WasY = a.Clock, j.Y
+	a.WasClock, a.WasY = a.Clock-a.Carried, j.Y
 	defer func() { g.setPlayerFrame(atariFrames[a.Picture]) }()
 	stick, fire := g.stickAndFire()
 	touching := a.Body | a.Legs
@@ -366,7 +396,7 @@ func (g *Game) atariStick(stick byte) {
 func (g *Game) atariClimb(dy int8) bool {
 	j := &g.Jumpman
 	a := &j.Atari
-	clock, ok := columnAt(g.atariField().atari.Ladders, a.Clock)
+	clock, ok := columnAt(g.atariLadders(), a.Clock)
 	if !ok {
 		return false
 	}
@@ -450,9 +480,8 @@ func (g *Game) atariJumpOn(stick byte) {
 			}
 			return false
 		}
-		columns := g.atariField().atari
 		if (a.Body|a.Legs)&touchDotted != 0 ||
-			j.Jump.Dir != input.StickUp && a.Body.onPF1() && (on(columns.Ladders) || on(columns.Ropes)) {
+			j.Jump.Dir != input.StickUp && a.Body.onPF1() && (on(g.atariLadders()) || on(g.atariField().atari.Ropes)) {
 			j.Jump.Dir = 0
 			g.atariStick(stick)
 			return

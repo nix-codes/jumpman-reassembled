@@ -96,6 +96,16 @@ type Footing struct {
 	X, Y int
 }
 
+// Carrier is a Hazard with a ladder that moves, on a level with the Atari's
+// player. Carry is asked every frame, after Frame and before the player's
+// move: whether they're on it, which counts as touching a ladder with their
+// body, and how many colour clocks it takes them across in this frame. Column
+// is the player's X on it, where they can climb it, once ok.
+type Carrier interface {
+	Carry() (on bool, clocks int)
+	Column() (x int, ok bool)
+}
+
 // Pusher is a Hazard that can take the joystick from the player: as it's
 // read, Push returns a direction (input.StickUp, StickRight, StickLeft,
 // or a mix) to hold with fire, so the player jumps that way, or 0 to

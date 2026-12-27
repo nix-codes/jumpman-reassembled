@@ -82,7 +82,9 @@ func (g *Game) playTurn() (completed bool) {
 		g.field.look(true)
 		// A hazard's defused bombs (World.DefuseBomb) can take the last.
 		last := g.collectBomb() || g.BombsLeft == 0
-		if last && g.atariField() == nil {
+		if g.atariField() != nil {
+			g.atariCarried()
+		} else if last {
 			return true
 		}
 		if g.fallStep() {

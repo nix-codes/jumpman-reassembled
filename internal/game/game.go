@@ -106,7 +106,7 @@ type Game struct {
 	// Drawing.
 
 	SpriteCount int               // SPRITE_COUNT: sprites UpdateSprites sends
-	SpriteOrder [16]byte          // SPRITE_ORDER: the display list
+	SpriteOrder [33]byte          // SPRITE_ORDER: the display list (16 long there: hazards can have more)
 	SpriteAttrs [32]screen.Sprite // SPRITE_ATTRS: the sprites' attributes, before they're sent
 	// spriteOwners are what's drawn into SpriteAttrs (sprites.go).
 	spriteOwners []spriteOwner

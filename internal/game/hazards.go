@@ -165,6 +165,16 @@ func (c *cartridgeRules) floor() []hazard.Footing {
 	return fs
 }
 
+func (c *cartridgeRules) carriers() []hazard.Carrier {
+	var cs []hazard.Carrier
+	for _, h := range c.hazards {
+		if k, ok := h.(hazard.Carrier); ok {
+			cs = append(cs, k)
+		}
+	}
+	return cs
+}
+
 // push: the first of the hazards to push the player, as they're asked
 // in the level's order.
 func (c *cartridgeRules) push() byte {
