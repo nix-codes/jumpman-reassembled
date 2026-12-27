@@ -105,7 +105,7 @@ func (b *AtariBullets) Restart(World) {
 // Frame: a look at what touches, and whether their tick is due.
 func (b *AtariBullets) Frame(w World) {
 	b.out, b.woken = true, waking{}
-	b.hit = b.hit || b.touch(w)
+	b.hit = b.hit || b.TouchPlayer(w)
 	b.count(w)
 }
 
@@ -123,15 +123,15 @@ func (b *AtariBullets) DeadFrame(w World, p DeadPhase) {
 	if !b.out && p != Alive { // the player appears in the first life
 		return
 	}
-	on, tick := b.woken.dead(w, b.touch(w), p)
+	on, tick := b.woken.dead(w, b.TouchPlayer(w), p)
 	b.count(w)
 	if b.due && on && !(p == Lying && tick) {
 		b.move(w)
 	}
 }
 
-// touch: whether what the last frame showed touches the player (DefaultFrameHook).
-func (b *AtariBullets) touch(w World) bool {
+// TouchPlayer: whether what the last frame showed touches the player (DefaultFrameHook).
+func (b *AtariBullets) TouchPlayer(w World) bool {
 	for _, l := range b.list {
 		for x := l.x; l.state != bulletOut && x < l.x+2; x++ {
 			if x >= atariSeesFrom && x <= atariSeesTo && w.TouchesPlayer(bulletClock, clockLeft(x), l.top()) {

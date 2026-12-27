@@ -203,6 +203,15 @@ func (g *Game) atariLook(p *pixelField) {
 			}
 		}
 	}
+	for _, f := range g.rules.floor() { // as green (RideHook)
+		body, legs := j.atariTouches(f.Art, pixel.Clock(f.X), f.Y)
+		if body {
+			a.Body |= touchDotted
+		}
+		if legs && !a.NoLegs {
+			a.Legs |= touchDotted
+		}
+	}
 	a.BombWait++
 	if a.Body&touchBomb == 0 {
 		a.BombWait = 0x80
@@ -572,8 +581,10 @@ func (a *atari) dyingTick() (turned bool) {
 
 // atariDying is the player lying dead (PlayerDying). A death starts with the
 // first picture unless its first tick turns it. The last tick's picture shows
-// for a frame in that game; here the next life is appearing by then.
-func (g *Game) atariDying() {
+// for a frame in that game; here the next life is appearing by then. A bomb
+// that the lying figure touches is taken, and if it's the last, the level ends
+// there, no life lost: last (LevelLoop goes on through a death).
+func (g *Game) atariDying() (last bool) {
 	a := &g.Jumpman.Atari
 	a.Picture = atariDead
 	for i := range atariDyingTicks {
@@ -581,13 +592,19 @@ func (g *Game) atariDying() {
 			a.Picture = atariDead + a.DyingTurn
 		}
 		if i == atariDyingTicks-1 {
-			return
+			break
 		}
 		g.setPlayerFrame([2]byte{0x24, 0x2C}[a.Picture-atariDead])
 		g.updateSprites()
-		g.rules.deadFrames(2, hazard.Lying)
+		for range 2 {
+			g.rules.deadFrames(1, hazard.Lying)
+			if g.atariLook(g.atariField()); g.collectBomb() {
+				return true
+			}
+		}
 		g.keypadCommands()
 	}
+	return false
 }
 
 const (
@@ -630,19 +647,26 @@ func (g *Game) atariLevelEnd() {
 // atariBodyTouches: whether a # of art, a picture in clocks and lines with
 // its top left at clock, line, is on a pixel of the player's body (P0PL).
 func (j *Jumpman) atariBodyTouches(art []string, clock, line int) bool {
-	body := atariPictures[j.Atari.Picture-1][:10]
+	body, _ := j.atariTouches(art, clock, line)
+	return body
+}
+
+// atariTouches is atariBodyTouches, and legs whether one is on the line under
+// the body (P1PL).
+func (j *Jumpman) atariTouches(art []string, clock, line int) (body, legs bool) {
+	man := atariPictures[j.Atari.Picture-1]
 	for y, row := range art {
 		by := line + y - j.signedY() - 1
-		if by < 0 || by >= len(body) {
+		if by < 0 || by >= len(man) {
 			continue
 		}
 		for x := range row {
-			if bx := clock + x - j.Atari.Clock; row[x] == '#' && bx >= 0 && bx < len(body[by]) && body[by][bx] == '#' {
-				return true
+			if bx := clock + x - j.Atari.Clock; row[x] == '#' && bx >= 0 && bx < len(man[by]) && man[by][bx] == '#' {
+				body, legs = body || by < 10, legs || by == 10
 			}
 		}
 	}
-	return false
+	return body, legs
 }
 
 // atariDraw puts the player's sprites where the figure is: past the

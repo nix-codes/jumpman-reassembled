@@ -81,6 +81,21 @@ type Ladder interface {
 	LadderColumns() []byte
 }
 
+// Floor is a Hazard whose pictures hold the player up as a girder does, on a
+// level with the Atari's player: Floor is asked every frame, after Frame, for
+// where the last frame showed them. A player whose body they touch they lift,
+// as girders do.
+type Floor interface {
+	Floor() []Footing
+}
+
+// Footing is a picture to stand on, as World.TouchesPlayer's, with its
+// top-left corner at screen X, Y.
+type Footing struct {
+	Art  []string
+	X, Y int
+}
+
 // Pusher is a Hazard that can take the joystick from the player: as it's
 // read, Push returns a direction (input.StickUp, StickRight, StickLeft,
 // or a mix) to hold with fire, so the player jumps that way, or 0 to
@@ -254,6 +269,10 @@ type World interface {
 	// a pixel of the body, on a level with the Atari's player; their
 	// outline's box, on others.
 	TouchesPlayer(art []string, x, y int) bool
+	// BulletTouches reports whether one of the level's bullets, as the last
+	// frame showed them, touches the player: only on a level with the Atari's
+	// player (AtariBullets).
+	BulletTouches() bool
 	// TouchesField reports whether art, a picture as TouchesPlayer's,
 	// touches anything of the playfield, whatever its kind, with its
 	// top-left corner at screen x, y. On a level with the Atari's player it

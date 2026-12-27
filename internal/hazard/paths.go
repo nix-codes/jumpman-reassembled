@@ -194,13 +194,30 @@ func (w *pathWalker) step(net *pathNet, holds func(when int) bool) (moved bool, 
 		w.y += w.dy
 		return true, 0
 	}
+	return false, w.read(net, holds)
+}
+
+// stride takes a step of the walker's move, at its end the first of the next
+// one, so a move of n steps takes n (as PlatformHandler, NextSegment).
+func (w *pathWalker) stride(net *pathNet) {
+	if w.left == 0 {
+		w.read(net, nil)
+	}
+	w.left--
+	w.x += w.dx
+	w.y += w.dy
+}
+
+// read reads the walker's next move, going where the gos before it say, and
+// returns how many forks it took.
+func (w *pathWalker) read(net *pathNet, holds func(when int) bool) (forks int) {
 	for {
 		s := net.steps[w.at]
 		w.at++
 		switch {
 		case s.n != 0:
 			w.dx, w.dy, w.left = s.dx, s.dy, s.n
-			return false, forks
+			return forks
 		case s.when == always:
 			w.at = s.to
 		case holds(s.when):

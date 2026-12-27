@@ -155,6 +155,16 @@ func (c *cartridgeRules) hits() bool {
 	return false
 }
 
+func (c *cartridgeRules) floor() []hazard.Footing {
+	var fs []hazard.Footing
+	for _, h := range c.hazards {
+		if f, ok := h.(hazard.Floor); ok {
+			fs = append(fs, f.Floor()...)
+		}
+	}
+	return fs
+}
+
 // push: the first of the hazards to push the player, as they're asked
 // in the level's order.
 func (c *cartridgeRules) push() byte {
@@ -332,6 +342,11 @@ func (w world) TouchesPlayer(art []string, x, y int) bool {
 		}
 	}
 	return false
+}
+
+func (w world) BulletTouches() bool {
+	c, ok := w.g.rules.(*cartridgeRules)
+	return ok && c.bullets != nil && c.bullets.TouchPlayer(w)
 }
 
 func (w world) TouchesField(art []string, x, y int) bool {

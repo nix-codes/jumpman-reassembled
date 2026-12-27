@@ -126,6 +126,7 @@ A hazard implements these if it needs them:
 | `Jumper` | `Jumped(w)` | after the first step of any jump |
 | `BombHolder` | `Bombs()` | as the level starts: bombs of its own, added to the bombs left, taken with `World.DefuseBomb`. A level drawn in pixels with one can have no `"bombs"` |
 | `Ladder` | `LadderColumns()` | as the file is read: its sprites are ladders, climbed at these X positions |
+| `Floor` | `Floor()` | every frame, after `Frame`, on a level with `atari_player` only: pictures that hold the player up as a girder does, and where the last frame showed them |
 | `Pusher` | `Push(w)` | as the joystick is read (each tick unless jumping or falling, and as a jump lands): a direction to jump in instead, with fire, or 0 |
 | `Shooter` | `Shoot(w, stick, fire)` | each tick, before the hazards' `Tick`s, whatever the player is doing: the joystick's direction and fire. While a level has one, fire never jumps |
 | `SideShooter` | `ShootsAside()` | never called: having it, fire with the joystick to a side doesn't jump, and is the hazard's (`World.Joystick`); with the stick up or let go it's the player's as ever |
@@ -201,7 +202,8 @@ Hooks get a `World`: what a hazard can see and do of the game.
   tile as 6-pixel pieces, in $A4-$A8, and `flames` JM's flame, in
   $A4-$B8, and `runaways` JM's running bomb, in $A4, and `hunters` JM's
   robot, in $A4-$B8, and `hail` JM's hailstone, in $A4, and `dragons`
-  JM's dragon and sword, in $A4-$C0, and `gates` JM's "500", in $A4-$A8.
+  JM's dragon and sword, in $A4-$C0, and `gates` JM's "500", in $A4-$A8, and `platforms`
+  JM's platform, in $A4-$B0.
 - **Colours** are the chip's: 0 transparent, 1 black, 2 medium green, 3
   light green, 4 dark blue, 5 light blue, 6 dark red, 7 cyan, 8 medium
   red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13
@@ -271,4 +273,5 @@ input and compares what the player sees at every frame.
 | `dragons` | `dragons`: `x` (from -64), `y`, `colour`, `path`; `heights`: by name, a Y; `paths`: as `hunters`', a fork's `"when"` a height's name; `sword_colour`, `points` (0-1000), `hits` (4), `walls`: `x`, `y`, `width`, `height`, `by` | walk a network of paths, taking a fork if the player is at its height or lower; no chance in it; kill, to the pixel. The player throws a sword at them, one at a time, with fire and a side (a `SideShooter`): one hit starts again from its place, for `points`, and every `hits` hits the next of `walls` moves down (JM's level 14, DRAGON SLAYER) |
 | `hunters` | `middle`: `x`, `y`; `hunters`: `x`, `y`, `colour`, `path`; `paths`: by name, moves `[dx, dy, steps]` and `{"when": quarter, "go": path}` | walk a network of paths, at its forks turning by the quarter of the screen the player is in, whistling; no chance in it; kill, to the pixel (JM's level 12, ROBOTS II). Another walker on such a network can use `paths.go` with its own conditions |
 | `gates` | `shape`; `gates`: `x`, `y`, `open`, `shut`, `from`, `goes`, `swings`, `guards`; `guard`: `left`, `right`, `y`; `points` (100-9999, 500), `bombs`: `shape`, `x`, `y`, `opens`, `shuts`, `seen`; `actions`: `bomb`, `opens`, `shuts`, `fades` | bars that grow down to shut a way or shrink to open it, a line a tick, by the bombs taken, on their own, or against a player who comes near; bombs of its own behind them, extra ones: they count for the level's, but it doesn't need them; bombs that make the player fade out of sight, and past the guards. The bars kill, to the pixel (JM's level 15, GRAND PUZZLE II; pixel levels only) |
+| `platforms` | `platforms`: `x`, `y`, `colour`, `path`; `paths`: as `hunters`', without forks, a move's `dx` in clocks (a pixel and a half) | 24×6 platforms that go round on paths, a step a tick, through a player's fall too; still while the player is dead; they hold the player up as a girder does (a `Floor`), but don't carry them along; harmless (JM's level 16, RIDE AROUND; levels with `atari_player` only) |
 | `patrol` | `from`, `to`, `y`, `speed`, `colour` | paces between two points; kills (this guide's example) |

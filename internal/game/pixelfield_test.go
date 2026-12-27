@@ -1689,6 +1689,89 @@ func TestFaithfulRunaways(t *testing.T) {
 	}
 }
 
+// TestFaithfulPlatforms: level 16 can be finished in one life with its
+// platforms (its bullets, which come at random, left out), over the gaps in
+// the middle and along the bottom on them. On one the player stands, going
+// where they walk and not where it goes; it rises under them, and they with it.
+func TestFaithfulPlatforms(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := c.Levels[15].Bullets; n != 2 {
+		t.Errorf("%d bullets, want 2", n)
+	}
+	c.Levels[15].Bullets = 0
+	var in [2]input.Controller
+	start := func() *Runner {
+		in = [2]input.Controller{}
+		r := startLevel(t, c, &in, LevelPlay{Level: 16, Speed: 4, Lives: 4})
+		untilAppeared(t, r)
+		return r
+	}
+	// The sticks, each for so many frames, capitals with fire: level16.py's
+	// FINISH, which finishes the original too.
+	const finish = "l95 .12 u128 .24 U4 .70 r30 .12 u80 .12 r40 .12 U4 .70 r22 .12 R4 .70 r50 .12 R4 .70 r10 .12 U4 .70 l14 .12 L4 .70 l18 " +
+		".12 d80 .12 r32 .12 U4 .70 d214 .12 r56 .12 l24 .12 u60 .12 r24 .12 l24 .12 u92 .12 l44 .504 L4 .70 l42 .12 l8 .12 L4 " +
+		".70 l38 .12 l48 .274 U2 .70 r22 .12 R4 .70 r10 .12 d80 .12 l32 .12 d216 .12 l32 .12 u60 .12 l16 .12 r16 .12 d60 .12 l16 " +
+		".12 r72 .24 r12 .12 r8 .12 r8 .12 r8 .12 r8 .12 r8 .12 r8 .12 r8 .12 r8 .12 r8 .12 r8 .12 r8 .1"
+	r := start()
+	frames(t, r, 5)
+	for _, s := range strings.Fields(finish) {
+		n, _ := strconv.Atoi(s[1:])
+		k := s[0] | 32
+		in[0] = input.Controller{Left: k == 'l', Right: k == 'r', Up: k == 'u', Down: k == 'd', FireLeft: s[0] >= 'A' && s[0] < 'a'}
+		for ; n > 0 && r.Outcome() == Playing; n-- {
+			frames(t, r, 1)
+		}
+	}
+	if p := r.Game.Players.Cur(); r.Outcome() != Completed || p.Lives != 4 || p.Score != 1400 {
+		t.Errorf("it ends with %v, %d lives, score %d, %d bombs left; want 4 and 1400", r.Outcome(), p.Lives, p.Score, r.Game.BombsLeft)
+	}
+
+	r = start()
+	g := r.Game
+	p := g.rules.(*cartridgeRules).hazards[0].(hazard.Floor)
+	for range 1000 { // on the right one's way up
+		if frames(t, r, 1); len(p.Floor()) == 2 && p.Floor()[1].X == 158 && p.Floor()[1].Y == 158 {
+			break
+		}
+	}
+	g.Jumpman.X, g.Jumpman.Y = 165, 147
+	for range 160 {
+		frames(t, r, 1)
+	}
+	f := p.Floor()[1]
+	if d := f.Y - int(g.Jumpman.Y); g.Jumpman.X != 165 || f.X != 158 || f.Y > 120 || d < 8 || d > 12 || g.Jumpman.Fall.Falling {
+		t.Errorf("the platform at %d, %d, the player at %d, %d: they should have come up with it", f.X, f.Y, g.Jumpman.X, g.Jumpman.Y)
+	}
+}
+
+// TestAtariDyingBomb: a bomb the Atari's player touches as they lie dead is
+// taken, and the last ends the level, no life lost.
+func TestAtariDyingBomb(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, last := range []bool{false, true} {
+		var in [2]input.Controller
+		r := startLevel(t, c, &in, LevelPlay{Level: 16, Speed: 4, Lives: 4})
+		untilAppeared(t, r)
+		g := r.Game
+		g.Jumpman.X, g.Jumpman.Y = 90, 165 // by the bomb at 98, 164
+		g.Jumpman.Atari.Dead = true
+		if last {
+			g.BombsLeft = 1
+		}
+		left := g.BombsLeft
+		frames(t, r, 20)
+		if g.Players.Cur().Score != 100 || g.BombsLeft != left-1 || last != (r.Outcome() == Completed) || g.Players.Cur().Lives != 4 {
+			t.Errorf("last %v: score %d, %d bombs left of %d, %d lives, %v", last, g.Players.Cur().Score, g.BombsLeft, left, g.Players.Cur().Lives, r.Outcome())
+		}
+	}
+}
+
 // TestFaithfulBullets: level 11 can be finished in one life with its
 // runaways and its two bullets on, the bullets shown over the playfield, in
 // the original's colour. (The route was searched for; r24 holds the

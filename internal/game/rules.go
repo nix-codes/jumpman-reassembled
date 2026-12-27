@@ -20,13 +20,14 @@ type levelRules interface {
 	// owners keep the state of the level's own sprites, which take
 	// their slots over as the level starts.
 	owners() []spriteOwner
-	start()     // LEVEL_INIT: the level starts
-	frame()     // each frame of play, before the timer counts
-	lateFrame() // the end of each frame, on a level with the Atari's player
-	timer()     // every TimerPeriod frames (LEVEL_TIMERS)
-	tick()      // each game-speed tick (LEVEL_SPECIALS)
-	hits() bool // whether the level's hazards touch the player (LEVEL_HAZARDS)
-	push() byte // a direction the level's hazards jump the player in, or 0
+	start()                  // LEVEL_INIT: the level starts
+	frame()                  // each frame of play, before the timer counts
+	lateFrame()              // the end of each frame, on a level with the Atari's player
+	timer()                  // every TimerPeriod frames (LEVEL_TIMERS)
+	tick()                   // each game-speed tick (LEVEL_SPECIALS)
+	hits() bool              // whether the level's hazards touch the player (LEVEL_HAZARDS)
+	floor() []hazard.Footing // what the level's hazards hold the player up with, on a level with the Atari's player
+	push() byte              // a direction the level's hazards jump the player in, or 0
 	// takesFire: the level's hazards take the fire button, with the
 	// joystick held this way: it doesn't jump.
 	takesFire(stick byte) bool
@@ -75,6 +76,8 @@ func (o originalRules) start() {
 func (o originalRules) frame() {}
 
 func (o originalRules) lateFrame() {}
+
+func (o originalRules) floor() []hazard.Footing { return nil }
 
 func (o originalRules) dots() []screen.Dot { return nil }
 

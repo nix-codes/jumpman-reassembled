@@ -92,6 +92,9 @@ func (g *Game) playTurn() (completed bool) {
 			if !g.playerDied() {
 				return false
 			}
+			if g.atariField() != nil && g.BombsLeft == 0 {
+				return true
+			}
 			continue
 		}
 		speedTick := g.Clock.SpeedTick
@@ -118,6 +121,9 @@ func (g *Game) playTurn() (completed bool) {
 				if !g.playerDied() {
 					return false
 				}
+				if g.BombsLeft == 0 {
+					return true
+				}
 				continue
 			}
 			g.rules.lateFrame()
@@ -130,13 +136,17 @@ func (g *Game) playTurn() (completed bool) {
 
 // PLAY_LEVEL.player_died: the player's fall reached the bottom. The
 // player spins, loses a life, and starts the level again if they have
-// one left: it returns false if they haven't.
+// one left: it returns false if they haven't. On a level with the Atari's
+// player they can take the last bomb as they lie there: BombsLeft is 0 then,
+// and no life lost.
 func (g *Game) playerDied() bool {
 	g.rules.fallEnded()
 	g.play(soundset.Death)
 	g.buildSpriteList()
 	if g.atariField() != nil {
-		g.atariDying()
+		if g.atariDying() {
+			return true
+		}
 	} else {
 		for range 32 {
 			g.deathFrame(0x24)

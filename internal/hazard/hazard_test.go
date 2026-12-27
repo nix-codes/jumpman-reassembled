@@ -34,10 +34,12 @@ type fakeWorld struct {
 	still    bool // the player doesn't move in this frame
 	lowered  [][5]int
 	falling  bool
-	shown    int // ColourPlayer's
+	shot     bool // a bullet touches the player
+	shown    int  // ColourPlayer's
 }
 
 func (w *fakeWorld) Joystick() (dx, dy int, fire bool) { return w.dx, w.dy, w.fire }
+func (w *fakeWorld) BulletTouches() bool               { return w.shot }
 func (w *fakeWorld) PlayerMoves() bool                 { return !w.still }
 func (w *fakeWorld) PlayerFalling() bool               { return w.falling }
 func (w *fakeWorld) ColourPlayer(c int)                { w.shown = c }

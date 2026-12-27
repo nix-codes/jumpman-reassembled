@@ -146,7 +146,7 @@ func TestAtariBulletsDead(t *testing.T) {
 		t.Errorf("they show as %v, want %v", got, want)
 	}
 	b.Restart(w)
-	if b.touch(w) || len(b.Dots()) != 0 {
+	if b.TouchPlayer(w) || len(b.Dots()) != 0 {
 		t.Error("some are left as the next life begins")
 	}
 	// After the last bomb a touch sets them going for good.
@@ -168,7 +168,7 @@ func TestAtariBulletsEdge(t *testing.T) {
 		x    byte
 		want bool
 	}{{0x20, false}, {0x21, true}, {0xDD, true}, {0xDE, false}} {
-		if b.list[0] = (atariBullet{state: bulletFired, x: tt.x, y: 80}); b.touch(w) != tt.want {
+		if b.list[0] = (atariBullet{state: bulletFired, x: tt.x, y: 80}); b.TouchPlayer(w) != tt.want {
 			t.Errorf("at X $%02X: touches %v", tt.x, !tt.want)
 		}
 	}

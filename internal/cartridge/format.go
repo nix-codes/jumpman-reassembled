@@ -471,6 +471,9 @@ func (fl fileLevel) hazards(l *Level) error {
 			l.LadderColumns = append(l.LadderColumns, ld.LadderColumns()...)
 			l.SpriteLadders = true
 		}
+		if _, ok := h.(hazard.Floor); ok && l.AtariPlayer == nil {
+			return fmt.Errorf(`hazard %d (%s) is something to stand on: that takes "atari_player"`, i+1, c.Kind)
+		}
 	}
 	if err := hazard.CheckSprites(l.Hazards); err != nil {
 		return err
