@@ -28,6 +28,16 @@ type fakeWorld struct {
 	defused  int
 	field    func(x, y int) bool // whether something is drawn there, for TouchesField
 	speed    int
+	dx, dy   int // the joystick
+	fire     bool
+	still    bool // the player doesn't move in this frame
+	lowered  [][5]int
+}
+
+func (w *fakeWorld) Joystick() (dx, dy int, fire bool) { return w.dx, w.dy, w.fire }
+func (w *fakeWorld) PlayerMoves() bool                 { return !w.still }
+func (w *fakeWorld) LowerField(x, y, width, h, by int) {
+	w.lowered = append(w.lowered, [5]int{x, y, width, h, by})
 }
 
 type drawnShape struct {
@@ -116,7 +126,7 @@ func mustNew(t *testing.T, object string) Hazard {
 func TestParseErrors(t *testing.T) {
 	for object, want := range map[string]string{
 		`{"count": 3}`:                    `"kind" is missing`,
-		`{"kind": "dragons"}`:             `no hazard of kind "dragons" (the kinds are [`,
+		`{"kind": "unicorns"}`:            `no hazard of kind "unicorns" (the kinds are [`,
 		`{"kind": "birds", "count": 0}`:   `birds: "count" is 0: it should be 1-8`,
 		`{"kind": "birds", "count": 9}`:   `"count" is 9`,
 		`{"kind": "birds", "speed": 2}`:   `birds: json: unknown field "speed"`,

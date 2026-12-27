@@ -75,8 +75,9 @@ func TestJMLevelEnd(t *testing.T) {
 // appears drops from AUDF 1 to near 255 in 43 frames; level 3's bomb
 // whistle is at its height, JM's Y (how far it has fallen + 1).
 func TestJMCodeSounds(t *testing.T) {
-	table := make([]sound.Song, len(JM.Songs))
-	for i, s := range JM.Songs {
+	numbered := JM.Table(nil, nil) // with a gap where the driver can't number one
+	table := make([]sound.Song, len(numbered.Songs))
+	for i, s := range numbered.Songs {
 		table[i] = sound.Song{Area: s.Area, Notes: slices.Clone(s.Notes)}
 	}
 	var d sound.Driver
@@ -86,8 +87,8 @@ func TestJMCodeSounds(t *testing.T) {
 	play := func(name string, height byte) {
 		e := Event{Name: name, JMJ: func(Context) { t.Fatalf("JM's set hasn't its own %s", name) }}
 		JM.Play(e, Context{
-			Own:     func(i int) { d.Play(i + 1) },
-			OwnSong: func(i int) *sound.Song { return &table[i] },
+			Own:     func(i int) { d.Play(numbered.Own(i)) },
+			OwnSong: func(i int) *sound.Song { return &table[numbered.Own(i)-1] },
 			Height:  height,
 		})
 	}

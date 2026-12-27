@@ -127,6 +127,7 @@ A hazard implements these if it needs them:
 | `Ladder` | `LadderColumns()` | as the file is read: its sprites are ladders, climbed at these X positions |
 | `Pusher` | `Push(w)` | as the joystick is read (each tick unless jumping or falling, and as a jump lands): a direction to jump in instead, with fire, or 0 |
 | `Shooter` | `Shoot(w, stick, fire)` | each tick, before the hazards' `Tick`s, whatever the player is doing: the joystick's direction and fire. While a level has one, fire never jumps |
+| `SideShooter` | `ShootsAside()` | never called: having it, fire with the joystick to a side doesn't jump, and is the hazard's (`World.Joystick`); with the stick up or let go it's the player's as ever |
 
 A `Ladder`'s columns are asked for once, as the file is read, and join
 the map's for the whole level: they can't change in play, so a ladder
@@ -149,6 +150,8 @@ Hooks get a `World`: what a hazard can see and do of the game.
 | `TouchesPlayer(art, x, y)` | whether a picture's pixels are on the player's: the body's with the Atari 800 Jumpman's player, else the hitbox |
 | `TouchesField(art, x, y)` | whether a picture's pixels are on anything drawn in the playfield, bombs too: JM's own shapes with the Atari 800 Jumpman's player, whose bounces lift the playfield 2 lines for a moment |
 | `Speed()` | the game's speed, 1-8: frames between ticks |
+| `Joystick()` | where the player's joystick points, and whether fire is held |
+| `PlayerMoves()` | whether the player moves in this frame, after the hazards' `Frame`: on a tick, or a step of a fall |
 | `MovePlayer(dx, dy)`, `PlacePlayer(x, y)` | move the player, or put them somewhere |
 | `SpritesTouching()` | the video chip's collision flag on the last frame: any two sprites touching |
 | `Solid(x, y)` | whether the map has a girder or ladder at a pixel, to land on |
@@ -157,6 +160,7 @@ Hooks get a `World`: what a hazard can see and do of the game.
 | `DefuseBomb()` | take one of a `BombHolder`'s bombs: the bomb's sound, 100 points, one bomb fewer left; the last ends the level |
 | `DrawShape(name, x, y)`, `EraseShape(name, x, y)` | stamp one of the level's shapes (its `"art"`) into the playfield, or take it off, on a level drawn in pixels |
 | `Pixel(x, y)` | the colour of the playfield's pixel at x, y, on a level drawn in pixels |
+| `LowerField(x, y, w, h, by)` | move a box of the playfield down over what's there, on a level drawn in pixels |
 
 ## Rules
 
@@ -191,7 +195,8 @@ Hooks get a `World`: what a hazard can see and do of the game.
   $A4, and `prizes` JM's "500", in $A8-$AC, and `pieces` JMJ's girder
   tile as 6-pixel pieces, in $A4-$A8, and `flames` JM's flame, in
   $A4-$B8, and `runaways` JM's running bomb, in $A4, and `hunters` JM's
-  robot, in $A4-$B8, and `hail` JM's hailstone, in $A4.
+  robot, in $A4-$B8, and `hail` JM's hailstone, in $A4, and `dragons`
+  JM's dragon and sword, in $A4-$C0.
 - **Colours** are the chip's: 0 transparent, 1 black, 2 medium green, 3
   light green, 4 dark blue, 5 light blue, 6 dark red, 7 cyan, 8 medium
   red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13
@@ -258,5 +263,6 @@ input and compares what the player sees at every frame.
 | `flames` | `shape`, `colours` | each jump starts a flame under the player's feet, which burns the level's shape out of what's there, girder or ladder; doesn't kill (JM's level 10, HOT FOOT; pixel levels only) |
 | `runaways` | `shape`, `spots`, `count`, `colour` | the level's bombs sit on random spots, drawn as `shape` (a colour that means nothing: touching one does nothing), and run away, at random and when the player comes into their square; a runner caught by touching it is defused. They don't kill (JM's level 11, RUNAWAY; pixel levels only) |
 | `hail` | `count` (1-4, 4), `colours` (2-15 each) | stones that fall straight down from above the player, 2 lines a tick, and bounce down, right or left at random off anything drawn; out at the bottom, they start again above the player; one colour for all, the next of `colours` each frame; still while the player is dead; kill, to the pixel (JM's level 13, HAILSTONES) |
+| `dragons` | `dragons`: `x` (from -64), `y`, `colour`, `path`; `heights`: by name, a Y; `paths`: as `hunters`', a fork's `"when"` a height's name; `sword_colour`, `points` (0-1000), `hits` (4), `walls`: `x`, `y`, `width`, `height`, `by` | walk a network of paths, taking a fork if the player is at its height or lower; no chance in it; kill, to the pixel. The player throws a sword at them, one at a time, with fire and a side (a `SideShooter`): one hit starts again from its place, for `points`, and every `hits` hits the next of `walls` moves down (JM's level 14, DRAGON SLAYER) |
 | `hunters` | `middle`: `x`, `y`; `hunters`: `x`, `y`, `colour`, `path`; `paths`: by name, moves `[dx, dy, steps]` and `{"when": quarter, "go": path}` | walk a network of paths, at its forks turning by the quarter of the screen the player is in, whistling; no chance in it; kill, to the pixel (JM's level 12, ROBOTS II). Another walker on such a network can use `paths.go` with its own conditions |
 | `patrol` | `from`, `to`, `y`, `speed`, `colour` | paces between two points; kills (this guide's example) |

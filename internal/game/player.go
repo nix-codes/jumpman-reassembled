@@ -146,7 +146,7 @@ func (g *Game) xInList(xs []byte, offset byte) bool {
 func (g *Game) readJoystick() {
 	stick, fire := g.joystick()
 	if g.forced == nil {
-		if g.rules.takesFire() {
+		if g.rules.takesFire(stick) {
 			fire = 0
 		}
 		if d := g.rules.push(); d != 0 {

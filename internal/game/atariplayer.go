@@ -274,7 +274,7 @@ func (g *Game) atariTick() {
 // instead of it if there's one, and no fire if a hazard takes it.
 func (g *Game) stickAndFire() (stick byte, fire bool) {
 	s, f := g.joystick()
-	if g.rules.takesFire() {
+	if g.rules.takesFire(s) {
 		f = 0
 	}
 	if d := g.rules.push(); d != 0 {

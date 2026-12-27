@@ -38,7 +38,8 @@ func untilAppeared(t *testing.T, r *Runner) {
 // route plays steps on r's level with in, as a player would, running
 // each frame with frame (by default, just r's): L19, R123,
 // U45, D157 hold a direction until X or Y gets there; ju, jl, jr jump
-// (held until Y changes); wN waits N frames. Each step then lets 12
+// (held until Y changes); wN waits N frames; flN and frN hold fire and a
+// side for N. Each step then lets 12
 // frames pass (70 after a jump). It returns a line per step, X, Y and
 // the bombs left after it, and stops at a death, a fall or a step that
 // doesn't get there.
@@ -68,6 +69,9 @@ func route(t *testing.T, r *Runner, in *[2]input.Controller, steps string, frame
 			c.Down, done = true, func() bool { return g.Jumpman.signedY() >= n }
 		case 'w':
 			max = n
+		case 'f':
+			max, _ = strconv.Atoi(s[2:])
+			c.FireLeft, c.Left, c.Right = true, s[1] == 'l', s[1] == 'r'
 		case 'j':
 			c.FireLeft = true
 			c.Up, c.Left, c.Right = s[1] == 'u', s[1] == 'l', s[1] == 'r'
@@ -573,6 +577,113 @@ func TestFaithfulHail(t *testing.T) {
 	frames(t, r, 60)
 	if g.Players.Cur().Lives != 3 || slices.Equal(stones(), was) {
 		t.Errorf("in the next life, with %d lives: the stones at %v, still", g.Players.Cur().Lives, stones())
+	}
+}
+
+// TestFaithfulDragons: level 14 can be finished in one life with its dragons
+// on, with the sword; straight down one catches the player. Fire with a
+// side throws and doesn't jump; with the stick up it jumps. Every fourth
+// dragon hit takes a piece off the bumps, seen and touched, for the lives after too.
+func TestFaithfulDragons(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	start := func() *Runner {
+		in = [2]input.Controller{}
+		r := startLevel(t, c, &in, LevelPlay{Level: 14, Speed: 4, Lives: 4})
+		untilAppeared(t, r)
+		return r
+	}
+	// The sticks, each for so many frames, that finish it in the original too
+	// (level14.py's FINISH), capitals with fire.
+	const finish = "l72 L8 l80 L8 l88 L8 l16 d80 r64 R8 r96 R8 r88 R8 d80 L8 l96 L8 l48 d8 l16 L8 l72 r8 L8 l16 d64 R8 d16 r64 R8 " +
+		"r96 R8 r72 d8 R8 r16 d80 l32 L8 l120 L8 l88 L8 l16"
+	r := start()
+	frames(t, r, 5) // the 4 frames any tick fits in: 4-7
+	for _, s := range strings.Fields(finish) {
+		n, _ := strconv.Atoi(s[1:])
+		in[0] = input.Controller{Left: s[0]|32 == 'l', Right: s[0]|32 == 'r', Down: s[0] == 'd', FireLeft: s[0] < 'a'}
+		for ; n > 0 && r.Outcome() == Playing; n-- {
+			frames(t, r, 1)
+		}
+	}
+	if p := r.Game.Players.Cur(); r.Outcome() != Completed || p.Lives != 4 || p.Score != 400 {
+		t.Errorf("it ends with %v, %d lives, score %d; want 4 and the bomb's 100 and six dragons' 300", r.Outcome(), p.Lives, p.Score)
+	}
+	r = start()
+	if lines := route(t, r, &in, "L21 D39 R225 D79 L21 D119 R225 D159 L24", nil); lines[len(lines)-1] != "died" {
+		t.Errorf("straight there ends %q", lines)
+	}
+
+	r = start()
+	g := r.Game
+	swords := func() screen.Sprite {
+		at := make([]screen.Sprite, 3)
+		g.rules.(*cartridgeRules).hazards[0].Draw(at)
+		return at[2]
+	}
+	in[0] = input.Controller{Left: true, FireLeft: true}
+	x := g.Jumpman.X
+	for range 60 {
+		frames(t, r, 1)
+		if g.Jumpman.Jump.Dir != 0 {
+			t.Fatal("fire to a side jumps")
+		}
+	}
+	if g.Jumpman.X >= x || swords().Colour != 13 {
+		t.Errorf("fire to the left: from X %d to %d, the sword %+v", x, g.Jumpman.X, swords())
+	}
+	in[0] = input.Controller{}
+	frames(t, r, 120)
+	in[0] = input.Controller{Up: true, FireLeft: true}
+	frames(t, r, 8)
+	if g.Jumpman.Jump.Dir == 0 || swords().Y != hiddenY {
+		t.Errorf("fire and up: jump %d, the sword %+v", g.Jumpman.Jump.Dir, swords())
+	}
+
+	// In a fall the sword goes at its pace, a step every 2 frames.
+	r = start()
+	g = r.Game
+	frames(t, r, 20)
+	g.startFall()
+	in[0] = input.Controller{Left: true, FireLeft: true}
+	frames(t, r, 12)
+	thrown := swords()
+	if frames(t, r, 10); int(thrown.X)-int(swords().X) != 5*9/2 && int(thrown.X)-int(swords().X) != 5*9/2+1 {
+		t.Errorf("10 frames of a fall take the sword from X %d to %d", thrown.X, swords().X)
+	}
+
+	// The first bump's top moves down on it.
+	r = start()
+	p := r.Game.field.(*pixelField)
+	drawn := func() (rows []int) {
+		for y := 40; y < 48; y += 2 {
+			n := 0
+			for x := 188; x < 194; x++ {
+				if p.pix[y][x] != 0 && p.touch[y][pixel.Clock(x)] != 0 {
+					n++
+				}
+			}
+			rows = append(rows, n)
+		}
+		return rows
+	}
+	was := drawn()
+	world{r.Game}.LowerField(188, 42, 6, 6, 2)
+	if now := drawn(); was[1] == 0 || now[1] != 0 || !slices.Equal(now[2:], was[1:3]) {
+		t.Errorf("the bump's top was %v by rows, and is %v", was, now)
+	}
+	in[0] = input.Controller{}
+	r.Game.startFall()
+	life := r.Game.Players.Cur().Lives
+	for r.Game.Players.Cur().Lives == life {
+		frames(t, r, 1)
+	}
+	frames(t, r, 100)
+	if now := drawn(); now[1] != 0 {
+		t.Errorf("in the next life the bump is back: %v", now)
 	}
 }
 

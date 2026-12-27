@@ -119,12 +119,10 @@ func (c *cartridgeRules) tick() {
 	if c.level.Weave {
 		c.g.weave(&c.weaveSteps)
 	}
-	if c.takesFire() {
-		stick, fire := c.g.joystick()
-		for _, h := range c.hazards {
-			if s, ok := h.(hazard.Shooter); ok {
-				s.Shoot(world{c.g}, stick&0x0F, fire != 0)
-			}
+	stick, fire := c.g.joystick()
+	for _, h := range c.hazards {
+		if s, ok := h.(hazard.Shooter); ok {
+			s.Shoot(world{c.g}, stick&0x0F, fire != 0)
 		}
 	}
 	for _, h := range c.hazards {
@@ -155,11 +153,18 @@ func (c *cartridgeRules) push() byte {
 	return 0
 }
 
-// takesFire: whether one of the hazards shoots (hazard.Shooter).
-func (c *cartridgeRules) takesFire() bool {
+// takesFire: whether one of the hazards shoots (hazard.Shooter), or does with
+// the joystick to a side (hazard.SideShooter).
+func (c *cartridgeRules) takesFire(stick byte) bool {
+	dx, _ := joyXY(stick)
 	for _, h := range c.hazards {
-		if _, ok := h.(hazard.Shooter); ok {
+		switch h.(type) {
+		case hazard.Shooter:
 			return true
+		case hazard.SideShooter:
+			if dx != 0 {
+				return true
+			}
 		}
 	}
 	return false
@@ -335,6 +340,24 @@ func (w world) TouchesField(art []string, x, y int) bool {
 	return false
 }
 
+func (w world) Joystick() (dx, dy int, fire bool) {
+	stick, f := w.g.joystick()
+	x, y := joyXY(stick)
+	return int(x), int(y), f != 0
+}
+
+func (w world) PlayerMoves() bool {
+	switch j := &w.g.Jumpman; {
+	case w.g.atariField() != nil:
+		if j.Atari.Moving {
+			return j.Atari.FallWait == 1
+		}
+	case j.Fall.Falling:
+		return w.g.Clock.OddFrame
+	}
+	return w.g.Clock.SpeedTick
+}
+
 func (w world) Speed() int { return int(w.g.Players.Cur().Speed) }
 
 func (w world) PlaySoundAt(e soundset.Event, height byte) { w.g.playAt(e, height) }
@@ -362,6 +385,11 @@ func (w world) DrawShape(name string, x, y int) {
 func (w world) EraseShape(name string, x, y int) {
 	if p, ok := w.g.field.(*pixelField); ok {
 		p.eraseShape(name, x, y)
+	}
+}
+func (w world) LowerField(x, y, width, h, by int) {
+	if p, ok := w.g.field.(*pixelField); ok {
+		p.lower(x, y, width, h, by)
 	}
 }
 func (w world) Pixel(x, y int) byte {

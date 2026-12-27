@@ -86,13 +86,15 @@ var hunterArt = [6][]string{
 	{"........", "........", "..####..", ".######.", "...##...", "...##...", "..####..", ".######.", "##....##", "##....##"},
 }
 
-// hunterSprites are the pictures as sprites, a clock a pixel and a half: 1
-// and 2 pixels in turn, mirrored in the middle, so that a picture and its
-// mirror image stay so.
-var hunterSprites = func() map[byte]data.Sprite {
+var hunterSprites = clockSprites(hunterArt[:])
+
+// clockSprites are pictures of 8 clocks as sprites from hunterPattern on, a
+// clock a pixel and a half: 1 and 2 pixels in turn, mirrored in the middle,
+// so that a picture and its mirror image stay so.
+func clockSprites(pictures [][]string) map[byte]data.Sprite {
 	at := [9]int{0, 1, 3, 4, 6, 8, 9, 11, 12}
 	sprites := map[byte]data.Sprite{}
-	for i, art := range hunterArt {
+	for i, art := range pictures {
 		var s data.Sprite
 		for y := range s {
 			line := []byte("................")
@@ -108,7 +110,7 @@ var hunterSprites = func() map[byte]data.Sprite {
 		sprites[hunterPattern+4*byte(i)] = s
 	}
 	return sprites
-}()
+}
 
 func newHunters(settings []byte, _ Level) (Hazard, error) {
 	var s struct {
@@ -234,21 +236,26 @@ func (h *hunters) walk(w World) {
 	}
 	h.toggle ^= 1
 	for i := range h.h {
-		o := &h.h[i]
-		moved, forks := o.step(h.net, func(when int) bool { return when == quarter })
-		if moved {
-			o.picture = h.toggle
-			switch {
-			case o.dx == 0:
-				o.picture += 4
-			case o.dx < 0:
-				o.picture += 2
-			}
-		}
-		if forks > 0 {
+		if h.h[i].walk(h.net, h.toggle, func(when int) bool { return when == quarter }) > 0 {
 			w.PlaySound(hunterWhistle)
 		}
 	}
+}
+
+// walk is a step of o on net, toggle (0 or 1) being the walk's picture and
+// holds whether a fork's condition does. It returns the forks taken.
+func (o *hunter) walk(net *pathNet, toggle int, holds func(when int) bool) (forks int) {
+	moved, forks := o.step(net, holds)
+	if moved {
+		o.picture = toggle
+		switch {
+		case o.dx == 0:
+			o.picture += 4
+		case o.dx < 0:
+			o.picture += 2
+		}
+	}
+	return forks
 }
 
 // Tick: a touch counts until the next tick's look at Touches.

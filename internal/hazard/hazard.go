@@ -99,6 +99,13 @@ type Shooter interface {
 	Shoot(w World, stick byte, fire bool)
 }
 
+// SideShooter is a Hazard that takes the fire button while the joystick is
+// held to a side (World.Joystick, which it reads itself): fire doesn't jump
+// that way then, and with the stick up, down or let go it does what it always does.
+type SideShooter interface {
+	ShootsAside()
+}
+
 // Jumper is a Hazard that does something when the player jumps: Jumped
 // comes after the jump's first step, whatever they jump from, and for
 // the jumps hazards make them take too.
@@ -216,6 +223,13 @@ type World interface {
 	// top-left corner at screen x, y. On a level with the Atari's player it
 	// goes by the shapes' "touch", as they do.
 	TouchesField(art []string, x, y int) bool
+	// Joystick is the player's joystick: which way it points, -1, 0 or 1
+	// across and down, and whether fire is held.
+	Joystick() (dx, dy int, fire bool)
+	// PlayerMoves reports whether the player moves in this frame, after the
+	// hazards' Frame: on a game-speed tick, or while they fall on a step of
+	// the fall, which has a pace of its own.
+	PlayerMoves() bool
 	// Speed is the player's speed: frames between game-speed ticks, 1-8.
 	Speed() int
 	// MovePlayer moves the player by dx, dy pixels (wrapping at the
@@ -250,6 +264,10 @@ type World interface {
 	// (all but its '.'s) set to 0, as a stamp's "erase" does. Like
 	// DrawShape, only on a level drawn in pixels, with that shape.
 	EraseShape(name string, x, y int)
+	// LowerField moves w pixels by h lines of the playfield, from screen x,
+	// y, by lines down, over what's there, and leaves the lines at its top
+	// empty. Only on a level drawn in pixels.
+	LowerField(x, y, w, h, by int)
 	// DefuseBomb counts one of a BombHolder's bombs as taken: the bomb's
 	// sound, 100 points, and one bomb fewer left; the last ends the level.
 	DefuseBomb()

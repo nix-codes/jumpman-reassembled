@@ -264,6 +264,32 @@ func (p *pixelField) stamp(name string, x, y int, erase bool) {
 	}
 }
 
+// lower moves w pixels by h lines from x, y down by lines (a hazard's
+// World.LowerField), in what's seen and what's touched.
+func (p *pixelField) lower(x, y, w, h, by int) {
+	for line := y + h + by - 1; line >= y; line-- {
+		if line < 0 || line >= screen.PlayHeight {
+			continue
+		}
+		var from [screen.Width]byte
+		var fromTouch [pixel.TouchWidth]byte
+		if line-by >= max(y, 0) {
+			from = p.pix[line-by]
+			if p.touch != nil {
+				fromTouch = p.touch[line-by]
+			}
+		}
+		for c := max(x, 0); c < min(x+w, screen.Width); c++ {
+			p.pix[line][c] = from[c]
+		}
+		if p.touch != nil {
+			for c := max(pixel.Clock(x), 0); c < min(pixel.Clock(x+w), pixel.TouchWidth); c++ {
+				p.touch[line][c] = fromTouch[c]
+			}
+		}
+	}
+}
+
 // solid: as on tiles, whether the pixel at x or x+1, on the line below
 // sprite Y y, is green or dark blue.
 func (p *pixelField) solid(x, y byte) bool {
