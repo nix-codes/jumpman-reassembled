@@ -122,9 +122,9 @@ func jointsOf(p pose, phase, t, rising float64) joints {
 		down := joints{Hip: point{-0.2, 3.9}, Chest: point{0.2, 7.0}, Head: point{0.5, 9.1},
 			Feet: [2]point{{1.6, 0.5}, {-1.2, 0.3}}, Hands: [2]point{{2.9, 7.9}, {-2.9, 7.9}}}
 		return down.lerp(up, rising)
-	case jumpingUp:
-		return joints{Hip: point{0, 4.0}, Chest: point{0, 7.2}, Head: point{0, 9.3},
-			Feet: [2]point{{-0.8, 0.6}, {0.9, 0.1}}, Hands: [2]point{{-1.6, 10.4}, {1.6, 10.4}}}
+	case jumpingUp: // arms and legs spread, as in the original's picture
+		return joints{Hip: point{0, 4.0}, Chest: point{0, 7.0}, Head: point{0, 9.1},
+			Feet: [2]point{{-3.9, 0.7}, {3.9, 0.7}}, Hands: [2]point{{-4.1, 9.7}, {4.1, 9.7}}}
 	case tumbling:
 		f, g := math.Sincos(t * 13)
 		return joints{Hip: point{0, 4.0}, Chest: point{0, 6.8}, Head: point{0.2, 8.8},
@@ -258,7 +258,7 @@ func (f *figure) update(g *game.Game, t float64) (landed bool) {
 
 	rising := 1 - float64(g.Jumpman.Jump.Pos)/12
 	k := 0.38
-	if f.Pose == running || f.Pose == leaping {
+	if f.Pose == running || f.Pose == leaping || f.Pose == jumpingUp {
 		k = 0.6
 	}
 	f.Joints = f.Joints.lerp(jointsOf(f.Pose, f.Phase, t, math.Max(0, math.Min(1, rising))), k)
