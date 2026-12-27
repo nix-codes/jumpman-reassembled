@@ -36,6 +36,7 @@ type fakeWorld struct {
 	falling  bool
 	shot     bool // a bullet touches the player
 	shown    int  // ColourPlayer's
+	picture  int
 }
 
 func (w *fakeWorld) Joystick() (dx, dy int, fire bool) { return w.dx, w.dy, w.fire }
@@ -70,6 +71,8 @@ func (w *fakeWorld) Pixel(x, y int) byte { return w.pix[[2]int{x, y}] }
 
 func (w *fakeWorld) Random() byte        { w.r += 37; return w.r }
 func (w *fakeWorld) Player() (x, y byte) { return w.x, w.y }
+
+func (w *fakeWorld) PlayerPicture() int { return max(w.picture, 1) }
 
 func (w *fakeWorld) PlayerAt() (x, y int) { return int(w.x), playerY(w.y) }
 

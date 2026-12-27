@@ -348,6 +348,18 @@ func (w world) PlayerAt() (x, y int) {
 	return int(j.X), j.signedY()
 }
 
+func (w world) PlayerPicture() int {
+	if w.g.atariField() != nil {
+		return max(int(w.g.Jumpman.Atari.Picture), 1)
+	}
+	for i, p := range atariFrames {
+		if i != 0 && p == w.g.SpriteAttrs[playerSprite1].Pattern {
+			return i
+		}
+	}
+	return atariStanding
+}
+
 func (w world) TouchesPlayer(art []string, x, y int) bool {
 	j := &w.g.Jumpman
 	if w.g.atariField() != nil {

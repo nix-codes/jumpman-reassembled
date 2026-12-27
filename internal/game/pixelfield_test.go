@@ -1843,7 +1843,7 @@ func finish(t *testing.T, n int, steps string) *Runner {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Levels[n-1].Bullets == 0 {
+	if c.Levels[n-1].Bullets == 0 && n != 23 {
 		t.Error("no bullets, want some")
 	}
 	c.Levels[n-1].Bullets = 0
@@ -1975,6 +1975,38 @@ func TestFaithfulFreeze(t *testing.T) {
 		if frames(t, r, 8); !frozen() && g.Jumpman.Y == y {
 			t.Error("thawed, they don't climb")
 		}
+	}
+}
+
+// TestFaithfulShadows: level 23 can be finished in one life, its shadows after
+// the player (the sticks are level23.py's FINISH); and a player who takes a bomb
+// and then stands still is caught by its shadow.
+func TestFaithfulShadows(t *testing.T) {
+	finish(t, 23, ".1 l124 l100 r100 u128 l48 u64 l120 r28 R8 .88 r92 u64 l48 r168 d64 l64 d64 r64 "+
+		"d64 l120 u64 l168 r64 d64 l64 r16 d128 l16 r120 u64 r100 R8 .84")
+
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 23, Speed: 4, Lives: 4})
+	untilAppeared(t, r)
+	g := r.Game
+	bombs := g.BombsLeft
+	for i := 0; g.BombsLeft == bombs; i++ { // up the slope they start on, jumping at its bomb
+		if i == 60 {
+			t.Fatal("no bomb is taken")
+		}
+		in[0] = input.Controller{Left: true, FireLeft: true}
+		frames(t, r, 8)
+	}
+	in[0] = input.Controller{}
+	for i := 0; !g.Jumpman.Fall.Falling; i++ {
+		if i == 300 {
+			t.Fatal("standing still, the player isn't caught by the shadow")
+		}
+		frames(t, r, 1)
 	}
 }
 

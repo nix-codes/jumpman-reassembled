@@ -68,23 +68,28 @@ const (
 	flakeFliesOff
 )
 
+// The clocks the Atari's screen shows, and touches are seen on, from the
+// playfield's left edge.
 const (
-	maxFlakes     = 4
-	flakePace     = 4 // frames a step
-	flakeStep     = 2 // clocks or lines
-	flakeLeft     = 0x08
-	flakeRight    = 0xF8
-	flakeTop      = 0x05 // above this line it's out
-	flakeBottom   = 0xC4 // and from this one on
-	flakeSeenFrom = 34   // the clocks that game's screen shows, and touches are seen on
-	flakeSeenTo   = 222
-	flakeOffX     = 48 // the playfield's left edge
-	flakeOffY     = 32 // and top
-	flakeSounds   = 4  // the turn that sounds
-	flakeFrames   = 246
-	flakeEvery    = 8
-	flakeColour   = 15
-	flakePattern  = 0xA4
+	seenFrom = 34 - flakeOffX
+	seenTo   = 222 - flakeOffX
+)
+
+const (
+	maxFlakes    = 4
+	flakePace    = 4 // frames a step
+	flakeStep    = 2 // clocks or lines
+	flakeLeft    = 0x08
+	flakeRight   = 0xF8
+	flakeTop     = 0x05 // above this line it's out
+	flakeBottom  = 0xC4 // and from this one on
+	flakeOffX    = 48   // the playfield's left edge
+	flakeOffY    = 32   // and top
+	flakeSounds  = 4    // the turn that sounds
+	flakeFrames  = 246
+	flakeEvery   = 8
+	flakeColour  = 15
+	flakePattern = 0xA4
 )
 
 // flakeArt is JM's snowflake (FlakeGfx), a character a colour clock wide and a
@@ -314,9 +319,12 @@ func (f *flake) line() int  { return int(f.y) - flakeOffY }
 
 // seen is its picture without what's past the screen's edges, which touches
 // nothing: a player falls and jumps out there too.
-func (f *flake) seen() []string {
-	art := flakeArt[f.turn]
-	left, right := max(flakeSeenFrom-int(f.x), 0), min(flakeSeenTo-int(f.x), 8)
+func (f *flake) seen() []string { return seen(flakeArt[f.turn], f.clock()) }
+
+// seen is art, 8 clocks wide, at clock, without what's past the edges of the
+// Atari's screen.
+func seen(art []string, clock int) []string {
+	left, right := max(seenFrom-clock, 0), min(seenTo-clock, 8)
 	if left == 0 && right == 8 {
 		return art
 	}

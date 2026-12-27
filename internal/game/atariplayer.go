@@ -14,7 +14,7 @@ import (
 // player (player.go) with the differences made up for. Names in brackets
 // are that game's.
 //
-// It goes by what the figure touches (atariPictures against pixel.Touch):
+// It goes by what the figure touches (pixel.AtariFigure against pixel.Touch):
 // Body's and Legs' contacts are its collision registers. Green holds the
 // player up, and so does any part of a ladder or a rope, in reach of being
 // climbed or not. With green at their body they're lifted 2 lines a tick:
@@ -203,7 +203,7 @@ func (g *Game) atariLook(p *pixelField) {
 	a := &j.Atari
 	a.Body, a.Legs = 0, 0
 	top := g.atariTop()
-	for dy, line := range atariPictures[a.Picture-1] {
+	for dy, line := range pixel.AtariFigure[a.Picture-1] {
 		for dx := range line {
 			if line[dx] != '#' || dy == 10 && a.NoLegs {
 				continue
@@ -271,7 +271,7 @@ func (p *pixelField) atariTakeBomb() int {
 	top := p.g.atariTop()
 	for i, b := range p.shapes.Bombs {
 		x, y := j.Atari.Clock-pixel.Clock(b.X), top-b.Y
-		for dy, line := range atariPictures[j.Atari.Picture-1][:10] {
+		for dy, line := range pixel.AtariFigure[j.Atari.Picture-1][:10] {
 			for dx := range line {
 				row, col := (y+dy)>>1, x+dx
 				if t := p.shapes.Bomb.Touch; line[dx] == '#' && row >= 0 && row < len(t) && col >= 0 && col < len(t[row]) &&
@@ -700,7 +700,7 @@ func (j *Jumpman) atariBodyTouches(art []string, clock, line int) bool {
 // atariTouches is atariBodyTouches, and legs whether one is on the line under
 // the body (P1PL).
 func (j *Jumpman) atariTouches(art []string, clock, line int) (body, legs bool) {
-	man := atariPictures[j.Atari.Picture-1]
+	man := pixel.AtariFigure[j.Atari.Picture-1]
 	for y, row := range art {
 		by := line + y - j.signedY() - 1
 		if by < 0 || by >= len(man) {

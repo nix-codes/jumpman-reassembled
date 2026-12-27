@@ -468,7 +468,7 @@ func TestAtariBodyTouches(t *testing.T) {
 	j.Atari.Clock, j.Atari.Picture = 76, 1
 	for y := -2; y < 14; y++ {
 		for x := -2; x < 10; x++ {
-			want := x >= 0 && x < 8 && y >= 0 && y < 10 && atariPictures[0][y][x] == '#'
+			want := x >= 0 && x < 8 && y >= 0 && y < 10 && pixel.AtariFigure[0][y][x] == '#'
 			if got := j.atariBodyTouches([]string{".#"}, 76+x-1, 64+y); got != want {
 				t.Errorf("a pixel at %d, %d of the picture touches: %v, want %v", x, y, got, want)
 			}

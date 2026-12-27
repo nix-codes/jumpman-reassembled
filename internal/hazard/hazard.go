@@ -287,6 +287,9 @@ type World interface {
 	// PlayerAt is Player, as numbers: a Y above the screen's top is
 	// negative, and so is the X of an Atari player off its left edge.
 	PlayerAt() (x, y int)
+	// PlayerPicture is which of pixel.AtariFigure's pictures the player is
+	// in, from 1: Jumpman Junior's player's as the nearest, 1 if none is.
+	PlayerPicture() int
 	// TouchesPlayer reports whether art, a picture with a # for each of its
 	// pixels, a colour clock of the Atari's wide (a pixel and a half) and a
 	// line high, touches the player with its top-left corner at screen x, y:
