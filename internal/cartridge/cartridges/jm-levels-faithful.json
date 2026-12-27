@@ -7650,7 +7650,7 @@
    "hazards": [
     {
      "kind": "dragons",
-     "sword_colour": 13,
+     "sword_colour": 5,
      "points": 50,
      "dragons": [
       {
@@ -8370,7 +8370,7 @@
     ],
     "cycle": {
      "colour": "8",
-     "shown": "A86DD5554773CCAE"
+     "shown": "A66DD444477CCCAE"
     }
    },
    "hazards": [
