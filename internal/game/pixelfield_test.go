@@ -371,6 +371,11 @@ func TestFaithfulLevels(t *testing.T) {
 		{12, "R150 L135 U-1 L102 R135 D31 R207 L183 U-1 R231 L183 D31 R231 D63 L183 D95 L159 R231 D127 L183 D159 " +
 			"L15 R39 U127 L15 R63 U95 L45 L15 U63 R60 L39 U31 R54", "over"},
 		{12, "L99 U31 L15 U-1 R18 L15 D31 R99 D63 R135 D95 R231 D159 L222", "L222 X=222 Y=159 bombs=14"},
+		// Level 13: the 4 bombs, by the rope up and the rope down, and both
+		// ends of the girder at the top of the ladders between them.
+		{13, "U133 L108 U107 L96 w60 R108 U33 R123 U-1 L107 R123 R147 L123 D33 R138 D63 R153 w40 L138 D133 L123 D159 " +
+			"R225 U-1 L207 R225 D159 L21 U-1 R39", "over"},
+		{13, "U133 L108 U107 L96 w60 R108 U33 L93 R153", "R153 X=153 Y=31 bombs=4"},
 		// Level 10's centre ladder, cut by two of the floor's bombs: past
 		// either cut the player climbs, up and down; both stop them.
 		{10, "D159 L85 R123 U69 D159", "D159 X=123 Y=159 bombs=13"},
