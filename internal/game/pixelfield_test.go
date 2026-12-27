@@ -2010,6 +2010,24 @@ func TestFaithfulShadows(t *testing.T) {
 	}
 }
 
+// TestFaithfulJungle: level 24 can be finished in one life (the sticks are
+// level24.py's FINISH), and the two bombs on the ropes up at the sides leave
+// them whole.
+func TestFaithfulJungle(t *testing.T) {
+	r := finish(t, 24, ".9 u20 .8 u96 .8 l8 R4 .68 l8 L4 .68 l8 R4 .68 d96 .8 l20 L4 .68 l8 L4 .74 r8 L4 .68 l8 .116 r8 .8 r44 .8 d160 .8 r20 R4 "+
+		".68 r20 R4 .68 R4 .68 L4 .68 L4 .68 u20 .8 l8 .8 l20 R4 .68 d20 .8 r44 R4 .68 l8 .8 r20 R4 .140 l8 L4 .128 L4 .80 r20 R4 "+
+		".68 r8 L4 .68 l44 L4 .68 l44 L4 .68 l44 .8 l44 R4 .68 r44 R4 .68 r20 .8 d160 .8 u8 .8 l8 R4 .92 U4 .100 l8 U4 .92 l20 U4 "+
+		".92 R4 .72 r8 .8 d160 .8 l20 L4 .68 l20 L4 .68 l8 L4 .68 l20 L4 .172 r8 .16 r44 R4 .60")
+	touch := r.Game.field.(*pixelField).touch
+	for _, x := range []int{6, 152} { // the ropes, in the original's pixels
+		for y := 52; y < 84; y++ {
+			if touch.At(x, 2*y) == 0 && touch.At(x+1, 2*y) == 0 {
+				t.Errorf("the rope at %d has a gap at line %d", x, y)
+			}
+		}
+	}
+}
+
 // TestAtariJoltBomb: while a bounce's jolt has the playfield 2 lines up, what
 // the Atari's player touches is that much lower: a bomb their body's top just
 // reaches isn't touched.
