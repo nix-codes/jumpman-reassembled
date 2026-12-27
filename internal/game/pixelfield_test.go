@@ -585,10 +585,10 @@ func TestFaithfulHail(t *testing.T) {
 	}
 }
 
-// TestFaithfulDragons: level 14 can be finished in one life with its dragons
-// on, with the sword; straight down one catches the player. Fire with a
-// side throws and doesn't jump; with the stick up it jumps. Every fourth
-// dragon hit takes a piece off the bumps, seen and touched, for the lives after too.
+// TestFaithfulGates: level 15 can be finished in one life with its bars on,
+// the player fading out and back on the way; the bars at the guards catch a
+// player in sight, and one out of sight gets through. The bars are drawn over
+// the playfield, and behind it while the player is out of sight.
 func TestFaithfulGates(t *testing.T) {
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
 	if err != nil {
@@ -658,6 +658,10 @@ func TestFaithfulGates(t *testing.T) {
 	}
 }
 
+// TestFaithfulDragons: level 14 can be finished in one life with its dragons
+// on, with the sword; straight down one catches the player. Fire with a
+// side throws and doesn't jump; with the stick up it jumps. Every fourth
+// dragon hit takes a piece off the bumps, seen and touched, for the lives after too.
 func TestFaithfulDragons(t *testing.T) {
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
 	if err != nil {
