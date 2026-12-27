@@ -162,3 +162,46 @@ func TestBlock(t *testing.T) {
 		}
 	}
 }
+
+// Level 6's climb turning into the other kind shows as ropes coming, and
+// breaks nothing up.
+func TestClimbChanges(t *testing.T) {
+	var start playNames
+	for row, tiles := range data.Levels[5].Map {
+		for col := range len(tiles) {
+			start[row*columns+col] = data.MapTile(tiles[col])
+		}
+	}
+	draw := func(names playNames, d data.Drawing) playNames {
+		for _, run := range d {
+			for n := range len(run.Tiles) {
+				row, col := run.Row, run.Col+n
+				if run.Down {
+					row, col = run.Row+n, run.Col
+				}
+				names[row*columns+col] = data.MapTile(run.Tiles[n])
+			}
+		}
+		return names
+	}
+	wavy := draw(start, data.L6Wavy)
+	dotted := draw(wavy, data.L6Dotted)
+	for _, c := range []struct {
+		from, to playNames
+		up       bool
+	}{{start, wavy, false}, {wavy, dotted, true}, {dotted, wavy, false}} {
+		var k Look
+		k.readTiles(&c.from)
+		k.shown, k.power = true, 1
+		k.readTiles(&c.to)
+		if len(k.fx.chunks) != 0 || len(k.built) != 0 {
+			t.Errorf("%d pieces fall and %d parts come", len(k.fx.chunks), len(k.built))
+		}
+		if len(k.fx.particles) == 0 || len(k.fx.flashes) == 0 {
+			t.Error("the climb's change doesn't show")
+		}
+		if len(k.level.Ropes) != 2 || k.level.Ropes[0].Up != c.up || k.level.Ropes[1].Up != c.up {
+			t.Errorf("ropes %v, want 2 that go up: %v", k.level.Ropes, c.up)
+		}
+	}
+}

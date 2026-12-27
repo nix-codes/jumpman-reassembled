@@ -50,7 +50,7 @@ In the game:
 - **#** opens the selection menu.
 - **0** pauses. Any of 1-9 resumes. The screen says to press 8, but any
   of them works.
-- **F9** switches Jumpman Junior's first five levels between the original's
+- **F9** switches Jumpman Junior's first six levels between the original's
   graphics and modern ones, a prototype (`-modern` starts with them on).
 
 ### Debug keys (`-debug`)

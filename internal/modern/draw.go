@@ -238,6 +238,7 @@ func (k *Look) drawFront() {
 
 	k.drawFires(shine)
 	k.drawStones(front, shine)
+	k.drawBars(front, shine)
 
 	f := &k.figure
 	if f.Shown && f.At.Y <= screen.PlayHeight+2 {
@@ -530,6 +531,7 @@ func (k *Look) drawLight() {
 	}
 	k.ladderLights(light)
 	k.stoneLights(light)
+	k.barLights(light)
 	for _, f := range k.fx.flashes {
 		light(f.At, f.Colour.mul(f.Life/f.Total), f.Radius)
 	}

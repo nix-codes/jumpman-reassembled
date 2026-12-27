@@ -214,7 +214,7 @@ func TestScarfRests(t *testing.T) {
 	}
 }
 
-// Only the original's first five levels have the modern look.
+// Only the original's first six levels have the modern look.
 func TestShows(t *testing.T) {
 	shows := func(cart *cartridge.Cartridge, n byte) bool {
 		var k Look
@@ -237,8 +237,11 @@ func TestShows(t *testing.T) {
 	if !shows(nil, 5) {
 		t.Error("level 5 isn't shown")
 	}
-	if shows(nil, 6) {
-		t.Error("level 6 is shown")
+	if !shows(nil, 6) {
+		t.Error("level 6 isn't shown")
+	}
+	if shows(nil, 7) {
+		t.Error("level 7 is shown")
 	}
 	for _, c := range cartridge.Included() {
 		if !c.Original && shows(c, 1) {

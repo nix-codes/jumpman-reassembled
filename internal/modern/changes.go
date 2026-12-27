@@ -53,6 +53,17 @@ func girderRows(n byte) (top, bottom int) {
 // hasLadder reports whether tile n is the left half of a ladder.
 func hasLadder(n byte) bool { return n == tileLadder || n == tileLadderCross }
 
+// ropeColour is the colour of the rope tile n has, if any.
+func ropeColour(n byte) (c rgb, ok bool) {
+	switch n {
+	case tileUpRope, tileUpRopeTop:
+		return upGlow, true
+	case tileDownRope, tileDownRopeTop, tileDownRopeEnd:
+		return downGlow, true
+	}
+	return rgb{}, false
+}
+
 // showChanges shows what changed in the level from the tiles was.
 func (k *Look) showChanges(was *playNames) {
 	coming := 0
@@ -82,6 +93,11 @@ func (k *Look) showChanges(was *playNames) {
 				k.fx.girderLost(at)
 			case thickBefore == 0 && thick > 0:
 				come(newPart{Row: row, Col: col, Top: at.Y + float64(top), Bottom: at.Y + float64(bottom)})
+			}
+			if c, ok := ropeColour(now); ok {
+				if old, had := ropeColour(before); !had || old != c {
+					k.fx.ropeCame(at.add(point{4, 4}), c, row%4 == 1)
+				}
 			}
 			switch {
 			case hasLadder(before) && !hasLadder(now):
@@ -157,4 +173,16 @@ func (e *effects) ladderLost(at point) {
 	e.sparks(middle, 12, ladderGlow, 0.9)
 	e.flash(middle, ladderGlow.mul(0.8), 45, 26)
 	e.shake = max(e.shake, 1.8)
+}
+
+// ropeCame is a tile of rope coming at at, its middle, or turning into the
+// other kind, as on level 6 with each bomb. Some light up what's around.
+func (e *effects) ropeCame(at point, c rgb, lit bool) {
+	for range 5 {
+		e.add(particle{At: at.add(point{between(-1.5, 1.5), between(-4, 4)}), V: point{between(-0.6, 0.6), between(-0.25, 0.25)},
+			Colour: c.mul(between(0.5, 1)), Size: between(0.2, 0.45), Life: between(14, 32), Drag: 0.93, Streak: 2.5})
+	}
+	if lit {
+		e.flash(at, c.mul(0.6), 42, 24)
+	}
 }
