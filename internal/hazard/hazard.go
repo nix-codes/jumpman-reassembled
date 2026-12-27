@@ -211,6 +211,13 @@ type World interface {
 	// a pixel of the body, on a level with the Atari's player; their
 	// outline's box, on others.
 	TouchesPlayer(art []string, x, y int) bool
+	// TouchesField reports whether art, a picture as TouchesPlayer's,
+	// touches anything of the playfield, whatever its kind, with its
+	// top-left corner at screen x, y. On a level with the Atari's player it
+	// goes by the shapes' "touch", as they do.
+	TouchesField(art []string, x, y int) bool
+	// Speed is the player's speed: frames between game-speed ticks, 1-8.
+	Speed() int
 	// MovePlayer moves the player by dx, dy pixels (wrapping at the
 	// screen's edges, as sprite positions do).
 	MovePlayer(dx, dy int)

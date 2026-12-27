@@ -307,6 +307,36 @@ func (w world) TouchesPlayer(art []string, x, y int) bool {
 	return false
 }
 
+func (w world) TouchesField(art []string, x, y int) bool {
+	drawn := func(dx, line int) bool { // on tiles
+		px := x + dx*3/2
+		return px >= 0 && px < screen.Width && line >= 0 && line < screen.PlayHeight &&
+			w.g.field.solid(byte(px), byte(line-1))
+	}
+	if p, ok := w.g.field.(*pixelField); ok {
+		drawn = func(dx, line int) bool { return p.at(x+dx*3/2, line) != 0 }
+		if p.atari != nil {
+			// In that game the playfield jumps up under the sprites. At speed
+			// 1, everything moving in every frame, it does so a frame late
+			// (measured on its level 13).
+			if a := &w.g.Jumpman.Atari; a.Jolt && (w.Speed() > 1 || a.FallWait == 1) {
+				y += 2
+			}
+			drawn = func(dx, line int) bool { return p.touch.At(pixel.Clock(x)+dx, line) != 0 }
+		}
+	}
+	for dy, line := range art {
+		for dx := range line {
+			if line[dx] == '#' && drawn(dx, y+dy) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (w world) Speed() int { return int(w.g.Players.Cur().Speed) }
+
 func (w world) PlaySoundAt(e soundset.Event, height byte) { w.g.playAt(e, height) }
 func (w world) PlacePlayer(x, y byte)                     { w.g.Jumpman.X, w.g.Jumpman.Y = x, y }
 func (w world) Solid(x, y byte) bool                      { return w.g.field.solid(x, y) }

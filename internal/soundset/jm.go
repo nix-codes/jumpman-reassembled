@@ -28,7 +28,7 @@ import (
 //	6-7  noise and its rate (tone 3): the step clicks (4)
 //	8-9  noise and its rate: a bullet (7), the fall's start (8), the
 //	     thud (8), a falling bomb's explosion (level 3's, 4), a shot and
-//	     a saucer hit (level 6's)
+//	     a saucer hit (level 6's), a hailstone's bounce (level 13's, 4)
 //	10   tone 2: a falling bomb's whistle (level 3's), a falling saucer's
 //	     (level 6's)
 //	11   tone 2: the player's fall whistle, and the tone as they appear
@@ -115,6 +115,7 @@ func newJM() *Set {
 	set("flames/start", "l10-flame", noise...)  // the flames hazard's
 	set("runaways/scare", "l11-scare", 3, 2, 9) // the runaways hazard's: both squeals, the second on noise
 	set("hunters/fork", "l12-branch", 2)        // the hunters hazard's: under tone 1's others, as JM's lowest priority (6)
+	set("hail/bounce", "l13-bounce", noise...)  // the hail hazard's
 	jmCodeSounds(s, play(own("fall", noise...)))
 	return s
 }

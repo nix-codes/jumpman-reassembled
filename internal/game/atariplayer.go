@@ -40,6 +40,7 @@ type atari struct {
 	FallWait   byte
 	BouncePath byte
 	BounceStep byte
+	Jolt       bool // the playfield is 2 lines higher, from a bounce's first step to its second (World.TouchesField)
 	Dead       bool // they've left the screen without falling
 
 	// NoLegs: the line under the body isn't there. Dying takes it away
@@ -127,7 +128,7 @@ func (g *Game) atariStart() {
 	j := &g.Jumpman
 	j.Fall = fall{}
 	j.Atari.Picture = atariStanding
-	j.Atari.Moving, j.Atari.Dead = false, false
+	j.Atari.Moving, j.Atari.Dead, j.Atari.Jolt = false, false, false
 	g.atariPlace()
 }
 
@@ -510,6 +511,7 @@ func (g *Game) atariFall() {
 	j := &g.Jumpman
 	a := &j.Atari
 	a.FallWait = 2
+	a.Jolt = false
 	if !a.Moving {
 		if j.signedY() >= atariBottomY {
 			a.Dead = true
@@ -528,6 +530,7 @@ func (g *Game) atariFall() {
 		}
 		g.play(soundset.Land)
 		a.BounceStep = 1
+		a.Jolt = true
 		a.BouncePath = 0
 		for a.BouncePath == 0 {
 			// Junior's STEP_RANDOM and not Rand.Next: that shifts the

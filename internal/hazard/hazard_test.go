@@ -26,6 +26,8 @@ type fakeWorld struct {
 	drawn    []drawnShape    // DrawShape's and EraseShape's
 	pix      map[[2]int]byte // Pixel's colours, 0 where not set
 	defused  int
+	field    func(x, y int) bool // whether something is drawn there, for TouchesField
+	speed    int
 }
 
 type drawnShape struct {
@@ -54,6 +56,18 @@ func (w *fakeWorld) TouchesPlayer(art []string, x, y int) bool {
 	dx, dy := (int(w.x)-x)*2/3, int(w.y)-y
 	return int(w.x) >= x && dy >= 0 && dy < len(art) && dx < len(art[dy]) && art[dy][dx] == '#'
 }
+
+// TouchesField: at the picture's left edge only.
+func (w *fakeWorld) TouchesField(art []string, x, y int) bool {
+	for dy := range art {
+		if w.field != nil && w.field(x, y+dy) {
+			return true
+		}
+	}
+	return false
+}
+
+func (w *fakeWorld) Speed() int { return max(w.speed, 1) }
 
 // PlaySound records JMJ's sounds for e, by number.
 func (w *fakeWorld) PlaySound(e soundset.Event) { w.PlaySoundAt(e, 0) }

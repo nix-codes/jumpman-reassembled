@@ -147,6 +147,8 @@ Hooks get a `World`: what a hazard can see and do of the game.
 | `Player()` | where the player is |
 | `PlayerAt()` | the same as numbers that can be below 0, above the screen |
 | `TouchesPlayer(art, x, y)` | whether a picture's pixels are on the player's: the body's with the Atari 800 Jumpman's player, else the hitbox |
+| `TouchesField(art, x, y)` | whether a picture's pixels are on anything drawn in the playfield, bombs too: JM's own shapes with the Atari 800 Jumpman's player, whose bounces lift the playfield 2 lines for a moment |
+| `Speed()` | the game's speed, 1-8: frames between ticks |
 | `MovePlayer(dx, dy)`, `PlacePlayer(x, y)` | move the player, or put them somewhere |
 | `SpritesTouching()` | the video chip's collision flag on the last frame: any two sprites touching |
 | `Solid(x, y)` | whether the map has a girder or ladder at a pixel, to land on |
@@ -189,7 +191,7 @@ Hooks get a `World`: what a hazard can see and do of the game.
   $A4, and `prizes` JM's "500", in $A8-$AC, and `pieces` JMJ's girder
   tile as 6-pixel pieces, in $A4-$A8, and `flames` JM's flame, in
   $A4-$B8, and `runaways` JM's running bomb, in $A4, and `hunters` JM's
-  robot, in $A4-$B8.
+  robot, in $A4-$B8, and `hail` JM's hailstone, in $A4.
 - **Colours** are the chip's: 0 transparent, 1 black, 2 medium green, 3
   light green, 4 dark blue, 5 light blue, 6 dark red, 7 cyan, 8 medium
   red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13
@@ -255,5 +257,6 @@ input and compares what the player sees at every frame.
 | `pieces` | `drops`: `bomb`, `shape`, `x`, `y`, `from`; `bottom`, `colour` | a drop's bomb takes a 6×6 piece out of a girder (a hole) and it falls, pushing through each girder it meets, which is redrawn 2-5 lines higher, with a clunk; kills (JM's level 9, LOOK OUT BELOW; pixel levels only) |
 | `flames` | `shape`, `colours` | each jump starts a flame under the player's feet, which burns the level's shape out of what's there, girder or ladder; doesn't kill (JM's level 10, HOT FOOT; pixel levels only) |
 | `runaways` | `shape`, `spots`, `count`, `colour` | the level's bombs sit on random spots, drawn as `shape` (a colour that means nothing: touching one does nothing), and run away, at random and when the player comes into their square; a runner caught by touching it is defused. They don't kill (JM's level 11, RUNAWAY; pixel levels only) |
+| `hail` | `count` (1-4, 4), `colours` (2-15 each) | stones that fall straight down from above the player, 2 lines a tick, and bounce down, right or left at random off anything drawn; out at the bottom, they start again above the player; one colour for all, the next of `colours` each frame; still while the player is dead; kill, to the pixel (JM's level 13, HAILSTONES) |
 | `hunters` | `middle`: `x`, `y`; `hunters`: `x`, `y`, `colour`, `path`; `paths`: by name, moves `[dx, dy, steps]` and `{"when": quarter, "go": path}` | walk a network of paths, at its forks turning by the quarter of the screen the player is in, whistling; no chance in it; kill, to the pixel (JM's level 12, ROBOTS II). Another walker on such a network can use `paths.go` with its own conditions |
 | `patrol` | `from`, `to`, `y`, `speed`, `colour` | paces between two points; kills (this guide's example) |

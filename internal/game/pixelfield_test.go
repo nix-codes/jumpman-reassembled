@@ -415,8 +415,9 @@ func TestFaithfulLevels(t *testing.T) {
 	// and TestFaithfulBlocks play them). Level 5's are its layout's too,
 	// without its vampires (TestFaithfulVampires), and level 6's without
 	// its saucers (TestFaithfulSaucers), and level 12's without its robots
-	// (TestFaithfulHunters).
-	for _, l := range []int{3, 4, 5, 6, 12} {
+	// (TestFaithfulHunters), and level 13's without its hail
+	// (TestFaithfulHail).
+	for _, l := range []int{3, 4, 5, 6, 12, 13} {
 		c.Levels[l-1].Hazards, c.Levels[l-1].Sprites = nil, data.SpriteRange{}
 	}
 	for i, tt := range routes {
@@ -493,6 +494,117 @@ func TestFaithfulHunters(t *testing.T) {
 		// The step the life can begin with is all.
 		if dx, dy := int(s.X)-int(was[i].X), int(s.Y)-int(was[i].Y); max(dx, -dx) > 3 || max(dy, -dy) > 2 {
 			t.Errorf("robot %d moved %d, %d while the player was dead", i+1, dx, dy)
+		}
+	}
+}
+
+// TestFaithfulHail: level 13 can be finished in one life with its hail on.
+// The four stones start over the player and fall 2 lines every 4 frames, at
+// speed 4; standing on the lowest girder gets the player killed by one, and while
+// they're dead the stones stand still, all 303 frames of it.
+func TestFaithfulHail(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	start := func() *Runner {
+		in = [2]input.Controller{}
+		r := startLevel(t, c, &in, LevelPlay{Level: 13, Speed: 4, Lives: 4})
+		untilAppeared(t, r)
+		return r
+	}
+	r := start()
+	lines := route(t, r, &in, "U133 w38 L108 U107 L96 w31 R108 U33 R123 U-1 L107 w33 R123 R147 L123 D33 w74 R138 D63 R153 w39 L138 "+
+		"w143 D133 w85 L123 D159 R225 w148 U-1 L207 R225 D159 w12 L21 w83 U-1 R39", nil)
+	if last := lines[len(lines)-1]; last != "over" || r.Outcome() != Completed || r.Game.Players.Cur().Lives != 4 {
+		t.Errorf("the route ends %q, outcome %v, lives %d:\n%s", last, r.Outcome(), r.Game.Players.Cur().Lives, strings.Join(lines, "\n"))
+	}
+
+	r = start()
+	g := r.Game
+	stones := func() []screen.Sprite {
+		at := make([]screen.Sprite, 4)
+		g.rules.(*cartridgeRules).hazards[0].Draw(at)
+		for i := range at {
+			at[i].Colour = 0 // changes every frame
+		}
+		return at
+	}
+	first := stones()
+	for n := 0; first[0].X == 0; n++ {
+		if n > 10 {
+			t.Fatal("no stones")
+		}
+		frames(t, r, 1)
+		first = stones()
+	}
+	for i, s := range first {
+		if s.X != g.Jumpman.X+3 || s != first[0] {
+			t.Errorf("stone %d starts at X %d, Y %d with the player at X %d", i+1, s.X, s.Y, g.Jumpman.X)
+		}
+	}
+	frames(t, r, 40)
+	if s := stones()[0]; int8(s.Y-first[0].Y) != 20 {
+		t.Errorf("40 frames on they've fallen %d lines, want 20", int8(s.Y-first[0].Y))
+	}
+	dead := func() bool { return g.Jumpman.Atari.Picture == atariDead }
+	if lines := route(t, r, &in, "U133 L108 w400 w400 w400 w400", nil); lines[len(lines)-1] != "falling" {
+		t.Fatalf("standing on the ladder's girder ends %q", lines)
+	}
+	for n := 0; !dead(); n++ {
+		if n > 500 {
+			t.Fatal("the fall never ends")
+		}
+		frames(t, r, 1)
+	}
+	was := stones()
+	for n := range 250 {
+		frames(t, r, 1)
+		if now := stones(); !slices.Equal(now, was) {
+			t.Fatalf("%d frames into the death they moved from %v to %v", n+1, was, now)
+		}
+	}
+	frames(t, r, 60)
+	if g.Players.Cur().Lives != 3 || slices.Equal(stones(), was) {
+		t.Errorf("in the next life, with %d lives: the stones at %v, still", g.Players.Cur().Lives, stones())
+	}
+}
+
+// TestFieldJolt: as the player bounces in a fall the playfield is 2 lines
+// higher for a hazard for 2 frames, at speed 1 for the second one only.
+func TestFieldJolt(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Levels[12].Hazards, c.Levels[12].Sprites = nil, data.SpriteRange{}
+	for speed, want := range map[byte]string{1: ".J", 4: "JJ"} {
+		var in [2]input.Controller
+		r := startLevel(t, c, &in, LevelPlay{Level: 13, Speed: speed, Lives: 4})
+		untilAppeared(t, r)
+		route(t, r, &in, "U133 L108 U107 L96", nil)
+		g := r.Game
+		w := world{g}
+		// The highest line of the floor under them.
+		y := g.Jumpman.signedY() + 8
+		x := int(g.Jumpman.X)
+		for !w.TouchesField([]string{"#"}, x, y) {
+			y++
+		}
+		g.startFall()
+		got := ""
+		for n := 0; g.Jumpman.Fall.Falling && n < 300; n++ {
+			frames(t, r, 1)
+			switch {
+			case w.TouchesField([]string{"#"}, x, y-2):
+				got += "J"
+			case got != "" || g.Jumpman.Atari.Jolt:
+				got += "."
+			}
+		}
+		if !strings.HasPrefix(got, want+".") {
+			t.Errorf("speed %d: from the first bounce on the floor is up %q, want %q", speed, got, want+".")
 		}
 	}
 }

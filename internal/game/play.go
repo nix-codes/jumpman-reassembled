@@ -105,6 +105,13 @@ func (g *Game) playTurn() (completed bool) {
 		}
 		if g.atariField() != nil {
 			g.atariBonusFrame()
+			// Off the screen without a fall: dead from this frame on.
+			if g.Jumpman.Atari.Dead && g.fallStep() {
+				if !g.playerDied() {
+					return false
+				}
+				continue
+			}
 		}
 		g.buildSpriteList()
 		g.Rand.Next()
