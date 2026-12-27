@@ -70,6 +70,11 @@ func TestHits(t *testing.T) {
 // the chords come with them.
 func TestTuneNotes(t *testing.T) {
 	t.Parallel()
+	t.Run("level start", func(t *testing.T) { testTuneNotes(t, 11, 250) })
+	t.Run("death", func(t *testing.T) { testTuneNotes(t, songDeath, 1100) })
+}
+
+func testTuneNotes(t *testing.T, tune, frames int) {
 	type note struct {
 		at   int
 		freq float64
@@ -77,7 +82,7 @@ func TestTuneNotes(t *testing.T) {
 	var want, got [2][]note
 	for i := range want {
 		at := 0
-		for _, n := range data.Sounds[11+i-1].Notes {
+		for _, n := range data.Sounds[tune+i-1].Notes {
 			if n.Kind == sound.Plain {
 				want[i] = append(want[i], note{at, frequency(n.Tone)})
 			}
@@ -86,8 +91,11 @@ func TestTuneNotes(t *testing.T) {
 	}
 	var w watcher
 	chords := map[int]int{} // when each came
-	run(t, 1, 250, psg.NewPSG(), func(f int, g *game.Game) {
+	run(t, 1, frames, psg.NewPSG(), func(f int, g *game.Game) {
 		c := w.watch(g)
+		if w.tune != tune {
+			return
+		}
 		for i, p := range c.Parts {
 			if p.Start {
 				got[i] = append(got[i], note{f, p.Freq})
@@ -100,22 +108,25 @@ func TestTuneNotes(t *testing.T) {
 	if len(got[0]) < 2 {
 		t.Fatal("the tune isn't heard")
 	}
-	// The tune has started when the first frame is seen: the second note
-	// tells when.
-	start := got[0][1].at - want[0][1].at
+	// The tune starts between frames, or before the first: the second note
+	// tells when, and the first is seen up to two frames later.
+	start, first := got[0][1].at-want[0][1].at, got[0][0].at
+	if first < start || first > start+2 {
+		t.Errorf("the tune is first heard on frame %d, but starts on %d", first, start)
+	}
 	for i := range want {
 		if len(got[i]) != len(want[i]) {
 			t.Fatalf("part %d has %d notes, want %d", i, len(got[i]), len(want[i]))
 		}
 		for j, n := range want[i] {
 			n.at += start
-			if g := got[i][j]; g.freq != n.freq || g.at != max(n.at, 0) {
+			if g := got[i][j]; g.freq != n.freq || g.at != max(n.at, first) {
 				t.Errorf("part %d's note %d is %v, want %v", i, j, g, n)
 			}
 		}
 	}
-	for _, c := range tunes[11].Chords {
-		if at, ok := chords[c.At]; len(c.Notes) > 0 && (!ok || at != max(c.At+start, 0)) {
+	for _, c := range tunes[tune].Chords {
+		if at, ok := chords[c.At]; len(c.Notes) > 0 && (!ok || at != max(c.At+start, first)) {
 			t.Errorf("the chord at %d came on frame %d, want %d", c.At, at, c.At+start)
 		}
 	}
@@ -125,6 +136,9 @@ func TestTuneNotes(t *testing.T) {
 func TestChords(t *testing.T) {
 	t.Parallel()
 	for n, tune := range tunes {
+		if tune.Synth != nil {
+			continue // it has none
+		}
 		length := 0
 		for part := range 2 {
 			at := 0

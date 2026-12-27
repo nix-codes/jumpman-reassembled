@@ -149,14 +149,17 @@ type reverb struct {
 // hallTime is how long the hall takes to go quiet (by 60 dB), in seconds.
 const hallTime = 2.6
 
-func newReverb() *reverb {
-	r := &reverb{pre: newDelay(Rate * 22 / 1000)}
+// newReverb is a hall, or something smaller: size is 1 for the hall, and
+// time how long it takes to go quiet.
+func newReverb(size, time float64) *reverb {
+	r := &reverb{pre: newDelay(int(Rate * 0.022 * size))}
 	for i, n := range []int{241, 557, 1103} {
-		r.spread[i] = newDelay(n)
+		r.spread[i] = newDelay(int(float64(n) * size))
 	}
 	for i, n := range []int{1613, 1949, 2311, 2707, 3181, 3617, 4099, 4591} {
+		n := int(float64(n) * size)
 		r.lines[i] = newDelay(n)
-		r.gain[i] = math.Pow(10, -3*float64(n)/Rate/hallTime)
+		r.gain[i] = math.Pow(10, -3*float64(n)/Rate/time)
 	}
 	return r
 }

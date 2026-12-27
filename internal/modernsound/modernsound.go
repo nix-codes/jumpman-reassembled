@@ -1,14 +1,15 @@
 // Package modernsound plays the game with modern sound: its tunes on a
-// synth ensemble with harmony and reverb, designed effects placed where
-// they happen on the screen, and a drone under the level. It's a
+// synth ensemble with harmony and reverb, but for the level's start, on an
+// analog synth; designed effects placed where they happen on the screen;
+// and a drone under the level. It's a
 // prototype, for Jumpman Junior's level 1; everything is synthesized here.
 //
 // It only reads the game, between frames, as package modern does. Which
 // sounds the game plays, and which notes, it finds in the sound driver's
 // state (Driver.RAM), so the tunes keep the original's notes and timing.
 //
-// watch.go turns the game into a cue for each frame. band.go and
-// effects.go turn cues into voices, made of the parts in synth.go, and
+// watch.go turns the game into a cue for each frame. band.go, analog.go
+// and effects.go turn cues into voices, made of the parts in synth.go, and
 // this file mixes them, or lets the original's sound through where there's
 // no modern sound.
 package modernsound

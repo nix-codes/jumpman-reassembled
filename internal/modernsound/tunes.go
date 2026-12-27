@@ -1,7 +1,7 @@
 package modernsound
 
 // The tunes heard on level 1: the original's two parts, which the game
-// plays, and the harmony added under them here.
+// plays, and the harmony added under most of them here.
 
 // mood is how a tune is played.
 type mood int
@@ -23,7 +23,8 @@ type chord struct {
 
 type tune struct {
 	Mood   mood
-	Chords []chord // the last has no notes: the pads let go
+	Chords []chord   // the last has no notes: the pads let go
+	Synth  *[2]patch // if not nil, plays both parts, with no harmony or drone
 }
 
 // Chords, voiced close to each other.
@@ -44,24 +45,21 @@ var (
 // tunes are the tunes, by the song of their first part; the second's is
 // the one after.
 var tunes = map[int]tune{
-	11: {bright, []chord{ // the level starts
-		{0, 33, aMajor, 1}, {32, 40, eSeven, 0}, {64, 33, aMajor, 0.6}, {96, 40, eSeven, 0},
-		{128, 33, aMajor, 0.8}, {160, 40, eSeven, 0}, {192, 33, aMajor, 0.5}, {208, 40, eSeven, 0.7}, {224, 33, aMajor, 1}, {256, 0, nil, 0},
-	}},
-	1: {bright, []chord{ // the level ends, one of four
+	11: {Synth: bouncy}, // the level starts
+	1: {Mood: bright, Chords: []chord{ // the level ends, one of four
 		{0, 33, aMajor, 1}, {80, 30, fSharpM, 0.6}, {160, 33, aMajor, 0.8}, {220, 38, dMajor, 0.7}, {280, 33, aMajor, 1}, {336, 0, nil, 0},
 	}},
-	3: {bright, []chord{
+	3: {Mood: bright, Chords: []chord{
 		{0, 33, aMajor, 1}, {52, 33, aMajor, 0.5}, {120, 38, dMajor, 0.8}, {206, 40, eMajor, 0.7}, {226, 33, aMajor, 1}, {280, 0, nil, 0},
 	}},
-	5: {bright, []chord{
+	5: {Mood: bright, Chords: []chord{
 		{0, 33, aMajor, 1}, {48, 33, aMajor, 0.5}, {112, 40, eMinor, 0.6}, {128, 40, eMajor, 0.6}, {144, 33, aMajor, 0.7},
 		{176, 40, eSeven, 0.6}, {256, 33, aMajor, 0.9}, {304, 33, aMajor, 1}, {376, 0, nil, 0},
 	}},
-	7: {bright, []chord{
+	7: {Mood: bright, Chords: []chord{
 		{0, 38, dMinor, 1}, {80, 41, fMajor, 0.7}, {153, 34, bFlat7, 0.8}, {201, 41, fMinor, 0.6}, {233, 38, dMinor, 0.7}, {260, 38, dMinor, 1}, {320, 0, nil, 0},
 	}},
-	9: {grave, []chord{ // he's dead
+	9: {Mood: grave, Chords: []chord{ // he's dead
 		{0, 33, aMinor, 1}, {32, 33, aMinor, 0.5}, {64, 33, aMinor, 0.9}, {96, 33, aMinor, 0.6}, {112, 28, eMinor, 0.8},
 		{144, 33, aMinor, 0.7}, {176, 28, eMajor, 0.8}, {192, 33, aMinor, 1}, {260, 0, nil, 0},
 	}},

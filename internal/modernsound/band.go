@@ -16,6 +16,7 @@ type band struct {
 	chords []*pads
 	fall   whistle
 	drone  drone
+	analog analog
 	ducked glide // what the drone's turned down to
 	bullet glide // where the bullet is
 	hall   *reverb
@@ -34,7 +35,8 @@ func newBand() *band {
 		noise:  noise{rand.New(rand.NewPCG(1, 2))},
 		ducked: glide{at: 1, to: 1, k: over(0.9)},
 		bullet: glide{k: over(0.03)},
-		hall:   newReverb(),
+		hall:   newReverb(1, hallTime),
+		analog: analog{room: newReverb(0.31, 0.5)},
 		echo:   [2]delayLine{newDelay(Rate * 32 / 100), newDelay(Rate * 32 / 100)},
 	}
 }
@@ -56,6 +58,15 @@ func (b *band) cue(c cue) {
 			b.bullet.at = h.Pan
 		}
 		b.hit(h)
+	}
+	for i := range b.analog.voices {
+		v := &b.analog.voices[i]
+		if c.Synth == nil {
+			v.note(nil, part{}, 0, b.noise)
+			continue
+		}
+		v.note(&c.Synth[i], c.Parts[i], c.At, b.noise)
+		c.Parts[i] = part{} // not the ensemble's
 	}
 	b.lead.note(c.Parts[0], c.Mood)
 	b.low.note(c.Parts[1], c.Mood)
@@ -169,7 +180,8 @@ func (b *band) next() (left, right float64) {
 	hall += (el + er) * 0.3
 
 	hl, hr := b.hall.next(hall)
-	return left + hl*0.62, right + hr*0.62
+	al, ar := b.analog.next()
+	return left + hl*0.62 + al, right + hr*0.62 + ar
 }
 
 // voice plays one part of a tune: the lead, or the low one, which has a

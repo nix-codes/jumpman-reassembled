@@ -64,9 +64,11 @@ type cue struct {
 
 	Hits  []hit
 	Parts [2]part
-	Chord *chord  // starts now
-	Mood  mood    // the tune's
-	Fall  float64 // the falling whistle's pitch in Hz, 0 for none
+	Chord *chord    // starts now
+	Mood  mood      // the tune's
+	Synth *[2]patch // the tune's, if it's played on that
+	At    int       // how many frames it's into it
+	Fall  float64   // the falling whistle's pitch in Hz, 0 for none
 
 	PlayerPan, BulletPan float64
 	Drone                bool
@@ -192,7 +194,8 @@ func (w *watcher) watch(g *game.Game) cue {
 		w.tune, w.chord = tune, nil
 	}
 	if tune != 0 {
-		c.Mood = tunes[tune].Mood
+		c.Mood, c.Synth, c.At = tunes[tune].Mood, tunes[tune].Synth, frames
+		c.Drone = c.Synth == nil
 		var now *chord
 		for i := range tunes[tune].Chords {
 			if ch := &tunes[tune].Chords[i]; ch.At <= frames {
