@@ -47,7 +47,7 @@ architecture cleanup that followed (stage 6) is done too.
 | `rom`, `sym` | the embedded ROM, and its labels as Go constants (tests and tools only) |
 | `reference` | coleco-reveng's ColecoVision emulator, copied unchanged: the tests' reference |
 | `session` | a recorded session's input by frame, for `jumpman -play` (pokes are the tests') |
-| `modern` | a prototype of modern graphics, for the original's level 1: it only reads the game (`-modern`) |
+| `modern` | a prototype of modern graphics, for the original's levels 1 to 3: it only reads the game (`-modern`) |
 | `cmd/jumpman` | the Ebitengine frontend |
 | `cmd/extract` | writes `data`'s source from the ROM |
 | `cmd/symbols` | writes `sym` from the assembler's symbol table |

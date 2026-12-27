@@ -142,7 +142,7 @@ func TestRunsForwards(t *testing.T) {
 // He appears from the feet up, over the second the original takes,
 // on each level: level 2 starts at the very top of the screen.
 func TestAppears(t *testing.T) {
-	for _, n := range []byte{1, 2} {
+	for _, n := range []byte{1, 2, 3} {
 		r := startLevel(t, nil, n, new([2]input.Controller))
 		var k Look
 		frames, last := 0, 0.0
@@ -204,7 +204,7 @@ func TestScarfRests(t *testing.T) {
 	}
 }
 
-// Only the original's first two levels have the modern look.
+// Only the original's first three levels have the modern look.
 func TestShows(t *testing.T) {
 	shows := func(cart *cartridge.Cartridge, n byte) bool {
 		var k Look
@@ -218,8 +218,11 @@ func TestShows(t *testing.T) {
 	if !shows(nil, 2) {
 		t.Error("level 2 isn't shown")
 	}
-	if shows(nil, 3) {
-		t.Error("level 3 is shown")
+	if !shows(nil, 3) {
+		t.Error("level 3 isn't shown")
+	}
+	if shows(nil, 4) {
+		t.Error("level 4 is shown")
 	}
 	for _, c := range cartridge.Included() {
 		if !c.Original && shows(c, 1) {
@@ -309,5 +312,64 @@ func TestBurns(t *testing.T) {
 		if !fell || burnt != c.burns {
 			t.Errorf("%q: fell %v, burnt %v, want true and %v", c.script, fell, burnt, c.burns)
 		}
+	}
+}
+
+// Level 3's moving ladders are where the game has them, a step behind at
+// most, at the columns the player climbs at. They glide, and turn round when
+// a bomb is taken. The other levels have none.
+func TestMovingLadders(t *testing.T) {
+	for _, n := range []byte{1, 2} {
+		var k Look
+		play(t, startLevel(t, nil, n, new([2]input.Controller)), &k, 560)
+		if len(k.ladders) != 0 {
+			t.Errorf("level %d has moving ladders: %v", n, k.ladders)
+		}
+	}
+
+	s, err := session.Parse("560-640:right\n2000:none") // a bomb
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, nil, 3, &in)
+	var k Look
+	play(t, r, &k, 330)
+	bombs, turned := len(k.level.Bombs), false
+	for f := 330; f < 760; f++ {
+		in[0] = s.At(f)
+		was := append([]movingLadder(nil), k.ladders...)
+		play(t, r, &k, 1)
+		taken := len(k.level.Bombs) < bombs
+		bombs = len(k.level.Bombs)
+		if len(k.ladders) != 2 || len(was) != 2 {
+			t.Fatalf("frame %d: %d moving ladders, want 2", f, len(k.ladders))
+		}
+		game := spriteLadders(&r.Game.Screen)
+		for i, m := range k.ladders {
+			if x := byte(m.Left - 1); x != data.Levels[2].LadderColumns[2+i] && x != data.Levels[2].LadderColumns[3-i] {
+				t.Fatalf("a moving ladder at %v, not at a column", m.Left)
+			}
+			for _, g := range game {
+				if g.Left == m.Left && (math.Abs(g.Top-m.Top) > 2 || g.Bottom-g.Top != 48 || math.Abs(m.Bottom-m.Top-48) > 0.01) {
+					t.Fatalf("frame %d: ladder drawn at %v, the game's is at %v", f, m.ladder, g)
+				}
+			}
+			if d := math.Abs(m.Top - was[i].Top); d > 1.01 {
+				t.Fatalf("frame %d: a ladder jumps %.2f pixels", f, d)
+			}
+		}
+		if taken {
+			turned = true
+			ways := [2]float64{k.ladders[0].Way, k.ladders[1].Way}
+			play(t, r, &k, 6)
+			f += 6
+			if k.ladders[0].Way != -ways[0] || k.ladders[1].Way != -ways[1] {
+				t.Errorf("the ladders didn't turn round at a bomb: %v", ways)
+			}
+		}
+	}
+	if !turned {
+		t.Error("no bomb was taken")
 	}
 }

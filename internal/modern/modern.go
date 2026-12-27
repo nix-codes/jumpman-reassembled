@@ -1,6 +1,6 @@
 // Package modern shows the game with modern graphics: lights that cast
 // shadows, glow, particles, a jointed Jumpman who moves smoothly, over a
-// view of Jupiter. It's a prototype, for Jumpman Junior's first two levels.
+// view of Jupiter. It's a prototype, for Jumpman Junior's first three levels.
 //
 // It only reads the game, between frames: the game plays as it does with
 // the original's graphics, to the frame. What it shows it finds in the
@@ -61,22 +61,23 @@ const (
 
 // Look is the modern look.
 type Look struct {
-	time   float64 // seconds
-	names  playNames
-	shown  bool // it was showing on the last frame
-	level  *level
-	bombs  int     // at most so far, on this level
-	calm   float64 // the share of the bombs taken, moving smoothly
-	power  float64 // the neon coming on, 0 to 1
-	hurt   float64
-	figure figure
-	step   int // half steps taken, for the dust
-	bullet bullets
-	fires  []fire
-	burn   int // frames the player still burns for
-	fx     effects
-	motes  []point
-	hud    hud
+	time    float64 // seconds
+	names   playNames
+	shown   bool // it was showing on the last frame
+	level   *level
+	bombs   int     // at most so far, on this level
+	calm    float64 // the share of the bombs taken, moving smoothly
+	power   float64 // the neon coming on, 0 to 1
+	hurt    float64
+	figure  figure
+	step    int // half steps taken, for the dust
+	bullet  bullets
+	fires   []fire
+	ladders []movingLadder
+	burn    int // frames the player still burns for
+	fx      effects
+	motes   []point
+	hud     hud
 
 	shaders map[string]*ebiten.Shader
 	glow    *ebiten.Image
@@ -109,10 +110,10 @@ type layers struct {
 }
 
 // Shows reports whether g is at what the modern look is made for: the
-// play screen of one of the original's first two levels.
+// play screen of one of the original's first three levels.
 func Shows(g *game.Game) bool {
 	s := &g.Screen
-	return g.Cartridge.Original && (g.Level == 1 || g.Level == 2) && s.On && s.Mode == screen.Play && !s.UseTextNames
+	return g.Cartridge.Original && g.Level >= 1 && g.Level <= 3 && s.On && s.Mode == screen.Play && !s.UseTextNames
 }
 
 // Update moves the look on, after each frame of the game.
@@ -120,7 +121,7 @@ func (k *Look) Update(g *game.Game) {
 	k.time += 1.0 / 60
 	if !Shows(g) {
 		k.shown = false
-		k.fires, k.burn = nil, 0
+		k.fires, k.ladders, k.burn = nil, nil, 0
 		return
 	}
 	var names playNames
@@ -135,6 +136,7 @@ func (k *Look) Update(g *game.Game) {
 	}
 
 	k.updateFires(&g.Screen)
+	k.updateLadders(&g.Screen)
 	k.updateFigure(g)
 	k.updateBullets(&g.Screen)
 	k.fx.update(k.level)
@@ -167,7 +169,7 @@ func (k *Look) readTiles(names *playNames) {
 		k.bombs, k.calm = 0, 0
 		k.power = 0
 		k.fx = effects{}
-		k.fires, k.burn = nil, 0
+		k.fires, k.ladders, k.burn = nil, nil, 0
 	}
 	k.bombs = max(k.bombs, len(k.level.Bombs))
 	if k.power == 0 {

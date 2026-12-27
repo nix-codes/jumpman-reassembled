@@ -141,14 +141,7 @@ func (k *Look) drawLevel() {
 	body, neon, blocks := canvas{l.girders, l.scale}, canvas{l.neon, l.scale}, canvas{k.blocks, lightScale}
 
 	for _, d := range k.level.Ladders {
-		for _, x := range []float64{d.Left, d.Left + railGap} {
-			body.line(point{x, d.Top}, point{x, d.Bottom}, 1.9, steel.opaque())
-			neon.line(point{x, d.Top + 0.3}, point{x, d.Bottom - 0.3}, 0.55, ladderGlow.mul(0.85).opaque())
-		}
-		for y := d.Top + 3; y < d.Bottom; y += 8 {
-			body.line(point{d.Left, y}, point{d.Left + railGap, y}, 1.6, steel.opaque())
-			neon.line(point{d.Left + 0.8, y - 0.35}, point{d.Left + railGap - 0.8, y - 0.35}, 0.5, ladderGlow.mul(0.6).opaque())
-		}
+		drawLadder(body, neon, d, 1)
 	}
 
 	for _, g := range k.level.Girders {
@@ -231,6 +224,7 @@ func (k *Look) drawFront() {
 	for _, r := range k.level.Ropes {
 		k.drawRope(front, shine, r, power)
 	}
+	k.drawLadders(front, shine, power)
 	for i, b := range k.level.Bombs {
 		k.drawBomb(front, shine, b, i)
 	}
@@ -532,6 +526,7 @@ func (k *Look) drawLight() {
 		at := f.middle().add(point{0.8 * math.Sin(t*9), -1 + 0.6*math.Sin(t*13)})
 		light(at, fireGlow.mul(1.15*k.flicker(f)), 80)
 	}
+	k.ladderLights(light)
 	for _, f := range k.fx.flashes {
 		light(f.At, f.Colour.mul(f.Life/f.Total), f.Radius)
 	}

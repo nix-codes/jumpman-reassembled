@@ -22,7 +22,7 @@
 // up and down pick an item, left and right the level, Enter (or Z, X)
 // chooses, F10 or Escape closes it.
 //
-// -modern shows Jumpman Junior's first level with modern graphics (package
+// -modern shows Jumpman Junior's first three levels with modern graphics (package
 // modern), and F9 switches between them and the original's at any time.
 // The game itself is the same. With -headless too, a window opens for a
 // moment: they need the graphics card.
@@ -65,7 +65,7 @@ func main() {
 	level := flag.Int("level", 0, "play only this level of the cartridge, for one player")
 	speed := flag.Int("speed", 3, "with -level, the player's speed, 1-8 (frames between game-speed ticks)")
 	report := flag.Bool("report", false, "with -cartridge, print how its levels drawn in pixels fit the ColecoVision, and exit")
-	modernLook := flag.Bool("modern", false, "show Jumpman Junior's first two levels with modern graphics (F9 toggles)")
+	modernLook := flag.Bool("modern", false, "show Jumpman Junior's first three levels with modern graphics (F9 toggles)")
 	flag.Parse()
 
 	m := newMachine()
