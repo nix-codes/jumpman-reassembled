@@ -162,6 +162,8 @@ Hooks get a `World`: what a hazard can see and do of the game.
 | `AddScore(points)` | add to the player's score, and show it |
 | `DefuseBomb()` | take one of a `BombHolder`'s bombs: the bomb's sound, 100 points, one bomb fewer left; the last ends the level |
 | `DrawShape(name, x, y)`, `EraseShape(name, x, y)` | stamp one of the level's shapes (its `"art"`) into the playfield, or take it off, on a level drawn in pixels |
+| `DrawOverlay(name, x, y)`, `EraseOverlay(name, x, y)` | the same over the playfield: it doesn't jolt with it, and nothing touches it (use `TouchesPlayer`) |
+| `OverlayBehind(behind)` | puts what `DrawOverlay` drew behind the playfield, or over it again |
 | `Pixel(x, y)` | the colour of the playfield's pixel at x, y, on a level drawn in pixels |
 | `LowerField(x, y, w, h, by)` | move a box of the playfield down over what's there, on a level drawn in pixels |
 

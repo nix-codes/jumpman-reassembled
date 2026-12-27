@@ -88,6 +88,11 @@ type Screen struct {
 	// PixelColours, if set, is the colour each of Pixels' colours is
 	// shown in.
 	PixelColours *[16]byte
+	// Overlay, when set, is drawn over Pixels, in its colours, and stays
+	// where it is when they're shown higher (Up), as the sprites do; they
+	// are over it. With OverlayBehind it shows only where Pixels is 0.
+	Overlay       *Bitmap
+	OverlayBehind bool
 	// Up is how many lines higher than usual the tiles and Pixels are shown,
 	// the sprites staying where they are: the Atari 800 Jumpman's jolt.
 	// Only the PC shows it.
@@ -120,6 +125,7 @@ func (s *Screen) Reset() {
 	s.On, s.Interrupts, s.BigSprites = false, false, false
 	s.Backdrop = 0
 	s.Pixels, s.PixelColours, s.Up = nil, nil, 0
+	s.Overlay, s.OverlayBehind = nil, false
 }
 
 // Clear empties all the tables.

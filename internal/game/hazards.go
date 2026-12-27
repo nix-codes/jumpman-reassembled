@@ -411,6 +411,17 @@ func (w world) EraseShape(name string, x, y int) {
 		p.eraseShape(name, x, y)
 	}
 }
+func (w world) DrawOverlay(name string, x, y int) {
+	if p, ok := w.g.field.(*pixelField); ok {
+		p.overlay(name, x, y, false)
+	}
+}
+func (w world) EraseOverlay(name string, x, y int) {
+	if p, ok := w.g.field.(*pixelField); ok {
+		p.overlay(name, x, y, true)
+	}
+}
+func (w world) OverlayBehind(behind bool) { w.g.Screen.OverlayBehind = behind }
 func (w world) LowerField(x, y, width, h, by int) {
 	if p, ok := w.g.field.(*pixelField); ok {
 		p.lower(x, y, width, h, by)

@@ -307,6 +307,14 @@ type World interface {
 	// (all but its '.'s) set to 0, as a stamp's "erase" does. Like
 	// DrawShape, only on a level drawn in pixels, with that shape.
 	EraseShape(name string, x, y int)
+	// DrawOverlay and EraseOverlay are DrawShape and EraseShape over the
+	// playfield instead of in it: the shape stays where it is as the
+	// playfield jolts, and nothing touches it (use TouchesPlayer).
+	DrawOverlay(name string, x, y int)
+	EraseOverlay(name string, x, y int)
+	// OverlayBehind puts what DrawOverlay drew behind the playfield, or
+	// over it again, as it is when a level starts.
+	OverlayBehind(behind bool)
 	// LowerField moves w pixels by h lines of the playfield, from screen x,
 	// y, by lines down, over what's there, and leaves the lines at its top
 	// empty. Only on a level drawn in pixels.

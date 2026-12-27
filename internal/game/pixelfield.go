@@ -256,12 +256,31 @@ func (p *pixelField) drawShape(name string, x, y int) { p.stamp(name, x, y, fals
 func (p *pixelField) eraseShape(name string, x, y int) { p.stamp(name, x, y, true) }
 
 func (p *pixelField) stamp(name string, x, y int, erase bool) {
+	if sh := p.shape(name); sh != nil {
+		p.paint(pixel.Stamp{Shape: sh, X: x, Y: y, Count: 1, Erase: erase})
+	}
+}
+
+// overlay stamps the level's shape name at x, y over the playfield, or
+// takes it off there (a hazard's World.DrawOverlay and EraseOverlay).
+func (p *pixelField) overlay(name string, x, y int, erase bool) {
+	s := &p.g.Screen
+	if s.Overlay == nil {
+		s.Overlay = new(screen.Bitmap)
+	}
+	if sh := p.shape(name); sh != nil {
+		pixel.Paint(s.Overlay, pixel.Stamp{Shape: sh, X: x, Y: y, Count: 1, Erase: erase})
+	}
+}
+
+// shape is the level's shape name, nil if it has none.
+func (p *pixelField) shape(name string) *pixel.Shape {
 	for _, sh := range p.shapes.Shapes {
 		if sh.Name == name {
-			p.paint(pixel.Stamp{Shape: sh, X: x, Y: y, Count: 1, Erase: erase})
-			return
+			return sh
 		}
 	}
+	return nil
 }
 
 // lower moves w pixels by h lines from x, y down by lines (a hazard's

@@ -23,7 +23,8 @@ type fakeWorld struct {
 	sounds   []int
 	songs    map[int]*sound.Song
 	score    int
-	drawn    []drawnShape    // DrawShape's and EraseShape's
+	drawn    []drawnShape    // DrawShape's and EraseShape's, DrawOverlay's and EraseOverlay's
+	behind   bool            // OverlayBehind's
 	pix      map[[2]int]byte // Pixel's colours, 0 where not set
 	defused  int
 	field    func(x, y int) bool // whether something is drawn there, for TouchesField
@@ -57,6 +58,10 @@ func (w *fakeWorld) DrawShape(name string, x, y int) {
 func (w *fakeWorld) EraseShape(name string, x, y int) {
 	w.drawn = append(w.drawn, drawnShape{name: name, x: x, y: y, erase: true})
 }
+
+func (w *fakeWorld) DrawOverlay(name string, x, y int)  { w.DrawShape(name, x, y) }
+func (w *fakeWorld) EraseOverlay(name string, x, y int) { w.EraseShape(name, x, y) }
+func (w *fakeWorld) OverlayBehind(behind bool)          { w.behind = behind }
 
 func (w *fakeWorld) Pixel(x, y int) byte { return w.pix[[2]int{x, y}] }
 

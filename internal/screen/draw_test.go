@@ -76,3 +76,41 @@ func TestUp(t *testing.T) {
 		t.Error("Reset keeps the screen up")
 	}
 }
+
+// TestOverlay: Overlay shows over the pixels and under the sprites, where it
+// is however high they're shown; behind them, only where they're empty as
+// shown. Reset takes it off.
+func TestOverlay(t *testing.T) {
+	var s Screen
+	s.Reset()
+	s.Mode, s.On, s.Backdrop = Play, true, 1
+	var b, o Bitmap
+	b[10][5] = 15
+	for y := 7; y < 12; y++ {
+		o[y][5] = 5
+	}
+	s.Pixels, s.Overlay = &b, &o
+	s.SpritePatterns.Tile(1)[0] = 0x80
+	s.Sprites[0] = Sprite{Y: 6, X: 5, Pattern: 1, Colour: 9} // line 7
+	s.Sprites[1].Y = SpriteListEnd
+	for _, tt := range []struct {
+		up     int
+		behind bool
+		want   [6]byte // lines 7-12
+	}{
+		{0, false, [6]byte{9, 5, 5, 5, 5, 1}},
+		{2, false, [6]byte{9, 5, 5, 5, 5, 1}},
+		{0, true, [6]byte{9, 5, 5, 15, 5, 1}},
+		{2, true, [6]byte{9, 15, 5, 5, 5, 1}},
+	} {
+		s.Up, s.OverlayBehind = tt.up, tt.behind
+		for i, want := range tt.want {
+			if got := pixelAt(&s, 5, 7+i); got != rgb(want) {
+				t.Errorf("up %d, behind %v: line %d shows %v, want colour %d", tt.up, tt.behind, 7+i, got, want)
+			}
+		}
+	}
+	if s.Reset(); s.Overlay != nil || s.OverlayBehind {
+		t.Error("Reset keeps the overlay")
+	}
+}

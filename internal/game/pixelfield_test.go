@@ -609,6 +609,10 @@ func TestFaithfulGates(t *testing.T) {
 	// Ten of its fourteen bombs, two of the hazard's among them, past the bars
 	// that swing (level15.py's FINISH, which finishes it in the original too).
 	r := start()
+	frames(t, r, 8)
+	if o := r.Game.Screen.Overlay; o == nil || *o == (screen.Bitmap{}) || r.Game.Screen.OverlayBehind {
+		t.Error("the bars aren't drawn over the playfield")
+	}
 	seen := map[[2]byte]bool{}
 	watch := func() { frames(t, r, 1); seen[colours(r)] = true }
 	lines := route(t, r, &in, "R231 L213 D39 R231 L213 D119 R231 ju L213 D159 L183 R213 U79", watch)
@@ -641,8 +645,14 @@ func TestFaithfulGates(t *testing.T) {
 	if got := colours(r); got != [2]byte{} {
 		t.Errorf("faded, the player is in colours %v, want none", got)
 	}
+	if !r.Game.Screen.OverlayBehind {
+		t.Error("faded, the bars are over the girders")
+	}
 	r.Game.startFall()
 	frames(t, r, 2)
+	if r.Game.Screen.OverlayBehind {
+		t.Error("falling, the bars are behind the girders")
+	}
 	if got := colours(r); got != own {
 		t.Errorf("falling, the player is in colours %v, want %v", got, own)
 	}

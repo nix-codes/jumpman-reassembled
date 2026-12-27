@@ -164,11 +164,12 @@ func (s *Screen) Render(pix []byte) {
 		}
 	}
 
-	if s.Pixels != nil && s.Mode == Play && !s.UseTextNames {
-		shown := func(c byte) byte { return c }
-		if s.PixelColours != nil {
-			shown = func(c byte) byte { return s.PixelColours[c] }
-		}
+	shown := func(c byte) byte { return c }
+	if s.PixelColours != nil {
+		shown = func(c byte) byte { return s.PixelColours[c] }
+	}
+	inPixels := s.Pixels != nil && s.Mode == Play && !s.UseTextNames
+	if inPixels {
 		for y := range PlayHeight {
 			for x, c := range s.Pixels[y] {
 				if c != 0 {
@@ -183,6 +184,20 @@ func (s *Screen) Render(pix []byte) {
 		copy(pix, pix[s.Up*line:Height*line])
 		for y := Height - s.Up; y < Height; y++ { // what's below goes on as the last line
 			copy(pix[y*line:], pix[(Height-1-s.Up)*line:(Height-s.Up)*line])
+		}
+	}
+
+	if s.Overlay != nil && inPixels {
+		covered := func(x, y int) bool {
+			y += s.Up
+			return s.OverlayBehind && y < PlayHeight && s.Pixels[y][x] != 0
+		}
+		for y := range PlayHeight {
+			for x, c := range s.Overlay[y] {
+				if c != 0 && !covered(x, y) {
+					set(x, y, Palette[shown(c&0x0F)&0x0F])
+				}
+			}
 		}
 	}
 

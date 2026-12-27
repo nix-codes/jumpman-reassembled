@@ -40,7 +40,8 @@ import (
 // that start to, numbered from 1.
 //
 // A bomb whose action "fades" makes the player fade out over 15 ticks: then they can't be
-// seen at all, and no gate guards against them. They come back at once as they
+// seen at all, no gate guards against them, and the gates and bombs are behind the
+// playfield. They come back at once as they
 // take a bomb without it or one of the hazard's with "seen", or as they fall.
 //
 // As in that game:
@@ -322,7 +323,7 @@ func (h *gates) Start(w World) {
 	}
 	for i, b := range h.bombs {
 		h.bombs[i].taken = false
-		w.DrawShape(b.shape, b.x, b.y)
+		w.DrawOverlay(b.shape, b.x, b.y)
 	}
 	h.out, h.drawn, h.then, h.hit, h.woken = false, false, nil, false, waking{}
 	h.wait = max(w.Speed()-3, 1)
@@ -408,7 +409,7 @@ func (h *gates) take(w World) {
 		if b.seen {
 			h.fading = false
 		}
-		w.EraseShape(b.shape, b.x, b.y)
+		w.EraseOverlay(b.shape, b.x, b.y)
 		w.DefuseBomb()
 		w.AddScore(h.points - 100)
 		if h.shown != 0 {
@@ -483,6 +484,7 @@ func (h *gates) count(w World, down bool) {
 		h.shade--
 	}
 	w.ColourPlayer(gateShades[h.shade])
+	w.OverlayBehind(h.shade == 0)
 }
 
 // move is the gates' tick (BarHandler): a line, or at the end of its way
@@ -492,18 +494,18 @@ func (h *gates) move(w World) {
 		h.drawn = true
 		for _, g := range h.g {
 			for i := range g.long {
-				w.DrawShape(h.shape, g.x, g.y+i)
+				w.DrawOverlay(h.shape, g.x, g.y+i)
 			}
 		}
 	}
 	for i := range h.g {
 		switch g := &h.g[i]; {
 		case g.goes == gateShuts && g.long < g.shut:
-			w.DrawShape(h.shape, g.x, g.y+g.long)
+			w.DrawOverlay(h.shape, g.x, g.y+g.long)
 			g.long++
 		case g.goes == gateOpens && g.long > g.open:
 			g.long--
-			w.EraseShape(h.shape, g.x, g.y+g.long)
+			w.EraseOverlay(h.shape, g.x, g.y+g.long)
 		default:
 			g.goes = gateStays
 		}
