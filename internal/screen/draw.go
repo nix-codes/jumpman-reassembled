@@ -178,6 +178,14 @@ func (s *Screen) Render(pix []byte) {
 		}
 	}
 
+	if s.Up > 0 {
+		const line = Width * 4
+		copy(pix, pix[s.Up*line:Height*line])
+		for y := Height - s.Up; y < Height; y++ { // what's below goes on as the last line
+			copy(pix[y*line:], pix[(Height-1-s.Up)*line:(Height-s.Up)*line])
+		}
+	}
+
 	// Lowest priority first, so sprite 0 ends up on top.
 	ss := s.shownSprites()
 	lines, _ := s.spriteLines(ss)

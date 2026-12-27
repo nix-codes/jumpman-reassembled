@@ -88,6 +88,10 @@ type Screen struct {
 	// PixelColours, if set, is the colour each of Pixels' colours is
 	// shown in.
 	PixelColours *[16]byte
+	// Up is how many lines higher than usual the tiles and Pixels are shown,
+	// the sprites staying where they are: the Atari 800 Jumpman's jolt.
+	// Only the PC shows it.
+	Up int
 
 	status byte
 }
@@ -115,7 +119,7 @@ func (s *Screen) Reset() {
 	s.ColourSet = -1
 	s.On, s.Interrupts, s.BigSprites = false, false, false
 	s.Backdrop = 0
-	s.Pixels, s.PixelColours = nil, nil
+	s.Pixels, s.PixelColours, s.Up = nil, nil, 0
 }
 
 // Clear empties all the tables.

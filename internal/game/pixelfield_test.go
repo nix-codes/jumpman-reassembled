@@ -571,8 +571,9 @@ func TestFaithfulHail(t *testing.T) {
 	}
 }
 
-// TestFieldJolt: as the player bounces in a fall the playfield is 2 lines
-// higher for a hazard for 2 frames, at speed 1 for the second one only.
+// TestFieldJolt: as the player bounces in a fall the picture but its sprites
+// is 2 lines higher for 2 frames, and so is the playfield for a hazard, at
+// speed 1 for the second one only.
 func TestFieldJolt(t *testing.T) {
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
 	if err != nil {
@@ -593,15 +594,24 @@ func TestFieldJolt(t *testing.T) {
 			y++
 		}
 		g.startFall()
-		got := ""
+		got, shown := "", ""
 		for n := 0; g.Jumpman.Fall.Falling && n < 300; n++ {
+			bounced := g.Jumpman.Atari.Jolt
 			frames(t, r, 1)
+			// With the sprites, which show what the frame before did.
+			if up := g.Screen.Up; up != 0 != bounced {
+				t.Errorf("speed %d: the picture is %d lines up, bounced %t", speed, up, bounced)
+			}
+			shown += fmt.Sprint(g.Screen.Up)
 			switch {
 			case w.TouchesField([]string{"#"}, x, y-2):
 				got += "J"
 			case got != "" || g.Jumpman.Atari.Jolt:
 				got += "."
 			}
+		}
+		if !strings.HasPrefix(strings.TrimLeft(shown, "0"), "220") {
+			t.Errorf("speed %d: the picture is up by %s lines, want 2 for 2 frames", speed, shown)
 		}
 		if !strings.HasPrefix(got, want+".") {
 			t.Errorf("speed %d: from the first bounce on the floor is up %q, want %q", speed, got, want+".")

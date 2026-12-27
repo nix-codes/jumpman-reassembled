@@ -166,6 +166,10 @@ func (g *Game) updateSprites() {
 	for i, n := range g.SpriteOrder[:g.SpriteCount] {
 		g.Screen.Sprites[i] = g.SpriteAttrs[n]
 	}
+	g.Screen.Up = 0
+	if g.Jumpman.Atari.Jolt && g.atariField() != nil { // the screen moves with the sprites
+		g.Screen.Up = joltLines
+	}
 }
 
 // INIT_SPRITES: sets sprites 1-31 to their starting attributes.

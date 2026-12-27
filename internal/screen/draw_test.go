@@ -41,3 +41,38 @@ func TestPixels(t *testing.T) {
 		t.Error("Reset keeps the pixels")
 	}
 }
+
+// TestUp: Up shows the tiles and the pixels that many lines higher, the
+// status panel too, but not the sprites; the last line goes on below. Reset
+// puts them back.
+func TestUp(t *testing.T) {
+	var s Screen
+	s.Reset()
+	s.Mode, s.On = Play, true
+	for y := range 8 { // tile 0: a colour a line, at the top and in the panel
+		s.Colours[0].Tile(0)[y] = byte(y+2) * 0x11
+		s.Colours[2].Tile(0)[y] = byte(y+2) * 0x11
+	}
+	var b Bitmap
+	b[10][5] = 15
+	s.Pixels = &b
+	s.SpritePatterns.Tile(1)[0] = 0x80
+	s.Sprites[0] = Sprite{Y: 19, X: 50, Pattern: 1, Colour: 15}
+	s.Sprites[1].Y = SpriteListEnd
+	for _, tt := range []struct {
+		up, x, y int
+		want     byte
+	}{
+		{0, 0, 0, 2}, {0, 5, 10, 15}, {0, 50, 20, 15}, {0, 0, Height - 1, 9},
+		{2, 0, 0, 4}, {2, 5, 8, 15}, {2, 5, 10, 6}, {2, 50, 20, 15}, {2, 50, 18, 6},
+		{2, 0, Height - 3, 9}, {2, 0, Height - 2, 9}, {2, 0, Height - 1, 9},
+	} {
+		s.Up = tt.up
+		if got := pixelAt(&s, tt.x, tt.y); got != rgb(tt.want) {
+			t.Errorf("up %d: %d, %d shows %v, want colour %d", tt.up, tt.x, tt.y, got, tt.want)
+		}
+	}
+	if s.Reset(); s.Up != 0 {
+		t.Error("Reset keeps the screen up")
+	}
+}

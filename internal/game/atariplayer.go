@@ -40,7 +40,7 @@ type atari struct {
 	FallWait   byte
 	BouncePath byte
 	BounceStep byte
-	Jolt       bool // the playfield is 2 lines higher, from a bounce's first step to its second (World.TouchesField)
+	Jolt       bool // the screen but its sprites is joltLines higher, from a bounce's first step to its second
 	Dead       bool // they've left the screen without falling
 
 	// NoLegs: the line under the body isn't there. Dying takes it away
@@ -106,6 +106,8 @@ var (
 )
 
 const atariLandFrom = 9
+
+const joltLines = 2 // GameDisplayList's first blank lines, 6 for 8
 
 // atariBounces are the bounces' steps 1-9 (BouncePaths), by a random
 // number 1-3: down, right, left.
