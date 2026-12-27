@@ -8,7 +8,7 @@
 // numpad * = *, equals or numpad / = #. Jumping is a direction plus Z.
 // On the title screen * starts a game and # opens the selection menu.
 //
-//	jumpman [-scale N] [-fullscreen] [-cartridge file.json] [-level N [-speed N]] [-play session.txt] [-debug]
+//	jumpman [-scale N] [-fullscreen] [-cartridge file.json] [-level N [-speed N]] [-play session.txt] [-debug] [-modern]
 //	jumpman -headless -frames 600 [-cartridge file.json] [-screenshot out.png] [-wav out.wav]
 //
 // -level plays one level of the cartridge (the original's, without
@@ -21,6 +21,11 @@
 // F10 at any time, which pauses the game:
 // up and down pick an item, left and right the level, Enter (or Z, X)
 // chooses, F10 or Escape closes it.
+//
+// -modern shows Jumpman Junior's first level with modern graphics (package
+// modern), and F9 switches between them and the original's at any time.
+// The game itself is the same. With -headless too, a window opens for a
+// moment: they need the graphics card.
 package main
 
 import (
@@ -41,6 +46,7 @@ import (
 	"jumpman/internal/cartridge"
 	"jumpman/internal/game"
 	"jumpman/internal/input"
+	"jumpman/internal/modern"
 	"jumpman/internal/psg"
 	"jumpman/internal/screen"
 	"jumpman/internal/session"
@@ -59,10 +65,12 @@ func main() {
 	level := flag.Int("level", 0, "play only this level of the cartridge, for one player")
 	speed := flag.Int("speed", 3, "with -level, the player's speed, 1-8 (frames between game-speed ticks)")
 	report := flag.Bool("report", false, "with -cartridge, print how its levels drawn in pixels fit the ColecoVision, and exit")
+	modernLook := flag.Bool("modern", false, "show Jumpman Junior's first level with modern graphics (F9 toggles)")
 	flag.Parse()
 
 	m := newMachine()
 	m.debug = *debug
+	m.modern = *modernLook
 	m.pick.carts = cartridge.Included()
 	var cart *cartridge.Cartridge
 	if *cartPath != "" {
@@ -108,6 +116,7 @@ func main() {
 			if err := m.frame(nil); err != nil {
 				log.Fatal(err)
 			}
+			m.look.Update(m.game.Game)
 			if *wav != "" {
 				buf := make([]byte, sampleRate/60*4)
 				stream.Read(buf)
@@ -120,7 +129,11 @@ func main() {
 			}
 		}
 		if *screenshot != "" {
-			if err := m.savePNG(*screenshot); err != nil {
+			save := m.savePNG
+			if m.showsModern() {
+				save = m.saveModernPNG
+			}
+			if err := save(*screenshot); err != nil {
 				log.Fatal(err)
 			}
 		}
@@ -167,6 +180,15 @@ type machine struct {
 	picking bool     // the cartridge menu is open, and no game is running
 
 	levelPlay *game.LevelPlay // -level: the first game is a level play
+
+	modern  bool          // the modern graphics are on, for the level they're for
+	look    modern.Look   // kept up to date even when they're off
+	classic *ebiten.Image // the original's picture, when the screen is larger
+}
+
+// showsModern reports whether the screen shows the modern graphics now.
+func (m *machine) showsModern() bool {
+	return m.modern && !m.picking && !m.menu.open && modern.Shows(m.game.Game)
 }
 
 func newMachine() *machine {
@@ -226,6 +248,9 @@ func (m *machine) Update() error {
 		ebiten.SetFullscreen(!ebiten.IsFullscreen())
 		return nil
 	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyF9) {
+		m.modern = !m.modern
+	}
 	if m.picking {
 		m.muted.Store(true)
 		for key, k := range menuKeys {
@@ -271,7 +296,9 @@ func (m *machine) play(live func() input.Controller) {
 		log.Print(err)
 		m.stop()
 		m.pick.problem = err.Error()
+		return
 	}
+	m.look.Update(m.game.Game)
 }
 
 // menuKeys are the keys the debug menu answers.
@@ -283,20 +310,50 @@ var menuKeys = map[ebiten.Key]menuKey{
 	ebiten.KeyF10: keyClose, ebiten.KeyEscape: keyClose,
 }
 
-func (m *machine) Draw(screen *ebiten.Image) {
+func (m *machine) Draw(dst *ebiten.Image) {
+	if m.showsModern() {
+		err := m.look.Draw(dst, m.game.Game)
+		if err == nil {
+			return
+		}
+		log.Printf("modern graphics: %v", err)
+		m.modern = false
+	}
 	if m.picking {
 		m.pick.draw(m.pixels)
-		screen.WritePixels(m.pixels)
+	} else {
+		m.game.Game.Screen.Render(m.pixels)
+		if m.menu.open {
+			m.menu.draw(m.pixels)
+		}
+	}
+	if dst.Bounds().Dx() == screen.Width && dst.Bounds().Dy() == screen.Height {
+		dst.WritePixels(m.pixels)
 		return
 	}
-	m.game.Game.Screen.Render(m.pixels)
-	if m.menu.open {
-		m.menu.draw(m.pixels)
+	// The screen is still as large as the modern graphics had it: Layout
+	// changes it on the next frame.
+	if m.classic == nil {
+		m.classic = ebiten.NewImage(screen.Width, screen.Height)
 	}
-	screen.WritePixels(m.pixels)
+	m.classic.WritePixels(m.pixels)
+	w, h := float64(dst.Bounds().Dx()), float64(dst.Bounds().Dy())
+	scale := min(w/screen.Width, h/screen.Height)
+	o := &ebiten.DrawImageOptions{}
+	o.GeoM.Scale(scale, scale)
+	o.GeoM.Translate((w-scale*screen.Width)/2, (h-scale*screen.Height)/2)
+	dst.DrawImage(m.classic, o)
 }
 
-func (m *machine) Layout(int, int) (int, int) { return screen.Width, screen.Height }
+// Layout: the original's screen, which Ebitengine scales up, or for the
+// modern graphics every pixel of the window.
+func (m *machine) Layout(w, h int) (int, int) {
+	if m.showsModern() {
+		scale := ebiten.Monitor().DeviceScaleFactor()
+		return max(1, int(float64(w)*scale)), max(1, int(float64(h)*scale))
+	}
+	return screen.Width, screen.Height
+}
 
 // keypadKeys maps keyboard keys to keypad keys.
 var keypadKeys = map[ebiten.Key]int{
@@ -361,6 +418,10 @@ func (s mutable) Read(buf []byte) (int, error) {
 func (m *machine) savePNG(path string) error {
 	img := image.NewRGBA(image.Rect(0, 0, screen.Width, screen.Height))
 	m.game.Game.Screen.Render(img.Pix)
+	return writePNG(path, img)
+}
+
+func writePNG(path string, img image.Image) error {
 	f, err := os.Create(path)
 	if err != nil {
 		return err
@@ -374,6 +435,53 @@ func (m *machine) savePNG(path string) error {
 	}
 	return nil
 }
+
+// modernShotScale is how many times the original's size saveModernPNG's
+// picture is.
+const modernShotScale = 5
+
+// saveModernPNG saves the modern graphics' picture. It opens a window for
+// as long as that takes.
+func (m *machine) saveModernPNG(path string) error {
+	s := &shot{m: m}
+	ebiten.SetWindowSize(screen.Width, screen.Height)
+	ebiten.SetWindowTitle("Jumpman Junior: screenshot")
+	if err := ebiten.RunGameWithOptions(s, &ebiten.RunGameOptions{InitUnfocused: true}); err != nil {
+		return err
+	}
+	if s.err != nil {
+		return s.err
+	}
+	return writePNG(path, s.img)
+}
+
+// shot draws the modern graphics once, into img, then ends.
+type shot struct {
+	m   *machine
+	img *image.RGBA
+	err error
+}
+
+func (s *shot) Update() error {
+	if s.img != nil || s.err != nil {
+		return ebiten.Termination
+	}
+	return nil
+}
+
+func (s *shot) Draw(*ebiten.Image) {
+	if s.img != nil || s.err != nil {
+		return
+	}
+	dst := ebiten.NewImage(screen.Width*modernShotScale, screen.Height*modernShotScale)
+	if s.err = s.m.look.Draw(dst, s.m.game.Game); s.err != nil {
+		return
+	}
+	s.img = image.NewRGBA(dst.Bounds())
+	dst.ReadPixels(s.img.Pix)
+}
+
+func (s *shot) Layout(int, int) (int, int) { return screen.Width, screen.Height }
 
 // wavFile wraps 16-bit stereo samples at sampleRate in a WAV header.
 func wavFile(samples []byte) []byte {

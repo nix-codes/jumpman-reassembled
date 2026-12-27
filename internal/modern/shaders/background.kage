@@ -1,0 +1,120 @@
+//kage:unit pixels
+
+// The backdrop: Jupiter low over the horizon, stars, drifting haze and two
+// rows of towers, the nearer moving more with the player (parallax).
+package main
+
+var Time float
+var Scale float // pixels a game pixel
+var Look vec2   // the player's place, -1 to 1
+var Calm float  // 0 to 1: the share of the bombs taken
+
+func hash(p vec2) float {
+	q := fract(p * vec2(0.1031, 0.1137))
+	q += dot(q, q.yx+33.33)
+	return fract((q.x + q.y) * q.x * 7.13)
+}
+
+func noise(p vec2) float {
+	i := floor(p)
+	f := fract(p)
+	f = f * f * (3 - 2*f)
+	return mix(mix(hash(i), hash(i+vec2(1, 0)), f.x), mix(hash(i+vec2(0, 1)), hash(i+vec2(1, 1)), f.x), f.y)
+}
+
+func fbm(p vec2) float {
+	v := 0.0
+	a := 0.5
+	for i := 0; i < 4; i++ {
+		v += a * noise(p)
+		p = p*2.03 + vec2(17.1, 9.2)
+		a *= 0.5
+	}
+	return v
+}
+
+// tower is how high (game pixels) the towers stand at x.
+func tower(x, width, low, high, seed float) float {
+	n := hash(vec2(floor(x/width), seed))
+	h := low + (high-low)*n*n
+	// A mast on some.
+	in := fract(x / width)
+	if n > 0.6 && abs(in-0.5) < 0.03 {
+		h += 9
+	}
+	return h
+}
+
+// windows is the light of a tower's windows at p.
+func windows(p vec2, seed float) float {
+	cell := floor(p / vec2(3, 4))
+	in := fract(p / vec2(3, 4))
+	lit := step(0.86, hash(cell+seed))
+	lit *= 0.75 + 0.25*sin(Time*0.7+hash(cell+seed+3)*40)
+	return lit * step(0.3, in.x) * step(in.x, 0.75) * step(0.35, in.y) * step(in.y, 0.7)
+}
+
+func Fragment(dst vec4, src vec2, color vec4) vec4 {
+	p := (dst.xy - imageDstOrigin()) / Scale
+
+	sky := mix(vec3(0.010, 0.012, 0.040), vec3(0.055, 0.030, 0.085), smoothstep(0, 180, p.y))
+	sky += vec3(0.020, 0.045, 0.060) * Calm * smoothstep(0, 180, p.y)
+
+	// Stars.
+	sp := p + Look*0.8
+	cell := floor(sp / 5)
+	h := hash(cell + 5)
+	if h > 0.9 {
+		at := (cell + 0.2 + 0.6*vec2(hash(cell+11), hash(cell+23))) * 5
+		tw := 0.6 + 0.4*sin(Time*(0.6+h)+h*200)
+		sky += vec3(0.55, 0.62, 0.8) * tw * (h - 0.9) * 8 * smoothstep(0.55, 0, distance(sp, at))
+	}
+
+	// Jupiter.
+	centre := vec2(186, 74) - Look*2
+	r := 52.0
+	d := (p - centre) / r
+	l := length(d)
+	glow := exp(-max(l-1, 0) * 4.5)
+	sky += vec3(0.16, 0.075, 0.045) * glow * 0.6
+	if l < 1.02 {
+		z := sqrt(max(1-l*l, 0))
+		tilt := vec2(d.x*0.97+d.y*0.24, d.y*0.97-d.x*0.24)
+		lon := atan2(tilt.x, z)*1.6 + Time*0.012
+		lat := tilt.y
+		swirl := fbm(vec2(lon*5+Time*0.01, lat*16)) - 0.5
+		band := lat*13 + swirl*1.5
+		b := 0.5 + 0.5*sin(band)
+		b = mix(b, 0.5+0.5*sin(band*2.3+1), 0.35)
+		c := mix(vec3(0.36, 0.17, 0.10), vec3(0.72, 0.55, 0.40), b)
+		c *= 0.8 + 0.4*fbm(vec2(lon*9, lat*40))
+		// The red spot.
+		s := vec2((lon-0.25)/0.30, (lat-0.34)/0.12)
+		c = mix(c, vec3(0.62, 0.19, 0.10), smoothstep(1.1, 0.6, length(s))*0.85)
+		light := clamp(dot(vec3(d, z), normalize(vec3(-0.65, -0.45, 0.45))), 0, 1)
+		c *= 0.03 + 0.62*light
+		sky = mix(c, sky, smoothstep(0.99, 1.02, l))
+	}
+
+	// Haze, then the towers in front, haze between them.
+	haze := fbm(vec2(p.x*0.018+Time*0.014, p.y*0.035-Time*0.006))
+	mist := vec3(0.050, 0.060, 0.120) + vec3(0, 0.035, 0.030)*Calm
+
+	up := 176 - p.y
+	far := p.x + Look.x*3 + 300
+	fh := tower(far, 13, 28, 104, 1)
+	if up < fh {
+		sky = vec3(0.016, 0.017, 0.042) + mist*0.30*smoothstep(100, 0, up)
+		sky += vec3(0.32, 0.23, 0.12) * windows(vec2(far, p.y), 7) * 0.45
+	}
+	sky += mist * haze * smoothstep(20, 170, p.y) * 0.75
+
+	near := p.x + Look.x*8 + 500
+	nh := tower(near, 23, 6, 58, 4)
+	if up < nh {
+		sky = vec3(0.007, 0.008, 0.020) + mist*0.18*smoothstep(60, 0, up)
+		sky += vec3(0.10, 0.30, 0.34) * windows(vec2(near, p.y), 19) * 0.45
+	}
+	sky += mist * fbm(vec2(p.x*0.03-Time*0.03, p.y*0.06)) * smoothstep(120, 176, p.y) * 0.55
+	return vec4(sky, 1)
+}

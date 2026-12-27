@@ -1,0 +1,42 @@
+//kage:unit pixels
+
+// The last pass: shock waves, a little colour fringing, vignette, the red
+// of a death, and grain, which also hides the steps of dark gradients.
+package main
+
+var Time float
+var Scale float
+var Waves [4]vec4 // x, y, radius (pixels), strength
+var Shift vec2    // the shake
+var Hurt float
+
+func Fragment(dst vec4, src vec2, color vec4) vec4 {
+	o := imageSrc0Origin()
+	size := imageSrc0Size()
+	p := src - o
+	q := p + Shift
+	for i := 0; i < 4; i++ {
+		w := Waves[i]
+		if w.w > 0 {
+			d := p - w.xy
+			l := length(d)
+			x := (l - w.z) / (5 * Scale)
+			q -= d / max(l, 0.001) * exp(-x*x) * w.w * Scale
+		}
+	}
+	q = clamp(q, vec2(1), size-1)
+	mid := (p/size - 0.5) * 2
+	fringe := mid * dot(mid, mid) * Scale * (0.22 + Hurt*0.35)
+	c := vec3(
+		imageSrc0At(clamp(q+fringe, vec2(1), size-1)+o).r,
+		imageSrc0At(q+o).g,
+		imageSrc0At(clamp(q-fringe, vec2(1), size-1)+o).b)
+	// Roll the brightest off instead of clipping them.
+	c = c * (1 + c*0.15) / (1 + c*0.22)
+	edge := dot(mid, mid)
+	c *= 1 - 0.26*edge
+	c += vec3(0.42, 0.01, 0.03) * Hurt * smoothstep(0.3, 1.8, edge)
+	n := fract(sin(dot(floor(p), vec2(12.9898, 78.233))+fract(Time)*91.7)*43758.5453) - 0.5
+	c += n * 0.016
+	return vec4(clamp(c, 0, 1), 1)
+}

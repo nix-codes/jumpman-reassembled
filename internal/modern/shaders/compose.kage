@@ -1,0 +1,17 @@
+//kage:unit pixels
+
+// The scene, lit: source 0 the backdrop, 1 the light, 2 what stands in
+// front, all the same size.
+package main
+
+var Ambient vec3
+
+func Fragment(dst vec4, src vec2, color vec4) vec4 {
+	back := imageSrc0At(src).rgb
+	light := imageSrc1At(src).rgb
+	front := imageSrc2At(src)
+	// The air is lit too, so that the shadows show in it.
+	c := back*(1.25+light*2.2) + light*0.30
+	lit := front.rgb * (Ambient + light*3.0)
+	return vec4(c*(1-front.a)+lit, 1)
+}

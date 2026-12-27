@@ -1,0 +1,136 @@
+package modern
+
+import (
+	"math"
+	"testing"
+
+	"jumpman/internal/cartridge"
+	"jumpman/internal/data"
+	"jumpman/internal/game"
+	"jumpman/internal/input"
+	"jumpman/internal/psg"
+	"jumpman/internal/session"
+)
+
+// startLevel is a level play of level n of cart (the original if nil).
+func startLevel(t *testing.T, cart *cartridge.Cartridge, n byte, controllers *[2]input.Controller) *game.Runner {
+	t.Helper()
+	r, err := game.StartLevel(cart, psg.NewPSG(), controllers, game.LevelPlay{Level: n, Speed: 3, Lives: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(r.Stop)
+	return r
+}
+
+func play(t *testing.T, r *game.Runner, k *Look, frames int) {
+	t.Helper()
+	for range frames {
+		if err := r.Frame(); err != nil {
+			t.Fatal(err)
+		}
+		k.Update(r.Game)
+	}
+}
+
+// Level 1, as it's read from the screen, is what its map says.
+func TestReadLevel(t *testing.T) {
+	var k Look
+	play(t, startLevel(t, nil, 1, new([2]input.Controller)), &k, 560)
+	l := k.level
+	want := data.Levels[0]
+	if len(l.Bombs) != len(want.Bombs) {
+		t.Errorf("%d bombs, want %d", len(l.Bombs), len(want.Bombs))
+	}
+	if len(l.Ladders) != 5 { // the middle one, two at the top, two at the bottom
+		t.Errorf("%d ladders, want 5: %v", len(l.Ladders), l.Ladders)
+	}
+	// The player climbs in the middle of the ladders and ropes.
+	for _, d := range l.Ladders {
+		found := false
+		for _, x := range want.LadderColumns {
+			found = found || math.Abs(d.Left+railGap/2-float64(x)-5) <= 1
+		}
+		if !found {
+			t.Errorf("ladder at %v isn't at one of the columns %v", d.Left, want.LadderColumns)
+		}
+	}
+	up, down := 0, 0
+	for _, r := range l.Ropes {
+		if r.Up {
+			up++
+			continue
+		}
+		down++
+		if x := byte(r.X - 5); x != want.WavyColumns[0] && x != want.WavyColumns[1] {
+			t.Errorf("wavy line at %v isn't at one of the columns %v", r.X, want.WavyColumns)
+		}
+	}
+	if up != 2 || down != 2 {
+		t.Errorf("%d ropes up and %d down, want 2 and 2", up, down)
+	}
+	// Straightened, the girders stay on what the player stands on.
+	for _, g := range l.Girders {
+		for x := g.Top[0].X + 0.5; x < g.Top[len(g.Top)-1].X; x++ {
+			y := g.at(x)
+			if l.solid(point{x, y - 2.01}) && !l.solid(point{x, y - 8}) || !l.solid(point{x, y + 1.99}) {
+				t.Errorf("girder from %v: its top at x %v is %v, off the pixels", g.Top[0], x, y)
+			}
+		}
+	}
+}
+
+// The figure is where the game has the player, a step behind at most, and
+// taking a bomb is noticed.
+func TestFollowsGame(t *testing.T) {
+	s, err := session.Parse("560-655:up\n656-670:left\n900:none")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, nil, 1, &in)
+	var k Look
+	poses := map[pose]bool{}
+	for f := range 700 {
+		in[0] = s.At(f)
+		play(t, r, &k, 1)
+		if f < 330 { // walking in, or appearing
+			continue
+		}
+		poses[k.figure.Pose] = true
+		want := feet(point{float64(r.Game.Jumpman.X), float64(r.Game.Jumpman.Y) + 1})
+		if d := k.figure.At.sub(want).len(); d > 2.9 {
+			t.Fatalf("frame %d: the figure is at %v, %.1f pixels from the player's %v", f, k.figure.At, d, want)
+		}
+	}
+	if !poses[climbing] || !poses[running] {
+		t.Errorf("poses %v, want climbing and running among them", poses)
+	}
+	if n := len(k.level.Bombs); n != 11 || k.bombs != 12 {
+		t.Errorf("%d of %d bombs left, want 11 of 12", n, k.bombs)
+	}
+	if len(k.fx.chunks) == 0 {
+		t.Error("the girder the bomb took didn't break up")
+	}
+}
+
+// Only the original's first level has the modern look.
+func TestShows(t *testing.T) {
+	shows := func(cart *cartridge.Cartridge, n byte) bool {
+		var k Look
+		r := startLevel(t, cart, n, new([2]input.Controller))
+		play(t, r, &k, 560)
+		return Shows(r.Game)
+	}
+	if !shows(nil, 1) {
+		t.Error("level 1 isn't shown")
+	}
+	if shows(nil, 2) {
+		t.Error("level 2 is shown")
+	}
+	for _, c := range cartridge.Included() {
+		if !c.Original && shows(c, 1) {
+			t.Error("another cartridge's level 1 is shown")
+		}
+	}
+}

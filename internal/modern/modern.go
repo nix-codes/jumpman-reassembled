@@ -1,0 +1,277 @@
+// Package modern shows the game with modern graphics: lights that cast
+// shadows, glow, particles, a jointed Jumpman who moves smoothly, over a
+// view of Jupiter. It's a prototype, for Jumpman Junior's first level.
+//
+// It only reads the game, between frames: the game plays as it does with
+// the original's graphics, to the frame. What it shows it finds in the
+// video chip's tables (tiles and sprites) and the player's state.
+//
+// A frame is drawn in layers: the backdrop; the light, at a lower
+// resolution; the front, what stands in the light; and the glow, what
+// shines by itself, which also blooms. compose.kage puts them together and
+// post.kage finishes the picture.
+package modern
+
+import (
+	"embed"
+	"image"
+	"math"
+	"math/rand/v2"
+
+	"github.com/hajimehoshi/ebiten/v2"
+
+	"jumpman/internal/game"
+	"jumpman/internal/screen"
+)
+
+//go:embed shaders/*.kage
+var shaderFiles embed.FS
+
+// Colours.
+var (
+	steel      = rgb{0.115, 0.150, 0.185}
+	steelDark  = rgb{0.055, 0.072, 0.095}
+	girderGlow = rgb{0.10, 0.95, 0.62}
+	ladderGlow = rgb{0.27, 0.42, 1.0}
+	upGlow     = rgb{0.35, 1.0, 0.25}
+	downGlow   = rgb{1.0, 0.16, 0.42}
+	bombGlow   = rgb{1.0, 0.20, 0.10}
+	suit       = rgb{0.88, 0.90, 0.95}
+	suitDark   = rgb{0.42, 0.45, 0.55}
+	gold       = rgb{1.0, 0.72, 0.26}
+	scarfGlow  = rgb{1.0, 0.42, 0.10}
+	visor      = rgb{0.30, 0.95, 1.0}
+	bulletGlow = rgb{0.80, 0.88, 1.0}
+)
+
+// bulletPattern is the bullets' sprite pattern.
+const bulletPattern = 0x04
+
+// maxScale is the most pixels drawn for a game pixel: larger pictures are
+// scaled up.
+const maxScale = 8
+
+// lightScale is how many pixels the light has for a game pixel, and
+// backScale the backdrop.
+const (
+	lightScale = 3
+	backScale  = 4
+)
+
+// Look is the modern look.
+type Look struct {
+	time   float64 // seconds
+	names  playNames
+	shown  bool // it was showing on the last frame
+	level  *level
+	bombs  int     // at most so far, on this level
+	calm   float64 // the share of the bombs taken, moving smoothly
+	power  float64 // the neon coming on, 0 to 1
+	hurt   float64
+	figure figure
+	step   int // half steps taken, for the dust
+	bullet bullets
+	fx     effects
+	motes  []point
+	hud    hud
+
+	shaders map[string]*ebiten.Shader
+	glow    *ebiten.Image
+	glows   glows
+	layers  layers
+	drawn   *level // the level layers.girders shows
+	blocks  *ebiten.Image
+}
+
+// bullets are the bullets on screen, by their place in the sprite table.
+type bullets [3]struct {
+	Shown       bool
+	At          point
+	target      point
+	left, since int
+	Trail       [14]point
+	Fast        float64 // 0 creeping, 1 fired
+}
+
+// layers are the images a frame is made in, all of one size but the
+// light, the backdrop and the bloom.
+type layers struct {
+	size                          image.Point
+	scale                         float64
+	back, light                   *ebiten.Image // small
+	backFull, lightFull           *ebiten.Image
+	girders, neon                 *ebiten.Image // the level itself, drawn once
+	front, shine, scene, finished *ebiten.Image
+	bloom, bloomTmp               []*ebiten.Image
+}
+
+// Shows reports whether g is at what the modern look is made for: the
+// play screen of the original's first level.
+func Shows(g *game.Game) bool {
+	s := &g.Screen
+	return g.Cartridge.Original && g.Level == 1 && s.On && s.Mode == screen.Play && !s.UseTextNames
+}
+
+// Update moves the look on, after each frame of the game.
+func (k *Look) Update(g *game.Game) {
+	k.time += 1.0 / 60
+	if !Shows(g) {
+		k.shown = false
+		return
+	}
+	var names playNames
+	copy(names[:], g.Screen.Names()[:])
+	if k.level == nil || !k.shown || names != k.names {
+		k.readTiles(&names)
+	}
+	k.shown = true
+	k.power = min(1, k.power+1.0/70)
+	if k.bombs > 0 {
+		k.calm += (1 - float64(len(k.level.Bombs))/float64(k.bombs) - k.calm) * 0.03
+	}
+
+	k.updateFigure(g)
+	k.updateBullets(&g.Screen)
+	k.fx.update(k.level)
+
+	if len(k.motes) == 0 {
+		for range 46 {
+			k.motes = append(k.motes, point{between(0, screen.Width), between(0, screen.PlayHeight)})
+		}
+	}
+	for i := range k.motes {
+		m := &k.motes[i]
+		m.X += 0.05*math.Sin(k.time*0.6+float64(i)) + 0.03
+		m.Y -= 0.02 + 0.02*float64(i%4)
+		m.X, m.Y = math.Mod(m.X+screen.Width, screen.Width), math.Mod(m.Y+screen.PlayHeight, screen.PlayHeight)
+	}
+}
+
+// readTiles takes in new tiles. A bomb or a few tiles of girder gone,
+// with the rest as it was, is the player's doing.
+func (k *Look) readTiles(names *playNames) {
+	old, was := k.level, k.names
+	k.level, k.names = readLevel(names), *names
+	changed := 0
+	for i := range names {
+		if names[i] != was[i] {
+			changed++
+		}
+	}
+	if old == nil || !k.shown || changed > 24 {
+		k.bombs, k.calm = 0, 0
+		k.power = 0
+		k.fx = effects{}
+	}
+	k.bombs = max(k.bombs, len(k.level.Bombs))
+	if k.power == 0 {
+		return
+	}
+	for i := range names {
+		if names[i] == was[i] || names[i] != 0 {
+			continue
+		}
+		at := point{float64(i % columns * 8), float64(i / columns * 8)}
+		if was[i] == tileBomb {
+			k.fx.bombTaken(at.add(point{4, 5}))
+			continue
+		}
+		for y := range 8 {
+			if girderPixel(was[i], 2, y) || girderPixel(was[i], 5, y) {
+				k.fx.girderLost(at)
+				break
+			}
+		}
+	}
+}
+
+func (k *Look) updateFigure(g *game.Game) {
+	f := &k.figure
+	was := f.Pose
+	landed := f.update(g, k.time)
+	if !f.Shown {
+		k.hurt *= 0.9
+		return
+	}
+	if landed {
+		k.fx.dust(f.At, 12)
+	}
+	if f.Pose == running {
+		if s := int(math.Floor(-f.Phase / math.Pi)); s != k.step {
+			k.step = s
+			k.fx.dust(f.At, 2)
+		}
+	}
+	if (f.Pose == leaping || f.Pose == jumpingUp) && was != f.Pose {
+		k.fx.dust(f.At, 7)
+	}
+	if f.Pose == tumbling && was != tumbling {
+		k.fx.sparks(f.At.add(point{0, -5}), 22, gold, 1.0)
+		k.fx.flash(f.At.add(point{0, -5}), rgb{1, 0.25, 0.2}, 60, 20)
+		k.fx.shake = max(k.fx.shake, 1.5)
+	}
+	if f.Pose == lying && was != lying {
+		k.fx.dust(f.At, 22)
+		k.fx.wave(f.At, 1.6)
+		k.fx.shake = max(k.fx.shake, 2.2)
+	}
+	hurt := 0.0
+	if f.Pose == tumbling || f.Pose == lying {
+		hurt = 0.55 + 0.25*math.Sin(k.time*7)
+	}
+	k.hurt += (hurt - k.hurt) * 0.12
+	if f.Appear < 1 {
+		k.fx.add(particle{At: f.At.add(point{between(-5, 5), 0}), V: point{0, between(-0.7, -0.25)},
+			Colour: visor.mul(0.7), Size: between(0.2, 0.45), Life: between(15, 32), Streak: 3})
+	}
+}
+
+func (k *Look) updateBullets(s *screen.Screen) {
+	n := 0
+	for _, a := range s.Sprites {
+		if a.Y == screen.SpriteListEnd || n == len(k.bullet) {
+			break
+		}
+		if a.Pattern != bulletPattern {
+			continue
+		}
+		b := &k.bullet[n]
+		n++
+		y := int(a.Y) + 1
+		if y > 0xE0 {
+			y -= 256
+		}
+		x := int(a.X)
+		if a.Colour&screen.EarlyClock != 0 {
+			x -= 32
+		}
+		if y >= screen.PlayHeight {
+			b.Shown = false
+			continue
+		}
+		at := point{float64(x + 5), float64(y + 5)} // it's 2 pixels wide, at 4
+		if !b.Shown || at.sub(b.target).len() > 10 {
+			b.Shown, b.At, b.target, b.left, b.Fast = true, at, at, 0, 0
+			for i := range b.Trail {
+				b.Trail[i] = at
+			}
+		}
+		step := at.sub(b.target).len()
+		b.At = follow(b.At, b.target, at, &b.left, &b.since)
+		b.target = at
+		if step > 2 && b.Fast == 0 {
+			b.Fast = 1
+			k.fx.flash(b.At, bulletGlow, 60, 14)
+			k.fx.sparks(b.At, 16, bulletGlow, 0.9)
+		}
+		copy(b.Trail[1:], b.Trail[:])
+		b.Trail[0] = b.At
+		if b.Fast > 0 && rand.IntN(3) == 0 {
+			k.fx.add(particle{At: b.At, V: point{between(-0.15, 0.15), between(-0.15, 0.15)},
+				Colour: rgb{0.35, 0.5, 1}, Size: 0.35, Life: between(12, 28), Drag: 0.97})
+		}
+	}
+	for ; n < len(k.bullet); n++ {
+		k.bullet[n].Shown = false
+	}
+}
