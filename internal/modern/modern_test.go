@@ -139,28 +139,31 @@ func TestRunsForwards(t *testing.T) {
 	}
 }
 
-// He appears from the feet up, over the second the original takes.
+// He appears from the feet up, over the second the original takes,
+// on each level: level 2 starts at the very top of the screen.
 func TestAppears(t *testing.T) {
-	r := startLevel(t, nil, 1, new([2]input.Controller))
-	var k Look
-	frames, last := 0, 0.0
-	for range 560 {
-		play(t, r, &k, 1)
-		f := &k.figure
-		if !f.Shown || !f.Coming {
-			if frames > 0 && f.Appear != 1 {
-				t.Fatalf("%v of him is there after he appeared", f.Appear)
+	for _, n := range []byte{1, 2} {
+		r := startLevel(t, nil, n, new([2]input.Controller))
+		var k Look
+		frames, last := 0, 0.0
+		for range 560 {
+			play(t, r, &k, 1)
+			f := &k.figure
+			if !f.Shown || !f.Coming {
+				if frames > 0 && f.Appear != 1 {
+					t.Fatalf("level %d: %v of him is there after he appeared", n, f.Appear)
+				}
+				continue
 			}
-			continue
+			if f.Appear < last || f.Appear > last+0.02 {
+				t.Fatalf("level %d: frame %d of appearing: %v of him is there, after %v", n, frames, f.Appear, last)
+			}
+			last = f.Appear
+			frames++
 		}
-		if f.Appear < last || f.Appear > last+0.02 {
-			t.Fatalf("frame %d of appearing: %v of him is there, after %v", frames, f.Appear, last)
+		if frames < 55 || frames > 62 || last < 0.9 {
+			t.Errorf("level %d: he appeared over %d frames, up to %v, want about 60 and 1", n, frames, last)
 		}
-		last = f.Appear
-		frames++
-	}
-	if frames < 55 || frames > 62 || last < 0.9 {
-		t.Errorf("he appeared over %d frames, up to %v, want about 60 and 1", frames, last)
 	}
 }
 

@@ -272,10 +272,11 @@ func (f *figure) update(g *game.Game, t float64) (landed bool) {
 
 	// As he appears, the game uncovers him from the feet up with masks
 	// (PLAYER_APPEARS), sprites 8-11, which start 6 pixels above and rise
-	// 10. In play they're parked elsewhere.
-	up := int(g.Jumpman.Y) - 6 - int(g.SpriteAttrs[8].Y)
+	// 10. In play they're parked elsewhere. At the top of the screen, where
+	// level 2 starts, they go round from 0 to 255: the sum is in a byte.
+	up := byte(g.Jumpman.Y) - 6 - byte(g.SpriteAttrs[8].Y)
 	was := f.Coming
-	f.Coming = (f.Pose == standing || f.Pose == climbing) && up >= 0 && up < 10
+	f.Coming = (f.Pose == standing || f.Pose == climbing) && up < 10
 	if f.Coming { // a tenth every 6 frames, smoothly
 		if !was {
 			f.Appear = 0
