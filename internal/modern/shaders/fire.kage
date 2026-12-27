@@ -1,0 +1,49 @@
+//kage:unit pixels
+
+// One fire: flames that lick up from Base. They fill the ten by ten pixels
+// of the original's picture, what burns, with only their tips above it.
+package main
+
+var Time float
+var Scale float // pixels a game pixel
+var Base vec2   // the middle of its foot, in game pixels
+var Power float // 0 out, 1 burning; more as it flares up
+var Seed float
+
+func hash(p vec2) float {
+	q := fract(p * vec2(0.1031, 0.1137))
+	q += dot(q, q.yx+33.33)
+	return fract((q.x + q.y) * q.x * 7.13)
+}
+
+func noise(p vec2) float {
+	i := floor(p)
+	f := fract(p)
+	f = f * f * (3 - 2*f)
+	return mix(mix(hash(i), hash(i+vec2(1, 0)), f.x), mix(hash(i+vec2(0, 1)), hash(i+vec2(1, 1)), f.x), f.y)
+}
+
+func Fragment(dst vec4, src vec2, color vec4) vec4 {
+	p := (dst.xy-imageDstOrigin())/Scale - Base
+	up := -p.y
+	h := up / (10.5 * Power)
+	if h < -0.1 || h > 1.25 {
+		return vec4(0)
+	}
+	// The flames' shapes rise, the small ones faster.
+	rise := up - Time*21
+	big := noise(vec2(p.x*0.30+Seed*31, rise*0.21))
+	small := noise(vec2(p.x*0.75+Seed*17, rise*0.48-Time*5))
+	x := p.x + (big-0.5)*5*clamp(h, 0, 1)
+	// Several tongues, each as high as it likes for now.
+	tongue := noise(vec2(x*0.52+Seed*53, Time*3.1))
+	h /= 0.55 + 0.65*tongue
+	wide := 6.4 * min(Power, 1.15) * smoothstep(-0.16, 0.02, h) * pow(max(1-h*0.80, 0), 0.6)
+	in := 1 - abs(x)/max(wide, 0.01)
+	heat := min(in*1.7, 0.95) - h*0.62 + (small-0.5)*0.9*(0.5+h) + (big-0.5)*0.4
+	heat = clamp(heat*min(Power*1.4, 1), 0, 1)
+	c := vec3(0.95, 0.10, 0.015) * smoothstep(0.02, 0.28, heat) * 0.8
+	c += vec3(0.24, 0.32, 0.02) * smoothstep(0.36, 0.85, heat)
+	c += vec3(0.05, 0.30, 0.16) * smoothstep(0.80, 1.0, heat)
+	return vec4(c, 0)
+}

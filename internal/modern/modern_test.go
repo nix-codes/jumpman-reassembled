@@ -201,7 +201,7 @@ func TestScarfRests(t *testing.T) {
 	}
 }
 
-// Only the original's first level has the modern look.
+// Only the original's first two levels have the modern look.
 func TestShows(t *testing.T) {
 	shows := func(cart *cartridge.Cartridge, n byte) bool {
 		var k Look
@@ -212,12 +212,99 @@ func TestShows(t *testing.T) {
 	if !shows(nil, 1) {
 		t.Error("level 1 isn't shown")
 	}
-	if shows(nil, 2) {
-		t.Error("level 2 is shown")
+	if !shows(nil, 2) {
+		t.Error("level 2 isn't shown")
+	}
+	if shows(nil, 3) {
+		t.Error("level 3 is shown")
 	}
 	for _, c := range cartridge.Included() {
 		if !c.Original && shows(c, 1) {
 			t.Error("another cartridge's level 1 is shown")
+		}
+	}
+}
+
+// Level 2's fires burn where the game has them: none until a bomb is taken,
+// then at that bomb's places, from the same frame. The ones before go out.
+func TestFires(t *testing.T) {
+	s, err := session.Parse("560-600:left\n601-720:right\n2000:none") // two bombs
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, nil, 2, &in)
+	var k Look
+	var seen [][2]data.YX
+	for f := range 900 {
+		in[0] = s.At(f)
+		play(t, r, &k, 1)
+		if !Shows(r.Game) {
+			continue
+		}
+		var lit []point
+		for _, f := range k.fires {
+			if f.Lit {
+				lit = append(lit, f.Base)
+			}
+		}
+		if len(lit) == 0 {
+			continue
+		}
+		found := false
+		for _, spots := range data.L2HazardSpots {
+			want := map[point]bool{}
+			for _, p := range spots {
+				if p.Y < 192 { // not hidden
+					want[point{float64(p.X) + 5, float64(p.Y) + 11}] = true
+				}
+			}
+			same := len(lit) == len(want)
+			for _, p := range lit {
+				same = same && want[p]
+			}
+			if same {
+				found = true
+				if len(seen) == 0 || seen[len(seen)-1] != spots {
+					seen = append(seen, spots)
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("frame %d: fires at %v, no bomb's places", f, lit)
+		}
+	}
+	if len(seen) == 0 || seen[0] != data.L2HazardSpots[1] {
+		t.Errorf("fires at %v, want first those of bomb 1", seen)
+	}
+}
+
+// A player who runs into a fire burns as they fall; one who falls off a
+// girder doesn't.
+func TestBurns(t *testing.T) {
+	for _, c := range []struct {
+		script string
+		burns  bool
+	}{
+		{"560-600:left\n601-900:right\n2000:none", true}, // the bomb, then its fire
+		{"560-900:right\n2000:none", false},              // off the end
+	} {
+		s, err := session.Parse(c.script)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var in [2]input.Controller
+		r := startLevel(t, nil, 2, &in)
+		var k Look
+		fell, burnt := false, false
+		for f := range 800 {
+			in[0] = s.At(f)
+			play(t, r, &k, 1)
+			fell = fell || k.figure.Pose == tumbling
+			burnt = burnt || k.burn > 0
+		}
+		if !fell || burnt != c.burns {
+			t.Errorf("%q: fell %v, burnt %v, want true and %v", c.script, fell, burnt, c.burns)
 		}
 	}
 }

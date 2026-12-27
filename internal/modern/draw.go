@@ -16,7 +16,7 @@ func (k *Look) load() error {
 		return nil
 	}
 	shaders := map[string]*ebiten.Shader{}
-	for _, n := range []string{"background", "light", "blur", "compose", "post"} {
+	for _, n := range []string{"background", "light", "blur", "compose", "post", "fire"} {
 		src, err := shaderFiles.ReadFile("shaders/" + n + ".kage")
 		if err != nil {
 			return err
@@ -240,6 +240,8 @@ func (k *Look) drawFront() {
 		front.line(c.At.sub(d), c.At.add(d), 1.3, steel.mul(1.5).opaque())
 		shine.line(c.At.sub(d), c.At.add(d), 0.4, girderGlow.mul(0.6*min(1, c.Life/70)).opaque())
 	}
+
+	k.drawFires(shine)
 
 	f := &k.figure
 	if f.Shown && f.At.Y <= screen.PlayHeight+2 {
@@ -523,6 +525,12 @@ func (k *Look) drawLight() {
 		if b.Shown {
 			light(b.At, rgb{0.45, 0.6, 1}.mul(0.4+0.5*b.Fast), 34+18*b.Fast)
 		}
+	}
+	for _, f := range k.fires {
+		// It wanders a little, and the shadows with it.
+		t := k.time + f.seed*50
+		at := f.middle().add(point{0.8 * math.Sin(t*9), -1 + 0.6*math.Sin(t*13)})
+		light(at, fireGlow.mul(1.15*k.flicker(f)), 80)
 	}
 	for _, f := range k.fx.flashes {
 		light(f.At, f.Colour.mul(f.Life/f.Total), f.Radius)
