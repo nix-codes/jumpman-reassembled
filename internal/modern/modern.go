@@ -1,6 +1,6 @@
 // Package modern shows the game with modern graphics: lights that cast
 // shadows, glow, particles, a jointed Jumpman who moves smoothly, over a
-// view of Jupiter. It's a prototype, for Jumpman Junior's first four levels.
+// view of Jupiter. It's a prototype, for Jumpman Junior's first five levels.
 //
 // It only reads the game, between frames: the game plays as it does with
 // the original's graphics, to the frame. What it shows it finds in the
@@ -78,6 +78,7 @@ type Look struct {
 	stones       [4]stone
 	stoneSprites [4]screen.Sprite // the stones' sprites on the screen
 	burn         int              // frames the player still burns for
+	built        []newPart        // parts of the level that have just come
 	fx           effects
 	motes        []point
 	hud          hud
@@ -113,10 +114,10 @@ type layers struct {
 }
 
 // Shows reports whether g is at what the modern look is made for: the
-// play screen of one of the original's first four levels.
+// play screen of one of the original's first five levels.
 func Shows(g *game.Game) bool {
 	s := &g.Screen
-	return g.Cartridge.Original && g.Level >= 1 && g.Level <= 4 && s.On && s.Mode == screen.Play && !s.UseTextNames
+	return g.Cartridge.Original && g.Level >= 1 && g.Level <= 5 && s.On && s.Mode == screen.Play && !s.UseTextNames
 }
 
 // Update moves the look on, after each frame of the game.
@@ -125,7 +126,7 @@ func (k *Look) Update(g *game.Game) {
 	if !Shows(g) {
 		k.shown = false
 		k.fires, k.ladders, k.burn = nil, nil, 0
-		k.stones = [4]stone{}
+		k.stones, k.built = [4]stone{}, nil
 		return
 	}
 	var names playNames
@@ -148,6 +149,7 @@ func (k *Look) Update(g *game.Game) {
 	} else {
 		k.bullet = bullets{}
 	}
+	k.updateBuilt()
 	k.fx.update(k.level)
 
 	if len(k.motes) == 0 {
@@ -163,8 +165,8 @@ func (k *Look) Update(g *game.Game) {
 	}
 }
 
-// readTiles takes in new tiles. A bomb or a few tiles of girder gone,
-// with the rest as it was, is the player's doing.
+// readTiles takes in new tiles. A few changed, with the rest as it was, is
+// the player's doing: a bomb taken, and what that changes.
 func (k *Look) readTiles(names *playNames) {
 	old, was := k.level, k.names
 	k.level, k.names = readLevel(names), *names
@@ -177,7 +179,7 @@ func (k *Look) readTiles(names *playNames) {
 	if old == nil || !k.shown || changed > 24 {
 		k.bombs, k.calm = 0, 0
 		k.power = 0
-		k.fx = effects{}
+		k.fx, k.built = effects{}, nil
 		k.fires, k.ladders, k.burn = nil, nil, 0
 		k.stones = [4]stone{}
 	}
@@ -185,22 +187,7 @@ func (k *Look) readTiles(names *playNames) {
 	if k.power == 0 {
 		return
 	}
-	for i := range names {
-		if names[i] == was[i] || names[i] != 0 {
-			continue
-		}
-		at := point{float64(i % columns * 8), float64(i / columns * 8)}
-		if was[i] == tileBomb {
-			k.fx.bombTaken(at.add(point{4, 5}))
-			continue
-		}
-		for y := range 8 {
-			if girderPixel(was[i], 2, y) || girderPixel(was[i], 5, y) {
-				k.fx.girderLost(at)
-				break
-			}
-		}
-	}
+	k.showChanges(&was)
 }
 
 func (k *Look) updateFigure(g *game.Game) {

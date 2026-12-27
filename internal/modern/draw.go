@@ -228,11 +228,12 @@ func (k *Look) drawFront() {
 	for i, b := range k.level.Bombs {
 		k.drawBomb(front, shine, b, i)
 	}
+	k.drawBuilt(shine)
 	for _, c := range k.fx.chunks {
 		sin, cos := math.Sincos(c.Turn)
 		d := point{cos, sin}.mul(c.Size)
 		front.line(c.At.sub(d), c.At.add(d), 1.3, steel.mul(1.5).opaque())
-		shine.line(c.At.sub(d), c.At.add(d), 0.4, girderGlow.mul(0.6*min(1, c.Life/70)).opaque())
+		shine.line(c.At.sub(d), c.At.add(d), 0.4, c.Glow.mul(0.6*min(1, c.Life/70)).opaque())
 	}
 
 	k.drawFires(shine)

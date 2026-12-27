@@ -16,12 +16,13 @@ type particle struct {
 	Bounce      bool    // off the girders
 }
 
-// chunk is a piece of a girder that a bomb's taking brought down.
+// chunk is a piece of a girder or a ladder that a bomb's taking brought down.
 type chunk struct {
 	At, V      point
 	Turn, Spin float64
 	Size       float64
 	Life       float64
+	Glow       rgb
 }
 
 // flash is a light that fades.
@@ -101,7 +102,7 @@ func (e *effects) bombTaken(at point) {
 func (e *effects) girderLost(at point) {
 	for range 5 {
 		e.chunks = append(e.chunks, chunk{At: at.add(point{between(0, 8), between(0, 6)}),
-			V: point{between(-0.4, 0.4), between(-0.9, 0.1)}, Spin: between(-0.2, 0.2), Size: between(1.2, 2.8), Life: 140})
+			V: point{between(-0.4, 0.4), between(-0.9, 0.1)}, Spin: between(-0.2, 0.2), Size: between(1.2, 2.8), Life: 140, Glow: girderGlow})
 	}
 	e.sparks(at.add(point{4, 3}), 14, rgb{0.3, 1.0, 0.7}, 0.9)
 	e.flash(at.add(point{4, 3}), rgb{0.25, 0.8, 0.55}, 45, 26)

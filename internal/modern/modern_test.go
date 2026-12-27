@@ -70,11 +70,20 @@ func TestReadLevel(t *testing.T) {
 	if up != 2 || down != 2 {
 		t.Errorf("%d ropes up and %d down, want 2 and 2", up, down)
 	}
-	// Straightened, the girders stay on what the player stands on.
+	// Straightened, the girders stay on what the player stands on, or on what
+	// a block stands on.
+	block := func(x, y float64) bool {
+		for _, g := range l.Girders {
+			if x > g.Top[0].X && x < g.Top[len(g.Top)-1].X && g.at(x)+g.Thick == y {
+				return true
+			}
+		}
+		return false
+	}
 	for _, g := range l.Girders {
 		for x := g.Top[0].X + 0.5; x < g.Top[len(g.Top)-1].X; x++ {
 			y := g.at(x)
-			if l.solid(point{x, y - 2.01}) && !l.solid(point{x, y - 8}) || !l.solid(point{x, y + 1.99}) {
+			if l.solid(point{x, y - 2.01}) && !l.solid(point{x, y - 8}) && !block(x, y) || !l.solid(point{x, y + 1.99}) {
 				t.Errorf("girder from %v: its top at x %v is %v, off the pixels", g.Top[0], x, y)
 			}
 		}
@@ -205,7 +214,7 @@ func TestScarfRests(t *testing.T) {
 	}
 }
 
-// Only the original's first four levels have the modern look.
+// Only the original's first five levels have the modern look.
 func TestShows(t *testing.T) {
 	shows := func(cart *cartridge.Cartridge, n byte) bool {
 		var k Look
@@ -225,8 +234,11 @@ func TestShows(t *testing.T) {
 	if !shows(nil, 4) {
 		t.Error("level 4 isn't shown")
 	}
-	if shows(nil, 5) {
-		t.Error("level 5 is shown")
+	if !shows(nil, 5) {
+		t.Error("level 5 isn't shown")
+	}
+	if shows(nil, 6) {
+		t.Error("level 6 is shown")
 	}
 	for _, c := range cartridge.Included() {
 		if !c.Original && shows(c, 1) {

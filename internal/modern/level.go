@@ -21,6 +21,7 @@ var (
 	tileDownRope    = data.MapTile('S')
 	tileDownRopeTop = data.MapTile('Z')
 	tileDownRopeEnd = data.MapTile('\'')
+	tileBlock       = data.MapTile('o')
 )
 
 const (
@@ -120,7 +121,10 @@ func readLevel(names *playNames) *level {
 			for x := c * half; x < (c+1)*half; x++ {
 				l.Solid[y][x] = true
 			}
-			if n := len(runs[c]); n > 0 && runs[c][n-1].top+runs[c][n-1].thick == y {
+			// A block on a girder is a piece of its own.
+			_, below := girderRows(tile(y/8, c*half/8))
+			onto := y%8 == 0 && below >= 6 && tile(y/8-1, c*half/8) == tileBlock
+			if n := len(runs[c]); n > 0 && !onto && runs[c][n-1].top+runs[c][n-1].thick == y {
 				runs[c][n-1].thick++
 			} else {
 				runs[c] = append(runs[c], run{y, 1})
