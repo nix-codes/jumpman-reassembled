@@ -174,7 +174,7 @@ var ramVars = []ramVar{
 		return b
 	}},
 	{"SPRITE_COUNT", sym.SpriteCount, 1, func(g *Game) []byte { return one(byte(g.SpriteCount)) }},
-	{"SPRITE_ORDER", sym.SpriteOrder, 16, func(g *Game) []byte { return g.SpriteOrder[:16] }},
+	{"SPRITE_ORDER", sym.SpriteOrder, 16, func(g *Game) []byte { return g.SpriteOrder[:] }},
 	{"SPRITE_ATTRS", sym.SpriteAttrs, 128, func(g *Game) []byte {
 		var b []byte
 		for _, s := range g.spriteTable() {

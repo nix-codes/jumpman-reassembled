@@ -165,7 +165,7 @@ func main() {
 					s := t[hs.First+i]
 					fmt.Printf(" %02X %02X %02X", s.X, s.Y, s.Pattern)
 				}
-				fmt.Print(" ", hazardOrder(r.Game.SpriteOrder[:r.Game.SpriteCount], hs))
+				fmt.Print(" ", hazardOrder(r.Game.SpriteList(), hs))
 			}
 			fmt.Println()
 			if *shot != "" && frame() == *shotAt {
