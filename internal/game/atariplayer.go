@@ -182,6 +182,17 @@ func signed(y byte) int {
 	return int(y)
 }
 
+// atariTop is the playfield's line under the first of the body's: a bounce's
+// jolt moves the playfield up, not the sprites (World.TouchesField).
+func (g *Game) atariTop() int {
+	a := &g.Jumpman.Atari
+	y := g.Jumpman.signedY() + 1
+	if a.Jolt && (g.Players.Cur().Speed > 1 || a.FallWait == 1 || a.EndTick != 0) {
+		y += joltLines
+	}
+	return y
+}
+
 // atariLook sets what the player touches, each frame, and Contact from it,
 // for the rest of the game: a bomb touched counts with the body only, and
 // not within 6 frames of the last while the player stays on one
@@ -191,12 +202,13 @@ func (g *Game) atariLook(p *pixelField) {
 	j := &g.Jumpman
 	a := &j.Atari
 	a.Body, a.Legs = 0, 0
+	top := g.atariTop()
 	for dy, line := range atariPictures[a.Picture-1] {
 		for dx := range line {
 			if line[dx] != '#' || dy == 10 && a.NoLegs {
 				continue
 			}
-			c := colourContact(p.touch.At(a.Clock+dx, j.signedY()+1+dy))
+			c := colourContact(p.touch.At(a.Clock+dx, top+dy))
 			if dy < 10 {
 				a.Body |= c
 			} else {
@@ -256,13 +268,14 @@ func (g *Game) atariLadders() []int {
 func (p *pixelField) atariTakeBomb() int {
 	j := &p.g.Jumpman
 	j.Atari.BombWait = 0
+	top := p.g.atariTop()
 	for i, b := range p.shapes.Bombs {
-		x, y := j.Atari.Clock-pixel.Clock(b.X), j.signedY()+1-b.Y
+		x, y := j.Atari.Clock-pixel.Clock(b.X), top-b.Y
 		for dy, line := range atariPictures[j.Atari.Picture-1][:10] {
 			for dx := range line {
 				row, col := (y+dy)>>1, x+dx
 				if t := p.shapes.Bomb.Touch; line[dx] == '#' && row >= 0 && row < len(t) && col >= 0 && col < len(t[row]) &&
-					t[row][col] == 8 && p.touch.At(j.Atari.Clock+dx, j.signedY()+1+dy) == 8 {
+					t[row][col] == 8 && p.touch.At(j.Atari.Clock+dx, top+dy) == 8 {
 					return i
 				}
 			}

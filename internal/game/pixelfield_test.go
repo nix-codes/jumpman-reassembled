@@ -1906,6 +1906,37 @@ func TestFaithfulFigurit(t *testing.T) {
 	}
 }
 
+// TestAtariJoltBomb: while a bounce's jolt has the playfield 2 lines up, what
+// the Atari's player touches is that much lower: a bomb their body's top just
+// reaches isn't touched.
+func TestAtariJoltBomb(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 20, Speed: 4, Lives: 4})
+	untilAppeared(t, r)
+	g := r.Game
+	p := g.field.(*pixelField)
+	j := &g.Jumpman
+	// Bomb (36,66), lines 132-137, as in the original's run that found it.
+	j.Atari.Clock, j.Atari.Picture = 38, 19
+	j.X = byte(atariX(38))
+	j.Atari.ShownX = j.X
+	for _, tt := range []struct {
+		y    byte
+		jolt bool
+		want bool
+	}{{135, false, true}, {135, true, false}, {133, true, true}} {
+		j.Y, j.Atari.Jolt = tt.y, tt.jolt
+		g.atariLook(p)
+		if got := j.Atari.Body&touchBomb != 0; got != tt.want || tt.want != (p.atariTakeBomb() >= 0) {
+			t.Errorf("at Y %d, jolt %v: a bomb touched %v, want %v", tt.y, tt.jolt, got, tt.want)
+		}
+	}
+}
+
 // TestAtariDyingBomb: a bomb the Atari's player touches as they lie dead is
 // taken, and the last ends the level, no life lost.
 func TestAtariDyingBomb(t *testing.T) {
