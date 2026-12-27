@@ -7,6 +7,7 @@ package main
 var Time float
 var Scale float // pixels a game pixel
 var Look vec2   // the player's place, -1 to 1
+var Powered float // 0 to 1: how much of its light there is; level 9 has none
 var Calm float  // 0 to 1: the share of the bombs taken
 
 func hash(p vec2) float {
@@ -51,7 +52,7 @@ func windows(p vec2, seed float) float {
 	in := fract(p / vec2(3, 4))
 	lit := step(0.86, hash(cell+seed))
 	lit *= 0.75 + 0.25*sin(Time*0.7+hash(cell+seed+3)*40)
-	return lit * step(0.3, in.x) * step(in.x, 0.75) * step(0.35, in.y) * step(in.y, 0.7)
+	return Powered * lit * step(0.3, in.x) * step(in.x, 0.75) * step(0.35, in.y) * step(in.y, 0.7)
 }
 
 func Fragment(dst vec4, src vec2, color vec4) vec4 {
@@ -116,5 +117,5 @@ func Fragment(dst vec4, src vec2, color vec4) vec4 {
 		sky += vec3(0.10, 0.30, 0.34) * windows(vec2(near, p.y), 19) * 0.45
 	}
 	sky += mist * fbm(vec2(p.x*0.03-Time*0.03, p.y*0.06)) * smoothstep(120, 176, p.y) * 0.55
-	return vec4(sky, 1)
+	return vec4(sky*mix(0.13, 1, Powered), 1)
 }

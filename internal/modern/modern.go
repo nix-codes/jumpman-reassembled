@@ -1,6 +1,6 @@
 // Package modern shows the game with modern graphics: lights that cast
 // shadows, glow, particles, a jointed Jumpman who moves smoothly, over a
-// view of Jupiter. It's a prototype, for Jumpman Junior's first eight levels.
+// view of Jupiter. It's a prototype, for Jumpman Junior's first nine levels.
 //
 // It only reads the game, between frames: the game plays as it does with
 // the original's graphics, to the frame. What it shows it finds in the
@@ -80,9 +80,11 @@ type Look struct {
 	stones       [4]stone
 	stoneSprites [4]screen.Sprite // the stones' sprites on the screen
 	letters      []letter
-	bombAt       point     // where a bomb was last taken
-	burn         int       // frames the player still burns for
-	built        []newPart // parts of the level that have just come
+	dark         bool       // it's level 9
+	revealed     []revealed // its tiles that are coming out of the dark
+	bombAt       point      // where a bomb was last taken
+	burn         int        // frames the player still burns for
+	built        []newPart  // parts of the level that have just come
 	fx           effects
 	motes        []point
 	hud          hud
@@ -94,6 +96,7 @@ type Look struct {
 	layers  layers
 	drawn   *level // the level layers.girders shows
 	blocks  *ebiten.Image
+	white   *ebiten.Image // a pixel
 }
 
 // bullets are the bullets on screen, by their place in the sprite table.
@@ -127,7 +130,7 @@ type layers struct {
 }
 
 // lastLevel is the last level with the modern look.
-const lastLevel = 8
+const lastLevel = 9
 
 // Shows reports whether g is at what the modern look is made for: the
 // play screen of one of the original's first levels, up to lastLevel.
@@ -142,9 +145,10 @@ func (k *Look) Update(g *game.Game) {
 	if !Shows(g) {
 		k.shown = false
 		k.fires, k.ladders, k.bars, k.burn = nil, nil, nil, 0
-		k.stones, k.built, k.letters = [4]stone{}, nil, nil
+		k.stones, k.built, k.letters, k.revealed = [4]stone{}, nil, nil, nil
 		return
 	}
+	k.dark = g.Level == darkLevel
 	var names playNames
 	copy(names[:], g.Screen.Names()[:])
 	if k.level == nil || !k.shown || names != k.names {
@@ -152,7 +156,9 @@ func (k *Look) Update(g *game.Game) {
 	}
 	k.shown = true
 	k.power = min(1, k.power+1.0/70)
-	if k.bombs > 0 {
+	if k.dark { // not all the bombs left are on the screen
+		k.calm += (1 - min(1, float64(g.BombsLeft)/darkBombs) - k.calm) * 0.03
+	} else if k.bombs > 0 {
 		k.calm += (1 - float64(len(k.level.Bombs))/float64(k.bombs) - k.calm) * 0.03
 	}
 
@@ -171,6 +177,7 @@ func (k *Look) Update(g *game.Game) {
 		k.bullet = bullets{}
 	}
 	k.updateLetters()
+	k.updateRevealed()
 	k.updateBuilt()
 	k.fx.update(k.level)
 
@@ -203,10 +210,14 @@ func (k *Look) readTiles(names *playNames) {
 		k.power = 0
 		k.fx, k.built = effects{}, nil
 		k.fires, k.ladders, k.bars, k.burn = nil, nil, nil, 0
-		k.stones, k.letters = [4]stone{}, nil
+		k.stones, k.letters, k.revealed = [4]stone{}, nil, nil
 	}
 	k.bombs = max(k.bombs, len(k.level.Bombs))
 	if k.power == 0 {
+		return
+	}
+	if k.dark {
+		k.showRevealed(&was)
 		return
 	}
 	k.showChanges(&was)

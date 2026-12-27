@@ -99,6 +99,9 @@ func (k *Look) Draw(dst *ebiten.Image, g *game.Game) error {
 	stretch(l.backFull, l.back, 1, ebiten.BlendCopy)
 	stretch(l.lightFull, l.light, 1, ebiten.BlendCopy)
 	ambient := 0.42 + 0.25*k.calm
+	if k.dark {
+		ambient = 0.24 + 0.1*k.calm
+	}
 	k.shade(l.scene, "compose", map[string]any{"Ambient": rgb{0.75, 0.9, 1.25}.mul(ambient).vec()}, l.backFull, l.lightFull, l.front)
 	l.scene.DrawImage(l.shine, &ebiten.DrawImageOptions{Blend: ebiten.BlendLighter})
 	k.drawBloom()
@@ -198,8 +201,13 @@ func (k *Look) drawBack() {
 	if k.figure.Shown {
 		at = point{k.figure.At.X/screen.Width*2 - 1, k.figure.At.Y/screen.PlayHeight*2 - 1}
 	}
+	powered := 1.0
+	if k.dark { // the lights come back as the bombs are taken
+		powered = 0.45 * k.calm * k.calm
+	}
 	k.shade(k.layers.back, "background", map[string]any{
-		"Time": float32(k.time), "Scale": float32(backScale), "Calm": float32(k.calm),
+		"Powered": float32(powered),
+		"Time":    float32(k.time), "Scale": float32(backScale), "Calm": float32(k.calm),
 		"Look": []float32{float32(at.X), float32(at.Y * 0.4)},
 	})
 }
@@ -230,6 +238,7 @@ func (k *Look) drawFront() error {
 	for i, b := range k.level.Bombs {
 		k.drawBomb(front, shine, b, i)
 	}
+	k.hideRevealed(front, shine)
 	if err := k.drawLetters(front, shine); err != nil {
 		return err
 	}
@@ -519,7 +528,11 @@ func (k *Look) drawLight() {
 		light(b.add(point{0, -1}), rgb{1.0, 0.27, 0.12}.mul(0.30+0.55*k.beat(i)), 50)
 	}
 	if f := &k.figure; f.Shown && f.At.Y <= screen.PlayHeight+2 {
-		light(f.At.add(point{0, -7}), rgb{1.0, 0.86, 0.62}.mul(0.62*f.Appear), 62)
+		lamp, radius := 0.62, 62.0
+		if k.dark {
+			lamp, radius = 1.15, 74
+		}
+		light(f.At.add(point{0, -7}), rgb{1.0, 0.86, 0.62}.mul(lamp*f.Appear), radius)
 		if f.Coming {
 			light(point{f.At.X, f.scanLine() - 1}, beamGlow.mul(0.5*min(1, f.Appear*7)), 78)
 		}
