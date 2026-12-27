@@ -136,6 +136,21 @@ func TestAtariBulletsDead(t *testing.T) {
 	}
 }
 
+// TestAtariBulletsEdge: a bullet touches the player only where the original's
+// chip looks for it, up to clock $DD: its second clock, at $DE, doesn't count.
+func TestAtariBulletsEdge(t *testing.T) {
+	w := &bulletWorld{touch: true}
+	b := NewAtariBullets(1, 0, 0)
+	for _, tt := range []struct {
+		x    byte
+		want bool
+	}{{0x20, false}, {0x21, true}, {0xDD, true}, {0xDE, false}} {
+		if b.list[0] = (atariBullet{state: bulletFired, x: tt.x, y: 80}); b.touch(w) != tt.want {
+			t.Errorf("at X $%02X: touches %v", tt.x, !tt.want)
+		}
+	}
+}
+
 // randomWorld has the game's own random numbers (World.Random).
 type randomWorld struct {
 	fakeWorld

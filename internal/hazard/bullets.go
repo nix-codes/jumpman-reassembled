@@ -62,13 +62,17 @@ const (
 	// middle.
 	bulletAimX, bulletAimY = 3, 5
 
+	// The clocks where that game's chip sees touches: a little past the
+	// playfield's sides.
+	atariSeesFrom, atariSeesTo = 0x22, 0xDD
+
 	// The playfield's first clock and line, as that game counts sprites'
 	// places; the player's Y (PlayerAt) is a line less.
 	atariLeft, atariTop = 48, 32
 )
 
-// bulletArt is a bullet, a character a clock wide and a line high.
-var bulletArt = []string{"##", "##"}
+// bulletClock is one of a bullet's two clocks, a character a line high.
+var bulletClock = []string{"#", "#"}
 
 // NewAtariBullets are n bullets, 1-4, in a colour, 2-15, or 0 for white, their
 // first tick late frames after other levels'.
@@ -123,8 +127,10 @@ func (b *AtariBullets) DeadFrame(w World, p DeadPhase) {
 // touch: whether what the last frame showed touches the player (DefaultFrameHook).
 func (b *AtariBullets) touch(w World) bool {
 	for _, l := range b.list {
-		if l.state != bulletOut && w.TouchesPlayer(bulletArt, l.left(), l.top()) {
-			return true
+		for x := l.x; l.state != bulletOut && x < l.x+2; x++ {
+			if x >= atariSeesFrom && x <= atariSeesTo && w.TouchesPlayer(bulletClock, clockLeft(x), l.top()) {
+				return true
+			}
 		}
 	}
 	return false
@@ -227,8 +233,10 @@ func (l *atariBullet) step() {
 }
 
 // left and top are the pixel and the line of its top-left corner.
-func (l atariBullet) left() int { return (int(l.x)-atariLeft)*3>>1 + pixel.TouchLeft }
+func (l atariBullet) left() int { return clockLeft(l.x) }
 func (l atariBullet) top() int  { return int(l.y) - atariTop }
+
+func clockLeft(x byte) int { return (int(x)-atariLeft)*3>>1 + pixel.TouchLeft }
 
 // Dots are the bullets as the screen shows them: that game's missiles are
 // over the playfield and under all its sprites, and as many as there are
