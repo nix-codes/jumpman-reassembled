@@ -261,7 +261,7 @@ func (d *dragons) DeadFrame(w World, p DeadPhase) {
 	if !d.out {
 		return
 	}
-	on, tick := d.woken.dead(d.touch(w), p)
+	on, tick := d.woken.dead(w, d.touch(w), p)
 	d.strike(w)
 	d.count(w, on)
 	if on && tick {

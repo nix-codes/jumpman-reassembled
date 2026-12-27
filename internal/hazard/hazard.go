@@ -129,7 +129,8 @@ type Framer interface {
 
 // DeadFramer is a Hazard that does something on every frame between a death
 // and the next life, when nothing else moves. It's also called as the player
-// appears in the level's first life, before any Frame.
+// appears in the level's first life, before any Frame, and on a level with
+// the Atari's player while the tune of its end plays.
 type DeadFramer interface {
 	DeadFrame(w World, p DeadPhase)
 }
@@ -141,13 +142,15 @@ const (
 	Lying     DeadPhase = iota // the player lies dead
 	Appearing                  // they appear at the start
 	Alive                      // the frame the next life begins with
+	Ended                      // the last bomb is taken, and the level's end plays its tune
 )
 
 // waking is what sets the Atari 800 Jumpman's hazards going while the player
 // is dead: a touch makes the player's state falling there, not dead. Past a
 // player lying dead that's until their next tick, every other frame, which
 // puts it back; once one has touched a player appearing, until the life
-// starts. The zero value is a life's.
+// starts, and once one has touched the player after the last bomb, until the
+// level's end is over. The zero value is a life's.
 type waking struct {
 	on    bool
 	lying int // frames lying dead
@@ -155,10 +158,13 @@ type waking struct {
 
 // dead is a DeadFrame's, with whether something touches the player: whether
 // the hazards go on this frame, and whether it has the player's tick.
-func (k *waking) dead(touch bool, p DeadPhase) (on, tick bool) {
+func (k *waking) dead(w World, touch bool, p DeadPhase) (on, tick bool) {
 	k.on = k.on || touch || p == Alive
 	on = k.on
-	if p == Lying {
+	switch p {
+	case Ended:
+		tick = w.PlayerMoves()
+	case Lying:
 		if k.lying++; k.lying%2 == 0 {
 			k.on, tick = false, true
 		}
@@ -251,7 +257,8 @@ type World interface {
 	Joystick() (dx, dy int, fire bool)
 	// PlayerMoves reports whether the player moves in this frame, after the
 	// hazards' Frame: on a game-speed tick, or while they fall on a step of
-	// the fall, which has a pace of its own.
+	// the fall, which has a pace of its own, or as a level with the Atari's
+	// player ends (Ended) on every 9th: they stand still, but their ticks go on.
 	PlayerMoves() bool
 	// Speed is the player's speed: frames between game-speed ticks, 1-8.
 	Speed() int

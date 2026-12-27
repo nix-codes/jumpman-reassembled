@@ -324,7 +324,7 @@ func (w world) TouchesField(art []string, x, y int) bool {
 			// In that game the playfield jumps up under the sprites. At speed
 			// 1, everything moving in every frame, it does so a frame late
 			// (measured on its level 13).
-			if a := &w.g.Jumpman.Atari; a.Jolt && (w.Speed() > 1 || a.FallWait == 1) {
+			if a := &w.g.Jumpman.Atari; a.Jolt && (w.Speed() > 1 || a.FallWait == 1 || a.EndTick != 0) {
 				y += joltLines
 			}
 			drawn = func(dx, line int) bool { return p.touch.At(pixel.Clock(x)+dx, line) != 0 }
@@ -349,6 +349,9 @@ func (w world) Joystick() (dx, dy int, fire bool) {
 func (w world) PlayerMoves() bool {
 	switch j := &w.g.Jumpman; {
 	case w.g.atariField() != nil:
+		if j.Atari.EndTick != 0 {
+			return j.Atari.EndTick == atariEndTicks
+		}
 		if j.Atari.Moving {
 			return j.Atari.FallWait == 1
 		}

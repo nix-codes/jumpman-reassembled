@@ -118,7 +118,7 @@ A hazard implements these if it needs them:
 | Interface | Method | Runs |
 |---|---|---|
 | `Restarter` | `Restart(w)` | after the player loses a life, as they start again |
-| `DeadFramer` | `DeadFrame(w, phase)` | every frame from a death to the next life, the player `Lying`, `Appearing` or, on the last, `Alive` |
+| `DeadFramer` | `DeadFrame(w, phase)` | every frame from a death to the next life, the player `Lying`, `Appearing` or, on the last, `Alive`; and as a level with `atari_player` ends, while its tune plays (`Ended`) |
 | `Framer` | `Frame(w)` | every frame of play (60 a second), whatever the speed: for animations |
 | `BombToucher` | `BombTouched(w)` | when the player touches a bomb, before it's taken |
 | `BombTaker` | `BombTaken(w, row, col)` | when the bomb at row, col is taken |

@@ -198,7 +198,7 @@ func (h *hunters) DeadFrame(w World, p DeadPhase) {
 	if !h.out {
 		return
 	}
-	on, _ := h.woken.dead(h.touch(w), p)
+	on, _ := h.woken.dead(w, h.touch(w), p)
 	h.count(w, on)
 }
 

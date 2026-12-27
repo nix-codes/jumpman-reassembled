@@ -81,10 +81,14 @@ func (g *Game) playTurn() (completed bool) {
 		g.bonusTick()
 		g.field.look(true)
 		// A hazard's defused bombs (World.DefuseBomb) can take the last.
-		if g.collectBomb() || g.BombsLeft == 0 {
+		last := g.collectBomb() || g.BombsLeft == 0
+		if last && g.atariField() == nil {
 			return true
 		}
 		if g.fallStep() {
+			if last {
+				return true
+			}
 			if !g.playerDied() {
 				return false
 			}
@@ -105,6 +109,9 @@ func (g *Game) playTurn() (completed bool) {
 		}
 		if g.atariField() != nil {
 			g.atariBonusFrame()
+			if last { // the Atari's player has made their move by then
+				return true
+			}
 			// Off the screen without a fall: dead from this frame on.
 			if g.Jumpman.Atari.Dead && g.fallStep() {
 				if !g.playerDied() {
@@ -183,12 +190,16 @@ func (g *Game) outOfLives() {
 // time) comes the ending: the original's, or a cartridge's own, if it
 // has one.
 func (g *Game) levelComplete() {
-	g.delay30()
-	g.soundReset()
-	g.addScore(g.Bonus)
-	g.drawScore()
-	g.play(soundset.LevelEnd)
-	g.waitFrames(390)
+	if g.atariField() != nil {
+		g.atariLevelEnd()
+	} else {
+		g.delay30()
+		g.soundReset()
+		g.addScore(g.Bonus)
+		g.drawScore()
+		g.play(soundset.LevelEnd)
+		g.waitFrames(390)
+	}
 	g.lifeBonus()
 	g.spriteListReset()
 	g.updateSprites()

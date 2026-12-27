@@ -54,6 +54,7 @@ type Game struct {
 	// soundTable says where its songs are in Sounds.
 	SoundSet     *soundset.Set
 	soundTable   soundset.Table
+	soundLasts   int        // frames the events so far said their sounds last yet (soundset.Context.Lasts), counted as the level ends
 	unplayedFall sound.Song // the falling whistle, when the set has its own fall
 
 	// dance is the ending's dance: ENDING_MOVES, or a scene's (not in the
@@ -292,6 +293,7 @@ func (g *Game) playAt(e soundset.Event, height byte) {
 		Song:    func(n int) *sound.Song { return &g.Sounds[jmj(n)-1] },
 		OwnSong: func(i int) *sound.Song { return &g.Sounds[g.soundTable.Own(i)-1] },
 		Height:  height,
+		Lasts:   func(frames int) { g.soundLasts = max(g.soundLasts, frames) },
 	})
 }
 

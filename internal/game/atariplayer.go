@@ -43,6 +43,7 @@ type atari struct {
 	BounceStep byte
 	Jolt       bool // the screen but its sprites is joltLines higher, from a bounce's first step to its second
 	Dead       bool // they've left the screen without falling
+	EndTick    byte // as the level ends: frames to their next tick, 0 in play
 
 	// NoLegs: the line under the body isn't there. Dying takes it away
 	// (StopDeathFall gives it picture 0), and a life after it starts without:
@@ -137,7 +138,7 @@ func (g *Game) atariStart() {
 	j := &g.Jumpman
 	j.Fall = fall{}
 	j.Atari.Picture = atariStanding
-	j.Atari.Moving, j.Atari.Dead, j.Atari.Jolt = false, false, false
+	j.Atari.Moving, j.Atari.Dead, j.Atari.Jolt, j.Atari.EndTick = false, false, false, 0
 	g.atariPlace()
 }
 
@@ -587,6 +588,51 @@ func (g *Game) atariDying() {
 		g.rules.deadFrames(2, hazard.Lying)
 		g.keypadCommands()
 	}
+}
+
+const atariEndTicks = 9 // frames a tick of the player's as a level ends (PlayerDelay 8)
+
+// atariLevelEnd is a level's end until its tune is over (EndLevelSequence).
+// The player stays as the last bomb found them, in the air too, and the
+// hazards stand still. But as in that game a touch, which makes the player's
+// state falling, not over, sets them and the bullets moving for the rest of
+// it: the player doesn't fall for it, for they no longer move.
+func (g *Game) atariLevelEnd() {
+	a := &g.Jumpman.Atari
+	pace, next := g.Players.Cur().Speed, g.Clock.SpeedCountdown
+	if a.Moving {
+		pace, next = 2, a.FallWait
+	}
+	a.EndTick = atariEndTicks - (pace - next)
+	if next == 1 { // a tick due in the next frame comes yet
+		a.EndTick = 1
+	}
+	g.buildSpriteList()
+	g.addScore(g.Bonus)
+	g.drawScore()
+	g.play(soundset.FallEnd)
+	g.soundLasts = 0
+	g.play(soundset.LevelEnd)
+	shot := false
+	for g.soundLasts > 0 || g.Sound.Playing() {
+		g.soundLasts--
+		if a.EndTick--; a.EndTick == 0 {
+			a.EndTick = atariEndTicks
+		}
+		g.rules.deadFrames(1, hazard.Ended)
+		if n := g.bulletCount(); n != 0 {
+			shot = shot || g.atariHit(n)
+			if g.Clock.SpeedCountdown--; g.Clock.SpeedCountdown == 0 {
+				g.Clock.SpeedCountdown = g.Players.Cur().Speed
+				if shot {
+					g.moveBullets()
+				}
+			}
+			g.updateSprites()
+		}
+		g.keypadCommands()
+	}
+	a.EndTick = 0
 }
 
 // atariHit: whether one of the n bullets touches the player's body

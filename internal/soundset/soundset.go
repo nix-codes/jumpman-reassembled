@@ -50,6 +50,9 @@ type Context struct {
 	// the player's Y (Fall, FallStep), how far a bomb has fallen (the
 	// bombs hazard's whistle).
 	Height byte
+	// Lasts, if not nil, is told how many frames the event's sounds last
+	// if that's longer than they're heard: with the rests at their end.
+	Lasts func(frames int)
 }
 
 // Held is a song for a sound made by code: one note, on channel at

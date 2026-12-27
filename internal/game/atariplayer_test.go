@@ -11,9 +11,11 @@ import (
 
 	"jumpman/internal/cartridge"
 	"jumpman/internal/data"
+	"jumpman/internal/hazard"
 	"jumpman/internal/input"
 	"jumpman/internal/pixel"
 	"jumpman/internal/rand"
+	"jumpman/internal/screen"
 )
 
 // atariProbes are moves of the Atari 800 Jumpman's player as the original
@@ -479,3 +481,69 @@ func TestAtariBodyTouches(t *testing.T) {
 		}
 	}
 }
+
+// TestAtariLevelEnd: with the last bomb gone everything stands still for as
+// long as the tune, but a hazard that touches the player sets them all going
+// until it's over. The player stays where they are, and loses no life. The
+// tunes' frames are the original's, measured.
+func TestAtariLevelEnd(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Levels[10].Bullets = 0
+	for _, level := range []byte{12, 13, 14} {
+		for _, touched := range []bool{false, true} {
+			r := startLevel(t, c, new([2]input.Controller), LevelPlay{Level: level, Speed: 4, Lives: 4, Game: true})
+			untilAppeared(t, r)
+			frames(t, r, 100)
+			g := r.Game
+			hazards := func() []screen.Sprite {
+				h := g.rules.(*cartridgeRules).hazards[0]
+				at := make([]screen.Sprite, h.Sprites())
+				h.Draw(at)
+				for i := range at { // the hail's colours go on
+					at[i].Colour = 0
+				}
+				return at
+			}
+			g.Jumpman.X, g.Jumpman.Y = 123, 100 // in the air, off them all
+			g.atariPlace()
+			g.BombsLeft = 0
+			for i := 0; g.Jumpman.Atari.EndTick == 0; i++ {
+				if i == 5 {
+					t.Fatalf("level %d doesn't end", level)
+				}
+				frames(t, r, 1)
+			}
+			if touched {
+				g.rules.(*cartridgeRules).hazards[0].(hazard.DeadFramer).DeadFrame(touching{world{g}}, hazard.Ended)
+			}
+			was, x, y, n := hazards(), g.Jumpman.X, g.Jumpman.Y, 0
+			moved, tune := 0, g.soundLasts+1 // a frame of it has gone
+			for ; g.Jumpman.Atari.EndTick != 0; n++ {
+				if now := hazards(); !slices.Equal(now, was) {
+					was = now
+					moved++
+				}
+				frames(t, r, 1)
+			}
+			// A step each 4 frames at speed 4.
+			if touched && moved < n/4-3 || !touched && moved != 0 {
+				t.Errorf("level %d, touched %v: the hazards moved %d times in %d frames", level, touched, moved, n)
+			}
+			// A stone's bounce at its end is waited for too.
+			if n != tune && !(touched && level == 13 && n > tune && n <= tune+4) || !slices.Contains([]int{205, 353, 293, 401, 289, 365}, tune) {
+				t.Errorf("level %d's end is %d frames, the tune %d", level, n, tune)
+			}
+			if g.Jumpman.X != x || g.Jumpman.Y != y || g.Players.Cur().Lives != 4 {
+				t.Errorf("level %d, touched %v: the player went from %d,%d to %d,%d, with %d lives", level, touched, x, y, g.Jumpman.X, g.Jumpman.Y, g.Players.Cur().Lives)
+			}
+		}
+	}
+}
+
+// touching is a world whose player everything touches.
+type touching struct{ world }
+
+func (touching) TouchesPlayer([]string, int, int) bool { return true }

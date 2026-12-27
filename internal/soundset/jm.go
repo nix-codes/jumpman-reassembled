@@ -94,7 +94,13 @@ func newJM() *Set {
 			tunes[name] = play(own(name, tune...))
 		}
 	}
-	s.Events[LevelEnd.Name] = func(c Context) { tunes[jmTuneTable[c.Random()&0x0F]](c) }
+	s.Events[LevelEnd.Name] = func(c Context) {
+		name := jmTuneTable[c.Random()&0x0F]
+		tunes[name](c)
+		if c.Lasts != nil {
+			c.Lasts(jmEndFrames[name])
+		}
+	}
 
 	set(BonusTick.Name, "bonus-tick", 3)
 	set("robots/released", "l02-robot", 3) // the robots hazard's
@@ -116,11 +122,27 @@ func newJM() *Set {
 	set("flames/start", "l10-flame", noise...)  // the flames hazard's
 	set("runaways/scare", "l11-scare", 3, 2, 9) // the runaways hazard's: both squeals, the second on noise
 	set("hunters/fork", "l12-branch", 2)        // the hunters hazard's: under tone 1's others, as JM's lowest priority (6)
-	set("hail/bounce", "l13-bounce", noise...)  // the hail hazard's
+	bounce := play(own("l13-bounce", noise...))
+	s.Events["hail/bounce"] = func(c Context) { // the hail hazard's
+		bounce(c)
+		if c.Lasts != nil {
+			c.Lasts(jmBounceFrames)
+		}
+	}
 	set("dragons/sword", "l14-sword", noise...) // the dragons hazard's
 	set("dragons/hit", "fall", noise...)        // JM's own start of a fall
 	jmCodeSounds(s, play(own("fall", noise...)))
 	return s
+}
+
+// jmBounceFrames is how long JM's level's end waits for a hailstone's bounce.
+const jmBounceFrames = 4
+
+// jmEndFrames is how long JM's level's end stands for each tune
+// (EndLevelWaitSound): the songs here leave out the rests at a tune's end.
+var jmEndFrames = map[string]int{
+	"level-end-1": 205, "level-end-2": 353, "level-end-3": 293,
+	"level-end-4": 401, "level-end-5": 289, "level-end-6": 365,
 }
 
 // jmCodeSounds adds to JM's set s the sounds JM's code makes, writing
