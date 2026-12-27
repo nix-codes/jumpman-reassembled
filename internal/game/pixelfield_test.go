@@ -376,6 +376,10 @@ func TestFaithfulLevels(t *testing.T) {
 		{13, "U133 L108 U107 L96 w60 R108 U33 R123 U-1 L107 R123 R147 L123 D33 R138 D63 R153 w40 L138 D133 L123 D159 " +
 			"R225 U-1 L207 R225 D159 L21 U-1 R39", "over"},
 		{13, "U133 L108 U107 L96 w60 R108 U33 L93 R153", "R153 X=153 Y=31 bombs=4"},
+		// Level 14: its one bomb, at the bottom left; and up the ropes at
+		// both sides.
+		{14, "L21 D39 R225 D79 L21 D119 R225 D159 L24", "over"},
+		{14, "L21 D39 R225 D79 L21 D119 R225 D159 R237 w250 L225 L21 D39 L9 w100 R21", "R21 X=21 Y=-1 bombs=1"},
 		// Level 10's centre ladder, cut by two of the floor's bombs: past
 		// either cut the player climbs, up and down; both stop them.
 		{10, "D159 L85 R123 U69 D159", "D159 X=123 Y=159 bombs=13"},
@@ -416,8 +420,9 @@ func TestFaithfulLevels(t *testing.T) {
 	// without its vampires (TestFaithfulVampires), and level 6's without
 	// its saucers (TestFaithfulSaucers), and level 12's without its robots
 	// (TestFaithfulHunters), and level 13's without its hail
-	// (TestFaithfulHail).
-	for _, l := range []int{3, 4, 5, 6, 12, 13} {
+	// (TestFaithfulHail), and level 14's without its dragons
+	// (TestFaithfulDragons).
+	for _, l := range []int{3, 4, 5, 6, 12, 13, 14} {
 		c.Levels[l-1].Hazards, c.Levels[l-1].Sprites = nil, data.SpriteRange{}
 	}
 	for i, tt := range routes {
