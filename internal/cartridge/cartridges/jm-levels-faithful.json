@@ -8047,6 +8047,59 @@
        "00",
        "00"
       ]
+     },
+     "own-1": {
+      "pixels": [
+       "....AAA.....",
+       "....AAA.....",
+       "AAA.AAA..AAA",
+       "AAA.AAA..AAA",
+       "AAAAAAAAAAAA",
+       "....AAA.....",
+       "....AAA.....",
+       "...AAAAAA..."
+      ]
+     },
+     "own-2": {
+      "pixels": [
+       "..........AA",
+       ".........A..",
+       ".......AA...",
+       "...A..A.....",
+       ".AA.AA......",
+       ".AAA..A.....",
+       ".AAAAA......",
+       "A..........."
+      ]
+     },
+     "own-3": {
+      "pixels": [
+       "............",
+       "............",
+       "....AAA.....",
+       "...A...AAA..",
+       ".AA......A..",
+       ".AA......A..",
+       "...A...AAA..",
+       "....AAA....."
+      ]
+     },
+     "own-4": {
+      "pixels": [
+       "............",
+       "............",
+       "...AAAAAA...",
+       ".AAAAAAAAA..",
+       "AAAAAAAAAAAA",
+       ".AAAAAAAAA..",
+       "...AAAAAA...",
+       "....AAA....."
+      ]
+     },
+     "bar": {
+      "pixels": [
+       "DDDDDD"
+      ]
      }
     },
     "draw": [
@@ -8319,7 +8372,171 @@
      "colour": "8",
      "shown": "A86DD5554773CCAE"
     }
-   }
+   },
+   "hazards": [
+    {
+     "kind": "gates",
+     "shape": "bar",
+     "points": 500,
+     "gates": [
+      {
+       "x": 110,
+       "y": 22,
+       "open": 14,
+       "shut": 28,
+       "from": 28,
+       "goes": "open"
+      },
+      {
+       "x": 140,
+       "y": 22,
+       "open": 14,
+       "shut": 28,
+       "from": 28,
+       "goes": "open"
+      },
+      {
+       "x": 110,
+       "y": 62,
+       "open": 10,
+       "shut": 28,
+       "from": 28,
+       "goes": "open",
+       "swings": true
+      },
+      {
+       "x": 140,
+       "y": 62,
+       "open": 10,
+       "shut": 28,
+       "from": 10,
+       "goes": "shut",
+       "swings": true
+      },
+      {
+       "x": 110,
+       "y": 102,
+       "open": 14,
+       "shut": 28,
+       "from": 28
+      },
+      {
+       "x": 140,
+       "y": 102,
+       "open": 14,
+       "shut": 28,
+       "from": 28
+      },
+      {
+       "x": 110,
+       "y": 142,
+       "open": 10,
+       "shut": 28,
+       "from": 28,
+       "goes": "open",
+       "guards": true
+      },
+      {
+       "x": 140,
+       "y": 142,
+       "open": 10,
+       "shut": 28,
+       "from": 28,
+       "goes": "open",
+       "guards": true
+      }
+     ],
+     "guard": {
+      "left": 81,
+      "right": 168,
+      "y": 143
+     },
+     "bombs": [
+      {
+       "shape": "own-1",
+       "x": 122,
+       "y": 42,
+       "shuts": [
+        1,
+        2
+       ]
+      },
+      {
+       "shape": "own-2",
+       "x": 122,
+       "y": 82
+      },
+      {
+       "shape": "own-3",
+       "x": 122,
+       "y": 122,
+       "shuts": [
+        6
+       ]
+      },
+      {
+       "shape": "own-4",
+       "x": 122,
+       "y": 162,
+       "seen": true
+      }
+     ],
+     "actions": [
+      {
+       "bomb": {
+        "x": 230,
+        "y": 4
+       },
+       "opens": [
+        5
+       ]
+      },
+      {
+       "bomb": {
+        "x": 230,
+        "y": 44
+       },
+       "fades": true
+      },
+      {
+       "bomb": {
+        "x": 20,
+        "y": 110
+       },
+       "fades": true
+      },
+      {
+       "bomb": {
+        "x": 230,
+        "y": 110
+       },
+       "opens": [
+        6
+       ]
+      },
+      {
+       "bomb": {
+        "x": 68,
+        "y": 164
+       },
+       "shuts": [
+        5,
+        6
+       ]
+      },
+      {
+       "bomb": {
+        "x": 182,
+        "y": 164
+       },
+       "shuts": [
+        5,
+        6
+       ]
+      }
+     ]
+    }
+   ]
   }
  ]
 }

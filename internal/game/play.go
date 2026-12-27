@@ -110,6 +110,7 @@ func (g *Game) playTurn() (completed bool) {
 		if g.atariField() != nil {
 			g.atariBonusFrame()
 			if last { // the Atari's player has made their move by then
+				g.rules.lateFrame()
 				return true
 			}
 			// Off the screen without a fall: dead from this frame on.
@@ -119,6 +120,7 @@ func (g *Game) playTurn() (completed bool) {
 				}
 				continue
 			}
+			g.rules.lateFrame()
 		}
 		g.buildSpriteList()
 		g.Rand.Next()

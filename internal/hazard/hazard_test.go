@@ -32,10 +32,14 @@ type fakeWorld struct {
 	fire     bool
 	still    bool // the player doesn't move in this frame
 	lowered  [][5]int
+	falling  bool
+	shown    int // ColourPlayer's
 }
 
 func (w *fakeWorld) Joystick() (dx, dy int, fire bool) { return w.dx, w.dy, w.fire }
 func (w *fakeWorld) PlayerMoves() bool                 { return !w.still }
+func (w *fakeWorld) PlayerFalling() bool               { return w.falling }
+func (w *fakeWorld) ColourPlayer(c int)                { w.shown = c }
 func (w *fakeWorld) LowerField(x, y, width, h, by int) {
 	w.lowered = append(w.lowered, [5]int{x, y, width, h, by})
 }

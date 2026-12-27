@@ -127,6 +127,13 @@ type Framer interface {
 	Frame(w World)
 }
 
+// LateFramer is a Hazard that does something at the end of every frame of play,
+// after the player's move, on a level with the Atari's player. Not in the
+// frame a death begins: what moves after the player there stands still by then.
+type LateFramer interface {
+	LateFrame(w World)
+}
+
 // DeadFramer is a Hazard that does something on every frame between a death
 // and the next life, when nothing else moves. It's also called as the player
 // appears in the level's first life, before any Frame, and on a level with
@@ -260,6 +267,12 @@ type World interface {
 	// the fall, which has a pace of its own, or as a level with the Atari's
 	// player ends (Ended) on every 9th: they stand still, but their ticks go on.
 	PlayerMoves() bool
+	// PlayerFalling reports whether the player is falling to their death.
+	PlayerFalling() bool
+	// ColourPlayer shows the whole player in colour c, 0-15, until it's
+	// called again: 0 can't be seen. -1 gives them the level's own colours
+	// back, which they start each level with.
+	ColourPlayer(c int)
 	// Speed is the player's speed: frames between game-speed ticks, 1-8.
 	Speed() int
 	// MovePlayer moves the player by dx, dy pixels (wrapping at the

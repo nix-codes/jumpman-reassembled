@@ -111,6 +111,14 @@ func (c *cartridgeRules) frame() {
 	}
 }
 
+func (c *cartridgeRules) lateFrame() {
+	for _, h := range c.hazards {
+		if f, ok := h.(hazard.LateFramer); ok {
+			f.LateFrame(world{c.g})
+		}
+	}
+}
+
 func (c *cartridgeRules) timer() {}
 
 // tick: weaving bullets weave first, as level 7's do, then the hazards
@@ -359,6 +367,19 @@ func (w world) PlayerMoves() bool {
 		return w.g.Clock.OddFrame
 	}
 	return w.g.Clock.SpeedTick
+}
+
+func (w world) PlayerFalling() bool { return w.g.Jumpman.Fall.Falling }
+
+func (w world) ColourPlayer(c int) {
+	if c < 0 {
+		w.g.colourPlayer()
+		return
+	}
+	for _, n := range []int{playerSprite1, playerSprite2} {
+		s := &w.g.SpriteAttrs[n]
+		s.Colour = s.Colour&earlyClock | byte(c)
+	}
 }
 
 func (w world) Speed() int { return int(w.g.Players.Cur().Speed) }

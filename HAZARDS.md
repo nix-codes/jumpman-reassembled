@@ -120,6 +120,7 @@ A hazard implements these if it needs them:
 | `Restarter` | `Restart(w)` | after the player loses a life, as they start again |
 | `DeadFramer` | `DeadFrame(w, phase)` | every frame from a death to the next life, the player `Lying`, `Appearing` or, on the last, `Alive`; and as a level with `atari_player` ends, while its tune plays (`Ended`) |
 | `Framer` | `Frame(w)` | every frame of play (60 a second), whatever the speed: for animations |
+| `LateFramer` | `LateFrame(w)` | at the end of every frame of play, after the player's move, on a level with `atari_player`; not in the frame a death begins |
 | `BombToucher` | `BombTouched(w)` | when the player touches a bomb, before it's taken |
 | `BombTaker` | `BombTaken(w, row, col)` | when the bomb at row, col is taken |
 | `Jumper` | `Jumped(w)` | after the first step of any jump |
@@ -152,6 +153,8 @@ Hooks get a `World`: what a hazard can see and do of the game.
 | `Speed()` | the game's speed, 1-8: frames between ticks |
 | `Joystick()` | where the player's joystick points, and whether fire is held |
 | `PlayerMoves()` | whether the player moves in this frame, after the hazards' `Frame`: on a tick, or a step of a fall |
+| `PlayerFalling()` | whether the player is falling to their death |
+| `ColourPlayer(c)` | shows the whole player in a colour, 0 unseen, until it's called again; -1 gives them the level's colours back, which each level starts with |
 | `MovePlayer(dx, dy)`, `PlacePlayer(x, y)` | move the player, or put them somewhere |
 | `SpritesTouching()` | the video chip's collision flag on the last frame: any two sprites touching |
 | `Solid(x, y)` | whether the map has a girder or ladder at a pixel, to land on |
@@ -196,7 +199,7 @@ Hooks get a `World`: what a hazard can see and do of the game.
   tile as 6-pixel pieces, in $A4-$A8, and `flames` JM's flame, in
   $A4-$B8, and `runaways` JM's running bomb, in $A4, and `hunters` JM's
   robot, in $A4-$B8, and `hail` JM's hailstone, in $A4, and `dragons`
-  JM's dragon and sword, in $A4-$C0.
+  JM's dragon and sword, in $A4-$C0, and `gates` JM's "500", in $A4-$A8.
 - **Colours** are the chip's: 0 transparent, 1 black, 2 medium green, 3
   light green, 4 dark blue, 5 light blue, 6 dark red, 7 cyan, 8 medium
   red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13
@@ -265,4 +268,5 @@ input and compares what the player sees at every frame.
 | `hail` | `count` (1-4, 4), `colours` (2-15 each) | stones that fall straight down from above the player, 2 lines a tick, and bounce down, right or left at random off anything drawn; out at the bottom, they start again above the player; one colour for all, the next of `colours` each frame; still while the player is dead; kill, to the pixel (JM's level 13, HAILSTONES) |
 | `dragons` | `dragons`: `x` (from -64), `y`, `colour`, `path`; `heights`: by name, a Y; `paths`: as `hunters`', a fork's `"when"` a height's name; `sword_colour`, `points` (0-1000), `hits` (4), `walls`: `x`, `y`, `width`, `height`, `by` | walk a network of paths, taking a fork if the player is at its height or lower; no chance in it; kill, to the pixel. The player throws a sword at them, one at a time, with fire and a side (a `SideShooter`): one hit starts again from its place, for `points`, and every `hits` hits the next of `walls` moves down (JM's level 14, DRAGON SLAYER) |
 | `hunters` | `middle`: `x`, `y`; `hunters`: `x`, `y`, `colour`, `path`; `paths`: by name, moves `[dx, dy, steps]` and `{"when": quarter, "go": path}` | walk a network of paths, at its forks turning by the quarter of the screen the player is in, whistling; no chance in it; kill, to the pixel (JM's level 12, ROBOTS II). Another walker on such a network can use `paths.go` with its own conditions |
+| `gates` | `shape`; `gates`: `x`, `y`, `open`, `shut`, `from`, `goes`, `swings`, `guards`; `guard`: `left`, `right`, `y`; `points` (100-9999, 500), `bombs`: `shape`, `x`, `y`, `opens`, `shuts`, `seen`; `actions`: `bomb`, `opens`, `shuts`, `fades` | bars that grow down to shut a way or shrink to open it, a line a tick, by the bombs taken, on their own, or against a player who comes near; bombs of its own behind them, extra ones: they count for the level's, but it doesn't need them; bombs that make the player fade out of sight, and past the guards. The bars kill, to the pixel (JM's level 15, GRAND PUZZLE II; pixel levels only) |
 | `patrol` | `from`, `to`, `y`, `speed`, `colour` | paces between two points; kills (this guide's example) |

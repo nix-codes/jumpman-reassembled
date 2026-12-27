@@ -19,6 +19,7 @@ type levelRules interface {
 	owners() []spriteOwner
 	start()     // LEVEL_INIT: the level starts
 	frame()     // each frame of play, before the timer counts
+	lateFrame() // the end of each frame, on a level with the Atari's player
 	timer()     // every TimerPeriod frames (LEVEL_TIMERS)
 	tick()      // each game-speed tick (LEVEL_SPECIALS)
 	hits() bool // whether the level's hazards touch the player (LEVEL_HAZARDS)
@@ -68,6 +69,8 @@ func (o originalRules) start() {
 }
 
 func (o originalRules) frame() {}
+
+func (o originalRules) lateFrame() {}
 
 func (o originalRules) timer() {
 	if f := o.routines.timer; f != nil {

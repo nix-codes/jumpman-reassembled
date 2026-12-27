@@ -429,8 +429,9 @@ func TestFaithfulLevels(t *testing.T) {
 	// its saucers (TestFaithfulSaucers), and level 12's without its robots
 	// (TestFaithfulHunters), and level 13's without its hail
 	// (TestFaithfulHail), and level 14's without its dragons
-	// (TestFaithfulDragons).
-	for _, l := range []int{3, 4, 5, 6, 12, 13, 14} {
+	// (TestFaithfulDragons), and level 15's without its bars
+	// (TestFaithfulGates).
+	for _, l := range []int{3, 4, 5, 6, 12, 13, 14, 15} {
 		c.Levels[l-1].Hazards, c.Levels[l-1].Sprites = nil, data.SpriteRange{}
 	}
 	for i, tt := range routes {
@@ -588,6 +589,65 @@ func TestFaithfulHail(t *testing.T) {
 // on, with the sword; straight down one catches the player. Fire with a
 // side throws and doesn't jump; with the stick up it jumps. Every fourth
 // dragon hit takes a piece off the bumps, seen and touched, for the lives after too.
+func TestFaithfulGates(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	start := func() *Runner {
+		in = [2]input.Controller{}
+		r := startLevel(t, c, &in, LevelPlay{Level: 15, Speed: 4, Lives: 4})
+		untilAppeared(t, r)
+		return r
+	}
+	colours := func(r *Runner) [2]byte {
+		return [2]byte{r.Game.SpriteAttrs[playerSprite1].Colour & 15, r.Game.SpriteAttrs[playerSprite2].Colour & 15}
+	}
+	own := c.Levels[14].PlayerColours
+
+	// Ten of its fourteen bombs, two of the hazard's among them, past the bars
+	// that swing (level15.py's FINISH, which finishes it in the original too).
+	r := start()
+	seen := map[[2]byte]bool{}
+	watch := func() { frames(t, r, 1); seen[colours(r)] = true }
+	lines := route(t, r, &in, "R231 L213 D39 R231 L213 D119 R231 ju L213 D159 L183 R213 U79", watch)
+	if s := lines[len(lines)-1]; !strings.HasSuffix(s, "bombs=5") {
+		t.Fatalf("the right side: %q", lines)
+	}
+	if !seen[own] || !seen[[2]byte{14, 14}] || !seen[[2]byte{1, 1}] || colours(r) != own {
+		t.Errorf("the player's colours as they fade: %v, at last %v; want %v again", seen, colours(r), own)
+	}
+	hit := true
+	for wait := 0; wait < 150 && hit; wait += 8 {
+		r = start()
+		route(t, r, &in, "R231 L213 D39 R231 L213 D119 R231 ju L213 D159 L183 R213 U79", nil)
+		lines = route(t, r, &in, fmt.Sprintf("w%d L33 D119 L21 ju R33 D159 R69 L33 U39 L21 R33 R51 jr R117", wait), nil)
+		hit = lines[len(lines)-1] != "over"
+	}
+	if p := r.Game.Players.Cur(); hit || r.Outcome() != Completed || p.Lives != 4 || p.Score != 8*100+2*500 {
+		t.Errorf("it ends with %q, %v, %d lives, score %d; want 4 and 1800", lines, r.Outcome(), p.Lives, p.Score)
+	}
+
+	// Past the guards on the floor in sight: they shut on the player.
+	r = start()
+	if lines := route(t, r, &in, "L33 D159 R213", nil); lines[len(lines)-1] != "died" {
+		t.Errorf("through the guards in sight: %q", lines)
+	}
+	// Out of sight, they don't; and a death shows the player again. (The
+	// bomb by the ladder that would end it is jumped.)
+	r = start()
+	route(t, r, &in, "L33 D119 L21 ju R33 w80", nil)
+	if got := colours(r); got != [2]byte{} {
+		t.Errorf("faded, the player is in colours %v, want none", got)
+	}
+	r.Game.startFall()
+	frames(t, r, 2)
+	if got := colours(r); got != own {
+		t.Errorf("falling, the player is in colours %v, want %v", got, own)
+	}
+}
+
 func TestFaithfulDragons(t *testing.T) {
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
 	if err != nil {
