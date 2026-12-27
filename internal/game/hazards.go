@@ -175,6 +175,16 @@ func (c *cartridgeRules) carriers() []hazard.Carrier {
 	return cs
 }
 
+// frozen: whether one of the hazards holds the joystick still.
+func (c *cartridgeRules) frozen() bool {
+	for _, h := range c.hazards {
+		if f, ok := h.(hazard.Freezer); ok && f.Frozen() {
+			return true
+		}
+	}
+	return false
+}
+
 // push: the first of the hazards to push the player, as they're asked
 // in the level's order.
 func (c *cartridgeRules) push() byte {

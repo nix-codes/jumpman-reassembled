@@ -115,6 +115,13 @@ type Pusher interface {
 	Push(w World) byte
 }
 
+// Freezer is a Hazard that can freeze the player: while Frozen, asked as
+// Pusher's Push is and before it, the joystick does nothing. A jump goes on,
+// and so do ropes, slopes and falls.
+type Freezer interface {
+	Frozen() bool
+}
+
 // Shooter is a Hazard that takes the fire button: while a level has one,
 // fire never jumps (the stick still walks and climbs), and on each tick,
 // before the hazards' Ticks, Shoot gets the joystick: its direction bits

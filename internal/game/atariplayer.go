@@ -331,11 +331,15 @@ func (g *Game) atariTick() {
 }
 
 // stickAndFire is the joystick as it moves the player: the hazards' push
-// instead of it if there's one, and no fire if a hazard takes it.
+// instead of it if there's one, no fire if a hazard takes it, and nothing if
+// one has frozen them.
 func (g *Game) stickAndFire() (stick byte, fire bool) {
 	s, f := g.joystick()
 	if g.rules.takesFire(s) {
 		f = 0
+	}
+	if g.rules.frozen() {
+		s, f = 0, 0
 	}
 	if d := g.rules.push(); d != 0 {
 		s, f = d, 1

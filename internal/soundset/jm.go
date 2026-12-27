@@ -20,14 +20,14 @@ import (
 //
 //	0-2  tunes (tone 1, 2, 3); JMJ's songs, which the set falls back to,
 //	     keep their own areas, 0-6. Area 2, the title's, is free in play:
-//	     a hunter's fork (6)
+//	     a hunter's fork (6), a snowflake (level 22's, 4)
 //	1-2  noise and its rate: level 17's birds, in play
 //	3    tone 1: the bonus tick, a robot released, a vampire turning (JM's
 //	     priority 7)
 //	4    tone 1: the jump, a bomb taken (8)
 //	5    tone 1: an extra life, an initial entered (higher)
 //	6-7  noise and its rate (tone 3): the step clicks (4), a ball's
-//	     turn (level 18's, 7)
+//	     turn (level 18's, 7), a freeze (level 22's, 7)
 //	8-9  noise and its rate: a bullet (7), the fall's start (8), the
 //	     thud (8), a falling bomb's explosion (level 3's, 4), a shot and
 //	     a saucer hit (level 6's), a hailstone's bounce (level 13's, 4),
@@ -135,6 +135,9 @@ func newJM() *Set {
 	set("dragons/sword", "l14-sword", noise...) // the dragons hazard's
 	set("dragons/hit", "fall", noise...)        // JM's own start of a fall
 	set("balls/turn", "l18-turn", 6, 7)         // the balls hazard's: under the fall and the thud, as there
+	set("flakes/home", "l22-homing", 2)         // the flakes hazard's: under tone 1's others (4)
+	set("flakes/leave", "l22-fly-off", 2)
+	set("flakes/freeze", "l22-freeze", 6, 7) // under the fall and the thud (7)
 	jmCodeSounds(s, play(own("fall", noise...)))
 	return s
 }

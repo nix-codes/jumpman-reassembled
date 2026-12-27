@@ -1835,7 +1835,7 @@ func TestFaithfulBalls(t *testing.T) {
 }
 
 // finish plays level n of the faithful cartridge in one life, its bullets, which
-// come at random, left out, with the sticks held as steps says, as
+// come at random, and level 22's flakes left out, with the sticks held as steps says, as
 // TestFaithfulPlatforms' are.
 func finish(t *testing.T, n int, steps string) *Runner {
 	t.Helper()
@@ -1847,6 +1847,9 @@ func finish(t *testing.T, n int, steps string) *Runner {
 		t.Error("no bullets, want some")
 	}
 	c.Levels[n-1].Bullets = 0
+	if n == 22 {
+		c.Levels[n-1].Hazards = nil // at random too
+	}
 	score := 100 * len(c.Levels[n-1].Shapes.Bombs)
 	var in [2]input.Controller
 	r := startLevel(t, c, &in, LevelPlay{Level: byte(n), Speed: 4, Lives: 4})
@@ -1929,6 +1932,48 @@ func TestFaithfulJumpNRun(t *testing.T) {
 	} {
 		if got := touch.At(c.x, 2*c.y); got != 0 {
 			t.Errorf("%s: colour %d at %d,%d, want it erased", c.what, got, c.x, c.y)
+		}
+	}
+}
+
+// TestFaithfulFreeze: level 22 can be finished in one life (the sticks are
+// level22.py's FINISH), its flakes, which come at random as the bullets do, left
+// out; and a flake that touches the player freezes them: the joystick held,
+// they don't walk until it's over, and then they do.
+func TestFaithfulFreeze(t *testing.T) {
+	finish(t, 22, ".1 u28 R4 .36 r24 R4 .60 r4 u40 L4 .32 r20 u32 R4 .32 r8 l28 d80 l96 .4 l88 L4 .32 u8 L4 .32 l4 .4 r24 d148 L4 .72 r68 R4 .60 "+
+		"l20 d80 l44 L4 .48 d92 r8 R4 .40 R4 .84 r48 u20 R4 .32 r84 R4 .48 d92 l8 L4 .40 u24 L4 .32 l12 u28 R4 .32 r28 R4 .20")
+
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Levels[21].Bullets = 0
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 22, Speed: 4, Lives: 4})
+	untilAppeared(t, r)
+	g := r.Game
+	frozen := func() bool { return g.rules.frozen() }
+	for i := 0; !frozen(); i++ {
+		if i == 5000 {
+			t.Fatal("no flake has touched the player standing still")
+		}
+		frames(t, r, 1)
+	}
+	for _, down := range []bool{false, true} { // on the ladder they start at
+		in[0] = input.Controller{Up: !down, Down: down}
+		y := g.Jumpman.Y
+		n := 0
+		for ; frozen(); n++ {
+			if frames(t, r, 1); frozen() && g.Jumpman.Y != y {
+				t.Fatalf("frozen, they climb from line %d to %d", y, g.Jumpman.Y)
+			}
+		}
+		if !down && n < 240 {
+			t.Errorf("they're frozen for %d frames, want 240 or more", n)
+		}
+		if frames(t, r, 8); !frozen() && g.Jumpman.Y == y {
+			t.Error("thawed, they don't climb")
 		}
 	}
 }

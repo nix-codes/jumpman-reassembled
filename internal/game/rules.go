@@ -28,6 +28,7 @@ type levelRules interface {
 	hits() bool                 // whether the level's hazards touch the player (LEVEL_HAZARDS)
 	floor() []hazard.Footing    // what the level's hazards hold the player up with, on a level with the Atari's player
 	carriers() []hazard.Carrier // the level's hazards' moving ladders, on a level with the Atari's player
+	frozen() bool               // the level's hazards hold the joystick still
 	push() byte                 // a direction the level's hazards jump the player in, or 0
 	// takesFire: the level's hazards take the fire button, with the
 	// joystick held this way: it doesn't jump.
@@ -101,6 +102,7 @@ func (o originalRules) hits() bool {
 	return h != nil && o.g.hitTest(int(h.Sprites.Count), int(h.Sprites.First), h.Hitbox)
 }
 
+func (o originalRules) frozen() bool        { return false }
 func (o originalRules) push() byte          { return 0 }
 func (o originalRules) takesFire(byte) bool { return false }
 func (o originalRules) jumped()             {}
