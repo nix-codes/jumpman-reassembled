@@ -114,6 +114,31 @@ func TestFollowsGame(t *testing.T) {
 	}
 }
 
+// Running, a foot goes back while it's on the ground, about as fast as the
+// body goes forwards, and forwards while it's up.
+func TestRunsForwards(t *testing.T) {
+	const steps = 120
+	at := func(i int) joints { return jointsOf(running, -2*math.Pi*(float64(i)+0.5)/steps, 0, 0) }
+	for foot := range 2 {
+		ground := 0.0
+		for i := range steps {
+			a, b := at(i).Feet[foot], at(i + 1).Feet[foot]
+			switch {
+			case a.Y == 0 && b.Y == 0:
+				if b.X >= a.X {
+					t.Fatalf("foot %d goes forwards on the ground, at step %d", foot, i)
+				}
+				ground += a.X - b.X
+			case a.Y > 0 && b.Y > 0 && b.X <= a.X:
+				t.Fatalf("foot %d goes back in the air, at step %d", foot, i)
+			}
+		}
+		if math.Abs(ground-stride/2) > 0.3 {
+			t.Errorf("foot %d goes back %.1f pixels on the ground, while the body goes %.1f", foot, ground, stride/2)
+		}
+	}
+}
+
 // He appears from the feet up, over the second the original takes.
 func TestAppears(t *testing.T) {
 	r := startLevel(t, nil, 1, new([2]input.Controller))

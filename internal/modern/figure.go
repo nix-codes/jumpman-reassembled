@@ -97,6 +97,9 @@ func (a joints) lerp(b joints, k float64) joints {
 	return a
 }
 
+// stride is how far he runs, in pixels, in a cycle of both legs.
+const stride = 12.0
+
 // jointsOf are pose p's joints: phase is how far along its cycle it is
 // (radians), t the time, in seconds.
 func jointsOf(p pose, phase, t, rising float64) joints {
@@ -105,7 +108,10 @@ func jointsOf(p pose, phase, t, rising float64) joints {
 	case running:
 		bob := 0.3 * math.Cos(2*phase)
 		j := joints{Hip: point{0.1, 3.7 + bob}, Chest: point{0.9, 6.9 + bob}, Head: point{1.3, 9.0 + bob}}
-		j.Feet = [2]point{{2.5 * cos, math.Max(0, -1.7*sin)}, {-2.5 * cos, math.Max(0, 1.7*sin)}}
+		// The phase runs down. A foot is up as it swings forwards, and on
+		// the ground as the body passes over it, half a stride.
+		const reach = stride / 4
+		j.Feet = [2]point{{reach * cos, math.Max(0, 1.9*sin)}, {-reach * cos, math.Max(0, -1.9*sin)}}
 		j.Hands = [2]point{{0.8 - 2.4*cos, 4.7 + 0.6*math.Abs(cos)}, {0.8 + 2.4*cos, 4.7 + 0.6*math.Abs(cos)}}
 		return j
 	case climbing:
@@ -227,7 +233,7 @@ func (f *figure) update(g *game.Game, t float64) (landed bool) {
 
 	switch f.Pose {
 	case running:
-		f.Phase -= math.Abs(moved.X) * 2 * math.Pi / 12
+		f.Phase -= math.Abs(moved.X) * 2 * math.Pi / stride
 	case climbing:
 		f.Phase += moved.Y * 2 * math.Pi / 10
 	case riding:
