@@ -57,7 +57,7 @@ func (h *hud) update(names *screen.Names, size image.Point, scale float64) error
 
 	d := font.Drawer{Dst: pic, Face: face}
 	for i, n := range names {
-		if n <= ' ' || n >= data.FirstTile {
+		if n <= ' ' || n >= data.FirstTile || onPanel(names[:], i) { // level 8's letters: drawLetters
 			continue
 		}
 		c := hudLetters

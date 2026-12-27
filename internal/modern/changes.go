@@ -83,7 +83,8 @@ func (k *Look) showChanges(was *playNames) {
 			}
 			at := point{float64(col * 8), float64(row * 8)}
 			if before == tileBomb {
-				k.fx.bombTaken(at.add(point{4, 5}))
+				k.bombAt = at.add(point{4, 5})
+				k.fx.bombTaken(k.bombAt)
 			}
 			top, bottom := girderRows(now)
 			topBefore, bottomBefore := girderRows(before)

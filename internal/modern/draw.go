@@ -91,7 +91,9 @@ func (k *Look) Draw(dst *ebiten.Image, g *game.Game) error {
 	}
 
 	k.drawBack()
-	k.drawFront()
+	if err := k.drawFront(); err != nil {
+		return err
+	}
 	k.drawLight()
 
 	stretch(l.backFull, l.back, 1, ebiten.BlendCopy)
@@ -204,7 +206,7 @@ func (k *Look) drawBack() {
 
 // drawFront draws what stands in the light into front, and what shines
 // into shine.
-func (k *Look) drawFront() {
+func (k *Look) drawFront() error {
 	l := &k.layers
 	l.front.Clear()
 	l.shine.Clear()
@@ -227,6 +229,9 @@ func (k *Look) drawFront() {
 	k.drawLadders(front, shine, power)
 	for i, b := range k.level.Bombs {
 		k.drawBomb(front, shine, b, i)
+	}
+	if err := k.drawLetters(front, shine); err != nil {
+		return err
 	}
 	k.drawBuilt(shine)
 	for _, c := range k.fx.chunks {
@@ -286,6 +291,7 @@ func (k *Look) drawFront() {
 		shine.ring(w.At, 4+80*math.Sqrt(age), 0.9*(1-age)+0.1, rgb{0.4, 0.95, 1}.mul(0.32*(1-age)*(1-age)).opaque())
 	}
 	k.glows.draw(shine, k.glow)
+	return nil
 }
 
 // drawRope draws a rope as two strands of light twisted together, which
@@ -532,6 +538,7 @@ func (k *Look) drawLight() {
 	k.ladderLights(light)
 	k.stoneLights(light)
 	k.barLights(light)
+	k.letterLights(light)
 	for _, f := range k.fx.flashes {
 		light(f.At, f.Colour.mul(f.Life/f.Total), f.Radius)
 	}

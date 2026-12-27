@@ -1,6 +1,6 @@
 // Package modern shows the game with modern graphics: lights that cast
 // shadows, glow, particles, a jointed Jumpman who moves smoothly, over a
-// view of Jupiter. It's a prototype, for Jumpman Junior's first seven levels.
+// view of Jupiter. It's a prototype, for Jumpman Junior's first eight levels.
 //
 // It only reads the game, between frames: the game plays as it does with
 // the original's graphics, to the frame. What it shows it finds in the
@@ -79,11 +79,14 @@ type Look struct {
 	bars         []bar
 	stones       [4]stone
 	stoneSprites [4]screen.Sprite // the stones' sprites on the screen
-	burn         int              // frames the player still burns for
-	built        []newPart        // parts of the level that have just come
+	letters      []letter
+	bombAt       point     // where a bomb was last taken
+	burn         int       // frames the player still burns for
+	built        []newPart // parts of the level that have just come
 	fx           effects
 	motes        []point
 	hud          hud
+	glyphs       glyphs
 
 	shaders map[string]*ebiten.Shader
 	glow    *ebiten.Image
@@ -124,7 +127,7 @@ type layers struct {
 }
 
 // lastLevel is the last level with the modern look.
-const lastLevel = 7
+const lastLevel = 8
 
 // Shows reports whether g is at what the modern look is made for: the
 // play screen of one of the original's first levels, up to lastLevel.
@@ -139,7 +142,7 @@ func (k *Look) Update(g *game.Game) {
 	if !Shows(g) {
 		k.shown = false
 		k.fires, k.ladders, k.bars, k.burn = nil, nil, nil, 0
-		k.stones, k.built = [4]stone{}, nil
+		k.stones, k.built, k.letters = [4]stone{}, nil, nil
 		return
 	}
 	var names playNames
@@ -167,6 +170,7 @@ func (k *Look) Update(g *game.Game) {
 	} else {
 		k.bullet = bullets{}
 	}
+	k.updateLetters()
 	k.updateBuilt()
 	k.fx.update(k.level)
 
@@ -199,7 +203,7 @@ func (k *Look) readTiles(names *playNames) {
 		k.power = 0
 		k.fx, k.built = effects{}, nil
 		k.fires, k.ladders, k.bars, k.burn = nil, nil, nil, 0
-		k.stones = [4]stone{}
+		k.stones, k.letters = [4]stone{}, nil
 	}
 	k.bombs = max(k.bombs, len(k.level.Bombs))
 	if k.power == 0 {
