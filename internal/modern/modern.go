@@ -1,6 +1,6 @@
 // Package modern shows the game with modern graphics: lights that cast
 // shadows, glow, particles, a jointed Jumpman who moves smoothly, over a
-// view of Jupiter. It's a prototype, for Jumpman Junior's first nine levels.
+// view of Jupiter. It's a prototype, for Jumpman Junior's 12 levels.
 //
 // It only reads the game, between frames: the game plays as it does with
 // the original's graphics, to the frame. What it shows it finds in the
@@ -80,6 +80,13 @@ type Look struct {
 	stones       [4]stone
 	stoneSprites [4]screen.Sprite // the stones' sprites on the screen
 	letters      []letter
+	portals      []portal
+	egg          egg
+	chaser       chaser
+	birds        []bird
+	gust         point      // level 12's wind: how far the birds go in a step
+	wind         point      // and veering smoothly
+	blown        point      // how far it has blown
 	dark         bool       // it's level 9
 	revealed     []revealed // its tiles that are coming out of the dark
 	bombAt       point      // where a bomb was last taken
@@ -129,11 +136,11 @@ type layers struct {
 	bloom, bloomTmp               []*ebiten.Image
 }
 
-// lastLevel is the last level with the modern look.
-const lastLevel = 9
+// lastLevel is the last level with the modern look, the original's last.
+const lastLevel = 12
 
 // Shows reports whether g is at what the modern look is made for: the
-// play screen of one of the original's first levels, up to lastLevel.
+// play screen of one of the original's levels.
 func Shows(g *game.Game) bool {
 	s := &g.Screen
 	return g.Cartridge.Original && g.Level >= 1 && g.Level <= lastLevel && s.On && s.Mode == screen.Play && !s.UseTextNames
@@ -146,6 +153,7 @@ func (k *Look) Update(g *game.Game) {
 		k.shown = false
 		k.fires, k.ladders, k.bars, k.burn = nil, nil, nil, 0
 		k.stones, k.built, k.letters, k.revealed = [4]stone{}, nil, nil, nil
+		k.portals, k.egg, k.chaser, k.birds = nil, egg{}, chaser{}, nil
 		return
 	}
 	k.dark = g.Level == darkLevel
@@ -165,7 +173,10 @@ func (k *Look) Update(g *game.Game) {
 	k.updateFires(&g.Screen)
 	k.updateLadders(&g.Screen)
 	k.updateStones(g)
+	k.updatePortals(&g.Screen)
+	k.updateStorm(&g.Screen, g.Level)
 	k.updateFigure(g)
+	k.updateHatchling(&g.Screen)
 	k.updateBars(&g.Screen)
 	k.trail = trailLength
 	if g.Level == weaveLevel {
@@ -179,7 +190,7 @@ func (k *Look) Update(g *game.Game) {
 	k.updateLetters()
 	k.updateRevealed()
 	k.updateBuilt()
-	k.fx.update(k.level)
+	k.fx.update(k.level, k.wind)
 
 	if len(k.motes) == 0 {
 		for range 46 {
@@ -211,6 +222,7 @@ func (k *Look) readTiles(names *playNames) {
 		k.fx, k.built = effects{}, nil
 		k.fires, k.ladders, k.bars, k.burn = nil, nil, nil, 0
 		k.stones, k.letters, k.revealed = [4]stone{}, nil, nil
+		k.portals, k.egg, k.chaser, k.birds = nil, egg{}, chaser{}, nil
 	}
 	k.bombs = max(k.bombs, len(k.level.Bombs))
 	if k.power == 0 {
@@ -226,10 +238,13 @@ func (k *Look) readTiles(names *playNames) {
 func (k *Look) updateFigure(g *game.Game) {
 	f := &k.figure
 	was, coming := f.Pose, f.Coming && f.Shown
-	landed := f.update(g, k.time)
+	landed := f.update(g, k.time, k.wind)
 	if !f.Shown {
 		k.hurt *= 0.9
 		return
+	}
+	if f.Moved {
+		k.teleported(f.From)
 	}
 	if landed {
 		k.fx.dust(f.At, 12)
@@ -250,6 +265,13 @@ func (k *Look) updateFigure(g *game.Game) {
 		if k.atFire(f.At) || k.atStone(f.At) {
 			k.burn = burnTime
 			k.fx.sparks(f.At.add(point{0, -5}), 30, fireGlow, 1.2)
+		}
+		if k.atChaser(f.At) {
+			k.fx.sparks(f.At.add(point{0, -5}), 34, chaserGlow, 1.3)
+			k.fx.flash(f.At.add(point{0, -5}), chaserGlow, 80, 26)
+		}
+		if k.atBird(f.At) {
+			k.fx.sparks(f.At.add(point{0, -5}), 26, birdGlow, 1.2)
 		}
 	}
 	if f.Pose == lying && was != lying {

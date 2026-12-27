@@ -207,7 +207,8 @@ func (k *Look) drawBack() {
 	}
 	k.shade(k.layers.back, "background", map[string]any{
 		"Powered": float32(powered),
-		"Time":    float32(k.time), "Scale": float32(backScale), "Calm": float32(k.calm),
+		"Storm":   float32(min(1, k.wind.len())), "Blown": []float32{float32(k.blown.X), float32(k.blown.Y)},
+		"Time": float32(k.time), "Scale": float32(backScale), "Calm": float32(k.calm),
 		"Look": []float32{float32(at.X), float32(at.Y * 0.4)},
 	})
 }
@@ -253,6 +254,9 @@ func (k *Look) drawFront() error {
 	k.drawFires(shine)
 	k.drawStones(front, shine)
 	k.drawBars(front, shine)
+	k.drawPortals(shine)
+	k.drawHatchling(front, shine)
+	k.drawBirds(front, shine)
 
 	f := &k.figure
 	if f.Shown && f.At.Y <= screen.PlayHeight+2 {
@@ -552,6 +556,9 @@ func (k *Look) drawLight() {
 	k.stoneLights(light)
 	k.barLights(light)
 	k.letterLights(light)
+	k.portalLights(light)
+	k.hatchlingLights(light)
+	k.birdLights(light)
 	for _, f := range k.fx.flashes {
 		light(f.At, f.Colour.mul(f.Life/f.Total), f.Radius)
 	}

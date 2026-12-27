@@ -7,6 +7,8 @@ package main
 var Time float
 var Scale float // pixels a game pixel
 var Look vec2   // the player's place, -1 to 1
+var Storm float   // 0 to 1: level 12's clouds
+var Blown vec2    // how far the wind has blown them (game pixels)
 var Powered float // 0 to 1: how much of its light there is; level 9 has none
 var Calm float  // 0 to 1: the share of the bombs taken
 
@@ -95,6 +97,14 @@ func Fragment(dst vec4, src vec2, color vec4) vec4 {
 		light := clamp(dot(vec3(d, z), normalize(vec3(-0.65, -0.45, 0.45))), 0, 1)
 		c *= 0.03 + 0.62*light
 		sky = mix(c, sky, smoothstep(0.99, 1.02, l))
+	}
+
+	// Storm clouds, over Jupiter and behind the towers.
+	if Storm > 0 {
+		q := (p - Blown*0.55) * vec2(0.013, 0.030)
+		cloud := smoothstep(0.38, 0.78, fbm(q+fbm(q*2.1-Blown*0.004)*0.9))
+		lit := 0.45 + 0.75*fbm(q*3+vec2(3, 1))
+		sky = mix(sky, vec3(0.060, 0.085, 0.130)*lit, cloud*0.80*Storm)
 	}
 
 	// Haze, then the towers in front, haze between them.

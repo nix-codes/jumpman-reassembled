@@ -109,7 +109,8 @@ func (e *effects) girderLost(at point) {
 	e.shake = max(e.shake, 1.8)
 }
 
-func (e *effects) update(l *level) {
+// update moves them on. wind, level 12's, blows the sparks along.
+func (e *effects) update(l *level, wind point) {
 	keep := e.particles[:0]
 	for _, p := range e.particles {
 		p.Life--
@@ -117,6 +118,9 @@ func (e *effects) update(l *level) {
 			continue
 		}
 		p.V.Y += p.Fall
+		if p.Bounce {
+			p.V = p.V.add(wind.mul(0.03))
+		}
 		if p.Drag != 0 {
 			p.V = p.V.mul(p.Drag)
 		}

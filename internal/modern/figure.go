@@ -164,6 +164,8 @@ type figure struct {
 	Coming bool    // he's appearing
 	Scarf  [8]point
 	scarf  [8]point // where it was
+	Moved  bool     // he has just gone somewhere else at once
+	From   point    // from here
 }
 
 // feet is the middle of the feet of a player whose sprite is at p: the
@@ -194,8 +196,8 @@ func follow(at, old, target point, left, since *int) point {
 }
 
 // update moves the figure on a frame. It reports whether he has just
-// landed from a jump.
-func (f *figure) update(g *game.Game, t float64) (landed bool) {
+// landed from a jump. wind is level 12's.
+func (f *figure) update(g *game.Game, t float64, wind point) (landed bool) {
 	sprite, pattern, ok := playerSprite(&g.Screen)
 	if !ok {
 		f.Shown = false
@@ -214,6 +216,7 @@ func (f *figure) update(g *game.Game, t float64) (landed bool) {
 	jumped := target.sub(f.target).len() > 10
 	f.At = follow(f.At, f.target, target, &f.left, &f.since)
 	f.target = target
+	f.Moved, f.From = jumped, before
 	if jumped {
 		for i := range f.Scarf {
 			f.Scarf[i] = target.add(point{-f.facing * float64(i) * 0.5, -7})
@@ -285,7 +288,7 @@ func (f *figure) update(g *game.Game, t float64) (landed bool) {
 	} else {
 		f.Appear = 1
 	}
-	f.moveScarf(t)
+	f.moveScarf(t, wind)
 	return (f.was == leaping || f.was == jumpingUp) && (f.Pose == standing || f.Pose == running)
 }
 
@@ -306,7 +309,7 @@ func (f *figure) place(j point) point {
 
 // moveScarf lets the scarf trail from the neck, in the wind. Once he lies
 // dead it drops to the floor, out past his head, and stays there.
-func (f *figure) moveScarf(t float64) {
+func (f *figure) moveScarf(t float64, blow point) {
 	const link = 0.95
 	floor := f.At.Y - 0.5 // where it lies, half its width up
 	neck := f.place(f.Joints.Chest.lerp(f.Joints.Head, 0.35))
@@ -315,6 +318,7 @@ func (f *figure) moveScarf(t float64) {
 		v := f.Scarf[i].sub(f.scarf[i]).mul(0.86)
 		f.scarf[i] = f.Scarf[i]
 		wind := point{-f.facing * (0.030 + 0.02*math.Sin(t*3)), 0.030 + 0.045*math.Sin(t*7+float64(i)*0.9)}
+		wind = wind.add(blow.mul(0.07 + 0.03*math.Sin(t*11+float64(i))))
 		if f.Pose == lying {
 			wind = point{out, 0.06} // its weight
 			if f.Scarf[i].Y >= floor {
