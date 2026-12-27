@@ -120,6 +120,22 @@ type Framer interface {
 	Frame(w World)
 }
 
+// DeadFramer is a Hazard that does something on every frame between a death
+// and the next life, when nothing else moves. It's also called as the player
+// appears in the level's first life, before any Frame.
+type DeadFramer interface {
+	DeadFrame(w World, p DeadPhase)
+}
+
+// DeadPhase is how far a DeadFrame is from the next life.
+type DeadPhase int
+
+const (
+	Lying     DeadPhase = iota // the player lies dead
+	Appearing                  // they appear at the start
+	Alive                      // the frame the next life begins with
+)
+
 // Level is what a hazard is told of its level as it's made: its
 // playfield, and where its bombs are. A level drawn as a map has Map, the
 // play area in data.MapChars, and Pixels nil. A level drawn in pixels has
@@ -186,6 +202,15 @@ type World interface {
 	QuickRandom() byte
 	// Player is where the player is, as a sprite position.
 	Player() (x, y byte)
+	// PlayerAt is Player, as numbers: a Y above the screen's top is
+	// negative, and so is the X of an Atari player off its left edge.
+	PlayerAt() (x, y int)
+	// TouchesPlayer reports whether art, a picture with a # for each of its
+	// pixels, a colour clock of the Atari's wide (a pixel and a half) and a
+	// line high, touches the player with its top-left corner at screen x, y:
+	// a pixel of the body, on a level with the Atari's player; their
+	// outline's box, on others.
+	TouchesPlayer(art []string, x, y int) bool
 	// MovePlayer moves the player by dx, dy pixels (wrapping at the
 	// screen's edges, as sprite positions do).
 	MovePlayer(dx, dy int)

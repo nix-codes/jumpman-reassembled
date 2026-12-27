@@ -1,6 +1,7 @@
 package game
 
 import (
+	"jumpman/internal/hazard"
 	"slices"
 
 	"jumpman/internal/data"
@@ -559,9 +560,23 @@ func (g *Game) playerAppears() {
 	g.addLevelSprites()
 	g.addSprites(4, maskSprite)
 	g.addPlayer()
-	for range 10 {
+	for i := range 10 {
+		frames := byte(6)
+		if g.atariField() != nil {
+			// 47 in all, so that a death takes the original's 303.
+			frames = 5
+			if i >= 7 {
+				frames = 4
+			}
+		}
 		g.updateSprites()
-		g.delay6()
+		if i == 9 {
+			frames--
+		}
+		g.rules.deadFrames(frames, hazard.Appearing)
+		if i == 9 {
+			g.rules.deadFrames(1, hazard.Alive)
+		}
 		for i := range masks {
 			masks[i].Y--
 		}

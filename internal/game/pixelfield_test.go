@@ -409,8 +409,9 @@ func TestFaithfulLevels(t *testing.T) {
 	// routes are their layouts', played without them (TestFaithfulBombs
 	// and TestFaithfulBlocks play them). Level 5's are its layout's too,
 	// without its vampires (TestFaithfulVampires), and level 6's without
-	// its saucers (TestFaithfulSaucers).
-	for _, l := range []int{3, 4, 5, 6} {
+	// its saucers (TestFaithfulSaucers), and level 12's without its robots
+	// (TestFaithfulHunters).
+	for _, l := range []int{3, 4, 5, 6, 12} {
 		c.Levels[l-1].Hazards, c.Levels[l-1].Sprites = nil, data.SpriteRange{}
 	}
 	for i, tt := range routes {
@@ -426,6 +427,68 @@ func TestFaithfulLevels(t *testing.T) {
 				t.Fatalf("the route ends %q, outcome %v, want %q:\n%s", got, r.Outcome(), want, strings.Join(lines, "\n"))
 			}
 		})
+	}
+}
+
+// TestFaithfulHunters: level 12 can be finished in one life with its robots,
+// which go by the player's quarter of the screen, not by chance: by the same
+// route they're always at the same places. By another they catch the player,
+// and stand still where they are until the next life, 303 frames later as
+// in the original.
+func TestFaithfulHunters(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	play := func(steps string) (*Runner, []string) {
+		var in [2]input.Controller
+		r := startLevel(t, c, &in, LevelPlay{Level: 12, Speed: 3, Lives: 4})
+		untilAppeared(t, r)
+		return r, route(t, r, &in, steps, nil)
+	}
+	r, lines := play("R135 D95 R183 U63 R231 U31 L183 U-1 R231 L183 D31 L165 L135 D63 R153 L135 U31 U-1 L99 L63 D31 L39 D63 R57 " +
+		"L39 L15 D95 R39 R63 D127 L39 L15 R39 D159 L15 R39 w20 w50 R63 R99 U127 D159 R135 R183 U127 R231")
+	if last := lines[len(lines)-1]; last != "over" || r.Outcome() != Completed || r.Game.Players.Cur().Lives != 4 {
+		t.Errorf("the route ends %q, outcome %v, lives %d:\n%s", last, r.Outcome(), r.Game.Players.Cur().Lives, strings.Join(lines, "\n"))
+	}
+
+	r, lines = play("R135 D95 w400 w400 w400 w400")
+	if last := lines[len(lines)-1]; last != "died" && last != "falling" {
+		t.Fatalf("standing at the start ends %q", last)
+	}
+	g := r.Game
+	robots := func() []screen.Sprite {
+		at := make([]screen.Sprite, 3)
+		g.rules.(*cartridgeRules).hazards[0].Draw(at)
+		return at
+	}
+	until := func(what string, done func() bool) (n int) {
+		for ; !done(); n++ {
+			if n > 1000 {
+				t.Fatal("never:", what)
+			}
+			frames(t, r, 1)
+		}
+		return n
+	}
+	// The clock's frames are play's: they stand still from death to life.
+	n := g.Clock.Frames
+	playing := func() bool { was := n; n = g.Clock.Frames; return n != was }
+	playing()
+	until("the next life", playing)
+	g.startFall()
+	until("its death", func() bool { return g.Jumpman.Atari.Picture == atariDead })
+	was := robots()
+	playing()
+	frames(t, r, 1)
+	if dead := until("the life after", playing); dead != 303 {
+		t.Errorf("dead for %d frames, want 303", dead)
+	}
+	for i, s := range robots() {
+		// The step the life can begin with is all.
+		if dx, dy := int(s.X)-int(was[i].X), int(s.Y)-int(was[i].Y); max(dx, -dx) > 3 || max(dy, -dy) > 2 {
+			t.Errorf("robot %d moved %d, %d while the player was dead", i+1, dx, dy)
+		}
 	}
 }
 

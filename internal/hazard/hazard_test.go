@@ -47,6 +47,14 @@ func (w *fakeWorld) Pixel(x, y int) byte { return w.pix[[2]int{x, y}] }
 func (w *fakeWorld) Random() byte        { w.r += 37; return w.r }
 func (w *fakeWorld) Player() (x, y byte) { return w.x, w.y }
 
+func (w *fakeWorld) PlayerAt() (x, y int) { return int(w.x), playerY(w.y) }
+
+// TouchesPlayer: the player is one point, at their sprite position.
+func (w *fakeWorld) TouchesPlayer(art []string, x, y int) bool {
+	dx, dy := (int(w.x)-x)*2/3, int(w.y)-y
+	return int(w.x) >= x && dy >= 0 && dy < len(art) && dx < len(art[dy]) && art[dy][dx] == '#'
+}
+
 // PlaySound records JMJ's sounds for e, by number.
 func (w *fakeWorld) PlaySound(e soundset.Event) { w.PlaySoundAt(e, 0) }
 

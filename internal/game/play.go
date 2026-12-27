@@ -3,6 +3,7 @@ package game
 import (
 	"jumpman/internal/cartridge"
 	"jumpman/internal/data"
+	"jumpman/internal/hazard"
 	"jumpman/internal/soundset"
 )
 
@@ -129,14 +130,26 @@ func (g *Game) playerDied() bool {
 		return false
 	}
 	g.playerStart()
+	if g.atariField() != nil {
+		// Measured in the original: whenever the death was, the new life's
+		// first tick is 2 frames short of a whole count away.
+		g.Clock.SpeedTick = false
+		g.Clock.SpeedCountdown = max(g.Players.Cur().Speed, 3) - 2
+	}
 	return true
 }
 
 // DEATH_FRAME: shows player frame p for 4 frames.
 func (g *Game) deathFrame(p byte) {
 	g.setPlayerFrame(p)
+	if g.atariField() != nil {
+		g.Jumpman.Atari.Picture = atariDead
+		if p != 0x24 {
+			g.Jumpman.Atari.Picture++
+		}
+	}
 	g.updateSprites()
-	g.delayFrames(4)
+	g.rules.deadFrames(4, hazard.Lying)
 	g.keypadCommands()
 }
 

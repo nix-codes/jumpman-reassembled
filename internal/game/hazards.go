@@ -3,6 +3,7 @@ package game
 import (
 	"jumpman/internal/cartridge"
 	"jumpman/internal/hazard"
+	"jumpman/internal/pixel"
 	"jumpman/internal/screen"
 	"jumpman/internal/soundset"
 )
@@ -219,6 +220,28 @@ func (c *cartridgeRules) died() {
 	}
 }
 
+// deadFrames is delayFrames(n) between a death and the next life, with the
+// hazards that move then (hazard.DeadFramer) and their sprites.
+func (c *cartridgeRules) deadFrames(n byte, p hazard.DeadPhase) {
+	var hs []hazard.DeadFramer
+	for _, h := range c.hazards {
+		if d, ok := h.(hazard.DeadFramer); ok {
+			hs = append(hs, d)
+		}
+	}
+	if hs == nil {
+		c.g.delayFrames(n)
+		return
+	}
+	for range n {
+		c.g.delayFrames(1)
+		for _, h := range hs {
+			h.DeadFrame(world{c.g}, p)
+		}
+		c.g.updateSprites()
+	}
+}
+
 func (c *cartridgeRules) letterBonus() {
 	if s := c.level.Spell; s != nil {
 		c.g.letterBonus(s.Word, s.Top+1)
@@ -259,6 +282,30 @@ func (w world) QuickRandom() byte          { return w.g.Rand.Next() }
 func (w world) SpritesTouching() bool      { return w.g.VDPStatus&0x20 != 0 }
 func (w world) Player() (x, y byte)        { return w.g.Jumpman.X, w.g.Jumpman.Y }
 func (w world) PlaySound(e soundset.Event) { w.g.play(e) }
+
+func (w world) PlayerAt() (x, y int) {
+	j := &w.g.Jumpman
+	if w.g.atariField() != nil {
+		return atariX(j.Atari.Clock), j.signedY()
+	}
+	return int(j.X), j.signedY()
+}
+
+func (w world) TouchesPlayer(art []string, x, y int) bool {
+	j := &w.g.Jumpman
+	if w.g.atariField() != nil {
+		return j.atariBodyTouches(art, pixel.Clock(x), y)
+	}
+	for dy, line := range art {
+		for dx := range line {
+			px, py := x+dx*3/2-int(j.X)-2, y+dy-j.signedY()-1
+			if line[dx] == '#' && px >= 0 && px < 6 && py >= 0 && py < 10 {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 func (w world) PlaySoundAt(e soundset.Event, height byte) { w.g.playAt(e, height) }
 func (w world) PlacePlayer(x, y byte)                     { w.g.Jumpman.X, w.g.Jumpman.Y = x, y }

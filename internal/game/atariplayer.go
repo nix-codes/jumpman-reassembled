@@ -25,7 +25,7 @@ import (
 type atari struct {
 	Clock      int     // SprX: the figure's left edge, in colour clocks from the playfield's
 	ShownX     byte    // the Jumpman.X that Clock was last shown as
-	Picture    byte    // SprFrame, 1-21
+	Picture    byte    // SprFrame, 1-23
 	Phase      byte    // AnimPhase: the picture's place in its cycle
 	Steps      byte    // StepToggle: every other step sounds
 	Body, Legs contact // P0PF, P1PF: what the body touches, and the line under it
@@ -70,6 +70,7 @@ const (
 	atariJumpRight = 16
 	atariJumpLeft  = 17
 	atariTumble    = 18
+	atariDead      = 22 // and 23: lying
 )
 
 // atariFrames are Jumpman Junior's patterns for the pictures.
@@ -564,6 +565,24 @@ func (g *Game) atariHit(n int) bool {
 				if body[dy][dx] == '#' {
 					return true
 				}
+			}
+		}
+	}
+	return false
+}
+
+// atariBodyTouches: whether a # of art, a picture in clocks and lines with
+// its top left at clock, line, is on a pixel of the player's body (P0PL).
+func (j *Jumpman) atariBodyTouches(art []string, clock, line int) bool {
+	body := atariPictures[j.Atari.Picture-1][:10]
+	for y, row := range art {
+		by := line + y - j.signedY() - 1
+		if by < 0 || by >= len(body) {
+			continue
+		}
+		for x := range row {
+			if bx := clock + x - j.Atari.Clock; row[x] == '#' && bx >= 0 && bx < len(body[by]) && body[by][bx] == '#' {
+				return true
 			}
 		}
 	}

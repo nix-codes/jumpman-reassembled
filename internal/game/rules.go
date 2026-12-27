@@ -1,5 +1,7 @@
 package game
 
+import "jumpman/internal/hazard"
+
 // A level's rules are what it does beyond what every level does, at the
 // points of play where the original's levels have routines of their own.
 // They're made as each level starts, for a player's turn (levelSetup):
@@ -15,18 +17,20 @@ type levelRules interface {
 	// owners keep the state of the level's own sprites, which take
 	// their slots over as the level starts.
 	owners() []spriteOwner
-	start()              // LEVEL_INIT: the level starts
-	frame()              // each frame of play, before the timer counts
-	timer()              // every TimerPeriod frames (LEVEL_TIMERS)
-	tick()               // each game-speed tick (LEVEL_SPECIALS)
-	hits() bool          // whether the level's hazards touch the player (LEVEL_HAZARDS)
-	push() byte          // a direction the level's hazards jump the player in, or 0
-	takesFire() bool     // the level's hazards take the fire button: it doesn't jump
-	jumped()             // the player has jumped: after the jump's first step
-	bombTouched()        // a bomb is touched, before it's taken (BOMB_TOUCH_HOOKS)
-	bombTaken(bomb int)  // bomb, its index in the level's bombs, is taken (BOMB_TAKEN_HOOKS)
-	fallEnded()          // the player's fall has reached the bottom, before the death tune
-	died()               // the player has died, before they start again
+	start()             // LEVEL_INIT: the level starts
+	frame()             // each frame of play, before the timer counts
+	timer()             // every TimerPeriod frames (LEVEL_TIMERS)
+	tick()              // each game-speed tick (LEVEL_SPECIALS)
+	hits() bool         // whether the level's hazards touch the player (LEVEL_HAZARDS)
+	push() byte         // a direction the level's hazards jump the player in, or 0
+	takesFire() bool    // the level's hazards take the fire button: it doesn't jump
+	jumped()            // the player has jumped: after the jump's first step
+	bombTouched()       // a bomb is touched, before it's taken (BOMB_TOUCH_HOOKS)
+	bombTaken(bomb int) // bomb, its index in the level's bombs, is taken (BOMB_TAKEN_HOOKS)
+	fallEnded()         // the player's fall has reached the bottom, before the death tune
+	died()              // the player has died, before they start again
+	// deadFrames waits n frames between a death and the next life.
+	deadFrames(n byte, p hazard.DeadPhase)
 	letterBonus()        // the level is complete: before the life bonus
 	ending()             // the ending comes next, after this level
 	dark() bool          // the map stays off the screen (level 9)
@@ -99,6 +103,8 @@ func (o originalRules) bombTaken(bomb int) {
 // died: level 11's hatchlings start again, and level 12's birds go back
 // to their places.
 func (o originalRules) fallEnded() {}
+
+func (o originalRules) deadFrames(n byte, _ hazard.DeadPhase) { o.g.delayFrames(n) }
 
 func (o originalRules) died() {
 	switch o.level {

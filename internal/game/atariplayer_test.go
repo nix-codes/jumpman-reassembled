@@ -431,3 +431,51 @@ func TestAtariSecondLife(t *testing.T) {
 		}
 	}
 }
+
+// TestAtariNextLife: a new life's first tick comes speed-2 frames into it, or
+// with it, whenever the death was; as measured in the original at these
+// speeds. Level 12's first tick shows, by its drop of 2 lines.
+func TestAtariNextLife(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Levels[11].Hazards, c.Levels[11].Sprites = nil, data.SpriteRange{}
+	for speed, want := range map[byte]int{1: 1, 2: 1, 3: 1, 4: 2, 5: 3, 8: 6} {
+		for late := range 8 {
+			r := startLevel(t, c, new([2]input.Controller), LevelPlay{Level: 12, Speed: speed, Lives: 4})
+			g := r.Game
+			untilAppeared(t, r)
+			frames(t, r, 100+late)
+			g.startFall()
+			untilAppeared(t, r)
+			n := 0
+			for was := g.Clock.Frames; g.Jumpman.signedY() == 63; {
+				if frames(t, r, 1); g.Clock.Frames != was {
+					n++
+				}
+				if n > 50 {
+					t.Fatal("no first tick")
+				}
+			}
+			if n != want {
+				t.Errorf("speed %d, the death %d later: the first tick comes %d frames in, want %d", speed, late, n, want)
+			}
+		}
+	}
+}
+
+// TestAtariBodyTouches: a hazard's picture touches the body's 10 lines, not
+// the line under it.
+func TestAtariBodyTouches(t *testing.T) {
+	j := &Jumpman{Y: 63}
+	j.Atari.Clock, j.Atari.Picture = 76, 1
+	for y := -2; y < 14; y++ {
+		for x := -2; x < 10; x++ {
+			want := x >= 0 && x < 8 && y >= 0 && y < 10 && atariPictures[0][y][x] == '#'
+			if got := j.atariBodyTouches([]string{".#"}, 76+x-1, 64+y); got != want {
+				t.Errorf("a pixel at %d, %d of the picture touches: %v, want %v", x, y, got, want)
+			}
+		}
+	}
+}

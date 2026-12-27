@@ -118,6 +118,7 @@ A hazard implements these if it needs them:
 | Interface | Method | Runs |
 |---|---|---|
 | `Restarter` | `Restart(w)` | after the player loses a life, as they start again |
+| `DeadFramer` | `DeadFrame(w, phase)` | every frame from a death to the next life, the player `Lying`, `Appearing` or, on the last, `Alive` |
 | `Framer` | `Frame(w)` | every frame of play (60 a second), whatever the speed: for animations |
 | `BombToucher` | `BombTouched(w)` | when the player touches a bomb, before it's taken |
 | `BombTaker` | `BombTaken(w, row, col)` | when the bomb at row, col is taken |
@@ -144,6 +145,8 @@ Hooks get a `World`: what a hazard can see and do of the game.
 |---|---|
 | `Random()`, `QuickRandom()` | random bytes from the game's own numbers (7 steps, or 1) |
 | `Player()` | where the player is |
+| `PlayerAt()` | the same as numbers that can be below 0, above the screen |
+| `TouchesPlayer(art, x, y)` | whether a picture's pixels are on the player's: the body's with the Atari 800 Jumpman's player, else the hitbox |
 | `MovePlayer(dx, dy)`, `PlacePlayer(x, y)` | move the player, or put them somewhere |
 | `SpritesTouching()` | the video chip's collision flag on the last frame: any two sprites touching |
 | `Solid(x, y)` | whether the map has a girder or ladder at a pixel, to land on |
@@ -185,7 +188,8 @@ Hooks get a `World`: what a hazard can see and do of the game.
   and the player's shot, in $A4-$BC, and `rungs` JM's carried rung, in
   $A4, and `prizes` JM's "500", in $A8-$AC, and `pieces` JMJ's girder
   tile as 6-pixel pieces, in $A4-$A8, and `flames` JM's flame, in
-  $A4-$B8, and `runaways` JM's running bomb, in $A4.
+  $A4-$B8, and `runaways` JM's running bomb, in $A4, and `hunters` JM's
+  robot, in $A4-$B8.
 - **Colours** are the chip's: 0 transparent, 1 black, 2 medium green, 3
   light green, 4 dark blue, 5 light blue, 6 dark red, 7 cyan, 8 medium
   red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13
@@ -251,4 +255,5 @@ input and compares what the player sees at every frame.
 | `pieces` | `drops`: `bomb`, `shape`, `x`, `y`, `from`; `bottom`, `colour` | a drop's bomb takes a 6×6 piece out of a girder (a hole) and it falls, pushing through each girder it meets, which is redrawn 2-5 lines higher, with a clunk; kills (JM's level 9, LOOK OUT BELOW; pixel levels only) |
 | `flames` | `shape`, `colours` | each jump starts a flame under the player's feet, which burns the level's shape out of what's there, girder or ladder; doesn't kill (JM's level 10, HOT FOOT; pixel levels only) |
 | `runaways` | `shape`, `spots`, `count`, `colour` | the level's bombs sit on random spots, drawn as `shape` (a colour that means nothing: touching one does nothing), and run away, at random and when the player comes into their square; a runner caught by touching it is defused. They don't kill (JM's level 11, RUNAWAY; pixel levels only) |
+| `hunters` | `middle`: `x`, `y`; `hunters`: `x`, `y`, `colour`, `path`; `paths`: by name, moves `[dx, dy, steps]` and `{"when": quarter, "go": path}` | walk a network of paths, at its forks turning by the quarter of the screen the player is in, whistling; no chance in it; kill, to the pixel (JM's level 12, ROBOTS II). Another walker on such a network can use `paths.go` with its own conditions |
 | `patrol` | `from`, `to`, `y`, `speed`, `colour` | paces between two points; kills (this guide's example) |

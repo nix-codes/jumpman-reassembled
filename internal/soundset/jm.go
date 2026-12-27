@@ -19,7 +19,8 @@ import (
 // areas of their own. It has 12 areas, 5 more than JMJ's 7:
 //
 //	0-2  tunes (tone 1, 2, 3); JMJ's songs, which the set falls back to,
-//	     keep their own areas, 0-6
+//	     keep their own areas, 0-6. Area 2, the title's, is free in play:
+//	     a hunter's fork (6)
 //	3    tone 1: the bonus tick, a robot released, a vampire turning (JM's
 //	     priority 7)
 //	4    tone 1: the jump, a bomb taken (8)
@@ -113,6 +114,7 @@ func newJM() *Set {
 	set("pieces/clunk", "l09-girder", noise...) // the pieces hazard's
 	set("flames/start", "l10-flame", noise...)  // the flames hazard's
 	set("runaways/scare", "l11-scare", 3, 2, 9) // the runaways hazard's: both squeals, the second on noise
+	set("hunters/fork", "l12-branch", 2)        // the hunters hazard's: under tone 1's others, as JM's lowest priority (6)
 	jmCodeSounds(s, play(own("fall", noise...)))
 	return s
 }
