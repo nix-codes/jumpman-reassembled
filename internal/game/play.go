@@ -126,9 +126,16 @@ func (g *Game) playerDied() bool {
 	g.rules.fallEnded()
 	g.play(soundset.Death)
 	g.buildSpriteList()
-	for range 32 {
-		g.deathFrame(0x24)
-		g.deathFrame(0x2C)
+	if g.atariField() != nil {
+		g.atariDying()
+	} else {
+		for range 32 {
+			g.deathFrame(0x24)
+			g.deathFrame(0x2C)
+		}
+		for range atariDyingTicks {
+			g.Jumpman.Atari.dyingTick()
+		}
 	}
 	g.spriteListReset()
 	g.updateSprites()
@@ -149,12 +156,6 @@ func (g *Game) playerDied() bool {
 // DEATH_FRAME: shows player frame p for 4 frames.
 func (g *Game) deathFrame(p byte) {
 	g.setPlayerFrame(p)
-	if g.atariField() != nil {
-		g.Jumpman.Atari.Picture = atariDead
-		if p != 0x24 {
-			g.Jumpman.Atari.Picture++
-		}
-	}
 	g.updateSprites()
 	g.rules.deadFrames(4, hazard.Lying)
 	g.keypadCommands()

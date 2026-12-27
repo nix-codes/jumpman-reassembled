@@ -2,6 +2,7 @@ package game
 
 import (
 	"jumpman/internal/data"
+	"jumpman/internal/hazard"
 	"jumpman/internal/input"
 	"jumpman/internal/pixel"
 	"jumpman/internal/soundset"
@@ -47,6 +48,12 @@ type atari struct {
 	// (StopDeathFall gives it picture 0), and a life after it starts without:
 	// its first tick puts it back.
 	NoLegs bool
+
+	// DyingTick, DyingTurn: where the two pictures of lying dead are in their
+	// turns (DeathAnimDelay, DeathAnimToggle), which nothing sets back: a death
+	// goes on from the last one's, in the next level and the next game too,
+	// and the levels without this player count theirs.
+	DyingTick, DyingTurn byte
 
 	BonusFrames byte // BonusTick: frames of play towards the bonus's next 100
 
@@ -547,6 +554,38 @@ func (g *Game) atariFall() {
 	g.atariStep(m.dx, m.dy)
 	if a.BounceStep++; int(a.BounceStep) > len(atariBounces[1]) {
 		a.BounceStep = 0
+	}
+}
+
+const atariDyingTicks = 129 // a death's, one every other frame, for as long as it sounds
+
+// dyingTick is a tick of lying dead: every second one turns the picture
+// (DeathAnimLoop).
+func (a *atari) dyingTick() (turned bool) {
+	if a.DyingTick ^= 1; a.DyingTick == 0 {
+		a.DyingTurn ^= 1
+		return true
+	}
+	return false
+}
+
+// atariDying is the player lying dead (PlayerDying). A death starts with the
+// first picture unless its first tick turns it. The last tick's picture shows
+// for a frame in that game; here the next life is appearing by then.
+func (g *Game) atariDying() {
+	a := &g.Jumpman.Atari
+	a.Picture = atariDead
+	for i := range atariDyingTicks {
+		if a.dyingTick() {
+			a.Picture = atariDead + a.DyingTurn
+		}
+		if i == atariDyingTicks-1 {
+			return
+		}
+		g.setPlayerFrame([2]byte{0x24, 0x2C}[a.Picture-atariDead])
+		g.updateSprites()
+		g.rules.deadFrames(2, hazard.Lying)
+		g.keypadCommands()
 	}
 }
 

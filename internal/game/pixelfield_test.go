@@ -492,7 +492,7 @@ func TestFaithfulHunters(t *testing.T) {
 	playing()
 	until("the next life", playing)
 	g.startFall()
-	until("its death", func() bool { return g.Jumpman.Atari.Picture == atariDead })
+	until("its death", func() bool { return g.Jumpman.Atari.Picture >= atariDead })
 	was := robots()
 	playing()
 	frames(t, r, 1)
@@ -557,7 +557,7 @@ func TestFaithfulHail(t *testing.T) {
 	if s := stones()[0]; int8(s.Y-first[0].Y) != 20 {
 		t.Errorf("40 frames on they've fallen %d lines, want 20", int8(s.Y-first[0].Y))
 	}
-	dead := func() bool { return g.Jumpman.Atari.Picture == atariDead }
+	dead := func() bool { return g.Jumpman.Atari.Picture >= atariDead }
 	if lines := route(t, r, &in, "U133 L108 w400 w400 w400 w400", nil); lines[len(lines)-1] != "falling" {
 		t.Fatalf("standing on the ladder's girder ends %q", lines)
 	}
@@ -1702,5 +1702,71 @@ func randFor(dir byte) rand.Rand {
 		if n.Next()&3 == dir {
 			return s
 		}
+	}
+}
+
+// TestAtariDying: the pictures of the Atari 800 Jumpman's player lying dead
+// go on from death to death, so that four in a row differ (the original's, measured with die on levels 11-14; the last
+// tick's picture, a frame there, isn't seen here). They go on in a new game,
+// from the deaths of a level without that player, and with 303 frames to a
+// death all the same.
+func TestAtariDying(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	start := func(level byte) *Runner {
+		in = [2]input.Controller{}
+		r := startLevel(t, c, &in, LevelPlay{Level: level, Speed: 4, Lives: 9})
+		untilAppeared(t, r)
+		return r
+	}
+	// die is a death: its pictures' first and last frames, and how many
+	// frames of them there are.
+	die := func(r *Runner) string {
+		g := r.Game
+		var seen []byte
+		lives := g.Players.Cur().Lives
+		g.startFall()
+		for n := 0; g.Players.Cur().Lives == lives; n++ {
+			if n > 1500 {
+				t.Fatal("the death never ends")
+			}
+			frames(t, r, 1)
+			if p := g.Jumpman.Atari.Picture; p >= atariDead && g.Players.Cur().Lives == lives {
+				seen = append(seen, '0'+p-atariDead)
+			}
+		}
+		frames(t, r, 60) // into the next life
+		if len(seen) < 16 {
+			return string(seen)
+		}
+		return fmt.Sprintf("%s..%s %d", seen[:9], seen[len(seen)-5:], len(seen))
+	}
+	want := []string{"001111000..11100 256", "111100001..10000 256", "000000111..00011 256", "000011110..01111 256"}
+	for _, level := range []byte{11, 14} {
+		r := start(level)
+		for i := range 5 {
+			if got := die(r); got != want[i%4] {
+				t.Errorf("level %d, death %d: %s, want %s", level, i+1, got, want[i%4])
+			}
+		}
+		in[0].Keys[input.KeyStar] = true
+		frames(t, r, 10)
+		in[0].Keys[input.KeyStar] = false
+		untilAppeared(t, r)
+		if got := die(r); got != want[1] {
+			t.Errorf("level %d, the first death of the next game: %s, want %s", level, got, want[1])
+		}
+	}
+
+	r := start(10)
+	die(r)
+	was := r.Game.Jumpman.Atari
+	r = start(11)
+	r.Game.Jumpman.Atari.DyingTick, r.Game.Jumpman.Atari.DyingTurn = was.DyingTick, was.DyingTurn
+	if got := die(r); got != want[1] {
+		t.Errorf("after a death on level 10: %s, want %s", got, want[1])
 	}
 }
