@@ -214,7 +214,7 @@ func TestScarfRests(t *testing.T) {
 	}
 }
 
-// Only the original's first six levels have the modern look.
+// Only the original's first levels, up to lastLevel, have the modern look.
 func TestShows(t *testing.T) {
 	shows := func(cart *cartridge.Cartridge, n byte) bool {
 		var k Look
@@ -222,26 +222,10 @@ func TestShows(t *testing.T) {
 		play(t, r, &k, 560)
 		return Shows(r.Game)
 	}
-	if !shows(nil, 1) {
-		t.Error("level 1 isn't shown")
-	}
-	if !shows(nil, 2) {
-		t.Error("level 2 isn't shown")
-	}
-	if !shows(nil, 3) {
-		t.Error("level 3 isn't shown")
-	}
-	if !shows(nil, 4) {
-		t.Error("level 4 isn't shown")
-	}
-	if !shows(nil, 5) {
-		t.Error("level 5 isn't shown")
-	}
-	if !shows(nil, 6) {
-		t.Error("level 6 isn't shown")
-	}
-	if shows(nil, 7) {
-		t.Error("level 7 is shown")
+	for n := byte(1); n <= 12; n++ {
+		if got, want := shows(nil, n), n <= lastLevel; got != want {
+			t.Errorf("level %d: shown %v, want %v", n, got, want)
+		}
 	}
 	for _, c := range cartridge.Included() {
 		if !c.Original && shows(c, 1) {
@@ -506,5 +490,43 @@ func TestStoneBurns(t *testing.T) {
 		if burnt := k.burn > 0; !fell || burnt != c.burns {
 			t.Errorf("%q: fell %v, burnt %v, want true and %v", c.script, fell, burnt, c.burns)
 		}
+	}
+}
+
+// Level 7's bullets weave, a step behind the game's at most, and their
+// trails with them.
+func TestWeave(t *testing.T) {
+	r := startLevel(t, nil, weaveLevel, new([2]input.Controller))
+	var k Look
+	wove := 0.0
+	for f := range 1500 {
+		was := k.bullet
+		play(t, r, &k, 1)
+		if !Shows(r.Game) {
+			continue
+		}
+		for i, b := range k.bullet {
+			if !b.Shown || b.Fast == 0 {
+				continue
+			}
+			if d := b.At.sub(b.target).len(); d > 5.9 { // a step: 3 on and 5 across
+				t.Fatalf("frame %d: bullet %d is drawn %.1f pixels from the game's", f, i, d)
+			}
+			if d := b.At.sub(was[i].At).len(); was[i].Fast > 0 && d > 5.9 {
+				t.Fatalf("frame %d: bullet %d jumps %.1f pixels", f, i, d)
+			}
+			// How far the trail leaves the straight line between its ends.
+			a, d := b.Trail[0], b.Trail[k.trail-1].sub(b.Trail[0])
+			if d.len() < 20 {
+				continue
+			}
+			for _, p := range b.Trail[:k.trail] {
+				q := p.sub(a)
+				wove = max(wove, math.Abs(q.X*d.Y-q.Y*d.X)/d.len())
+			}
+		}
+	}
+	if wove < 6 {
+		t.Errorf("the trails leave a straight line by %.1f pixels, want 6 or more", wove)
 	}
 }

@@ -1,6 +1,6 @@
 // Package modern shows the game with modern graphics: lights that cast
 // shadows, glow, particles, a jointed Jumpman who moves smoothly, over a
-// view of Jupiter. It's a prototype, for Jumpman Junior's first six levels.
+// view of Jupiter. It's a prototype, for Jumpman Junior's first seven levels.
 //
 // It only reads the game, between frames: the game plays as it does with
 // the original's graphics, to the frame. What it shows it finds in the
@@ -73,6 +73,7 @@ type Look struct {
 	figure       figure
 	step         int // half steps taken, for the dust
 	bullet       bullets
+	trail        int // how much of their trails shows
 	fires        []fire
 	ladders      []movingLadder
 	bars         []bar
@@ -98,9 +99,17 @@ type bullets [3]struct {
 	At          point
 	target      point
 	left, since int
-	Trail       [14]point
+	Trail       [weaveTrail]point
 	Fast        float64 // 0 creeping, 1 fired
 }
+
+// The frames a bullet's trail lasts. Level 7's bullets weave: theirs is long
+// enough to show it, most of a weave.
+const (
+	trailLength = 14
+	weaveTrail  = 40
+	weaveLevel  = 7
+)
 
 // layers are the images a frame is made in, all of one size but the
 // light, the backdrop and the bloom.
@@ -114,11 +123,14 @@ type layers struct {
 	bloom, bloomTmp               []*ebiten.Image
 }
 
+// lastLevel is the last level with the modern look.
+const lastLevel = 7
+
 // Shows reports whether g is at what the modern look is made for: the
-// play screen of one of the original's first six levels.
+// play screen of one of the original's first levels, up to lastLevel.
 func Shows(g *game.Game) bool {
 	s := &g.Screen
-	return g.Cartridge.Original && g.Level >= 1 && g.Level <= 6 && s.On && s.Mode == screen.Play && !s.UseTextNames
+	return g.Cartridge.Original && g.Level >= 1 && g.Level <= lastLevel && s.On && s.Mode == screen.Play && !s.UseTextNames
 }
 
 // Update moves the look on, after each frame of the game.
@@ -146,6 +158,10 @@ func (k *Look) Update(g *game.Game) {
 	k.updateStones(g)
 	k.updateFigure(g)
 	k.updateBars(&g.Screen)
+	k.trail = trailLength
+	if g.Level == weaveLevel {
+		k.trail = weaveTrail
+	}
 	if g.Level != stoneLevel {
 		k.updateBullets(&g.Screen)
 	} else {

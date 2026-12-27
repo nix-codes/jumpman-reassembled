@@ -254,8 +254,8 @@ func (k *Look) drawFront() {
 			continue
 		}
 		c := bulletGlow
-		for i := 1; i < len(b.Trail); i++ {
-			fade := 1 - float64(i)/float64(len(b.Trail))
+		for i := 1; i < k.trail; i++ {
+			fade := 1 - float64(i)/float64(k.trail)
 			d := b.Trail[i-1].sub(b.Trail[i])
 			if d.len() > 0 {
 				k.glows.spot(shine, b.Trail[i].lerp(b.Trail[i-1], 0.5), d.mul(1.4), 1.3*fade+0.2, rgb{0.35, 0.5, 1}.mul(fade*(0.35+0.5*b.Fast)))
