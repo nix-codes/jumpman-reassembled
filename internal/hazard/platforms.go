@@ -49,14 +49,14 @@ var platformArt = [2][]string{
 }
 
 func init() {
-	Register(Kind{Name: "platforms", New: newPlatforms, Slots: []byte{0xA4, 0xA8, 0xAC, 0xB0}, Sprites: platformSprites()})
+	Register(Kind{Name: "platforms", New: newPlatforms, Slots: []byte{0xA4, 0xA8, 0xAC, 0xB0}, Sprites: wideSprites(platformPattern, platformArt[:]...)})
 }
 
-// platformSprites are the pictures' left 16 pixels and right 8, each two
-// clocks 3 pixels.
-func platformSprites() map[byte]data.Sprite {
+// wideSprites are pictures 16 clocks wide, of double width, as sprites from
+// pattern on: each one's left 16 pixels and right 8, each two clocks 3 pixels.
+func wideSprites(pattern byte, arts ...[]string) map[byte]data.Sprite {
 	sprites := map[byte]data.Sprite{}
-	for i, art := range platformArt {
+	for i, art := range arts {
 		var left, right data.Sprite
 		for y := range left {
 			line := []byte("................................")
@@ -67,8 +67,8 @@ func platformSprites() map[byte]data.Sprite {
 			}
 			left[y], right[y] = string(line[:16]), string(line[16:])
 		}
-		sprites[platformPattern+8*byte(i)] = left
-		sprites[platformPattern+8*byte(i)+4] = right
+		sprites[pattern+8*byte(i)] = left
+		sprites[pattern+8*byte(i)+4] = right
 	}
 	return sprites
 }

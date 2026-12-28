@@ -2098,6 +2098,15 @@ func TestFaithfulHidden(t *testing.T) {
 		".56 r12 l12 L4 .56 l48 L4 .72 L4 .56 l48 L4 .56 l12 R4 .56 r64 l64")
 }
 
+// TestFaithfulElevator: level 29 can be finished in one life with its lift, the
+// only way to and from the floor's bombs but the ropes up at the sides: down it from
+// the fourth girder, across it at the bottom and again at the top.
+func TestFaithfulElevator(t *testing.T) {
+	finish(t, 29, "l15 d64 l40 .8 l32 d64 r32 .8 r40 d64 l40 .8 l32 d64 r32 .8 l52 .44 R4 r60 .20 r56 .505 R4 .252 L4 .90 l57 .8 r72 .569 "+
+		"R4 .52 R4 .70 r61 .8 r48 .40 L4 l60 .20 d4 l28 .8 r56 .36 L4 l60 .20 d4 l28 .8 r56 .36 L4 l60 .20 d4 l28 .8 r56 .36 L4 "+
+		"l60 .20 d4 l28 .8 r56 .44 l4 .40 r8 L4 .60 l8 L4 .60 l28 .405 L4 .48 L4 .70 l45 L4 .60")
+}
+
 // TestHide: level 28's bombs hide the bombs and the girders in turn, both still
 // touched as ever; all shows as the player falls, through the death and into the
 // next life, until the next bomb, which hides what's due, and as the level ends.
