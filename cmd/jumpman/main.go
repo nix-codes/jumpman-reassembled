@@ -25,7 +25,7 @@
 //
 // -modern shows Jumpman Junior's 12 levels with modern graphics
 // (package modern) and modern sound (package
-// modernsound), and the first 5 of JM LEVELS FAITHFUL with modern graphics;
+// modernsound), and the first 10 of JM LEVELS FAITHFUL with modern graphics;
 // F9 switches between them and the original's at any time.
 // The game itself is the same. With -headless too, a window opens for a
 // moment: the graphics need the graphics card.
@@ -71,7 +71,7 @@ func main() {
 	speed := flag.Int("speed", 3, "with -level, the player's speed, 1-8 (frames between game-speed ticks)")
 	lives := flag.Int("lives", 0, "with -level, the lives the player starts with, 1-9 (default the cartridge's: 4, or 7 for JM LEVELS FAITHFUL), which choose among a level's variants")
 	report := flag.Bool("report", false, "with -cartridge, print how its levels drawn in pixels fit the ColecoVision, and exit")
-	modernLook := flag.Bool("modern", false, "show Jumpman Junior's 12 levels with modern graphics and sound, and JM LEVELS FAITHFUL's first 5 with modern graphics (F9 toggles)")
+	modernLook := flag.Bool("modern", false, "show Jumpman Junior's 12 levels with modern graphics and sound, and JM LEVELS FAITHFUL's first 10 with modern graphics (F9 toggles)")
 	flag.Parse()
 
 	m := newMachine()

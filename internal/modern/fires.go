@@ -114,20 +114,24 @@ func (k *Look) ember(at point) {
 
 func (k *Look) drawFires(shine canvas) {
 	for _, f := range k.fires {
-		// Its glow, round about.
-		k.glows.round(shine, f.middle(), 13*f.Power, fireGlow.mul(0.16*k.flicker(f)))
-		x0, y0 := (f.Base.X-13)*shine.scale, (f.Base.Y-26)*shine.scale
-		x1, y1 := (f.Base.X+13)*shine.scale, (f.Base.Y+3)*shine.scale
-		var vs [4]ebiten.Vertex
-		for i, p := range [4][2]float64{{x0, y0}, {x1, y0}, {x0, y1}, {x1, y1}} {
-			vs[i] = ebiten.Vertex{DstX: float32(p[0]), DstY: float32(p[1]), ColorR: 1, ColorG: 1, ColorB: 1, ColorA: 1}
-		}
-		shine.img.DrawTrianglesShader(vs[:], []uint16{0, 1, 2, 1, 2, 3}, k.shaders["fire"], &ebiten.DrawTrianglesShaderOptions{
-			Blend: ebiten.BlendLighter, Uniforms: map[string]any{
-				"Time": float32(k.time), "Scale": float32(shine.scale), "Power": float32(f.Power), "Seed": float32(f.seed),
-				"Base": []float32{float32(f.Base.X), float32(f.Base.Y)},
-			}})
+		k.drawFire(shine, f)
 	}
+}
+
+func (k *Look) drawFire(shine canvas, f fire) {
+	// Its glow, round about.
+	k.glows.round(shine, f.middle(), 13*f.Power, fireGlow.mul(0.16*k.flicker(f)))
+	x0, y0 := (f.Base.X-13)*shine.scale, (f.Base.Y-26)*shine.scale
+	x1, y1 := (f.Base.X+13)*shine.scale, (f.Base.Y+3)*shine.scale
+	var vs [4]ebiten.Vertex
+	for i, p := range [4][2]float64{{x0, y0}, {x1, y0}, {x0, y1}, {x1, y1}} {
+		vs[i] = ebiten.Vertex{DstX: float32(p[0]), DstY: float32(p[1]), ColorR: 1, ColorG: 1, ColorB: 1, ColorA: 1}
+	}
+	shine.img.DrawTrianglesShader(vs[:], []uint16{0, 1, 2, 1, 2, 3}, k.shaders["fire"], &ebiten.DrawTrianglesShaderOptions{
+		Blend: ebiten.BlendLighter, Uniforms: map[string]any{
+			"Time": float32(k.time), "Scale": float32(shine.scale), "Power": float32(f.Power), "Seed": float32(f.seed),
+			"Base": []float32{float32(f.Base.X), float32(f.Base.Y)},
+		}})
 }
 
 // flicker is how brightly f shines now.

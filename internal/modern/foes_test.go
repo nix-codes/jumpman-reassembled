@@ -15,8 +15,14 @@ import (
 // takeEvery frames from the 450th it takes a bomb, if that isn't 0.
 func playTaking(t *testing.T, n byte, frames, takeEvery int, each func(f int, g *game.Game, k *Look)) {
 	t.Helper()
+	playWith(t, n, frames, takeEvery, new([2]input.Controller), each)
+}
+
+// playWith is playTaking with a joystick, which each can move.
+func playWith(t *testing.T, n byte, frames, takeEvery int, in *[2]input.Controller, each func(f int, g *game.Game, k *Look)) {
+	t.Helper()
 	cart := jumpman(t)
-	r := startLevel(t, cart, n, new([2]input.Controller))
+	r := startLevel(t, cart, n, in)
 	bombs := cart.Levels[n-1].Shapes.Bombs
 	k := &Look{}
 	var x, y byte
@@ -37,11 +43,9 @@ func playTaking(t *testing.T, n byte, frames, takeEvery int, each func(f int, g 
 			continue
 		}
 		var shown []screen.Sprite
-		if k.foeKind != nil {
-			for _, a := range spritesOf(&r.Game.Screen, k.foeKind.first, k.foeKind.last) {
-				if a.Colour&0x0F != 0 { // else a mask, as the player appears
-					shown = append(shown, a)
-				}
+		for _, a := range spritesOf(&r.Game.Screen, 0, 0xFF) {
+			if k.kindOf(a.Pattern) != nil && a.Colour&0x0F != 0 { // else a mask, as the player appears
+				shown = append(shown, a)
 			}
 		}
 		on := 0

@@ -2,6 +2,7 @@ package modern
 
 import (
 	"math"
+	"slices"
 
 	"jumpman/internal/screen"
 )
@@ -279,6 +280,22 @@ func pixelBombs(b *screen.Bitmap) []point {
 	return at
 }
 
+// steady are the bombs now, at the places they were at: a rope drawn over one
+// covers some of it, and what's left can be in pieces.
+func steady(now, was []point) (at []point) {
+	for _, p := range now {
+		for _, o := range was {
+			if d := p.sub(o); math.Abs(d.X) <= pixelBombSize && math.Abs(d.Y) <= pixelBombSize {
+				p = o
+			}
+		}
+		if !slices.Contains(at, p) {
+			at = append(at, p)
+		}
+	}
+	return at
+}
+
 // slid reports whether b is old moved down, as a new level comes in
 // (levelWipe in package game).
 func slid(b, old *screen.Bitmap) bool {
@@ -299,6 +316,10 @@ const newLook = 3000
 func (k *Look) readBitmap(b *screen.Bitmap) {
 	old, was := k.level, k.pixels
 	k.level, k.pixels = readPixels(b), *b
+	sliding := slid(b, &was)
+	if old != nil && !sliding {
+		k.level.Bombs = steady(k.level.Bombs, old.Bombs)
+	}
 	changed := 0
 	for y := range b {
 		for x := range b[y] {
@@ -307,54 +328,10 @@ func (k *Look) readBitmap(b *screen.Bitmap) {
 			}
 		}
 	}
-	sliding := slid(b, &was)
 	if old == nil || !k.shown || changed > newLook && !sliding {
 		k.restart()
 	}
-	k.bombs = max(k.bombs, len(k.level.Bombs))
 	if k.power > 0 && !sliding {
 		k.showPixelChanges(old)
-	}
-}
-
-// showPixelChanges shows what a bomb's taking changed in the level.
-func (k *Look) showPixelChanges(old *level) {
-	now := k.level
-	for _, b := range old.Bombs {
-		there := false
-		for _, n := range now.Bombs {
-			there = there || n == b
-		}
-		if !there {
-			k.bombAt = b
-			k.fx.bombTaken(b)
-		}
-	}
-	// Girders, a piece at a time.
-	lost := func(x, y int) bool { return old.Solid[y][x] && !now.Solid[y][x] }
-	var done [screen.PlayHeight][screen.Width]bool
-	for x := range screen.Width {
-		for y := range screen.PlayHeight {
-			if done[y][x] || !lost(x, y) {
-				continue
-			}
-			for dy := range min(pieceHeight+2, screen.PlayHeight-y) {
-				for dx := range min(pieceHeight, screen.Width-x) {
-					done[y+dy][x+dx] = true
-				}
-			}
-			k.fx.girderLost(point{float64(x), float64(y)})
-		}
-	}
-	for _, d := range old.Ladders {
-		for y := d.Top; y < d.Bottom; y += 8 {
-			there := false
-			for _, n := range now.Ladders {
-				there = there || n.Left == d.Left && n.Top <= y+4 && n.Bottom > y+4
-			}
-			if !there {
-				k.fx.ladderLost(point{d.Left, y})
-			}
-		}
 	}
 }

@@ -82,9 +82,11 @@ func (k *Look) Draw(dst *ebiten.Image, g *game.Game) error {
 	if l.resize(max(1, min(fit, maxScale))); l.size != old {
 		k.drawn = nil
 	}
-	if k.drawn != k.level || k.drawnTheme != k.theme {
+	look := k.theme // but for the bombs, whose colour changes on some levels
+	look.Bomb, look.Defused = rgb{}, rgb{}
+	if k.drawn != k.level || k.drawnTheme != look {
 		k.drawLevel()
-		k.drawn, k.drawnTheme = k.level, k.theme
+		k.drawn, k.drawnTheme = k.level, look
 	}
 	if err := k.hud.update(g.Screen.Names(), l.size, l.scale, &k.theme); err != nil {
 		return err
@@ -256,6 +258,7 @@ func (k *Look) drawFront() error {
 		return err
 	}
 	k.drawBuilt(shine)
+	k.drawAdded(shine)
 	for _, c := range k.fx.chunks {
 		sin, cos := math.Sincos(c.Turn)
 		d := point{cos, sin}.mul(c.Size)

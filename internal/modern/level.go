@@ -181,7 +181,8 @@ func readLevel(names *playNames) *level {
 }
 
 // joinRuns makes girders of the runs that meet, column by column, each column
-// width pixels wide.
+// width pixels wide. Where a level is drawn in pixels, what a flame has left of
+// a girder isn't one with the rest; only at the top, sliding in, is it cut short.
 func joinRuns(runs [][]run, width int) []girder {
 	var gs []girder
 	used := map[[2]int]bool{}
@@ -199,6 +200,9 @@ func joinRuns(runs [][]run, width int) []girder {
 				found := false
 				if next < len(runs) {
 					for j, s := range runs[next] {
+						if width == 1 && s.thick != at.thick && s.top > 0 && at.top > 0 {
+							continue
+						}
 						if d := s.top - at.top; !used[[2]int{next, j}] && d >= -2 && d <= 2 {
 							used[[2]int{next, j}] = true
 							at, found = s, true

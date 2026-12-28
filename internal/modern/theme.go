@@ -93,7 +93,7 @@ func themeOf(g *game.Game) theme {
 // jumpmanLevels how many of them have the modern look so far, from the first.
 const (
 	jumpmanTitle  = "JM LEVELS FAITHFUL"
-	jumpmanLevels = 5
+	jumpmanLevels = 10
 )
 
 // showsJumpman reports whether g is at a level of Jumpman's that has the

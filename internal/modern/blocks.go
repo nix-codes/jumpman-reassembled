@@ -30,7 +30,7 @@ func (k *Look) updateBlock(i int, f *foe, fresh bool, step point) {
 // bumped shows a block near a player who has just jumped, whose feet are at
 // p: it's what made them.
 func (k *Look) bumped(p point) {
-	if k.foeKind != foeKinds["blocks"] {
+	if !k.has("blocks") {
 		return
 	}
 	if f := k.foeAt(p); f != nil {

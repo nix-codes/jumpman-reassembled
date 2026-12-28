@@ -1,7 +1,7 @@
 // Package modern shows the game with modern graphics: lights that cast
 // shadows, glow, particles, a jointed Jumpman who moves smoothly, over a
 // view of Jupiter. It's a prototype, for Jumpman Junior's 12 levels
-// and the first 5 of Jumpman's (JM LEVELS FAITHFUL), each game with a theme of
+// and the first 10 of Jumpman's (JM LEVELS FAITHFUL), each game with a theme of
 // its own (theme.go).
 //
 // It only reads the game, between frames: the game plays as it does with
@@ -88,18 +88,19 @@ type Look struct {
 	egg          egg
 	chaser       chaser
 	birds        []bird
-	gust         point    // level 12's wind: how far the birds go in a step
-	wind         point    // and veering smoothly
-	blown        point    // how far it has blown
-	foeKind      *foeKind // the hazards on Jumpman's levels (foes.go)
+	gust         point      // level 12's wind: how far the birds go in a step
+	wind         point      // and veering smoothly
+	blown        point      // how far it has blown
+	foeKinds     []*foeKind // the hazards on Jumpman's levels (foes.go)
 	foes         []foe
 	foeSprites   []screen.Sprite // as the screen last showed them
 	blasts       []blast
-	dark         bool       // it's level 9
-	revealed     []revealed // its tiles that are coming out of the dark
-	bombAt       point      // where a bomb was last taken
-	burn         int        // frames the player still burns for
-	built        []newPart  // parts of the level that have just come
+	dark         bool        // it's level 9
+	revealed     []revealed  // its tiles that are coming out of the dark
+	bombAt       point       // where a bomb was last taken
+	burn         int         // frames the player still burns for
+	built        []newPart   // parts of the level that have just come
+	added        []addedPart // the same, on Jumpman's levels
 	fx           effects
 	motes        []point
 	hud          hud
@@ -164,7 +165,7 @@ func (k *Look) Update(g *game.Game) {
 		k.fires, k.ladders, k.bars, k.burn = nil, nil, nil, 0
 		k.stones, k.built, k.letters, k.revealed = [4]stone{}, nil, nil, nil
 		k.portals, k.egg, k.chaser, k.birds = nil, egg{}, chaser{}, nil
-		k.foes, k.foeSprites, k.blasts = nil, nil, nil
+		k.foes, k.foeSprites, k.blasts, k.added = nil, nil, nil, nil
 		return
 	}
 	k.theme = themeOf(g)
@@ -259,7 +260,7 @@ func (k *Look) restart() {
 	k.fires, k.ladders, k.bars, k.burn = nil, nil, nil, 0
 	k.stones, k.letters, k.revealed = [4]stone{}, nil, nil
 	k.portals, k.egg, k.chaser, k.birds = nil, egg{}, chaser{}, nil
-	k.foes, k.foeSprites, k.blasts = nil, nil, nil
+	k.foes, k.foeSprites, k.blasts, k.added = nil, nil, nil, nil
 }
 
 // updateJumpman is Update on one of Jumpman's levels.
@@ -271,13 +272,15 @@ func (k *Look) updateJumpman(g *game.Game) {
 	}
 	k.shown = true
 	k.power = min(1, k.power+1.0/70)
+	k.bombs = max(k.bombs, int(g.BombsLeft)) // not all of level 7's have to be taken
 	if k.bombs > 0 {
-		k.calm += (1 - float64(len(k.level.Bombs))/float64(k.bombs) - k.calm) * 0.03
+		k.calm += (1 - float64(g.BombsLeft)/float64(k.bombs) - k.calm) * 0.03
 	}
 	k.updateFigure(g)
 	k.trail = trailLength
 	k.updateBullets(s)
 	k.updateFoes(g)
+	k.updateAdded()
 	k.fx.update(k.level, k.wind)
 	k.updateMotes()
 }
@@ -318,7 +321,7 @@ func (k *Look) updateFigure(g *game.Game) {
 			k.fx.sparks(f.At.add(point{0, -5}), 34, chaserGlow, 1.3)
 			k.fx.flash(f.At.add(point{0, -5}), chaserGlow, 80, 26)
 		}
-		if foe := k.foeAt(f.At); foe != nil {
+		if foe := k.foeAt(f.At); foe != nil && !foe.kind.harmless {
 			foe.Heat = 1
 			k.fx.sparks(f.At.add(point{0, -5}), 30, foe.Colour, 1.3)
 			k.fx.flash(f.At.add(point{0, -5}), foe.Colour, 75, 24)
@@ -356,30 +359,59 @@ func (k *Look) updateFigure(g *game.Game) {
 	}
 }
 
-func (k *Look) updateBullets(s *screen.Screen) {
+// readBullets are the bullets s shows, each in its place in k.bullet: the
+// sprites' are in order, and the Atari's, which are dots, go where the nearest
+// was.
+func (k *Look) readBullets(s *screen.Screen) (seen [3]struct {
+	Shown  bool
+	At     point
+	Colour byte
+}) {
 	n := 0
 	for _, a := range s.Sprites {
-		if a.Y == screen.SpriteListEnd || n == len(k.bullet) {
+		if a.Y == screen.SpriteListEnd || n == len(seen) {
 			break
 		}
 		if a.Pattern != bulletPattern {
 			continue
 		}
-		b := &k.bullet[n]
+		if at, _ := spriteAt(a); at.Y < screen.PlayHeight { // one above the screen still lights it
+			seen[n].Shown, seen[n].At, seen[n].Colour = true, at.add(point{5, 5}), a.Colour&0x0F // it's 2 pixels wide, at 4
+		}
 		n++
-		y := int(a.Y) + 1
-		if y > 0xE0 {
-			y -= 256
+	}
+	for _, d := range s.Dots {
+		at := point{float64(d.X) + float64(d.Width)/2, float64(d.Y) + float64(d.Height)/2}
+		if at.X < -4 || at.X > screen.Width+4 || at.Y < -4 || at.Y > screen.PlayHeight {
+			continue
 		}
-		x := int(a.X)
-		if a.Colour&screen.EarlyClock != 0 {
-			x -= 32
+		best, far := -1, math.Inf(1)
+		for i, b := range k.bullet {
+			away := 1000.0 // a new one takes a free place first
+			if b.Shown {
+				away = at.sub(b.target).len()
+				if away > 10 {
+					away += 2000
+				}
+			}
+			if !seen[i].Shown && away < far {
+				best, far = i, away
+			}
 		}
-		if y >= screen.PlayHeight {
+		if best >= 0 {
+			seen[best].Shown, seen[best].At, seen[best].Colour = true, at, d.Colour&0x0F
+		}
+	}
+	return seen
+}
+
+func (k *Look) updateBullets(s *screen.Screen) {
+	for i, now := range k.readBullets(s) {
+		b, at := &k.bullet[i], now.At
+		if !now.Shown {
 			b.Shown = false
 			continue
 		}
-		at := point{float64(x + 5), float64(y + 5)} // it's 2 pixels wide, at 4
 		if !b.Shown || at.sub(b.target).len() > 10 {
 			b.Shown, b.At, b.target, b.left, b.Fast = true, at, at, 0, 0
 			for i := range b.Trail {
@@ -388,7 +420,7 @@ func (k *Look) updateBullets(s *screen.Screen) {
 		}
 		b.Colour, b.TrailColour, b.LightColour = bulletGlow, rgb{0.35, 0.5, 1}, rgb{0.45, 0.6, 1}
 		if k.theme.Headquarters { // each level has a colour for them
-			b.TrailColour = lights[a.Colour&0x0F]
+			b.TrailColour = lights[now.Colour]
 			b.Colour, b.LightColour = b.TrailColour.mix(rgb{1, 1, 1}, 0.2), b.TrailColour
 		}
 		step := at.sub(b.target).len()
@@ -405,8 +437,5 @@ func (k *Look) updateBullets(s *screen.Screen) {
 			k.fx.add(particle{At: b.At, V: point{between(-0.15, 0.15), between(-0.15, 0.15)},
 				Colour: b.TrailColour, Size: 0.35, Life: between(12, 28), Drag: 0.97})
 		}
-	}
-	for ; n < len(k.bullet); n++ {
-		k.bullet[n].Shown = false
 	}
 }
