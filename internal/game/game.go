@@ -193,10 +193,10 @@ type Players struct {
 // Player is one of the people playing: an entry of each of the
 // original's per-player tables.
 type Player struct {
-	Speed byte // PLAYER_SPEEDS: the game speed they chose, 1-8
-	Lives byte // PLAYER_LIVES
-	Score     int     // PLAYER_SCORES (3 BCD bytes each in the original)
-	Initials  [3]byte // PLAYER_INITIALS: indexes into INITIAL_CHARS
+	Speed    byte    // PLAYER_SPEEDS: the game speed they chose, 1-8
+	Lives    byte    // PLAYER_LIVES
+	Score    int     // PLAYER_SCORES (3 BCD bytes each in the original)
+	Initials [3]byte // PLAYER_INITIALS: indexes into INITIAL_CHARS
 	// LifeGiven, if not 0, is the multiple of the score that has given an extra
 	// life already, points taken back having put them under it (takeScore).
 	LifeGiven int
