@@ -225,9 +225,10 @@ func (g *Game) outOfLives() {
 	}
 }
 
-// LEVEL_COMPLETE: the bonus goes to the score, one of the four level-end
-// tunes plays, for 390 frames or (Rules.NoEndPause) until it's over, then
-// the life bonus (none with Rules.NoLifeBonus). A level with the Atari 800
+// LEVEL_COMPLETE: 30 frames later the bonus goes to the score, one of the
+// four level-end tunes plays for 390 frames, then the life bonus (none with
+// Rules.NoLifeBonus). With Rules.NoEndPause the tune comes at once, and lasts
+// until it's over. A level with the Atari 800
 // Jumpman's player ends as in that game, with neither pause nor life bonus.
 // After the last level (the first time) comes the ending: the original's,
 // or a cartridge's own, if it has one.
@@ -236,8 +237,14 @@ func (g *Game) levelComplete() {
 	if g.atariField() != nil {
 		g.atariLevelEnd()
 	} else {
-		g.delay30()
-		g.soundReset()
+		if g.Cartridge.Rules.NoEndPause {
+			// The last bomb's sound goes on under the tune, but whistles stop.
+			g.play(soundset.FallEnd)
+			g.rules.fallEnded()
+		} else {
+			g.delay30()
+			g.soundReset()
+		}
 		g.addScore(g.Bonus)
 		g.drawScore()
 		g.soundLasts = 0

@@ -56,7 +56,7 @@ type Restarter interface {
 
 // Quieter is a Hazard with sounds that go on until it ends them
 // (soundset.Held): it ends them as the player's fall reaches the bottom,
-// before the death tune.
+// before the death tune, and with Rules.NoEndPause before a level's end tune.
 type Quieter interface {
 	Quiet(w World)
 }

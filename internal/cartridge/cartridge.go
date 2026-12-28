@@ -82,9 +82,10 @@ type Rules struct {
 	// Jumpman, and never cuts its tune. Jumpman Junior gives 25 x the
 	// level's number for each. (A level with AtariPlayer never gives it.)
 	NoLifeBonus bool `json:"no_life_bonus,omitempty"`
-	// NoEndPause: the next level comes as soon as a level's end tune is
-	// over, as in Jumpman. Jumpman Junior waits 390 frames from its start,
-	// however short it is. (A level with AtariPlayer never waits longer.)
+	// NoEndPause: a level's end tune starts as the last bomb is taken, and
+	// the next level comes as soon as it's over, as in Jumpman. Jumpman
+	// Junior waits 30 frames before it, and 390 from its start, however
+	// short it is. (A level with AtariPlayer never waits.)
 	NoEndPause bool `json:"no_end_pause,omitempty"`
 }
 

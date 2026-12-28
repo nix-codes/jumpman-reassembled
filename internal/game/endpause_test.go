@@ -6,11 +6,13 @@ import (
 	"jumpman/internal/cartridge"
 	"jumpman/internal/input"
 	"jumpman/internal/psg"
+	"jumpman/internal/soundset"
 )
 
 // TestNoEndPause: in the faithful cartridge levels 1-10, with Jumpman Junior's
-// player, go on 2 frames after the end tune's last, as Jumpman; the other
-// cartridges take 390 frames from its start at least. The lengths are those
+// player, start the end tune in the frame that finds no bomb left and go on 2
+// frames after its last, as Jumpman; the other cartridges wait 30 frames before
+// it, and take 390 from its start at least. The lengths are those
 // measured in Jumpman for its six tunes.
 func TestNoEndPause(t *testing.T) {
 	tunes := map[int]bool{205: true, 353: true, 293: true, 401: true, 289: true, 365: true}
@@ -32,12 +34,16 @@ func TestNoEndPause(t *testing.T) {
 				opened := false
 				r.At = func(p Checkpoint) { opened = opened || p == LevelOpens }
 				before := g.Players.Cur().Score
-				g.BombsLeft, g.Bonus = 0, 1000                     // level 6 has none
-				for i := 0; g.Players.Cur().Score == before; i++ { // the bonus, then the tune at once
+				g.BombsLeft, g.Bonus = 0, 1000 // level 6 has none
+				i := 0
+				for ; g.Players.Cur().Score == before; i++ { // the bonus, then the tune at once
 					if i == 200 {
 						t.Fatalf("%s: level %d gives no bonus", c.Title, level)
 					}
 					frames(t, r, 1)
+				}
+				if early := i <= 2; early != faithful {
+					t.Errorf("%s: level %d's tune starts after %d frames", c.Title, level, i)
 				}
 				n := 0
 				for ; !opened && n < 2000; n++ {
@@ -58,5 +64,39 @@ func TestNoEndPause(t *testing.T) {
 	}
 	if len(heard) < len(tunes) {
 		t.Errorf("only %d of the %d tunes heard", len(heard), len(tunes))
+	}
+}
+
+// TestEndWhistles: a whistle held as the last bomb is taken, a hazard's (levels
+// 3 and 6) or the player's fall, stops for the end tune, as in Jumpman: the
+// level goes on when the tune is over.
+func TestEndWhistles(t *testing.T) {
+	var c *cartridge.Cartridge
+	for _, c = range cartridge.Included() {
+		if c.Rules.NoEndPause {
+			break
+		}
+	}
+	for level, whistle := range map[byte]string{1: soundset.FallStep.Name, 3: "bombs/whistle", 6: "saucers/whistle"} {
+		r, err := StartLevel(c, psg.NewPSG(), new([2]input.Controller), LevelPlay{Level: level, Speed: 4, Lives: 3, Game: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		untilAppeared(t, r)
+		g := r.Game
+		opened := false
+		r.At = func(p Checkpoint) { opened = opened || p == LevelOpens }
+		g.playAt(soundset.Event{Name: whistle}, 100)
+		if !g.Sound.Playing() {
+			t.Fatalf("level %d: no %s", level, whistle)
+		}
+		g.BombsLeft = 0
+		n := 0
+		for ; !opened && n < 500; n++ {
+			frames(t, r, 1)
+		}
+		if !opened {
+			t.Errorf("level %d: %s keeps it from going on", level, whistle)
+		}
 	}
 }

@@ -53,8 +53,9 @@ import (
 //
 // "no_life_bonus", true, gives nothing for the lives left at a level's end, as
 // Jumpman; left out, each gives 25 x the level's number. "no_end_pause",
-// true, goes on to the next level as soon as the end tune is over, as Jumpman;
-// left out, it takes 390 frames at least.
+// true, starts the end tune as the last bomb is taken and goes on to the next
+// level as soon as it's over, as Jumpman; left out, the tune comes 30 frames
+// later, and takes 390 at least.
 //
 // "menu" is the cartridge's own selection menu, as the Atari 800 Jumpman's
 // (Menu): games, each some of the levels ("random": levels at random from
