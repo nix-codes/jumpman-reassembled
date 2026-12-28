@@ -73,11 +73,15 @@ type Game struct {
 	Cartridge *cartridge.Cartridge
 	Players   Players
 	Level     byte // LEVEL: 1 to the cartridge's last level
-	// variantLives are the lives that pick which of the level's variants the
-	// player has (not in the original): levelSetup sets it, for the turn.
+	// variantLives are the lives that pick which of the level's variants all the
+	// players have (not in the original): endLives as the level came, or those
+	// a game or a level play starts with.
 	variantLives byte
-	Flags        flags         // GAME_FLAGS: whether to draw the level, and whether levels come at random
-	HighScores   [20]highScore // HIGH_SCORE_TABLE
+	// endLives are the lives the last turn ended with, before the level's
+	// bonuses, which can give one more; 0 if it was lost.
+	endLives   byte
+	Flags      flags         // GAME_FLAGS: whether to draw the level, and whether levels come at random
+	HighScores [20]highScore // HIGH_SCORE_TABLE
 
 	// The level being played.
 
@@ -182,10 +186,6 @@ type Player struct {
 	Lives    byte    // PLAYER_LIVES
 	Score    int     // PLAYER_SCORES (3 BCD bytes each in the original)
 	Initials [3]byte // PLAYER_INITIALS: indexes into INITIAL_CHARS
-	// EndLives are the lives they ended their last level with, before its
-	// bonuses, which can give one more; 0 before the first (not in the
-	// original).
-	EndLives byte
 }
 
 // Cur is the player whose turn it is.

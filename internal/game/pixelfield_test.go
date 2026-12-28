@@ -2092,8 +2092,9 @@ func TestCurtain(t *testing.T) {
 }
 
 // TestVariants: level 25 is one of three mazes, by the lives left as the level
-// before is over, its bonus life not counted, for each player their own; it
-// stays the same through deaths, and level 26 or the end follows any of them.
+// before is over, its bonus life not counted, and stays the same through deaths.
+// With several players the last turn on level 24 picks for all, as in the
+// original, the first maze if it ends in their last death; level 26 follows any.
 func TestVariants(t *testing.T) {
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
 	if err != nil {
@@ -2134,34 +2135,77 @@ func TestVariants(t *testing.T) {
 		}
 	}
 
-	// Two players finish level 24, the first getting a life for its bonus: each
-	// has the maze of the lives they had, and level 26 follows.
 	c.Levels = append(c.Levels[:25:25], c.Levels[0])
-	r := startLevel(t, c, new([2]input.Controller), LevelPlay{Level: 24, Speed: 4, Lives: 3, Game: true})
-	g := r.Game
-	g.Players.Count = 2
-	g.Players.All[0].Score = 7400
-	g.Players.All[1] = g.Players.All[0]
-	g.Players.All[1].Lives = 6
-	for _, want := range []struct{ level, player, variant int }{{24, 0, 0}, {24, 1, 0}, {25, 0, 1}, {25, 1, 3}, {26, 0, 0}} {
-		for n := 0; int(g.Level) != want.level || int(g.Players.Current) != want.player || g.Jumpman.Atari.EndTick != 0; n++ {
-			if n > 3000 {
-				t.Fatalf("level %d, player %d never comes: at level %d, player %d", want.level, want.player+1, g.Level, g.Players.Current+1)
+	for _, tt := range []struct {
+		name  string
+		lives []byte // each player's on level 24, 0 for one out before it
+		dies  []bool // those who lose their last life on level 24
+		want  int
+	}{
+		{"the last's 6, not the first's 3", []byte{3, 6}, []bool{false, false}, 3},
+		{"the last's 3, before a bonus life", []byte{6, 3}, []bool{false, false}, 1},
+		{"the last's 5, before a bonus life", []byte{9, 1, 5}, []bool{false, false, false}, 2},
+		{"the last dies out", []byte{6, 1}, []bool{false, true}, 1},
+		{"the first dies out", []byte{1, 6}, []bool{true, false}, 3},
+		{"the last was out before", []byte{4, 0}, []bool{false, false}, 2},
+	} {
+		var in [2]input.Controller
+		r := startLevel(t, c, &in, LevelPlay{Level: 24, Speed: 4, Lives: 4, Game: true})
+		g := r.Game
+		g.Players.Count = byte(len(tt.lives))
+		for i, l := range tt.lives {
+			g.Players.All[i] = Player{Speed: 4, Lives: l, Score: 7400}
+		}
+		turn := func(level, player int) {
+			t.Helper()
+			for n := 0; int(g.Level) != level || int(g.Players.Current) != player; n++ {
+				if n > 5000 {
+					t.Fatalf("%s: level %d, player %d never comes: at level %d, player %d", tt.name, level, player+1, g.Level, g.Players.Current+1)
+				}
+				in[0].FireLeft = n%8 < 4 // past the high scores
+				frames(t, r, 1)
 			}
-			frames(t, r, 1)
+			in[0].FireLeft = false
+			if level < 26 {
+				untilAppeared(t, r)
+				frames(t, r, 20)
+			}
 		}
-		if want.level == 26 {
-			break
+		for i, l := range tt.lives {
+			if l == 0 {
+				continue
+			}
+			turn(24, i)
+			if !tt.dies[i] {
+				g.BombsLeft = 0
+				continue
+			}
+			g.startFall()
+			for n := 0; g.Players.All[i].Lives != 0; n++ {
+				if n > 1500 {
+					t.Fatal("the death never ends")
+				}
+				frames(t, r, 1)
+			}
 		}
-		untilAppeared(t, r)
-		frames(t, r, 20)
-		if got := which(g); got != want.variant {
-			t.Errorf("level %d, player %d: variant %d, want %d", want.level, want.player+1, got, want.variant)
+		for i, l := range tt.lives {
+			if l == 0 || tt.dies[i] {
+				continue
+			}
+			turn(25, i)
+			if got := which(g); got != tt.want {
+				t.Errorf("%s: player %d has variant %d, want %d", tt.name, i+1, got, tt.want)
+			}
+			if got := g.Players.Cur().Lives; got != l+1 {
+				t.Errorf("%s: player %d has %d lives on level 25, want %d, one for the bonus", tt.name, i+1, got, l+1)
+			}
+			g.BombsLeft = 0
 		}
-		if want.level == 25 && want.player == 0 && g.Players.Cur().Lives != 4 {
-			t.Errorf("player 1 has %d lives on level 25, want the 4th for the bonus", g.Players.Cur().Lives)
+		first := 0
+		for tt.lives[first] == 0 || tt.dies[first] {
+			first++
 		}
-		g.BombsLeft = 0
+		turn(26, first)
 	}
 }
 

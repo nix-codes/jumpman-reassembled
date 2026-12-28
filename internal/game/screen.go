@@ -169,8 +169,8 @@ func drawStrokes(d data.Drawing, put func(pos int, tile byte)) {
 func (g *Game) level() *data.Level { return &g.cartLevel().Level }
 
 // cartLevel is the current level as the cartridge has it, with its
-// settings (none on the original's levels): the variant the player has of it,
-// if it has any.
+// settings (none on the original's levels): the variant the players have of
+// it, if it has any.
 func (g *Game) cartLevel() *cartridge.Level {
 	return g.Cartridge.Levels[g.Level-1].For(int(g.variantLives))
 }

@@ -102,16 +102,17 @@ import (
 //	"touch_draws": [[{"row": 1, "col": 15, "down": true, "tiles": "SSSS"}], [...]]
 //
 // "variants" makes one level of several, all of the same number, of which a
-// player gets one by the lives they had, the one in play counted, as they
-// ended the level before (or start with, in a game that starts there), as JM's
-// level 25 has three mazes:
+// game gets one by the lives left, the one in play counted, as the level before
+// ended (or that it starts with, if it starts there), as JM's level 25 has three
+// mazes:
 //
 //	{"variants": [{"lives_up_to": 3, "level": {"name": ...}},
 //	              {"lives_up_to": 5, "level": {...}},
 //	              {"level": {...}}]}
 //
-// The first with enough "lives_up_to" is theirs until they've finished it,
-// however many lives they lose or win there, and each player has their own.
+// The first with enough "lives_up_to" is it, however many lives are lost or won
+// there. With several players it's the same for all: the one with the last turn
+// on the level before picks, the first variant if they lost their last life on it.
 // "lives_up_to" goes up from one to the next, and the last has none. Such a
 // level has nothing else, and a variant has no variants.
 

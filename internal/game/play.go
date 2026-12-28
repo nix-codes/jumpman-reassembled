@@ -40,7 +40,8 @@ func (g *Game) setUpPlay() {
 
 // NEW_GAME: every player gets 4 lives and a score of 0; level 1, player 1.
 func (g *Game) newGame() {
-	g.Players.setAll(func(p *Player) { p.Lives, p.EndLives = cartridge.StartLives, 0 })
+	g.Players.setAll(func(p *Player) { p.Lives = cartridge.StartLives })
+	g.variantLives = cartridge.StartLives
 	g.Level = 1
 	if g.DebugLevel != 0 {
 		g.Level = g.DebugLevel
@@ -57,8 +58,9 @@ func (g *Game) newGame() {
 func (g *Game) playLevel() {
 	for {
 		g.levelSetup()
-		if g.playTurn() {
-			g.Players.Cur().EndLives = g.Players.Cur().Lives
+		completed := g.playTurn()
+		g.endLives = g.Players.Cur().Lives
+		if completed {
 			g.levelComplete()
 		} else {
 			g.outOfLives()
@@ -260,6 +262,7 @@ func (g *Game) nextPlayer() {
 				level++
 			}
 			g.Level = level
+			g.variantLives = g.endLives // PickLevel25
 			next = 0
 			g.Flags.DrawLevel = true
 		}
@@ -285,10 +288,6 @@ func lowBits(n byte) byte {
 // a cartridge with Jumpman's opening, wipes it in: levelWipe). With more
 // than one player, the GET READY screen comes first.
 func (g *Game) levelSetup() {
-	// PickLevel25: as the level before is over.
-	if g.variantLives = g.Players.Cur().EndLives; g.variantLives == 0 {
-		g.variantLives = g.Players.Cur().Lives
-	}
 	g.takeLevelSprites()
 	g.Bonus = g.level().Bonus
 	g.Clock.Frames = 0

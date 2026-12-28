@@ -80,7 +80,7 @@ func (g *Game) playOneLevel() {
 	p := g.levelPlay
 	g.Players = Players{Count: 1}
 	g.Players.Cur().Speed, g.Players.Cur().Lives = p.Speed, p.Lives
-	g.Level = p.Level
+	g.Level, g.variantLives = p.Level, p.Lives
 	g.Clock.SpeedCountdown = 1
 	if p.Game {
 		g.playLevel() // doesn't return

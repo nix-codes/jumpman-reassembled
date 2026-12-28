@@ -24,8 +24,8 @@ fields of the level in the file and of `cartridge.Level`, run by the
 game: `weave` (the bullets weave), `dark`, `hidden_bombs`,
 `bombs_needed` (the level ends before all its bombs are taken), `spell`
 (level 8's letters) and `touch_draws` (drawings made as bombs are
-touched), `variants` (one level of several, chosen by the lives left as
-the level before ends) and the shapes' `curtain` (stamps that hide the
+touched), `variants` (one level of several, chosen for all the
+players by the lives left as the last turn on the level before ends) and the shapes' `curtain` (stamps that hide the
 level until the player goes by). Those need more of the game than a hazard can reach. Add a
 setting the same way they were added, in `internal/cartridge/format.go`
 and `internal/game/hazards.go`.

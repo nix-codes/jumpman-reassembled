@@ -166,15 +166,15 @@ type Level struct {
 	// AtariPlayer, if set, has the Atari 800 Jumpman's player on the
 	// level, which must be drawn in pixels.
 	AtariPlayer *AtariPlayer
-	// Variants, if set, are what the level can be, by the lives a player
-	// comes to it with (For), as JM's level 25 has three mazes. The rest is
+	// Variants, if set, are what the level can be, by the lives the
+	// game comes to it with (For), as JM's level 25 has three mazes. The rest is
 	// then the one a new game's lives give (StartLives): what those who
 	// don't ask for a variant see.
 	Variants []Variant
 }
 
-// Variant is one of a level's, for a player with up to UpTo lives, the one in
-// play counted; 0 is any number.
+// Variant is one of a level's, for a game that comes to it with up to UpTo lives,
+// the one in play counted; 0 is any number.
 type Variant struct {
 	UpTo  int
 	Level Level
@@ -183,8 +183,9 @@ type Variant struct {
 // StartLives is how many lives a game starts with.
 const StartLives = 4
 
-// For is the level as a player who comes to it with lives, the one in play
-// counted, has it: l itself unless it has variants.
+// For is the level as a game that comes to it with lives, the one in play
+// counted, has it: l itself unless it has variants. With 0, the last player to
+// play the level before having lost it, it's the first.
 func (l *Level) For(lives int) *Level {
 	for i := range l.Variants {
 		if v := &l.Variants[i]; v.UpTo == 0 || lives <= v.UpTo {
