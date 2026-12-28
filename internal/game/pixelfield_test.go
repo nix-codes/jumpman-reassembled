@@ -1849,7 +1849,7 @@ func finishWith(t *testing.T, n int, lives byte, steps string) *Runner {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Levels[n-1].Bullets == 0 && n != 23 && n != 25 {
+	if c.Levels[n-1].Bullets == 0 && n != 23 && n != 25 && n != 26 {
 		t.Error("no bullets, want some")
 	}
 	c.Levels[n-1].Bullets = 0
@@ -2224,6 +2224,36 @@ func TestFaithfulJungle(t *testing.T) {
 				t.Errorf("the rope at %d has a gap at line %d", x, y)
 			}
 		}
+	}
+}
+
+// TestFaithfulGunmen: level 26 can be finished in one life, its gunmen after the
+// player (the sticks are level26.py's FINISH), with fire never jumping; and one
+// who stands still where it starts is shot.
+func TestFaithfulGunmen(t *testing.T) {
+	finish(t, 26, ".60 d64 r32 d128 .4 L132 l36 .4 d64 L24 l32 d64 .24 L20 l48 .20")
+
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 26, Speed: 4, Lives: 4})
+	untilAppeared(t, r)
+	g := r.Game
+	y := g.Jumpman.Y
+	in[0] = input.Controller{FireLeft: true}
+	for i := 0; !g.Jumpman.Fall.Falling; i++ {
+		if g.Jumpman.Y != y {
+			t.Fatal("fire jumps")
+		}
+		if i == 2000 {
+			t.Fatal("standing still, the player isn't shot")
+		}
+		frames(t, r, 1)
+	}
+	if len(g.rules.dots()) == 0 {
+		t.Error("the shot doesn't show")
 	}
 }
 

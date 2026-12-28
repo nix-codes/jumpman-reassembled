@@ -133,10 +133,17 @@ func (b *AtariBullets) DeadFrame(w World, p DeadPhase) {
 // TouchPlayer: whether what the last frame showed touches the player (DefaultFrameHook).
 func (b *AtariBullets) TouchPlayer(w World) bool {
 	for _, l := range b.list {
-		for x := l.x; l.state != bulletOut && x < l.x+2; x++ {
-			if x >= atariSeesFrom && x <= atariSeesTo && w.TouchesPlayer(bulletClock, clockLeft(x), l.top()) {
-				return true
-			}
+		if l.touchesPlayer(w) {
+			return true
+		}
+	}
+	return false
+}
+
+func (l atariBullet) touchesPlayer(w World) bool {
+	for x := l.x; l.state != bulletOut && x < l.x+2; x++ {
+		if x >= atariSeesFrom && x <= atariSeesTo && w.TouchesPlayer(bulletClock, clockLeft(x), l.top()) {
+			return true
 		}
 	}
 	return false
@@ -251,10 +258,14 @@ func (b *AtariBullets) Dots() []screen.Dot {
 	var out []screen.Dot
 	for _, l := range b.list {
 		if l.state != bulletOut {
-			out = append(out, screen.Dot{X: l.left(), Y: l.top(), Width: 3, Height: 2, Colour: b.colour})
+			out = append(out, l.dot(b.colour))
 		}
 	}
 	return out
+}
+
+func (l atariBullet) dot(colour byte) screen.Dot {
+	return screen.Dot{X: l.left(), Y: l.top(), Width: 3, Height: 2, Colour: colour}
 }
 
 func (b *AtariBullets) Sprites() int         { return 0 }

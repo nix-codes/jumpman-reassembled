@@ -138,6 +138,12 @@ type SideShooter interface {
 	ShootsAside()
 }
 
+// Dotter is a Hazard that shows dots besides its sprites, as the Atari's
+// bullets are: over the playfield, under all the sprites.
+type Dotter interface {
+	Dots() []screen.Dot
+}
+
 // Jumper is a Hazard that does something when the player jumps: Jumped
 // comes after the jump's first step, whatever they jump from, and for
 // the jumps hazards make them take too.

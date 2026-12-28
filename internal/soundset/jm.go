@@ -138,6 +138,8 @@ func newJM() *Set {
 	set("flakes/home", "l22-homing", 2)         // the flakes hazard's: under tone 1's others (4)
 	set("flakes/leave", "l22-fly-off", 2)
 	set("flakes/freeze", "l22-freeze", 6, 7) // under the fall and the thud (7)
+	set("gunmen/fire", "bullet", noise...)   // the gunmen hazard's
+	set("gunmen/hit", "l26-hit", 3)
 	jmCodeSounds(s, play(own("fall", noise...)))
 	return s
 }

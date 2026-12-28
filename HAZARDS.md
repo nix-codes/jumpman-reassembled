@@ -134,6 +134,7 @@ A hazard implements these if it needs them:
 | `Pusher` | `Push(w)` | as the joystick is read (each tick unless jumping or falling, and as a jump lands): a direction to jump in instead, with fire, or 0 |
 | `Freezer` | `Frozen()` | as the joystick is read, before `Pusher`s: whether the player is frozen, so that the joystick and fire do nothing; jumps, ropes, slopes and falls go on |
 | `Shooter` | `Shoot(w, stick, fire)` | each tick, before the hazards' `Tick`s, whatever the player is doing: the joystick's direction and fire. While a level has one, fire never jumps |
+| `Dotter` | `Dots()` | each frame drawn: dots to show besides the hazard's sprites, over the playfield and under the sprites, as the Atari's bullets are |
 | `SideShooter` | `ShootsAside()` | never called: having it, fire with the joystick to a side doesn't jump, and is the hazard's (`World.Joystick`); with the stick up or let go it's the player's as ever |
 
 A `Ladder`'s columns are asked for once, as the file is read, and join
@@ -211,7 +212,7 @@ Hooks get a `World`: what a hazard can see and do of the game.
   JM's dragon and sword, in $A4-$C0, and `gates` JM's "500", in $A4-$A8, and `platforms`
   JM's platform, in $A4-$B0, and `roost` JM's bird, in $A4-$C4, and `balls`
   JM's ball, in $A4-$B0, and `slideladder` JM's rungs and mark, in $A4-$AC,
-  and `flakes` JM's snowflake, in $A4-$C0.
+  and `flakes` JM's snowflake, in $A4-$C0, and `gunmen` JM's gunman, in $A4-$B8.
 - **Colours** are the chip's: 0 transparent, 1 black, 2 medium green, 3
   light green, 4 dark blue, 5 light blue, 6 dark red, 7 cyan, 8 medium
   red, 9 light red, 10 dark yellow, 11 light yellow, 12 dark green, 13
@@ -288,4 +289,5 @@ input and compares what the player sees at every frame.
 | `flakes` | `count` (1-4), `frames` (1-250), `colours` (2-15 each), `every` (8) | snowflakes that come in at a random height from either side and fly across, 3 pixels every 4th frame at any speed, turning straight at the player on their column or their line; harmless but for freezing the player they touch (a `Freezer`), who flashes in their colour, for `frames` (246) or until a flake touches them falling; the flake flies off upwards, drifting at random; still while the player is dead (JM's level 22, FREEZE) |
 | `shadows` | `count` (1-4, 3), `colour` (2-15, 14) | shadows of the player: each bomb taken lets out the next, which goes the way the player has gone from where the life started, a step a tick, in the Atari 800 Jumpman's figure; one that catches up with the player kills them, to the pixel; still through the player's fall, gone once they're dead (JM's level 23, FOLLOW THE LEADER) |
 | `guards` | `right`, `left` (shapes), `guards` (1-8: `x`, `y`) | guards that stand still and turn to face the player, as drawn in the level's shapes, behind the playfield, and so hidden by a `curtain`; they kill on touch, to the pixel, seen or not; over the playfield while the player appears after a death (JM's level 25, MYSTERY MAZE) |
+| `gunmen` | `gunmen`: `x` (from -64), `y`, `colour`, `path`; `middles`: `x`, `y` each; `right_y`; `back`: `x`, `y`, `path`; `paths`: as `hunters`'; `shot_colour`, `points` (0-1000) | walk a network of paths as `hunters` do, a step a tick, harmless to touch; level with the player, across or down, each fires at them, a shot at a time, which kills, to the pixel; fire with a direction shoots that way and never jumps (a `Shooter`); one that's hit goes on from `back`, for points, and the quarters meet at the next of `middles` (on the right always at `right_y`); no chance in it; still while the player is dead, but the shots fly on (JM's level 26, GUNFIGHTER) |
 | `patrol` | `from`, `to`, `y`, `speed`, `colour` | paces between two points; kills (this guide's example) |

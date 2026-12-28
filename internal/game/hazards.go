@@ -310,10 +310,13 @@ func (c *cartridgeRules) dark() bool          { return c.level.Dark }
 func (c *cartridgeRules) spriteLadders() bool { return c.level.SpriteLadders }
 
 func (c *cartridgeRules) dots() []screen.Dot {
-	if c.bullets == nil {
-		return nil
+	var out []screen.Dot
+	for _, h := range c.hazards {
+		if d, ok := h.(hazard.Dotter); ok {
+			out = append(out, d.Dots()...)
+		}
 	}
-	return c.bullets.Dots()
+	return out
 }
 
 // hazardSprites draws the hazards into their slots. They keep their own
