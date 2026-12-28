@@ -228,6 +228,39 @@ func TestSpeedKeys(t *testing.T) {
 	if g.Players.Cur().Speed != 7 || g.Players.Cur().Lives != 3 {
 		t.Errorf("speed %d, %d lives, want 7 and 3", g.Players.Cur().Speed, g.Players.Cur().Lives)
 	}
+	// The key that ends a pause isn't a speed.
+	m.key(0)
+	m.key(8)
+	if g.Players.Cur().NextSpeed != 0 {
+		t.Errorf("speed %d asked for by ending a pause", g.Players.Cur().NextSpeed)
+	}
+	// While the player dies, for the next life; and as a level opens.
+	g.startFall()
+	m.until("death", func() bool { return !g.Jumpman.Fall.Falling })
+	m.run(20)
+	m.key(2)
+	m.run(900)
+	if g.Players.Cur().Speed != 2 {
+		t.Errorf("speed %d after 2 as they died", g.Players.Cur().Speed)
+	}
+	g.BombsLeft = 0
+	m.until("level 2", func() bool { return g.Level == 2 && g.BombsLeft != 0 })
+	m.key(6)
+	m.run(900)
+	if g.Players.Cur().Speed != 6 || g.names()[speedPos] != '6' {
+		t.Errorf("speed %d, the panel's %c, after 6 as the level opened", g.Players.Cur().Speed, g.names()[speedPos])
+	}
+
+	// The answer to the number of players, held, isn't one either.
+	m = newMenuGame(t)
+	m.run(30)
+	m.key(1)
+	m.in[0].Keys[1] = true
+	m.run(800)
+	m.in[0] = input.Controller{}
+	if m.Game.Players.Cur().Speed != 4 {
+		t.Errorf("speed %d with the players' key held, want 4", m.Game.Players.Cur().Speed)
+	}
 
 	r := Start(nil, psg.NewPSG(), m.in)
 	r.GoToLevel(1)

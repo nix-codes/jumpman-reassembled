@@ -83,14 +83,15 @@ func (g *Game) playLevel() {
 // player has taken the last bomb, and false when they've lost their last
 // life.
 func (g *Game) playTurn() (completed bool) {
+	g.panelShown = true
+	defer func() { g.panelShown = false }()
 	for {
 		if g.rules.secondScreen() {
 			g.secondScreen()
 		}
-		if key := g.keypadCommands(); key == 0 {
+		if g.keypadCommands() == 0 {
 			g.pause()
-		} else {
-			g.speedKey(key)
+			g.keyHeld = g.readKeypad() // the key that ended it isn't a speed
 		}
 		g.waitFrame()
 		g.frameService()
@@ -368,9 +369,9 @@ func (g *Game) playerStart() {
 	if g.atariField() != nil {
 		g.atariStart()
 	}
-	g.takeSpeed()
 	g.hideObjects()
 	g.playerAppears()
+	g.takeSpeed()
 }
 
 // BUILD_SPRITE_LIST: the display list in priority order: the player, the

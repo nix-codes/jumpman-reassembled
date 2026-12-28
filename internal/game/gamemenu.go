@@ -115,6 +115,7 @@ func (g *Game) gameMenu() {
 	for players == 0 || players >= 5 {
 		players = g.waitNewKey()
 	}
+	g.keyHeld = players // not a speed
 	g.Players.Count, g.Players.Current = players, 0
 	g.Players.setAll(func(p *Player) { p.Speed = menuSpeed })
 	g.idleReset()
@@ -180,15 +181,19 @@ func (g *Game) gameWith(level byte) *cartridge.MenuGame {
 	return nil
 }
 
-// speedKey is a key in play, in a game picked from a cartridge's own menu: 1
-// to 8 is the player's speed from their next life on (KeyboardIRQ,
-// EntryDone). The panel shows it at once.
+// speedKey is a key read in a game picked from a cartridge's own menu, in
+// play or between lives and levels: 1 to 8, pressed anew, is the player's speed
+// from their next life on (KeyboardIRQ, EntryDone). The panel shows it at once.
 func (g *Game) speedKey(key byte) {
-	if g.picked == nil || key < 1 || key > 8 {
+	pressed := key != g.keyHeld
+	g.keyHeld = key
+	if g.picked == nil || !pressed || key < 1 || key > 8 {
 		return
 	}
 	g.Players.Cur().NextSpeed = key
-	g.putDigit(speedPos, key)
+	if g.panelShown {
+		g.drawSpeed()
+	}
 }
 
 // takeSpeed: the player's new life has the speed they asked for.
