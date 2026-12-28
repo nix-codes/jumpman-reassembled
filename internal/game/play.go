@@ -210,8 +210,13 @@ func (g *Game) deathFrame(p byte) {
 
 // OUT_OF_LIVES: the current player has lost their last life: the high
 // scores, then the next player's turn if anyone has lives left. If nobody
-// has, it waits for * or # (WAIT_KEY ends there).
+// has, it waits for * or # (WAIT_KEY ends there). A cartridge with Jumpman's
+// game over has that instead (meltedOver).
 func (g *Game) outOfLives() {
+	if g.melts() {
+		g.meltedOver()
+		return
+	}
 	g.soundReset()
 	g.highScores()
 	for _, p := range g.Players.All[:g.Players.Count] {

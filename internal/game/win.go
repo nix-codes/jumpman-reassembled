@@ -37,7 +37,12 @@ func (g *Game) gameWon() {
 		g.winLives(g.picked.Win.LifeBonus)
 		g.winScreen(g.picked.Win)
 		g.Players.Cur().Lives = 0
-		g.outOfLives() // doesn't return after the last
+		// Neither returns after the last.
+		if g.melts() {
+			g.meltScores() // it has shown the scores
+		} else {
+			g.outOfLives()
+		}
 	}
 }
 

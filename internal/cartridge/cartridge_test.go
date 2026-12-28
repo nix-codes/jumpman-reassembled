@@ -113,7 +113,7 @@ func TestSoundSets(t *testing.T) {
 	for _, e := range soundset.Core {
 		events[e.Name] = true
 	}
-	for _, e := range slices.Concat(soundset.Screens, soundset.Menus, soundset.Scenes) {
+	for _, e := range slices.Concat(soundset.Screens, soundset.Menus, soundset.Scenes, []soundset.Event{soundset.MeltStep}) {
 		events[e.Name] = true
 	}
 	for _, kind := range hazard.Kinds() {
@@ -130,7 +130,7 @@ func TestSoundSets(t *testing.T) {
 
 // TestOpenings: the faithful cartridge opens its levels as the Atari
 // 800 Jumpman does, the others with the walk-in; "opening" survives
-// writing and reading, and a misspelt one is an error.
+// writing and reading, and a misspelt one is an error. So does "game_over".
 func TestOpenings(t *testing.T) {
 	for _, c := range Included() {
 		want := WalkIn
@@ -151,9 +151,16 @@ func TestOpenings(t *testing.T) {
 		if again.Opening != c.Opening {
 			t.Errorf("%s written and read: opening %v, want %v", c.Title, again.Opening, c.Opening)
 		}
+		if again.GameOver != c.GameOver {
+			t.Errorf("%s written and read: game over %v, want %v", c.Title, again.GameOver, c.GameOver)
+		}
 	}
 	_, err := Parse([]byte(strings.Replace(level1(t), `"title":`, `"opening": "slide", "title":`, 1)))
 	if want := `"opening" is "slide"`; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("got %v, want an error with %q", err, want)
+	}
+	_, err = Parse([]byte(strings.Replace(level1(t), `"title":`, `"game_over": "fade", "title":`, 1)))
+	if want := `"game_over" is "fade"`; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("got %v, want an error with %q", err, want)
 	}
 }

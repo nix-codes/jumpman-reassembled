@@ -45,7 +45,10 @@ import (
 // the Atari 800 Jumpman's sounds. Left out, it's "jmj", Jumpman
 // Junior's. "opening" is how a new level comes on screen: "walk" (left
 // out), Jumpman Junior's walk-in, or "wipe", the Atari 800 Jumpman's
-// level sliding down in from the top.
+// level sliding down in from the top. "game_over" is what a player's last
+// life ends with: "scores" (left out), Jumpman Junior's total score and high
+// scores, or "melt", the Atari 800 Jumpman's melting screen and final score,
+// then the menu.
 //
 // "edge_falls", "jump_up_passes_ladders", "jump_up_passes_ropes",
 // "floor_bounces" and "wide_walk", true, give the player Jumpman's rules
@@ -160,10 +163,11 @@ import (
 const Format = 1
 
 type file struct {
-	Format  int    `json:"format"`
-	Title   string `json:"title"`
-	Sounds  string `json:"sounds,omitempty"`
-	Opening string `json:"opening,omitempty"`
+	Format   int    `json:"format"`
+	Title    string `json:"title"`
+	Sounds   string `json:"sounds,omitempty"`
+	Opening  string `json:"opening,omitempty"`
+	GameOver string `json:"game_over,omitempty"`
 	Rules
 	// PlayerColours are the levels' "player_colours" where a level has
 	// none of its own.
@@ -308,6 +312,13 @@ func Parse(b []byte) (*Cartridge, error) {
 			return nil, fmt.Errorf(`"opening" is %q: it should be "walk" or "wipe"`, f.Opening)
 		}
 		c.Opening = o
+	}
+	if f.GameOver != "" {
+		o, ok := gameOvers[f.GameOver]
+		if !ok {
+			return nil, fmt.Errorf(`"game_over" is %q: it should be "scores" or "melt"`, f.GameOver)
+		}
+		c.GameOver = o
 	}
 	for _, s := range []struct {
 		key  string
@@ -901,6 +912,9 @@ func EncodeCartridge(c *Cartridge) ([]byte, error) {
 	}
 	if c.Opening != WalkIn {
 		f.Opening = c.Opening.String()
+	}
+	if c.GameOver != Scores {
+		f.GameOver = c.GameOver.String()
 	}
 	for _, s := range []struct {
 		sc   scene.Scene

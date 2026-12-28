@@ -66,7 +66,10 @@ points (`"lives"`); the other cartridges have 4, and one every 7,500.
 Its status panel shows 6 spare lives and a "+" for more, the others' 12.
 A level's end gives nothing for the lives left (`"no_life_bonus"`), its tune
 starts as the last bomb is taken, and the next level comes as soon as it's
-over (`"no_end_pause"`), as in Jumpman. A cartridge file gets a menu like it with `"menu"`
+over (`"no_end_pause"`), as in Jumpman. After the last life the screen melts
+away with noise, the final score and total bonus show while a tune plays, and
+the menu comes by itself (`"game_over": "melt"`); a won game goes there from its
+winning screen. (Jumpman's high scores, before the menu, aren't there yet.) A cartridge file gets a menu like it with `"menu"`
 (`internal/cartridge/format.go`).
 
 ### Debug keys (`-debug`)

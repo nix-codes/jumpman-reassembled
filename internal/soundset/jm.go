@@ -249,6 +249,27 @@ func jmCodeSounds(s *Set, fallStart Sounds) {
 		Release(c.OwnSong(low))
 	}
 
+	// The screen melting at the game over (MeltVBI): each frame two noises,
+	// each at a random rate and volume (AUDC3 $80-$87, AUDC4 $60-$67, AUDF3-4
+	// RANDOM), until all sound is stopped. The chip has one: the louder.
+	meltNoise, meltRate := add(Held(8, 0, 0)), add(Held(9, 3, 0))
+	s.Events[MeltStep.Name] = func(c Context) {
+		random := func() (r byte) { // all its bits new
+			for range 8 {
+				r = c.Random()
+			}
+			return r
+		}
+		vol, audf := random()&7, random()
+		if v, f := random()&7, random(); v > vol {
+			vol, audf = v, f
+		}
+		Hold(c.OwnSong(meltNoise), uint16(PokeyAttenuation(vol))<<12|0x0700)
+		Hold(c.OwnSong(meltRate), 0xF000|(7*(uint16(audf)+1)+2)/4)
+		c.Own(meltNoise)
+		c.Own(meltRate)
+	}
+
 	// Level 17's birds (BirdSound): every other tick, for as long as it
 	// lasts, a faint noise as they rise (AUDC2 $81, AUDF2 $20), a louder and
 	// higher one as one flies at the player ($84, $10). The roost hazard

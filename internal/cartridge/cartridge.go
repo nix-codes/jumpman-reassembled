@@ -29,6 +29,9 @@ type Cartridge struct {
 	// Opening is how a level comes on screen: WalkIn, Jumpman Junior's,
 	// unless the cartridge picks another.
 	Opening Opening
+	// GameOver is what a player's last life ends with: Scores, Jumpman
+	// Junior's, unless the cartridge picks another.
+	GameOver GameOver
 	// Rules are how the player moves where Jumpman's and Jumpman
 	// Junior's differ.
 	Rules Rules
@@ -117,12 +120,42 @@ func (o Opening) String() string {
 	return fmt.Sprintf("Opening(%d)", int(o))
 }
 
+// GameOver is what comes when a player has lost their last life.
+type GameOver int
+
+const (
+	// Scores is Jumpman Junior's: the total score and the high scores, then
+	// a wait for * or #.
+	Scores GameOver = iota
+	// Melt is the Atari 800 Jumpman's (GameOver $5FF4): the screen melts away
+	// with noise, the final score and the total bonus show while a tune
+	// plays, and the menu comes by itself. A won game goes from its winning
+	// screen straight to the menu.
+	Melt
+)
+
+// gameOvers are the game overs' names in a cartridge file.
+var gameOvers = map[string]GameOver{"scores": Scores, "melt": Melt}
+
+// String is the game over's name in a cartridge file.
+func (o GameOver) String() string {
+	for name, v := range gameOvers {
+		if v == o {
+			return name
+		}
+	}
+	return fmt.Sprintf("GameOver(%d)", int(o))
+}
+
 // SoundEvents are the sound events the cartridge's levels can play: the
 // game's own, those of the kinds of hazard they have, and its scenes'.
 func (c *Cartridge) SoundEvents() []soundset.Event {
 	events := slices.Clone(soundset.Core)
 	if c.Menu != nil {
 		events = append(events, soundset.Menus...)
+	}
+	if c.GameOver == Melt {
+		events = append(events, soundset.MeltStep)
 	}
 	for _, e := range soundset.Scenes {
 		if c.TitleScreen.Plays(e.Name) || c.Ending.Plays(e.Name) {

@@ -225,6 +225,10 @@ var (
 // Menus are those of a cartridge with a menu of its own.
 var Menus = []Event{MenuOpen, MenuNext, WinLife}
 
+// MeltStep is each frame of the screen melting at the Atari 800 Jumpman's game
+// over, on a cartridge that has it.
+var MeltStep = Event{Name: "melt-step", JMJ: func(Context) {}}
+
 // The events of a cartridge's own scenes, silent but in a set that has them: the
 // Atari 800 Jumpman's demo level's (AnimSounds), but the bullet. The fall is only
 // its start.
