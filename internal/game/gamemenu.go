@@ -182,24 +182,18 @@ func (g *Game) gameWith(level byte) *cartridge.MenuGame {
 }
 
 // speedKey is a key read in a game picked from a cartridge's own menu, in
-// play or between lives and levels: 1 to 8, pressed anew, is the player's speed
-// from their next life on (KeyboardIRQ, EntryDone). The panel shows it at once.
+// play or between lives and levels: 1 to 8, pressed anew, is the player's
+// speed, at once. (In JM it's from their next life on: KeyboardIRQ, EntryDone.
+// The user chose this, 2026-12-28.)
 func (g *Game) speedKey(key byte) {
 	pressed := key != g.keyHeld
 	g.keyHeld = key
 	if g.picked == nil || !pressed || key < 1 || key > 8 {
 		return
 	}
-	g.Players.Cur().NextSpeed = key
+	g.Players.Cur().Speed = key
+	g.Clock.SpeedCountdown = min(g.Clock.SpeedCountdown, key)
 	if g.panelShown {
-		g.drawSpeed()
-	}
-}
-
-// takeSpeed: the player's new life has the speed they asked for.
-func (g *Game) takeSpeed() {
-	if p := g.Players.Cur(); p.NextSpeed != 0 {
-		p.Speed, p.NextSpeed = p.NextSpeed, 0
 		g.drawSpeed()
 	}
 }

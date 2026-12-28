@@ -195,9 +195,6 @@ type Players struct {
 type Player struct {
 	Speed byte // PLAYER_SPEEDS: the game speed they chose, 1-8
 	Lives byte // PLAYER_LIVES
-	// NextSpeed, if not 0, is the speed the player has from their next life
-	// on (speedKey).
-	NextSpeed byte
 	Score     int     // PLAYER_SCORES (3 BCD bytes each in the original)
 	Initials  [3]byte // PLAYER_INITIALS: indexes into INITIAL_CHARS
 	// LifeGiven, if not 0, is the multiple of the score that has given an extra

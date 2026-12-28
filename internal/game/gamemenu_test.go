@@ -210,7 +210,7 @@ func TestRandomGame(t *testing.T) {
 	}
 }
 
-// TestSpeedKeys: 1 to 8 in play are the speed from the next life on, only in a
+// TestSpeedKeys: 1 to 8 in play are the speed at once, only in a
 // game picked from a cartridge's own menu.
 func TestSpeedKeys(t *testing.T) {
 	m := newMenuGame(t)
@@ -220,8 +220,8 @@ func TestSpeedKeys(t *testing.T) {
 	m.alive()
 	g := m.Game
 	m.key(7)
-	if g.Players.Cur().Speed != 4 || g.names()[speedPos] != '7' {
-		t.Errorf("speed %d, the panel's %c, want 4 until the next life, and 7", g.Players.Cur().Speed, g.names()[speedPos])
+	if g.Players.Cur().Speed != 7 || g.names()[speedPos] != '7' {
+		t.Errorf("speed %d, the panel's %c, want 7 at once", g.Players.Cur().Speed, g.names()[speedPos])
 	}
 	g.startFall()
 	m.run(900)
@@ -231,10 +231,10 @@ func TestSpeedKeys(t *testing.T) {
 	// The key that ends a pause isn't a speed.
 	m.key(0)
 	m.key(8)
-	if g.Players.Cur().NextSpeed != 0 {
-		t.Errorf("speed %d asked for by ending a pause", g.Players.Cur().NextSpeed)
+	if g.Players.Cur().Speed != 7 {
+		t.Errorf("speed %d after ending a pause with 8, want 7 still", g.Players.Cur().Speed)
 	}
-	// While the player dies, for the next life; and as a level opens.
+	// While the player dies; and as a level opens.
 	g.startFall()
 	m.until("death", func() bool { return !g.Jumpman.Fall.Falling })
 	m.run(20)
@@ -267,7 +267,7 @@ func TestSpeedKeys(t *testing.T) {
 	m = menuGame{r, t, m.in}
 	m.run(700)
 	m.key(7)
-	if c := m.Game.names()[speedPos]; c != '3' || m.Game.Players.Cur().NextSpeed != 0 {
+	if c := m.Game.names()[speedPos]; c != '3' || m.Game.Players.Cur().Speed != 3 {
 		t.Errorf("Jumpman Junior's speed is %c after 7, want 3", c)
 	}
 }

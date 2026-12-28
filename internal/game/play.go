@@ -58,7 +58,7 @@ func (g *Game) newGame() {
 	}
 	g.at(NewGameLevelSet)
 	g.Clock.SpeedCountdown = 1
-	g.Players.setAll(func(p *Player) { p.Score, p.LifeGiven, p.TotalBonus, p.NextSpeed = 0, 0, 0, 0 })
+	g.Players.setAll(func(p *Player) { p.Score, p.LifeGiven, p.TotalBonus = 0, 0, 0 })
 	g.Players.Current = 0
 }
 
@@ -371,7 +371,6 @@ func (g *Game) playerStart() {
 	}
 	g.hideObjects()
 	g.playerAppears()
-	g.takeSpeed()
 }
 
 // BUILD_SPRITE_LIST: the display list in priority order: the player, the

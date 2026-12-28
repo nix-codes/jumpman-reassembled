@@ -9,7 +9,7 @@ import (
 // Menu is a cartridge's own selection menu, the Atari 800 Jumpman's (TitleMenu,
 // PlayersScreen): the games it offers, each a range of the levels, then the
 // number of players. It doesn't ask for speeds: each player starts at 4, and
-// the keys 1-8 change it in play.
+// the keys 1-8 change it in play, at once.
 type Menu struct {
 	Title string     `json:"title"`
 	Games []MenuGame `json:"games"`

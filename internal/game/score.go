@@ -96,15 +96,7 @@ func (g *Game) drawLives() {
 func (g *Game) drawPlayerNum() { g.putDigit(playerNumPos, g.Players.Current+1) }
 
 // DRAW_SPEED: the current player's speed.
-//
-// (On a cartridge with its own menu, the one they've asked for: speedKey.)
-func (g *Game) drawSpeed() {
-	speed := g.Players.Cur().Speed
-	if next := g.Players.Cur().NextSpeed; next != 0 {
-		speed = next
-	}
-	g.putDigit(speedPos, speed)
-}
+func (g *Game) drawSpeed() { g.putDigit(speedPos, g.Players.Cur().Speed) }
 
 // DRAW_SCORE: the current player's score in the status panel.
 func (g *Game) drawScore() { g.drawScoreAt(scorePos) }
