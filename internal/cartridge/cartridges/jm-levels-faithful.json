@@ -12,6 +12,110 @@
   15,
   7
  ],
+ "menu": {
+  "title": "GAME OPTIONS",
+  "games": [
+   {
+    "name": "BEGINNER",
+    "first": 1,
+    "last": 8,
+    "win": {
+     "life_bonus": 100,
+     "towers": [
+      {
+       "x": 68,
+       "floors": 8,
+       "lit": true
+      },
+      {
+       "x": 116,
+       "floors": 10
+      },
+      {
+       "x": 164,
+       "floors": 12
+      }
+     ]
+    }
+   },
+   {
+    "name": "INTERMEDIATE",
+    "first": 9,
+    "last": 18,
+    "win": {
+     "life_bonus": 250,
+     "towers": [
+      {
+       "x": 68,
+       "floors": 8
+      },
+      {
+       "x": 116,
+       "floors": 10,
+       "lit": true
+      },
+      {
+       "x": 164,
+       "floors": 12
+      }
+     ]
+    }
+   },
+   {
+    "name": "ADVANCED",
+    "first": 19,
+    "last": 30,
+    "win": {
+     "life_bonus": 500,
+     "towers": [
+      {
+       "x": 68,
+       "floors": 8
+      },
+      {
+       "x": 116,
+       "floors": 10
+      },
+      {
+       "x": 164,
+       "floors": 12,
+       "lit": true
+      }
+     ]
+    }
+   },
+   {
+    "name": "GRAND LOOP",
+    "first": 1,
+    "last": 30,
+    "win": {
+     "life_bonus": 750,
+     "towers": [
+      {
+       "x": 68,
+       "floors": 8,
+       "lit": true
+      },
+      {
+       "x": 116,
+       "floors": 10,
+       "lit": true
+      },
+      {
+       "x": 164,
+       "floors": 12,
+       "lit": true
+      }
+     ]
+    }
+   },
+   {
+    "name": "RANDOMIZER",
+    "first": 12,
+    "random": true
+   }
+  ]
+ },
  "levels": [
   {
    "name": "EASY DOES IT",

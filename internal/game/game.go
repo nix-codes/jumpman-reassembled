@@ -134,6 +134,9 @@ type Game struct {
 	DebugLevel byte
 	// InfiniteLives, a debug tool: a death takes no life.
 	InfiniteLives bool
+	// picked is the game picked from the cartridge's own menu, if it has one
+	// (gamemenu.go).
+	picked *cartridge.MenuGame
 
 	// star and hash are where * and # restart the game (StarHash):
 	// PLAY_AGAIN and SELECTION_MENU, or in a level play its start.
@@ -186,13 +189,18 @@ type Players struct {
 // Player is one of the people playing: an entry of each of the
 // original's per-player tables.
 type Player struct {
-	Speed    byte    // PLAYER_SPEEDS: the game speed they chose, 1-8
-	Lives    byte    // PLAYER_LIVES
-	Score    int     // PLAYER_SCORES (3 BCD bytes each in the original)
-	Initials [3]byte // PLAYER_INITIALS: indexes into INITIAL_CHARS
+	Speed byte // PLAYER_SPEEDS: the game speed they chose, 1-8
+	Lives byte // PLAYER_LIVES
+	// NextSpeed, if not 0, is the speed the player has from their next life
+	// on (speedKey).
+	NextSpeed byte
+	Score     int     // PLAYER_SCORES (3 BCD bytes each in the original)
+	Initials  [3]byte // PLAYER_INITIALS: indexes into INITIAL_CHARS
 	// LifeGiven, if not 0, is the multiple of the score that has given an extra
 	// life already, points taken back having put them under it (takeScore).
 	LifeGiven int
+	// TotalBonus is the levels' bonuses so far, for the winning screen (win.go).
+	TotalBonus int
 }
 
 // Cur is the player whose turn it is.

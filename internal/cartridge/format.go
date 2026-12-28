@@ -51,6 +51,16 @@ import (
 // "floor_bounces" and "wide_walk", true, give the player Jumpman's rules
 // of movement (Rules); left out, they're Jumpman Junior's.
 //
+// "menu" is the cartridge's own selection menu, as the Atari 800 Jumpman's
+// (Menu): games, each some of the levels ("random": levels at random from
+// the first on, for ever) and its winning screen; left out, it's Jumpman
+// Junior's. With one, the speed is 4 until the keys 1-8 change it in play:
+//
+//	{"title": "GAME OPTIONS", "games": [
+//	  {"name": "BEGINNER", "first": 1, "last": 8,
+//	   "win": {"life_bonus": 100, "towers": [{"x": 68, "floors": 8, "lit": true}, ...]}},
+//	  {"name": "RANDOMIZER", "first": 12, "random": true}]}
+//
 // "atari_player" gives a level drawn in pixels the Atari 800 Jumpman's
 // player, with all of its rules of movement, in place of the cartridge's
 // (AtariPlayer): {"ladders": [27, 75], "ropes": []}, the player's X on
@@ -148,6 +158,7 @@ type file struct {
 	// TitleScreen and Ending are scenes (package scene).
 	TitleScreen json.RawMessage `json:"title_screen,omitempty"`
 	Ending      json.RawMessage `json:"ending,omitempty"`
+	Menu        *Menu           `json:"menu,omitempty"`
 	Levels      []fileLevel     `json:"levels"`
 }
 
@@ -297,6 +308,15 @@ func Parse(b []byte) (*Cartridge, error) {
 			return nil, fmt.Errorf(`"%s": %w`, s.key, err)
 		}
 		*s.into = sc
+	}
+	if f.Menu != nil {
+		if err := f.Menu.check(len(f.Levels)); err != nil {
+			return nil, fmt.Errorf(`"menu": %w`, err)
+		}
+		if f.Ending != nil {
+			return nil, errors.New(`a cartridge with a "menu" has no "ending": each of its games has a winning screen ("win")`)
+		}
+		c.Menu = f.Menu
 	}
 	outfit, err := playerColours(f.PlayerColours)
 	if err != nil {
@@ -854,7 +874,7 @@ func startY(l Level) int {
 // EncodeCartridge writes c as a cartridge file: its title, its scenes
 // and its levels. Its sound set is written if it isn't the default.
 func EncodeCartridge(c *Cartridge) ([]byte, error) {
-	f := file{Format: Format, Title: c.Title, Rules: c.Rules}
+	f := file{Format: Format, Title: c.Title, Rules: c.Rules, Menu: c.Menu}
 	if c.SoundSet != nil && c.SoundSet.Name != soundset.Default {
 		f.Sounds = c.SoundSet.Name
 	}

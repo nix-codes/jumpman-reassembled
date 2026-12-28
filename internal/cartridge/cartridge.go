@@ -37,6 +37,10 @@ type Cartridge struct {
 	// and after the last level goes straight on. (The original, the
 	// built-in cartridge, has its own, in code.)
 	TitleScreen, Ending scene.Scene
+	// Menu is the cartridge's own selection menu, or nil for Jumpman
+	// Junior's. The games it offers end with their own winning screens, so
+	// it has no Ending.
+	Menu *Menu
 
 	// Original is set only on JumpmanJunior: its levels are the
 	// original's, played with their own routines and quirks (the state
@@ -106,6 +110,9 @@ func (o Opening) String() string {
 // game's own, and those of the kinds of hazard they have.
 func (c *Cartridge) SoundEvents() []soundset.Event {
 	events := slices.Clone(soundset.Core)
+	if c.Menu != nil {
+		events = append(events, soundset.Menus...)
+	}
 	c.EachLevel(func(_ string, l *Level) {
 		for _, h := range l.Hazards {
 			events = append(events, h.Sounds()...)

@@ -143,6 +143,9 @@ func newJM() *Set {
 	set("flakes/freeze", "l22-freeze", 6, 7) // under the fall and the thud (7)
 	set("gunmen/fire", "bullet", noise...)   // the gunmen hazard's
 	set("gunmen/hit", "l26-hit", 3)
+	set(MenuOpen.Name, "menu", 2)
+	set(MenuNext.Name, "variant", 2)
+	set(WinLife.Name, "bonus-line", 3)
 	bleeps := make([]Sounds, 8) // the seekers hazard's: one of 8 at random, under tone 1's others (2)
 	for i := range bleeps {
 		bleeps[i] = play(own(fmt.Sprintf("l27-bleep-%d", i+1), 2))

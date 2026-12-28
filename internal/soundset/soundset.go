@@ -214,6 +214,17 @@ var (
 // Screens are those of a second screen.
 var Screens = []Event{Screen, ScreenStep, ScreenEnd}
 
+// The events of a cartridge's own menu and its winning screens: the menu
+// opens, the next game is picked, and a life turns into points.
+var (
+	MenuOpen = Songs("menu-open", 25)
+	MenuNext = Songs("menu-next", 25)
+	WinLife  = Songs("win-life", 27)
+)
+
+// Menus are those of a cartridge with a menu of its own.
+var Menus = []Event{MenuOpen, MenuNext, WinLife}
+
 // Core are the events of the game itself, on any cartridge.
 var Core = []Event{
 	Title, LevelStart, LevelEnd, Death, HighScores, TableEnd, Ending, KeyClick, Initial,

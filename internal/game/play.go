@@ -10,7 +10,11 @@ import (
 // SELECTION_MENU: restarts from the selection menu (# during play).
 func (g *Game) selectionMenu() {
 	g.soundReset()
-	g.menu()
+	if g.Cartridge.Menu != nil {
+		g.gameMenu()
+	} else {
+		g.menu()
+	}
 	g.playAgain()
 }
 
@@ -43,12 +47,18 @@ func (g *Game) newGame() {
 	g.Players.setAll(func(p *Player) { p.Lives = cartridge.StartLives })
 	g.variantLives = cartridge.StartLives
 	g.Level = 1
+	if g.picked != nil {
+		g.Level = byte(g.picked.First)
+	}
 	if g.DebugLevel != 0 {
 		g.Level = g.DebugLevel
 	}
+	if g.picked == nil {
+		g.picked = g.gameWith(g.Level)
+	}
 	g.at(NewGameLevelSet)
 	g.Clock.SpeedCountdown = 1
-	g.Players.setAll(func(p *Player) { p.Score, p.LifeGiven = 0, 0 })
+	g.Players.setAll(func(p *Player) { p.Score, p.LifeGiven, p.TotalBonus, p.NextSpeed = 0, 0, 0, 0 })
 	g.Players.Current = 0
 }
 
@@ -77,8 +87,10 @@ func (g *Game) playTurn() (completed bool) {
 		if g.rules.secondScreen() {
 			g.secondScreen()
 		}
-		if g.keypadCommands() == 0 {
+		if key := g.keypadCommands(); key == 0 {
 			g.pause()
+		} else {
+			g.speedKey(key)
 		}
 		g.waitFrame()
 		g.frameService()
@@ -216,6 +228,7 @@ func (g *Game) outOfLives() {
 // time) comes the ending: the original's, or a cartridge's own, if it
 // has one.
 func (g *Game) levelComplete() {
+	g.Players.Cur().TotalBonus += g.Bonus
 	if g.atariField() != nil {
 		g.atariLevelEnd()
 	} else {
@@ -255,8 +268,11 @@ func (g *Game) nextPlayer() {
 	for {
 		next := g.Players.Current + 1
 		if next == g.Players.Count {
+			if p := g.picked; p != nil && !p.Random && (int(g.Level) == p.Last || g.Level == g.lastLevel()) {
+				g.gameWon() // doesn't return
+			}
 			level := g.Level + 1
-			if level > g.lastLevel() {
+			if level > g.lastLevel() || g.picked != nil && g.picked.Random {
 				g.Flags.RandomLevels = true
 			}
 			if g.Flags.RandomLevels {
@@ -271,6 +287,9 @@ func (g *Game) nextPlayer() {
 			}
 			g.Level = level
 			g.variantLives = g.endLives // PickLevel25
+			if g.Flags.RandomLevels && g.picked != nil {
+				g.variantLives = g.randomVariant()
+			}
 			next = 0
 			g.Flags.DrawLevel = true
 		}
@@ -349,6 +368,7 @@ func (g *Game) playerStart() {
 	if g.atariField() != nil {
 		g.atariStart()
 	}
+	g.takeSpeed()
 	g.hideObjects()
 	g.playerAppears()
 }

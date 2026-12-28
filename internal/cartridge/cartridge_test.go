@@ -113,7 +113,7 @@ func TestSoundSets(t *testing.T) {
 	for _, e := range soundset.Core {
 		events[e.Name] = true
 	}
-	for _, e := range soundset.Screens {
+	for _, e := range slices.Concat(soundset.Screens, soundset.Menus) {
 		events[e.Name] = true
 	}
 	for _, kind := range hazard.Kinds() {

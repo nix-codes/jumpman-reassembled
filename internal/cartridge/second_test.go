@@ -21,6 +21,7 @@ func secondTest(t *testing.T, change func(level, second map[string]any)) []byte 
 	level := file["levels"].([]any)[29].(map[string]any)
 	change(level, level["second_screen"].(map[string]any))
 	file["levels"] = []any{level}
+	delete(file, "menu") // its games are of all 30 levels
 	if b, err = json.Marshal(file); err != nil {
 		t.Fatal(err)
 	}
