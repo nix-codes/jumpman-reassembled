@@ -147,7 +147,11 @@ func newJM() *Set {
 	for i := range bleeps {
 		bleeps[i] = play(own(fmt.Sprintf("l27-bleep-%d", i+1), 2))
 	}
-	s.Events["seekers/bleep"] = func(c Context) { bleeps[c.Random()&7](c) }
+	s.Events["seekers/bleep"] = func(c Context) {
+		// Random steps a shift register by one bit, and the hazard bleeps
+		// when its last 3 are 0, now bits 1-3: the choice is by those above.
+		bleeps[c.Random()>>4&7](c)
+	}
 	jmCodeSounds(s, play(own("fall", noise...)))
 	return s
 }

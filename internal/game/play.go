@@ -48,7 +48,7 @@ func (g *Game) newGame() {
 	}
 	g.at(NewGameLevelSet)
 	g.Clock.SpeedCountdown = 1
-	g.Players.setAll(func(p *Player) { p.Score = 0 })
+	g.Players.setAll(func(p *Player) { p.Score, p.LifeGiven = 0, 0 })
 	g.Players.Current = 0
 }
 

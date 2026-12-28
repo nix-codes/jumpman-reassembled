@@ -244,3 +244,20 @@ func TestFineLife(t *testing.T) {
 		t.Errorf("%d lives at the next, want 6", p.Lives)
 	}
 }
+
+// TestFineNewGame: a life got before points were taken back doesn't cost the
+// next game its own.
+func TestFineNewGame(t *testing.T) {
+	r, _ := keyLevel(t, 4)
+	untilAppeared(t, r)
+	p := r.Game.Players.Cur()
+	p.Score = lifeEvery - 50
+	r.Game.addScore(100)
+	r.Game.takeScore(144)
+	r.Game.newGame()
+	p = r.Game.Players.Cur()
+	lives := p.Lives
+	if r.Game.addScore(lifeEvery); p.Lives != lives+1 {
+		t.Errorf("%d lives, want %d", p.Lives, lives+1)
+	}
+}

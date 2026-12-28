@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"jumpman/internal/rand"
 	"jumpman/internal/sound"
 )
 
@@ -212,6 +213,29 @@ func TestTableGap(t *testing.T) {
 		}
 		if own > MaxSongs && table.Songs[MaxSongs].Notes[0].Kind != sound.End {
 			t.Error("number 62 isn't empty")
+		}
+	}
+}
+
+// TestJMBleeps: a seeker's bleep is any of JM's 8, though the hazard asks for
+// one only when the game's random number ends in three 0 bits.
+func TestJMBleeps(t *testing.T) {
+	played := map[int]int{}
+	r := rand.Rand(0x1234)
+	for range 8000 {
+		for range 6 { // the game's number for hazards is the 7th step
+			r.Next()
+		}
+		if r.Next()&7 == 0 {
+			JM.Play(Event{Name: "seekers/bleep"}, Context{Random: r.Next, Own: func(i int) { played[i]++ }})
+		}
+	}
+	if len(played) != 8 {
+		t.Fatalf("%d different bleeps, want 8: %v", len(played), played)
+	}
+	for i, n := range played {
+		if n < 50 {
+			t.Errorf("song %d only %d times: %v", i, n, played)
 		}
 	}
 }
