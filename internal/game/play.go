@@ -42,10 +42,12 @@ func (g *Game) setUpPlay() {
 	g.initSprites()
 }
 
-// NEW_GAME: every player gets 4 lives and a score of 0; level 1, player 1.
+// NEW_GAME: every player gets 4 lives, or the cartridge's own number, and a
+// score of 0; level 1, player 1.
 func (g *Game) newGame() {
-	g.Players.setAll(func(p *Player) { p.Lives = cartridge.StartLives })
-	g.variantLives = cartridge.StartLives
+	lives := byte(g.Cartridge.StartLives())
+	g.Players.setAll(func(p *Player) { p.Lives = lives })
+	g.variantLives = lives
 	g.Level = 1
 	if g.picked != nil {
 		g.Level = byte(g.picked.First)

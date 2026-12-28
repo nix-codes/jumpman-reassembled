@@ -19,7 +19,7 @@ import (
 type LevelPlay struct {
 	Level byte // 1 to the cartridge's last
 	Speed byte // the player's speed, 1-8: frames between game-speed ticks, as the menu sets it
-	Lives byte // the lives the player starts with, 1-9 (a game's are 4)
+	Lives byte // the lives the player starts with, 1-9 (a game's are Cartridge.StartLives)
 	// Game plays on from the level as a game does, for one player: the
 	// level's end with its bonuses, then the next level, and so on.
 	// The outcome stays Playing.

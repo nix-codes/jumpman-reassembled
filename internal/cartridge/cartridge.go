@@ -41,6 +41,8 @@ type Cartridge struct {
 	// Junior's. The games it offers end with their own winning screens, so
 	// it has no Ending.
 	Menu *Menu
+	// Lives are the lives a game gives, or nil for Jumpman Junior's.
+	Lives *Lives
 
 	// Original is set only on JumpmanJunior: its levels are the
 	// original's, played with their own routines and quirks (the state
@@ -185,7 +187,7 @@ type Level struct {
 	AtariPlayer *AtariPlayer
 	// Variants, if set, are what the level can be, by the lives the
 	// game comes to it with (For), as JM's level 25 has three mazes. The rest is
-	// then the one a new game's lives give (StartLives): what those who
+	// then the one a new game's lives give (Cartridge.StartLives): what those who
 	// don't ask for a variant see.
 	Variants []Variant
 }
@@ -197,8 +199,39 @@ type Variant struct {
 	Level Level
 }
 
-// StartLives is how many lives a game starts with.
-const StartLives = 4
+// Lives are how many lives a game gives: Start, the one in play counted, and
+// another each time the score passes a multiple of ExtraEvery.
+type Lives struct {
+	Start      int `json:"start"`
+	ExtraEvery int `json:"extra_every"`
+}
+
+// Jumpman Junior's.
+var juniorLives = Lives{Start: 4, ExtraEvery: 7500}
+
+// check says what's wrong with a cartridge's lives.
+func (l *Lives) check() error {
+	if l.Start < 1 || l.Start > 9 {
+		return fmt.Errorf(`"start" is %d: it should be 1-9`, l.Start)
+	}
+	if l.ExtraEvery < 1000 || l.ExtraEvery > 999999 {
+		return fmt.Errorf(`"extra_every" is %d: it should be 1000-999999`, l.ExtraEvery)
+	}
+	return nil
+}
+
+func (c *Cartridge) lives() Lives {
+	if c.Lives == nil {
+		return juniorLives
+	}
+	return *c.Lives
+}
+
+// StartLives is how many lives a game starts with, the one in play counted.
+func (c *Cartridge) StartLives() int { return c.lives().Start }
+
+// ExtraLifeEvery is the points from one extra life to the next.
+func (c *Cartridge) ExtraLifeEvery() int { return c.lives().ExtraEvery }
 
 // For is the level as a game that comes to it with lives, the one in play
 // counted, has it: l itself unless it has variants. With 0, the last player to

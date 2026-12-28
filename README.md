@@ -22,9 +22,10 @@ Options: `-scale N` sets the window scale (default: the largest that
 fits), `-fullscreen` starts full screen,
 `-cartridge file.json` plays a cartridge file without the menu,
 `-level N` plays only level N of the cartridge, for one player at
-`-speed N` (default 3) with `-lives N` (default 4; they choose among a
-level's variants), without the title or the menus: when the last bomb is
-taken or the last life lost, `*` plays it again,
+`-speed N` (default 3) with `-lives N` (default the cartridge's own, 4
+or *JM LEVELS FAITHFUL*'s 7; they choose among a level's variants),
+without the title or the menus: when the last bomb is taken or the last
+life lost, `*` plays it again,
 `-report` (with `-cartridge`) prints how its levels drawn in pixels
 fit the ColecoVision's limits, and exits (going past them only warns),
 `-play session.txt` replays a recorded session and then hands over to
@@ -57,7 +58,9 @@ pick a game (some of the levels, all of them, or levels at random) and Z
 or X plays it, or its number, 1-5, does both; then 1-4 is the number of
 players. The speed isn't asked for: it's 4, and **1-8** in play change
 it at once. Each game but the random one ends with a
-winning screen. A cartridge file gets a menu like it with `"menu"`
+winning screen. A game has Jumpman's 7 lives, and another every 10,000
+points (`"lives"`); the other cartridges have 4, and one every 7,500. A
+cartridge file gets a menu like it with `"menu"`
 (`internal/cartridge/format.go`).
 
 ### Debug keys (`-debug`)

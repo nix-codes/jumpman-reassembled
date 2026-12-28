@@ -2226,7 +2226,7 @@ func TestVariants(t *testing.T) {
 		g := r.Game
 		g.Players.Count = byte(len(tt.lives))
 		for i, l := range tt.lives {
-			g.Players.All[i] = Player{Speed: 4, Lives: l, Score: 7400}
+			g.Players.All[i] = Player{Speed: 4, Lives: l, Score: 9900}
 		}
 		turn := func(level, player int) {
 			t.Helper()

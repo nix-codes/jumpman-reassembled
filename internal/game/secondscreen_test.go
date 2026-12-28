@@ -232,14 +232,14 @@ func TestFineLife(t *testing.T) {
 	r, _ := keyLevel(t, 4)
 	untilAppeared(t, r)
 	p := r.Game.Players.Cur()
-	p.Score = lifeEvery - 50
+	p.Score = r.Game.Cartridge.ExtraLifeEvery() - 50
 	r.Game.addScore(100)
 	r.Game.takeScore(144)
 	r.Game.addScore(500)
 	if p.Lives != 5 {
 		t.Errorf("%d lives, want 5", p.Lives)
 	}
-	p.Score = 2*lifeEvery - 50
+	p.Score = 2*r.Game.Cartridge.ExtraLifeEvery() - 50
 	if r.Game.addScore(100); p.Lives != 6 {
 		t.Errorf("%d lives at the next, want 6", p.Lives)
 	}
@@ -251,13 +251,13 @@ func TestFineNewGame(t *testing.T) {
 	r, _ := keyLevel(t, 4)
 	untilAppeared(t, r)
 	p := r.Game.Players.Cur()
-	p.Score = lifeEvery - 50
+	p.Score = r.Game.Cartridge.ExtraLifeEvery() - 50
 	r.Game.addScore(100)
 	r.Game.takeScore(144)
 	r.Game.newGame()
 	p = r.Game.Players.Cur()
 	lives := p.Lives
-	if r.Game.addScore(lifeEvery); p.Lives != lives+1 {
+	if r.Game.addScore(r.Game.Cartridge.ExtraLifeEvery()); p.Lives != lives+1 {
 		t.Errorf("%d lives, want %d", p.Lives, lives+1)
 	}
 }

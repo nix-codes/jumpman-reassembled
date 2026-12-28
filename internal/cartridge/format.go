@@ -61,6 +61,11 @@ import (
 //	   "win": {"life_bonus": 100, "towers": [{"x": 68, "floors": 8, "lit": true}, ...]}},
 //	  {"name": "RANDOMIZER", "first": 12, "random": true}]}
 //
+// "lives" is the lives a game gives, {"start": 7, "extra_every": 10000} for
+// the Atari 800 Jumpman's: those it starts with, 1-9, the one in play counted,
+// and the points, 1000-999999, from one extra life to the next. Left out,
+// they're Jumpman Junior's, 4 and 7500.
+//
 // "atari_player" gives a level drawn in pixels the Atari 800 Jumpman's
 // player, with all of its rules of movement, in place of the cartridge's
 // (AtariPlayer): {"ladders": [27, 75], "ropes": []}, the player's X on
@@ -159,6 +164,7 @@ type file struct {
 	TitleScreen json.RawMessage `json:"title_screen,omitempty"`
 	Ending      json.RawMessage `json:"ending,omitempty"`
 	Menu        *Menu           `json:"menu,omitempty"`
+	Lives       *Lives          `json:"lives,omitempty"`
 	Levels      []fileLevel     `json:"levels"`
 }
 
@@ -318,12 +324,18 @@ func Parse(b []byte) (*Cartridge, error) {
 		}
 		c.Menu = f.Menu
 	}
+	if f.Lives != nil {
+		if err := f.Lives.check(); err != nil {
+			return nil, fmt.Errorf(`"lives": %w`, err)
+		}
+		c.Lives = f.Lives
+	}
 	outfit, err := playerColours(f.PlayerColours)
 	if err != nil {
 		return nil, err
 	}
 	for i, fl := range f.Levels {
-		l, err := fl.read(outfit)
+		l, err := fl.read(outfit, c.StartLives())
 		if err != nil {
 			return nil, fmt.Errorf("level %d%w", i+1, err)
 		}
@@ -333,11 +345,12 @@ func Parse(b []byte) (*Cartridge, error) {
 }
 
 // read is level, or with variants each of them, with the cartridge's outfit
-// in any that has none, so that it keeps it played anywhere else. An error
+// in any that has none, so that it keeps it played anywhere else; lives are
+// those a game starts with, which pick the variant the level is. An error
 // begins with the level's name, if it has one.
-func (fl fileLevel) read(outfit [2]byte) (Level, error) {
+func (fl fileLevel) read(outfit [2]byte, lives int) (Level, error) {
 	if fl.Variants != nil {
-		return fl.variants(outfit)
+		return fl.variants(outfit, lives)
 	}
 	l, err := fl.level()
 	if err != nil {
@@ -356,7 +369,7 @@ func (fl fileLevel) read(outfit [2]byte) (Level, error) {
 }
 
 // variants reads a level's variants.
-func (fl fileLevel) variants(outfit [2]byte) (Level, error) {
+func (fl fileLevel) variants(outfit [2]byte, lives int) (Level, error) {
 	if !reflect.DeepEqual(fl, fileLevel{Variants: fl.Variants}) {
 		return Level{}, errors.New(`: a level with "variants" has nothing else: its settings are in each variant's "level"`)
 	}
@@ -376,13 +389,13 @@ func (fl fileLevel) variants(outfit [2]byte) (Level, error) {
 			return Level{}, fmt.Errorf(`: variant %d's "lives_up_to" is %d: it should be %d-255, more than the one before's`, i+1, v.UpTo, below+1)
 		}
 		below = v.UpTo
-		l, err := v.Level.read(outfit)
+		l, err := v.Level.read(outfit, lives)
 		if err != nil {
 			return Level{}, fmt.Errorf(", variant %d%w", i+1, err)
 		}
 		out = append(out, Variant{UpTo: v.UpTo, Level: l})
 	}
-	l := *(&Level{Variants: out}).For(StartLives)
+	l := *(&Level{Variants: out}).For(lives)
 	l.Variants = out
 	return l, nil
 }
@@ -874,7 +887,7 @@ func startY(l Level) int {
 // EncodeCartridge writes c as a cartridge file: its title, its scenes
 // and its levels. Its sound set is written if it isn't the default.
 func EncodeCartridge(c *Cartridge) ([]byte, error) {
-	f := file{Format: Format, Title: c.Title, Rules: c.Rules, Menu: c.Menu}
+	f := file{Format: Format, Title: c.Title, Rules: c.Rules, Menu: c.Menu, Lives: c.Lives}
 	if c.SoundSet != nil && c.SoundSet.Name != soundset.Default {
 		f.Sounds = c.SoundSet.Name
 	}

@@ -116,6 +116,10 @@
    }
   ]
  },
+ "lives": {
+  "start": 7,
+  "extra_every": 10000
+ },
  "levels": [
   {
    "name": "EASY DOES IT",

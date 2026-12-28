@@ -12,14 +12,14 @@ import (
 const (
 	scoreLimit = 1000000
 	bonusLimit = 10000
-	lifeEvery  = 7500 // an extra life each time the score passes a multiple
 )
 
 // ADD_SCORE: adds points to the current player's score. Passing another
-// multiple of 7,500 gives an extra life. (So does wrapping past 999,999,
-// which changes the count of 7,500s too.)
+// multiple of 7,500, or of the cartridge's own number (cartridge.Lives),
+// gives an extra life. (So does wrapping past 999,999, which changes the
+// count of 7,500s too.)
 func (g *Game) addScore(points int) {
-	score := &g.Players.Cur().Score
+	score, lifeEvery := &g.Players.Cur().Score, g.Cartridge.ExtraLifeEvery()
 	before := *score / lifeEvery
 	*score = (*score + points) % scoreLimit
 	if n := *score / lifeEvery; n != before {
@@ -35,7 +35,7 @@ func (g *Game) addScore(points int) {
 // the original.) If that goes back past where they got an extra life, they
 // don't get it again.
 func (g *Game) takeScore(points int) {
-	p := g.Players.Cur()
+	p, lifeEvery := g.Players.Cur(), g.Cartridge.ExtraLifeEvery()
 	before := p.Score / lifeEvery
 	p.Score = max(p.Score-points, 0)
 	if p.Score/lifeEvery < before && p.LifeGiven == 0 {
