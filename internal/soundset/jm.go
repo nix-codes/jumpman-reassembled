@@ -20,7 +20,8 @@ import (
 //
 //	0-2  tunes (tone 1, 2, 3); JMJ's songs, which the set falls back to,
 //	     keep their own areas, 0-6. Area 2, the title's, is free in play:
-//	     a hunter's fork (6), a snowflake (level 22's, 4)
+//	     a hunter's fork (6), a snowflake (level 22's, 4),
+//	     a seeker's bleep (level 27's, 2)
 //	1-2  noise and its rate: level 17's birds, in play
 //	3    tone 1: the bonus tick, a robot released, a vampire turning (JM's
 //	     priority 7)
@@ -140,6 +141,11 @@ func newJM() *Set {
 	set("flakes/freeze", "l22-freeze", 6, 7) // under the fall and the thud (7)
 	set("gunmen/fire", "bullet", noise...)   // the gunmen hazard's
 	set("gunmen/hit", "l26-hit", 3)
+	bleeps := make([]Sounds, 8) // the seekers hazard's: one of 8 at random, under tone 1's others (2)
+	for i := range bleeps {
+		bleeps[i] = play(own(fmt.Sprintf("l27-bleep-%d", i+1), 2))
+	}
+	s.Events["seekers/bleep"] = func(c Context) { bleeps[c.Random()&7](c) }
 	jmCodeSounds(s, play(own("fall", noise...)))
 	return s
 }

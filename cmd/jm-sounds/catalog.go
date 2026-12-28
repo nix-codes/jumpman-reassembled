@@ -106,4 +106,12 @@ var catalog = []jmSound{
 	{Name: "l27-chatter", Title: "Chatter", Where: "Level 27: its 8 bleeps (ChatterSounds), here one after another", Seq: true,
 		Voices: []voice{lvl("level27", 0x2B49, 0x02), lvl("level27", 0x2B4E, 0x02), lvl("level27", 0x2B53, 0x02), lvl("level27", 0x2B58, 0x02),
 			lvl("level27", 0x2B5D, 0x02), lvl("level27", 0x2B62, 0x02), lvl("level27", 0x2B67, 0x02), lvl("level27", 0x2B6C, 0x02)}},
+	{Name: "l27-bleep-1", Title: "Bleep 1", Where: "Level 27: a robot touches something", Voices: []voice{lvl("level27", 0x2B49, 0x02)}},
+	{Name: "l27-bleep-2", Title: "Bleep 2", Where: "Level 27: a robot touches something", Voices: []voice{lvl("level27", 0x2B4E, 0x02)}},
+	{Name: "l27-bleep-3", Title: "Bleep 3", Where: "Level 27: a robot touches something", Voices: []voice{lvl("level27", 0x2B53, 0x02)}},
+	{Name: "l27-bleep-4", Title: "Bleep 4", Where: "Level 27: a robot touches something", Voices: []voice{lvl("level27", 0x2B58, 0x02)}},
+	{Name: "l27-bleep-5", Title: "Bleep 5", Where: "Level 27: a robot touches something", Voices: []voice{lvl("level27", 0x2B5D, 0x02)}},
+	{Name: "l27-bleep-6", Title: "Bleep 6", Where: "Level 27: a robot touches something", Voices: []voice{lvl("level27", 0x2B62, 0x02)}},
+	{Name: "l27-bleep-7", Title: "Bleep 7", Where: "Level 27: a robot touches something", Voices: []voice{lvl("level27", 0x2B67, 0x02)}},
+	{Name: "l27-bleep-8", Title: "Bleep 8", Where: "Level 27: a robot touches something", Voices: []voice{lvl("level27", 0x2B6C, 0x02)}},
 }

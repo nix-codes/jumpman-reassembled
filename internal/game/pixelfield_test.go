@@ -1849,7 +1849,7 @@ func finishWith(t *testing.T, n int, lives byte, steps string) *Runner {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Levels[n-1].Bullets == 0 && n != 23 && n != 25 && n != 26 {
+	if c.Levels[n-1].Bullets == 0 && n != 23 && n != 25 && n != 26 && n != 27 {
 		t.Error("no bullets, want some")
 	}
 	c.Levels[n-1].Bullets = 0
@@ -2255,6 +2255,14 @@ func TestFaithfulGunmen(t *testing.T) {
 	if len(g.rules.dots()) == 0 {
 		t.Error("the shot doesn't show")
 	}
+}
+
+// TestFaithfulSeekers: level 27 can be finished in one life, its robots after
+// the player (the sticks are level27.py's FINISH), which way they look being the
+// game's own random numbers: the same each time, but the route is for these.
+func TestFaithfulSeekers(t *testing.T) {
+	finish(t, 27, ".4 u24 L4 .56 l24 L4 .56 l24 L4 .56 L4 .56 r24 u12 L4 .56 r100 r44 R4 .56 r4 r100 L4 .56 d64 R4 .56 l44 d64 r4 l44 L4 .56 l28 l12 r64 d100 d100 r12 R4 .56 l4 R4 "+
+		".56 u12 u4 l28 l12 r4 d4 r28 d4 u28 .16 u4 l4 L4 .56 u12 l64 R4 .56 r64 L4 .56 d100 r28 d64 l28 r4 L4 .56 l4 L4 .56 l28 r4 L4 .56 l48 L4 .56 R4 .56 r12 u64 l48")
 }
 
 // TestAtariJoltBomb: while a bounce's jolt has the playfield 2 lines up, what
