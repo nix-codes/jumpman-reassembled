@@ -147,7 +147,11 @@ type Game struct {
 	picked *cartridge.MenuGame
 	// keyHeld is the keypad's key when last read for speedKey, and panelShown
 	// is while a turn is played, the status panel on the screen.
-	keyHeld    byte
+	keyHeld byte
+	// still is the frames since the joystick last moved, and stillOff is while
+	// they aren't counted (idle.go).
+	still      int
+	stillOff   bool
 	panelShown bool
 
 	// star and hash are where * and # restart the game (StarHash):

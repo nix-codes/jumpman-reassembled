@@ -55,8 +55,12 @@ In the game:
 
 *JM LEVELS FAITHFUL* starts with the Atari 800 Jumpman's title: its tune, and
 Jumpman jumping in, being lifted by the sign as it comes down, and dancing on it
-over the scrolling line, then his demo level, until a fire button or a digit is
-pressed. (The high scores after the demo aren't there yet.) Then it has Jumpman's own menu: up and down
+over the scrolling line, then his demo level and the high scores, round and round
+until a fire button or a digit is pressed. It comes back by itself when the
+joystick hasn't moved for 2 1/4 minutes, in the menu, in play and while initials are
+entered, and the game is gone, as in Jumpman (`"idle_title"`; fire and the digits
+don't count, and if the joystick isn't touched at all in a game it's 1 3/4
+minutes); a paused game stays. Then it has Jumpman's own menu: up and down
 pick a game (some of the levels, all of them, or levels at random) and Z
 or X plays it, or its number, 1-5, does both; then 1-4 is the number of
 players. The speed isn't asked for: it's 4, and **1-8** in play change

@@ -43,6 +43,9 @@ type Cartridge struct {
 	// and after the last level goes straight on. (The original, the
 	// built-in cartridge, has its own, in code.)
 	TitleScreen, Ending scene.Scene
+	// IdleTitle is whether the title comes back by itself, as Jumpman's, when
+	// the joystick hasn't moved for over 2 minutes, in the menu and in play.
+	IdleTitle bool
 	// Menu is the cartridge's own selection menu, or nil for Jumpman
 	// Junior's. The games it offers end with their own winning screens, so
 	// it has no Ending.

@@ -20,8 +20,10 @@ func (g *Game) keypadCommands() byte {
 func (g *Game) starHash(key byte) byte {
 	switch key {
 	case input.KeyStar:
+		g.still = stillStart
 		g.jump(g.star)
 	case input.KeyHash:
+		g.still = stillMenu
 		g.jump(g.hash)
 	}
 	return key

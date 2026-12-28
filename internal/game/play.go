@@ -411,9 +411,11 @@ func (g *Game) pause() byte {
 	g.soundReset()
 	g.printTexts(data.PauseText)
 	var key byte
-	for key == 0 {
-		key = g.waitNewKey()
-	}
+	g.withoutStill(func() {
+		for key == 0 {
+			key = g.waitNewKey()
+		}
+	})
 	g.idleReset()
 	g.drawStatus()
 	return key

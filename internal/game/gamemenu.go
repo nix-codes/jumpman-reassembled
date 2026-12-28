@@ -107,6 +107,7 @@ func (g *Game) gameMenu() {
 		stick, fire = s, f
 	}
 	g.picked = &m.Games[picked]
+	g.still = stillStart
 	g.idleReset()
 
 	const question = "NUMBER OF PLAYERS?"

@@ -34,8 +34,7 @@ func (g *Game) start() {
 
 	switch {
 	case g.Cartridge.TitleScreen != nil:
-		g.runScene(g.Cartridge.TitleScreen)
-		g.selectionMenu()
+		g.ownTitle()
 	case !g.Cartridge.Original:
 		g.loadSpritePatterns() // as the title does
 		g.initSprites()

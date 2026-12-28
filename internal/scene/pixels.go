@@ -176,12 +176,12 @@ func (h Hues) check() error {
 func (st Step) checkPixels(mode string, l Letters) error {
 	own := st.Shapes != nil || st.Fill != nil || st.Print != nil || st.Hues != nil || st.Letters != nil || st.Ticker != nil ||
 		st.Player != nil || st.Poses != nil || st.Jolt != nil || st.Lower != nil
-	any := st.Screen != nil || st.Path != nil || st.Sound != "" || st.Wait != 0 || st.Key != nil || st.Skip
+	any := st.Screen != nil || st.Path != nil || st.Sound != "" || st.Wait != 0 || st.Key != nil || st.Skip || st.Tops != nil || st.Again
 	switch {
 	case own && mode != ModePixels:
 		return fmt.Errorf("shapes, fill, print, hues, letters, ticker, player, poses, jolt and lower are for a screen of mode %q", ModePixels)
 	case !own && !any && mode == ModePixels:
-		return fmt.Errorf("a screen of mode %q has only the steps shapes, fill, print, hues, letters, ticker, player, poses, jolt, lower, path, sound, wait, key and skip", ModePixels)
+		return fmt.Errorf("a screen of mode %q has only the steps shapes, fill, print, hues, letters, ticker, player, poses, jolt, lower, path, sound, wait, key, skip, high_scores and again", ModePixels)
 	case st.Shapes != nil:
 		_, err := st.Shapes.Stamps()
 		return err

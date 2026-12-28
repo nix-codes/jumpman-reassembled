@@ -53,6 +53,7 @@ func (g *Game) meltScores(won bool) {
 			return // NEXT_PLAYER
 		}
 	}
+	g.still = 0    // EnterMenu $23EB
 	g.jump(g.hash) // SELECTION_MENU
 }
 

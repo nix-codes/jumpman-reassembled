@@ -24,6 +24,8 @@
 //	{"wait": 228}
 //	{"key": {"ticks": 600}}
 //	{"skip": true}
+//	{"high_scores": {"frames": 371}}
+//	{"again": true}
 //
 // A key step holds the scene, its animations going on, until a press (a
 // fire button or a keypad digit, on either controller), or for its
@@ -33,6 +35,12 @@
 // and attract demo wherever they are, for the game-select menu. (* and
 // # do what they do anywhere.) The title then goes on to the menu, the
 // ending to what comes after it.
+//
+// A high_scores step shows the cartridge's high scores ("high_scores" in its
+// file) for its frames, on a screen of pixels of their own, which takes the
+// player and the paths off, as Jumpman's do after its demo (ShowHighScores). An
+// again step, the last, starts the scene again from its first, as there, until
+// a press: it needs a skip step.
 //
 // Animations (birds, fires, dance, paths, demo, cycles) go on from the step that starts them
 // to the scene's end, a frame of each on each frame of a wait; then
@@ -89,6 +97,13 @@ type Step struct {
 	Wait    int      `json:"wait,omitempty"`
 	Key     *Key     `json:"key,omitempty"`
 	Skip    bool     `json:"skip,omitempty"`
+	Tops    *Tops    `json:"high_scores,omitempty"`
+	Again   bool     `json:"again,omitempty"`
+}
+
+// Tops shows the cartridge's high scores for Frames frames.
+type Tops struct {
+	Frames int `json:"frames"`
 }
 
 // Key holds the scene until a press, or for Ticks frames (0: until a
@@ -469,6 +484,11 @@ func Parse(b []byte) (Scene, error) {
 	return s, s.Check()
 }
 
+// HasTops is whether a step shows the high scores.
+func (s Scene) HasTops() bool {
+	return slices.ContainsFunc(s, func(st Step) bool { return st.Tops != nil })
+}
+
 // Plays is whether the scene plays the sound event called name.
 func (s Scene) Plays(name string) bool {
 	for _, st := range s {
@@ -491,7 +511,7 @@ func (s Scene) Check() error {
 	if len(s) == 0 {
 		return errors.New("a scene has at least one step")
 	}
-	screen, demo, dance, skip, player := false, false, false, false, false
+	screen, demo, dance, skip, player, waits := false, false, false, false, false, false
 	mode := ""            // the screen's
 	var letters Letters   // and its letters
 	arts := map[int]Art{} // the pictures drawn so far, by first character, where they are
@@ -505,6 +525,13 @@ func (s Scene) Check() error {
 			}
 			mode, player, letters = st.Screen.Mode, st.Screen.KeepPlayer, nil
 		}
+		if st.Tops != nil {
+			mode, player, letters = ModePixels, false, nil
+		}
+		if st.Again && (i != len(s)-1 || !skip || !waits) {
+			return fmt.Errorf("step %d: again is the last step, with a skip step and a wait before it", i+1)
+		}
+		waits = waits || st.Wait > 0 || st.Tops != nil
 		if err := st.checkPixels(mode, letters); err != nil {
 			return fmt.Errorf("step %d: %w", i+1, err)
 		}
@@ -581,13 +608,13 @@ func (st Step) check(screen bool, arts map[int]Art) error {
 	for _, b := range []bool{st.Screen != nil, st.Tiles != nil, st.Text != nil, st.Draw != nil, st.Sound != "", st.Walk != nil,
 		st.Birds != nil, st.Fires != nil, st.Dance != nil, st.Art != nil, st.Colours != nil, st.Slide != nil, st.Marquee != nil, st.Path != nil,
 		st.Demo != nil, st.Cycle != nil, st.Shapes != nil, st.Fill != nil, st.Print != nil, st.Hues != nil, st.Letters != nil, st.Ticker != nil,
-		st.Player != nil, st.Poses != nil, st.Jolt != nil, st.Lower != nil, st.Wait != 0, st.Key != nil, st.Skip} {
+		st.Player != nil, st.Poses != nil, st.Jolt != nil, st.Lower != nil, st.Wait != 0, st.Key != nil, st.Skip, st.Tops != nil, st.Again} {
 		if b {
 			set++
 		}
 	}
 	if set != 1 {
-		return fmt.Errorf("a step is one of screen, tiles, text, draw, sound, walk, birds, fires, dance, art, colours, slide, marquee, shapes, fill, print, hues, letters, ticker, player, poses, jolt, lower, path, demo, cycle, wait, key or skip: this one has %d", set)
+		return fmt.Errorf("a step is one of screen, tiles, text, draw, sound, walk, birds, fires, dance, art, colours, slide, marquee, shapes, fill, print, hues, letters, ticker, player, poses, jolt, lower, path, demo, cycle, wait, key, skip, high_scores or again: this one has %d", set)
 	}
 	if st.Screen == nil && !st.Skip && !screen {
 		return errors.New("the first step that draws or shows something comes after a screen step")
@@ -682,6 +709,8 @@ func (st Step) check(screen bool, arts map[int]Art) error {
 		return fmt.Errorf("wait %d: frames, 1-65535", st.Wait)
 	case st.Key != nil && (st.Key.Ticks < 0 || st.Key.Ticks > 65535):
 		return fmt.Errorf("key for %d ticks: frames, 1-65535, or 0 for until a press", st.Key.Ticks)
+	case st.Tops != nil && (st.Tops.Frames < 1 || st.Tops.Frames > 65535):
+		return fmt.Errorf("high_scores for %d frames: 1-65535", st.Tops.Frames)
 	}
 	return nil
 }

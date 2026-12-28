@@ -2399,11 +2399,18 @@
    ]
   },
   {
-   "key": {
-    "ticks": 0
+   "wait": 3
+  },
+  {
+   "high_scores": {
+    "frames": 366
    }
+  },
+  {
+   "again": true
   }
  ],
+ "idle_title": true,
  "menu": {
   "title": "GAME OPTIONS",
   "games": [

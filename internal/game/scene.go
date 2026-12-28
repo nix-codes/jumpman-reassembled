@@ -21,8 +21,25 @@ import (
 // game-select menu. A button held as the scene starts isn't a press
 // until it's let go.
 func (g *Game) runScene(sc scene.Scene) {
-	a := sceneAnims{held: g.pressing()}
-	g.sceneSteps(sc, &a)
+	for held := g.pressing(); ; {
+		a := sceneAnims{held: held}
+		g.sceneRound(sc, &a)
+		if !a.again {
+			return
+		}
+		held = a.held
+	}
+}
+
+// sceneRound runs a scene once.
+func (g *Game) sceneRound(sc scene.Scene, a *sceneAnims) {
+	defer func() { // * and # too leave the joystick to the controller
+		if g.forced != nil {
+			a.endDemo(g)
+			a.endPlayer(g)
+		}
+	}()
+	g.sceneSteps(sc, a)
 	if a.started || a.paths != nil || a.demo != nil || a.player != nil {
 		g.spriteListReset()
 		g.updateSprites()
@@ -132,6 +149,10 @@ func (g *Game) sceneSteps(sc scene.Scene, a *sceneAnims) {
 			}
 		case st.Skip:
 			a.skip = true
+		case st.Tops != nil:
+			g.sceneTops(st.Tops, a)
+		case st.Again:
+			a.again = true
 		}
 		if a.ended {
 			return
@@ -197,6 +218,7 @@ type sceneAnims struct {
 	held                bool          // a button was down at the last read
 	pressed             bool          // the last read was a press
 	ended               bool          // a press has ended the scene
+	again               bool          // the scene starts again (an again step has run)
 }
 
 // scenePath is a path step going on: its ticks, and its sprites (nil

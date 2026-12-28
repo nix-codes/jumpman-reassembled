@@ -448,9 +448,9 @@ func TestDemoLevel(t *testing.T) {
 	if j := &m.Game.Jumpman; j.Atari.Clock+0x30 != 92 || int(j.Y)+35 != 38 {
 		t.Errorf("on frame 2998 he's at %d, %d, want 92, 38", j.Atari.Clock+0x30, int(j.Y)+35)
 	}
-	m.run(300)
+	m.run(2) // to the high scores
 	if j := &m.Game.Jumpman; j.Atari.Clock+0x30 != 92 || int(j.Y)+35 != 38 {
-		t.Errorf("after it he doesn't stay there: %d, %d", j.Atari.Clock+0x30, int(j.Y)+35)
+		t.Errorf("he doesn't stay there: %d, %d", j.Atari.Clock+0x30, int(j.Y)+35)
 	}
 	if got, want := fmt.Sprint(heard), "[title-fall 1780 bullet 2082 bullet 2404 title-anim-2 2668 title-anim-1 2758]"; got != want {
 		t.Errorf("heard %s, want %s", got, want)

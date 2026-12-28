@@ -121,6 +121,9 @@ step 1 (saving comes with the editor):
   moves them with input of its own on the shapes' `touch`, `poses` has them
   dance, `jolt` shows the screen some lines higher for some frames, and
   `lower` slides a block down, lifting whoever it touches.
+  A `high_scores` step shows the cartridge's high scores, and `again`, the last,
+  starts the scene from the first; with `"idle_title": true` the title also comes
+  back when the joystick hasn't moved for a while (`internal/game/idle.go`).
   Only the faithful cartridge uses it. Without a title and an ending there's
   none: the cartridge starts at the selection menu, and after its last
   level goes straight on to its levels at random (no defaults, the

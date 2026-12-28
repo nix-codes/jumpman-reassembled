@@ -7,6 +7,7 @@ import (
 
 	"jumpman/internal/cartridge"
 	"jumpman/internal/input"
+	"jumpman/internal/scene"
 	"jumpman/internal/screen"
 	"jumpman/internal/soundset"
 )
@@ -49,6 +50,27 @@ type tops struct {
 	frame int
 }
 
+// newTops is the screen with no new line.
+func (g *Game) newTops() *tops {
+	t := &tops{g: g}
+	t.lists[0].title, t.lists[0].lines, t.lists[0].added = `""" TOP SCORES """`, g.Tops.Scores, -1
+	t.lists[1].title, t.lists[1].lines, t.lists[1].added = `""" HIGH BONUS """`, g.Tops.Bonuses, -1
+	return t
+}
+
+// sceneTops shows the high scores in a scene (ShowHighScores $68E0).
+func (g *Game) sceneTops(st *scene.Tops, a *sceneAnims) {
+	g.scenePixels(&scene.Screen{Mode: scene.ModePixels, Backdrop: menuBackdrop}, a)
+	t := g.newTops()
+	for range st.Frames {
+		t.draw()
+		t.frame++
+		if !g.sceneFrame(a) {
+			return
+		}
+	}
+}
+
 // topScores puts the player's score and total bonus in the lists if they're
 // high enough, each by itself, shows them, and asks for the initials of what's
 // new.
@@ -58,9 +80,7 @@ func (g *Game) topScores(won bool) {
 	g.soundReset()
 	g.pixelScreen()
 	g.Screen.Panel = new(screen.PanelBitmap) // they fill the whole screen
-	t := &tops{g: g}
-	t.lists[0].title, t.lists[0].lines = `""" TOP SCORES """`, g.Tops.Scores
-	t.lists[1].title, t.lists[1].lines = `""" HIGH BONUS """`, g.Tops.Bonuses
+	t := g.newTops()
 	t.lists[0].added = addTop(g.Tops.Scores, p.Score, letter)
 	t.lists[1].added = addTop(g.Tops.Bonuses, p.TotalBonus, letter)
 	if t.lists[0].added < 0 && t.lists[1].added < 0 {

@@ -58,6 +58,10 @@ import (
 //	{"scores": [{"initials": "IM ", "points": 17025, "letter": "B"}, ...],
 //	 "bonuses": [...]}
 //
+// "idle_title", true, brings the "title_screen" back when the joystick hasn't
+// moved for 8,192 frames, 2 1/4 minutes, in the menu, in play or while initials
+// are entered, as Jumpman: fire and the keypad don't count. A paused game stays.
+//
 // "edge_falls", "jump_up_passes_ladders", "jump_up_passes_ropes",
 // "floor_bounces" and "wide_walk", true, give the player Jumpman's rules
 // of movement (Rules); left out, they're Jumpman Junior's.
@@ -183,6 +187,7 @@ type file struct {
 	// TitleScreen and Ending are scenes (package scene).
 	TitleScreen json.RawMessage `json:"title_screen,omitempty"`
 	Ending      json.RawMessage `json:"ending,omitempty"`
+	IdleTitle   bool            `json:"idle_title,omitempty"`
 	Menu        *Menu           `json:"menu,omitempty"`
 	Lives       *Lives          `json:"lives,omitempty"`
 	HighScores  *HighScores     `json:"high_scores,omitempty"`
@@ -345,7 +350,13 @@ func Parse(b []byte) (*Cartridge, error) {
 		if err != nil {
 			return nil, fmt.Errorf(`"%s": %w`, s.key, err)
 		}
+		if sc.HasTops() && c.HighScores == nil {
+			return nil, fmt.Errorf(`"%s": a high_scores step needs the cartridge's "high_scores"`, s.key)
+		}
 		*s.into = sc
+	}
+	if c.IdleTitle = f.IdleTitle; c.IdleTitle && c.TitleScreen == nil {
+		return nil, errors.New(`"idle_title" needs a "title_screen"`)
 	}
 	if f.Menu != nil {
 		if err := f.Menu.check(len(f.Levels)); err != nil {
@@ -919,7 +930,7 @@ func startY(l Level) int {
 // EncodeCartridge writes c as a cartridge file: its title, its scenes
 // and its levels. Its sound set is written if it isn't the default.
 func EncodeCartridge(c *Cartridge) ([]byte, error) {
-	f := file{Format: Format, Title: c.Title, Rules: c.Rules, Menu: c.Menu, Lives: c.Lives, HighScores: c.HighScores}
+	f := file{Format: Format, Title: c.Title, Rules: c.Rules, Menu: c.Menu, Lives: c.Lives, HighScores: c.HighScores, IdleTitle: c.IdleTitle}
 	if c.SoundSet != nil && c.SoundSet.Name != soundset.Default {
 		f.Sounds = c.SoundSet.Name
 	}
