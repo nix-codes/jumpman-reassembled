@@ -55,6 +55,7 @@ var lights = [16]rgb{
 // shown in others: Screen.PixelColours.
 const (
 	pixelGirder = 2 // and the ropes up
+	pixelGable  = 3 // level 5's: a girder nobody can stand on, shown in the same colour
 	pixelLadder = 4
 	pixelWavy   = 6 // the ropes down
 	pixelBomb   = 8
@@ -92,7 +93,7 @@ func themeOf(g *game.Game) theme {
 // jumpmanLevels how many of them have the modern look so far, from the first.
 const (
 	jumpmanTitle  = "JM LEVELS FAITHFUL"
-	jumpmanLevels = 1
+	jumpmanLevels = 5
 )
 
 // showsJumpman reports whether g is at a level of Jumpman's that has the

@@ -1,7 +1,7 @@
 // Package modern shows the game with modern graphics: lights that cast
 // shadows, glow, particles, a jointed Jumpman who moves smoothly, over a
 // view of Jupiter. It's a prototype, for Jumpman Junior's 12 levels
-// and the first of Jumpman's (JM LEVELS FAITHFUL), each game with a theme of
+// and the first 5 of Jumpman's (JM LEVELS FAITHFUL), each game with a theme of
 // its own (theme.go).
 //
 // It only reads the game, between frames: the game plays as it does with
@@ -88,9 +88,13 @@ type Look struct {
 	egg          egg
 	chaser       chaser
 	birds        []bird
-	gust         point      // level 12's wind: how far the birds go in a step
-	wind         point      // and veering smoothly
-	blown        point      // how far it has blown
+	gust         point    // level 12's wind: how far the birds go in a step
+	wind         point    // and veering smoothly
+	blown        point    // how far it has blown
+	foeKind      *foeKind // the hazards on Jumpman's levels (foes.go)
+	foes         []foe
+	foeSprites   []screen.Sprite // as the screen last showed them
+	blasts       []blast
 	dark         bool       // it's level 9
 	revealed     []revealed // its tiles that are coming out of the dark
 	bombAt       point      // where a bomb was last taken
@@ -160,6 +164,7 @@ func (k *Look) Update(g *game.Game) {
 		k.fires, k.ladders, k.bars, k.burn = nil, nil, nil, 0
 		k.stones, k.built, k.letters, k.revealed = [4]stone{}, nil, nil, nil
 		k.portals, k.egg, k.chaser, k.birds = nil, egg{}, chaser{}, nil
+		k.foes, k.foeSprites, k.blasts = nil, nil, nil
 		return
 	}
 	k.theme = themeOf(g)
@@ -254,6 +259,7 @@ func (k *Look) restart() {
 	k.fires, k.ladders, k.bars, k.burn = nil, nil, nil, 0
 	k.stones, k.letters, k.revealed = [4]stone{}, nil, nil
 	k.portals, k.egg, k.chaser, k.birds = nil, egg{}, chaser{}, nil
+	k.foes, k.foeSprites, k.blasts = nil, nil, nil
 }
 
 // updateJumpman is Update on one of Jumpman's levels.
@@ -271,6 +277,7 @@ func (k *Look) updateJumpman(g *game.Game) {
 	k.updateFigure(g)
 	k.trail = trailLength
 	k.updateBullets(s)
+	k.updateFoes(g)
 	k.fx.update(k.level, k.wind)
 	k.updateMotes()
 }
@@ -297,6 +304,7 @@ func (k *Look) updateFigure(g *game.Game) {
 	}
 	if (f.Pose == leaping || f.Pose == jumpingUp) && was != f.Pose {
 		k.fx.dust(f.At, 7)
+		k.bumped(f.At)
 	}
 	if f.Pose == tumbling && was != tumbling {
 		k.fx.sparks(f.At.add(point{0, -5}), 22, k.theme.Torso, 1.0)
@@ -309,6 +317,11 @@ func (k *Look) updateFigure(g *game.Game) {
 		if k.atChaser(f.At) {
 			k.fx.sparks(f.At.add(point{0, -5}), 34, chaserGlow, 1.3)
 			k.fx.flash(f.At.add(point{0, -5}), chaserGlow, 80, 26)
+		}
+		if foe := k.foeAt(f.At); foe != nil {
+			foe.Heat = 1
+			k.fx.sparks(f.At.add(point{0, -5}), 30, foe.Colour, 1.3)
+			k.fx.flash(f.At.add(point{0, -5}), foe.Colour, 75, 24)
 		}
 		if k.atBird(f.At) {
 			k.fx.sparks(f.At.add(point{0, -5}), 26, birdGlow, 1.2)

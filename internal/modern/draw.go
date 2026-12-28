@@ -269,6 +269,7 @@ func (k *Look) drawFront() error {
 	k.drawPortals(shine)
 	k.drawHatchling(front, shine)
 	k.drawBirds(front, shine)
+	k.drawFoes(front, shine)
 
 	f := &k.figure
 	if f.Shown && f.At.Y <= screen.PlayHeight+2 {
@@ -576,6 +577,7 @@ func (k *Look) drawLight() {
 	k.portalLights(light)
 	k.hatchlingLights(light)
 	k.birdLights(light)
+	k.foeLights(light)
 	for _, f := range k.fx.flashes {
 		light(f.At, f.Colour.mul(f.Life/f.Total), f.Radius)
 	}

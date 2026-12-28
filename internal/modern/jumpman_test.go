@@ -26,7 +26,7 @@ func jumpman(t *testing.T) *cartridge.Cartridge {
 // ladders too. The levels in odd have places it doesn't read yet, where
 // shapes overlap or are heaped up: to be seen to as they get the modern look.
 func TestReadPixels(t *testing.T) {
-	odd := map[string]bool{"5": true, "13": true, "21": true, "22": true, "24": true, "25": true, "29": true}
+	odd := map[string]bool{"13": true, "21": true, "22": true, "24": true, "25": true, "29": true}
 	jumpman(t).EachLevel(func(where string, cl *cartridge.Level) {
 		n, _, _ := strings.Cut(strings.TrimPrefix(where, "level "), ",")
 		if cl.Shapes == nil || odd[n] {
@@ -156,11 +156,16 @@ func TestJumpmanBombs(t *testing.T) {
 // Only the levels done have the modern look, and the other cartridges none.
 func TestJumpmanShows(t *testing.T) {
 	for _, c := range cartridge.Included() {
-		r := startLevel(t, c, 2, new([2]input.Controller))
-		var k Look
-		play(t, r, &k, 450)
-		if got := Shows(r.Game); got != c.Original {
-			t.Errorf("%s's level 2: shows %v", c.Title, got)
+		for _, n := range []byte{jumpmanLevels, jumpmanLevels + 1} {
+			if !c.Original && int(n) > len(c.Levels) {
+				continue
+			}
+			r := startLevel(t, c, n, new([2]input.Controller))
+			var k Look
+			play(t, r, &k, 450)
+			if got, want := Shows(r.Game), c.Original || c.Title == jumpmanTitle && n <= jumpmanLevels; got != want {
+				t.Errorf("%s's level %d: shows %v", c.Title, n, got)
+			}
 		}
 	}
 }

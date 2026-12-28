@@ -41,7 +41,10 @@ func readPixels(b *screen.Bitmap) *level {
 	}
 	runs := make([][]run, screen.Width)
 	for x := range runs {
-		girder := func(y int) bool { return at(x, y) == pixelGirder && !inRope(x, y) }
+		girder := func(y int) bool {
+			c := at(x, y)
+			return (c == pixelGirder || c == pixelGable) && !inRope(x, y)
+		}
 		for y := 0; y < screen.PlayHeight; y++ {
 			if !girder(y) {
 				continue
@@ -63,6 +66,7 @@ func readPixels(b *screen.Bitmap) *level {
 		}
 	}
 	bridge(runs, at)
+	underRopes(runs, l.Ropes, at)
 	for x, rs := range runs {
 		for _, r := range rs {
 			for y := r.top; y < min(r.top+r.thick, screen.PlayHeight); y++ {
@@ -127,6 +131,37 @@ func bridge(runs [][]run, at func(x, y int) byte) {
 					runs[c] = append(keep, run{top, pieceHeight})
 				}
 				break
+			}
+		}
+	}
+}
+
+// underRopes puts back a girder's end behind a rope: girder shows between the
+// rope's turns, and goes on whole at one side of it only.
+func underRopes(runs [][]run, ropes []rope, at func(x, y int) byte) {
+	for _, r := range ropes {
+		left := int(r.X) - 2
+		if left < 1 || left+4 >= len(runs) {
+			continue
+		}
+		for _, side := range []int{left - 1, left + 4} {
+			for _, g := range runs[side] {
+				if g.thick != pieceHeight || float64(g.top+pieceHeight) <= r.Top || float64(g.top) >= r.Bottom {
+					continue
+				}
+				shows := false
+				for x := left; x < left+4; x++ {
+					shows = shows || at(x, g.top) == pixelGirder || at(x, g.top+pieceHeight-1) == pixelGirder
+				}
+				for x := left; x < left+4 && shows; x++ {
+					keep := runs[x][:0:0]
+					for _, o := range runs[x] {
+						if o.top+o.thick <= g.top || o.top >= g.top+pieceHeight {
+							keep = append(keep, o)
+						}
+					}
+					runs[x] = append(keep, g)
+				}
 			}
 		}
 	}
