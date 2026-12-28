@@ -2,7 +2,9 @@ package game
 
 import (
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,6 +13,7 @@ import (
 	"jumpman/internal/psg"
 	"jumpman/internal/scene"
 	"jumpman/internal/screen"
+	"jumpman/internal/soundset"
 )
 
 // shot is the colour the screen shows at each pixel.
@@ -325,6 +328,132 @@ func TestTitleMarquee(t *testing.T) {
 	}
 	if got := fmt.Sprint(changes); got != "[671 862 863 1651]" {
 		t.Errorf("the bottom line changes between blank and not on %s", got)
+	}
+}
+
+// TestDemoLevel: from frame 1662 he walks off the title and jumps onto the demo
+// level, and plays it to his place at the top left; he and the level's two
+// sprites are in the original's places, with its pictures, on its frames
+// (testdata/jm-demo-moves.txt). FIRE shows for every other 30 frames, and the
+// sprites' 4 sounds are heard where they are there.
+func TestDemoLevel(t *testing.T) {
+	b, err := os.ReadFile("testdata/jm-demo-moves.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type place struct{ x, y, picture int }
+	moves := map[int][3]place{}
+	for _, line := range strings.Split(string(b), "\n")[1:] {
+		var n int
+		var p [3]place
+		if _, err := fmt.Sscanf(line, "%d %x %x %d %x %x %d %x %x %d", &n, &p[0].x, &p[0].y, &p[0].picture,
+			&p[1].x, &p[1].y, &p[1].picture, &p[2].x, &p[2].y, &p[2].picture); err == nil {
+			moves[n] = p
+		}
+	}
+	if len(moves) < 600 {
+		t.Fatalf("%d moves to compare", len(moves))
+	}
+	c := *faithful(t)
+	set := *c.SoundSet
+	set.Events = maps.Clone(set.Events)
+	c.SoundSet = &set
+	n := 0
+	var heard []string
+	for _, name := range []string{"title-fall", "bullet", "title-anim-2", "title-anim-1"} {
+		play := set.Events[name]
+		set.Events[name] = func(c soundset.Context) {
+			if n > 0 {
+				heard = append(heard, fmt.Sprint(name, " ", n))
+			}
+			play(c)
+		}
+	}
+	m := startMenuGame(t, &c)
+	defer m.Stop()
+	// shown is how a sprite of the original's at SprX x, SprY y is here.
+	shown := func(p place, colour byte) screen.Sprite {
+		s := screen.Sprite{Y: byte(p.y - 35), Pattern: byte(0xC0 + 4*(p.picture-1)), Colour: colour}
+		placeSprite(&s, (3*(p.x-0x30)+1)>>1+8)
+		return s
+	}
+	var want [3]place
+	for ; n < 2998; n++ {
+		m.run(1)
+		if n < 1662 {
+			continue
+		}
+		if p, ok := moves[n]; ok {
+			want = p
+		}
+		j := &m.Game.Jumpman
+		// Landing on a rope on the tick that loads an input, he keeps the jump's
+		// picture for its 2 frames there: JoyDX has the last one's way still.
+		turning := n == 2178 || n == 2179
+		if got := (place{j.Atari.Clock + 0x30, int(j.Y + 35), int(j.Atari.Picture)}); got != want[0] && !(turning && got.x == want[0].x && got.y == want[0].y) {
+			t.Fatalf("frame %d: he's at %02X, %02X, picture %d, want %02X, %02X, picture %d", n, got.x, got.y, got.picture, want[0].x, want[0].y, want[0].picture)
+		}
+		for i, p := range want[1:] {
+			colour := byte(12) // the climber's, $C6
+			switch {
+			case i == 0 && n >= 2758: // $CA
+				colour = 3
+			case i == 1 && n >= 2758: // $55
+				colour = 13
+			case i == 1 || n >= 2668: // $2A, $1A
+				colour = 10
+			}
+			got := m.Game.SpriteAttrs[scene.FirstPathSprite+i]
+			onList := slices.Contains(m.Game.SpriteList(), byte(scene.FirstPathSprite+i))
+			if p.picture == 0 {
+				if onList && got.Colour&0x0F != 0 {
+					t.Fatalf("frame %d: sprite %d is seen, before its place", n, i+3)
+				}
+				continue
+			}
+			if s := shown(p, colour); !onList || got != s && (got.Y != hiddenY || s.Y != hiddenY) {
+				t.Fatalf("frame %d: sprite %d is %v (on the list: %v), want %v: %02X, %02X, picture %d", n, i+3, got, onList, s, p.x, p.y, p.picture)
+			}
+		}
+		if n < 1735 {
+			continue
+		}
+		// The screen: black from 1735, the text from 1774, the level from 1775.
+		at := shot(m.Game)
+		wantFire := 1
+		if n >= 1774 && (n-1774)/30%2 == 0 {
+			if wantFire = 10; n < 1804 {
+				wantFire = 9
+			}
+		}
+		if fire := at(107, 184); fire != wantFire {
+			t.Fatalf("frame %d: FIRE is colour %d, want %d", n, fire, wantFire)
+		}
+		seen := 0 // his pixels, white and light blue, in the box his sprites take
+		for y := max(j.signedY(), 0); y < j.signedY()+16; y++ {
+			for x := max(atariX(j.Atari.Clock)-2, 0); x < atariX(j.Atari.Clock)+16 && x < screen.Width; x++ {
+				if c := at(x, y); c == 15 || c == 7 {
+					seen++
+				}
+			}
+		}
+		if seen < 12 && j.signedY() >= 0 { // his last jump goes over the top
+			t.Fatalf("frame %d: %d of his pixels are seen", n, seen)
+		}
+		if push, girder := at(35, 176), at(20, 168); (push == 12) != (n >= 1774) || (girder == 4) != (n >= 1775) {
+			t.Fatalf("frame %d: the text is colour %d, the bottom girder %d", n, push, girder)
+		}
+	}
+	m.run(1)
+	if j := &m.Game.Jumpman; j.Atari.Clock+0x30 != 92 || int(j.Y)+35 != 38 {
+		t.Errorf("on frame 2998 he's at %d, %d, want 92, 38", j.Atari.Clock+0x30, int(j.Y)+35)
+	}
+	m.run(300)
+	if j := &m.Game.Jumpman; j.Atari.Clock+0x30 != 92 || int(j.Y)+35 != 38 {
+		t.Errorf("after it he doesn't stay there: %d, %d", j.Atari.Clock+0x30, int(j.Y)+35)
+	}
+	if got, want := fmt.Sprint(heard), "[title-fall 1780 bullet 2082 bullet 2404 title-anim-2 2668 title-anim-1 2758]"; got != want {
+		t.Errorf("heard %s, want %s", got, want)
 	}
 }
 

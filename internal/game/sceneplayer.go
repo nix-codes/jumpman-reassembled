@@ -146,10 +146,11 @@ func (pl *scenePlayer) frame(g *Game) {
 	}
 }
 
-// drawPlayer draws the player, their only sprites.
+// drawPlayer draws the player, and the paths' sprites behind them.
 func (a *sceneAnims) drawPlayer(g *Game) {
 	g.spriteListReset()
 	g.addPlayer()
+	a.addPaths(g)
 	g.updateSprites()
 	g.Screen.Up = a.field(g).up
 }

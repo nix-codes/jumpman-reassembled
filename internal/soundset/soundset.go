@@ -225,15 +225,27 @@ var (
 // Menus are those of a cartridge with a menu of its own.
 var Menus = []Event{MenuOpen, MenuNext, WinLife}
 
+// The events of a cartridge's own scenes, silent but in a set that has them: the
+// Atari 800 Jumpman's demo level's (AnimSounds), but the bullet. The fall is only
+// its start.
+var (
+	DemoHum    = Event{Name: "title-anim-1", JMJ: func(Context) {}}
+	DemoWarble = Event{Name: "title-anim-2", JMJ: func(Context) {}}
+	DemoFall   = Event{Name: "title-fall", JMJ: func(Context) {}}
+)
+
+// Scenes are those of scenes.
+var Scenes = []Event{DemoHum, DemoWarble, DemoFall}
+
 // Core are the events of the game itself, on any cartridge.
 var Core = []Event{
 	Title, LevelStart, LevelEnd, Death, HighScores, TableEnd, Ending, KeyClick, Initial,
 	Bullet, BonusTick, LifeBonus, ExtraLife, Jump, Land, BombTake, Fall, FallStep, FallEnd, Appear, Walk, Climb,
 }
 
-// Named is the event of the game itself (Core) called name.
+// Named is the event of the game itself (Core), or of scenes, called name.
 func Named(name string) (Event, bool) {
-	for _, e := range Core {
+	for _, e := range slices.Concat(Core, Scenes) {
 		if e.Name == name {
 			return e, true
 		}
@@ -241,10 +253,10 @@ func Named(name string) (Event, bool) {
 	return Event{}, false
 }
 
-// Names are the names of the game's own events (Core).
+// Names are the names of the events Named knows.
 func Names() []string {
 	var names []string
-	for _, e := range Core {
+	for _, e := range slices.Concat(Core, Scenes) {
 		names = append(names, e.Name)
 	}
 	return names

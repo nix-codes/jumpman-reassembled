@@ -108,9 +108,13 @@ type Key struct {
 // the game's tiles, which draw draws), in player 1's colours, blank.
 //
 // "pixels" has a colour for each pixel, and steps of its own (pixels.go).
+// With KeepPlayer its player (player.go) stays as they are, in a jump too, and
+// goes on in what's drawn on it, in front of it again; without, the screen
+// takes them off.
 type Screen struct {
-	Mode     string `json:"mode"`
-	Backdrop int    `json:"backdrop"` // a colour, 1-15
+	Mode       string `json:"mode"`
+	Backdrop   int    `json:"backdrop"` // a colour, 1-15
+	KeepPlayer bool   `json:"keep_player,omitempty"`
 }
 
 // Tiles sets the patterns of characters from First on, a pattern being
@@ -465,6 +469,23 @@ func Parse(b []byte) (Scene, error) {
 	return s, s.Check()
 }
 
+// Plays is whether the scene plays the sound event called name.
+func (s Scene) Plays(name string) bool {
+	for _, st := range s {
+		if st.Sound == name {
+			return true
+		}
+		if st.Path != nil {
+			for _, path := range st.Path.Sprites {
+				if slices.ContainsFunc(path, func(e PathEntry) bool { return e.Sound == name }) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 // Check reports the first step that's wrong.
 func (s Scene) Check() error {
 	if len(s) == 0 {
@@ -479,7 +500,10 @@ func (s Scene) Check() error {
 			return fmt.Errorf("step %d: %w", i+1, err)
 		}
 		if st.Screen != nil {
-			mode, player, letters = st.Screen.Mode, false, nil
+			if st.Screen.KeepPlayer && (!player || st.Screen.Mode != ModePixels) {
+				return fmt.Errorf(`step %d: "keep_player" is for a screen of mode %q after a player step`, i+1, ModePixels)
+			}
+			mode, player, letters = st.Screen.Mode, st.Screen.KeepPlayer, nil
 		}
 		if err := st.checkPixels(mode, letters); err != nil {
 			return fmt.Errorf("step %d: %w", i+1, err)

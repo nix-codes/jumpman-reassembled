@@ -118,11 +118,16 @@ func (o Opening) String() string {
 }
 
 // SoundEvents are the sound events the cartridge's levels can play: the
-// game's own, and those of the kinds of hazard they have.
+// game's own, those of the kinds of hazard they have, and its scenes'.
 func (c *Cartridge) SoundEvents() []soundset.Event {
 	events := slices.Clone(soundset.Core)
 	if c.Menu != nil {
 		events = append(events, soundset.Menus...)
+	}
+	for _, e := range soundset.Scenes {
+		if c.TitleScreen.Plays(e.Name) || c.Ending.Plays(e.Name) {
+			events = append(events, e)
+		}
 	}
 	c.EachLevel(func(_ string, l *Level) {
 		for _, h := range l.Hazards {

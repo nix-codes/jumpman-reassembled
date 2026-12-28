@@ -236,7 +236,7 @@ func (a *sceneAnims) startPath(g *Game, p *scene.Path) {
 				}
 			}
 		}
-		s := &scene.PathSprite{Path: path}
+		s := &scene.PathSprite{Path: path, Clocks: p.Clocks}
 		run.sprites = append(run.sprites, s)
 		a.sprites[n] = s
 	}
@@ -289,7 +289,8 @@ func (a *sceneAnims) addPaths(g *Game) {
 				continue
 			}
 			n := run.Sprite + i
-			g.SpriteAttrs[n] = screen.Sprite{Y: s.Y, X: s.X, Pattern: byte(run.First + 4*s.Pattern), Colour: byte(s.Colour)}
+			g.SpriteAttrs[n] = screen.Sprite{Y: s.Y, Pattern: byte(run.First + 4*s.Pattern), Colour: byte(s.Colour)}
+			placeSprite(&g.SpriteAttrs[n], s.Left())
 			g.addSprite(byte(n))
 		}
 	}
@@ -329,7 +330,7 @@ func (a *sceneAnims) frame(g *Game) {
 	a.huesFrame(g)
 	a.playerFrame(g)
 	if !a.started {
-		if a.paths != nil || a.demo != nil {
+		if a.player == nil && (a.paths != nil || a.demo != nil) {
 			g.spriteListReset()
 			if a.demo != nil {
 				g.addPlayer()
@@ -373,7 +374,7 @@ func (a *sceneAnims) frame(g *Game) {
 // pixels mode for pixels.
 func (g *Game) sceneScreen(s *scene.Screen, a *sceneAnims) {
 	if s.Mode == scene.ModePixels {
-		g.scenePixels(byte(s.Backdrop), a)
+		g.scenePixels(s, a)
 		return
 	}
 	if s.Mode == scene.ModeTiles {

@@ -115,6 +115,8 @@ step 1 (saving comes with the editor):
   With `letters` of its own, wider than the font's, it can `print` them, and
   a `ticker` scrolls them through a window, some in another colour
   (`internal/scene/letters.go`).
+  A `path` step's sprites can go in the Atari's colour clocks (`clocks`), and
+  a new screen can keep its player (`keep_player`): the demo level's.
   Its player is Jumpman's (`internal/scene/player.go`): a `player` step
   moves them with input of its own on the shapes' `touch`, `poses` has them
   dance, `jolt` shows the screen some lines higher for some frames, and

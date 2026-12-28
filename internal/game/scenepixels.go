@@ -24,13 +24,18 @@ func (h *sceneHues) show(g *Game) {
 }
 
 // scenePixels clears the screen for a scene's pixels.
-func (g *Game) scenePixels(backdrop byte, a *sceneAnims) {
-	a.endPlayer(g)
-	a.player, a.jolt = nil, scene.Jolt{}
+func (g *Game) scenePixels(s *scene.Screen, a *sceneAnims) {
+	a.endPaths(g)
+	a.paths, a.saved = nil, nil
+	was := g.field
+	if !s.KeepPlayer {
+		a.endPlayer(g)
+		a.player, a.jolt = nil, scene.Jolt{}
+	}
 	g.clearScreen()
 	g.field = nil
 	g.pixelScreen()
-	g.setBackdrop(backdrop)
+	g.setBackdrop(byte(s.Backdrop))
 	g.Screen.Panel = new(screen.PanelBitmap)
 	g.Screen.PixelColours = new([16]byte)
 	for c := range g.Screen.PixelColours {
@@ -38,6 +43,13 @@ func (g *Game) scenePixels(backdrop byte, a *sceneAnims) {
 	}
 	a.hues, a.letters = nil, nil
 	a.touch = new(pixel.Touch)
+	if s.KeepPlayer {
+		f := *was.(*pixelField)
+		f.pix, f.touch = g.Screen.Pixels, a.touch
+		g.field = &f
+		g.loadSpritePatterns() // the screen's reset took them
+		a.drawPlayer(g)
+	}
 }
 
 // setPixel sets a pixel of a scene's screen, in the play area or below it.

@@ -13,7 +13,7 @@ import (
 // pixels, as the levels drawn in pixels have, for the Atari 800 Jumpman's
 // screens, which the tiles' two colours a line can't show. It has steps of
 // its own, those here, the letters' (letters.go) and the player's (player.go), and none of the tiles' but
-// sound, wait, key and skip:
+// path, sound, wait, key and skip:
 //
 //	{"screen": {"mode": "pixels", "backdrop": 1}}
 //	{"hues": {"colour": "6", "shown": "D4FDAEC7", "frames": 8}}
@@ -176,12 +176,12 @@ func (h Hues) check() error {
 func (st Step) checkPixels(mode string, l Letters) error {
 	own := st.Shapes != nil || st.Fill != nil || st.Print != nil || st.Hues != nil || st.Letters != nil || st.Ticker != nil ||
 		st.Player != nil || st.Poses != nil || st.Jolt != nil || st.Lower != nil
-	any := st.Screen != nil || st.Sound != "" || st.Wait != 0 || st.Key != nil || st.Skip
+	any := st.Screen != nil || st.Path != nil || st.Sound != "" || st.Wait != 0 || st.Key != nil || st.Skip
 	switch {
 	case own && mode != ModePixels:
 		return fmt.Errorf("shapes, fill, print, hues, letters, ticker, player, poses, jolt and lower are for a screen of mode %q", ModePixels)
 	case !own && !any && mode == ModePixels:
-		return fmt.Errorf("a screen of mode %q has only the steps shapes, fill, print, hues, letters, ticker, player, poses, jolt, lower, sound, wait, key and skip", ModePixels)
+		return fmt.Errorf("a screen of mode %q has only the steps shapes, fill, print, hues, letters, ticker, player, poses, jolt, lower, path, sound, wait, key and skip", ModePixels)
 	case st.Shapes != nil:
 		_, err := st.Shapes.Stamps()
 		return err

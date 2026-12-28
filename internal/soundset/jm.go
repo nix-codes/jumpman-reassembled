@@ -22,9 +22,9 @@ import (
 //	     keep their own areas, 0-6. Area 2, the title's, is free in play:
 //	     a hunter's fork (6), a snowflake (level 22's, 4),
 //	     a seeker's bleep (level 27's, 2)
-//	1-2  noise and its rate: level 17's birds, in play
+//	1-2  noise and its rate: level 17's birds, in play; the demo level's hum (8)
 //	3    tone 1: the bonus tick, a robot released, a vampire turning (JM's
-//	     priority 7)
+//	     priority 7), the demo level's warble (8)
 //	4    tone 1: the jump, a bomb taken (8)
 //	5    tone 1: an extra life, an initial entered (higher)
 //	6-7  noise and its rate (tone 3): the step clicks (4), a ball's
@@ -156,6 +156,9 @@ func newJM() *Set {
 		bleeps[c.Random()>>4&7](c)
 	}
 	jmCodeSounds(s, play(own("fall", noise...)))
+	set(DemoHum.Name, "title-anim-1", 1, 2) // under his steps, which there have a channel of their own
+	set(DemoWarble.Name, "title-anim-2", 3)
+	set(DemoFall.Name, "fall", noise...)
 	return s
 }
 

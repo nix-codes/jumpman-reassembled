@@ -5,6 +5,7 @@ import (
 	"jumpman/internal/hazard"
 	"jumpman/internal/input"
 	"jumpman/internal/pixel"
+	"jumpman/internal/screen"
 	"jumpman/internal/soundset"
 )
 
@@ -741,12 +742,18 @@ func (g *Game) atariDraw() {
 	for _, n := range []int{playerSprite1, playerSprite2} {
 		s := &g.SpriteAttrs[n]
 		s.Colour &^= earlyClock
-		s.X, s.Y = byte(x), g.Jumpman.Y
-		switch {
-		case x < -16 || x > 255:
-			s.Y = hiddenY
-		case x < 0:
-			s.X, s.Colour = byte(x+32), s.Colour|earlyClock
-		}
+		s.Y = g.Jumpman.Y
+		placeSprite(s, x)
+	}
+}
+
+// placeSprite puts a sprite's left edge at x, which can be off the screen.
+func placeSprite(s *screen.Sprite, x int) {
+	s.X = byte(x)
+	switch {
+	case x < -16 || x > 255:
+		s.Y = hiddenY
+	case x < 0:
+		s.X, s.Colour = byte(x+32), s.Colour|earlyClock
 	}
 }
