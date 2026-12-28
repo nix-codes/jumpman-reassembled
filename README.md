@@ -56,4 +56,7 @@ In the game:
 
 - **F10** opens a debug menu at any time and pauses the game. Up and down
   pick an item, left and right change the level, Enter (or Z or X)
-  chooses, and F10 or Escape closes it.
+  chooses, and F10 or Escape closes it. Its INFINITE LIVES makes deaths
+  take no lives.
+- **N** and **P** go to the next level and the one before, keeping the
+  lives and scores.

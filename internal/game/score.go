@@ -56,6 +56,9 @@ func (g *Game) extraLife() {
 // LOSE_LIFE: takes a life from the current player. It returns true when
 // that was their last; otherwise it redraws the lives.
 func (g *Game) loseLife() (last bool) {
+	if g.InfiniteLives {
+		return false
+	}
 	g.Players.Cur().Lives--
 	if g.Players.Cur().Lives == 0 {
 		return true

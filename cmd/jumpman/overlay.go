@@ -16,10 +16,13 @@ type overlay struct {
 	item  int  // the selected item: itemLevel or itemResume
 	level byte // the level itemLevel shows, 1 to levels
 	count byte // the cartridge's levels
+
+	infinite bool // deaths take no lives; kept as the overlay closes
 }
 
 const (
 	itemLevel = iota // LEVEL < n >: start a new game there
+	itemLives        // INFINITE LIVES: on or off
 	itemResume
 	numItems
 )
@@ -42,7 +45,7 @@ func (o *overlay) show(level byte, cart *cartridge.Cartridge) {
 	if level < 1 || level > n {
 		level = 1
 	}
-	*o = overlay{open: true, item: itemLevel, level: level, count: n}
+	*o = overlay{open: true, item: itemLevel, level: level, count: n, infinite: o.infinite}
 }
 
 // press answers a key. It returns the level to start a new game at, or 0.
@@ -56,11 +59,17 @@ func (o *overlay) press(k menuKey) (goTo byte) {
 		if o.item == itemLevel {
 			o.level = (o.level+o.count-2)%o.count + 1
 		}
+		o.switchLives()
 	case keyRight:
 		if o.item == itemLevel {
 			o.level = o.level%o.count + 1
 		}
+		o.switchLives()
 	case keyOK:
+		if o.item == itemLives {
+			o.switchLives()
+			return 0
+		}
 		o.open = false
 		if o.item == itemLevel {
 			return o.level
@@ -71,10 +80,17 @@ func (o *overlay) press(k menuKey) (goTo byte) {
 	return 0
 }
 
+// switchLives turns infinite lives on or off, on that item.
+func (o *overlay) switchLives() {
+	if o.item == itemLives {
+		o.infinite = !o.infinite
+	}
+}
+
 // The overlay's box, in 8x8 character cells, and its colours.
 const (
-	boxCol, boxRow   = 6, 8
-	boxCols, boxRows = 20, 8
+	boxCol, boxRow   = 4, 7
+	boxCols, boxRows = 24, 10
 )
 
 var (
@@ -101,9 +117,14 @@ func (o *overlay) draw(pix []byte) {
 			setPixel(pix, x, y, c)
 		}
 	}
-	text(pix, boxCol+7, boxRow+1, "DEBUG", textColour)
+	text(pix, boxCol+9, boxRow+1, "DEBUG", textColour)
+	lives := "OFF"
+	if o.infinite {
+		lives = "ON"
+	}
 	items := [numItems]string{
 		itemLevel:  "LEVEL   < " + levelText(o.level) + " >",
+		itemLives:  "INFINITE LIVES " + lives,
 		itemResume: "RESUME",
 	}
 	for i, s := range items {
@@ -113,7 +134,8 @@ func (o *overlay) draw(pix []byte) {
 		}
 		text(pix, boxCol+1, boxRow+3+i, mark+s, c)
 	}
-	text(pix, boxCol+1, boxRow+6, "F10: CLOSE", textColour)
+	text(pix, boxCol+1, boxRow+7, "N, P: NEXT, PREVIOUS", textColour)
+	text(pix, boxCol+1, boxRow+8, "F10: CLOSE", textColour)
 }
 
 func levelText(n byte) string { return fmt.Sprintf("%2d", n) }

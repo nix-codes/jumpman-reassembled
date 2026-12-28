@@ -132,6 +132,8 @@ type Game struct {
 	// DebugLevel, if not 0, is the level games start at: set by the
 	// debug menu (debug.go), not in the original.
 	DebugLevel byte
+	// InfiniteLives, a debug tool: a death takes no life.
+	InfiniteLives bool
 
 	// star and hash are where * and # restart the game (StarHash):
 	// PLAY_AGAIN and SELECTION_MENU, or in a level play its start.

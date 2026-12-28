@@ -19,8 +19,9 @@
 // -play replays a session recorded with coleco-reveng (its input by
 // frame), then hands over to the keyboard. -debug adds a debug menu on
 // F10 at any time, which pauses the game:
-// up and down pick an item, left and right the level, Enter (or Z, X)
-// chooses, F10 or Escape closes it.
+// up and down pick an item, left and right the level or infinite lives on
+// or off, Enter (or Z, X) chooses, F10 or Escape closes it. N and P go to
+// the next level and the one before, with the lives and score as they are.
 package main
 
 import (
@@ -54,7 +55,7 @@ func main() {
 	screenshot := flag.String("screenshot", "", "with -headless, save the last frame as a PNG")
 	play := flag.String("play", "", "session script to replay")
 	wav := flag.String("wav", "", "with -headless, save the sound as a WAV file")
-	debug := flag.Bool("debug", false, "add a debug menu on F10")
+	debug := flag.Bool("debug", false, "add a debug menu on F10 (levels, infinite lives), and N and P for the next level and the one before")
 	cartPath := flag.String("cartridge", "", "play the cartridge in this JSON file, without the cartridge menu")
 	level := flag.Int("level", 0, "play only this level of the cartridge, for one player")
 	speed := flag.Int("speed", 3, "with -level, the player's speed, 1-8 (frames between game-speed ticks)")
@@ -186,6 +187,7 @@ func (m *machine) start(cart *cartridge.Cartridge) error {
 	} else {
 		m.game = game.Start(cart, m.psg, &m.input)
 	}
+	m.game.Game.InfiniteLives = m.menu.infinite
 	m.frames = 0
 	m.picking = false
 	m.muted.Store(false)
@@ -247,6 +249,13 @@ func (m *machine) Update() error {
 		m.muted.Store(true)
 		return nil
 	}
+	if m.debug && !m.menu.open {
+		for key, by := range levelKeys {
+			if inpututil.IsKeyJustPressed(key) {
+				m.game.MoveLevel(by)
+			}
+		}
+	}
 	if m.menu.open {
 		for key, k := range menuKeys {
 			if inpututil.IsKeyJustPressed(key) {
@@ -255,6 +264,7 @@ func (m *machine) Update() error {
 				}
 			}
 		}
+		m.game.Game.InfiniteLives = m.menu.infinite
 		if !m.menu.open {
 			m.muted.Store(false)
 		}
@@ -274,6 +284,9 @@ func (m *machine) play(live func() input.Controller) {
 		m.pick.problem = err.Error()
 	}
 }
+
+// levelKeys are -debug's keys for the next level and the one before.
+var levelKeys = map[ebiten.Key]int{ebiten.KeyN: 1, ebiten.KeyP: -1}
 
 // menuKeys are the keys the debug menu answers.
 var menuKeys = map[ebiten.Key]menuKey{
