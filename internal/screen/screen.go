@@ -88,6 +88,9 @@ type Screen struct {
 	// PixelColours, if set, is the colour each of Pixels' colours is
 	// shown in.
 	PixelColours *[16]byte
+	// Panel, when set, is the lines below Pixels, where the status panel is,
+	// drawn over its tiles in the same way.
+	Panel *PanelBitmap
 	// Overlay, when set, is drawn over Pixels, in its colours, and stays
 	// where it is when they're shown higher (Up), as the sprites do; they
 	// are over it. With OverlayBehind it shows only where Pixels is 0.
@@ -119,6 +122,9 @@ type Dot struct {
 // Bitmap is a colour (0-15) for each pixel of the play area.
 type Bitmap [PlayHeight][Width]byte
 
+// PanelBitmap is a colour for each pixel below the play area.
+type PanelBitmap [Height - PlayHeight][Width]byte
+
 // Status register flags.
 const (
 	StatusFrame     = 0x80 // set at the end of each frame
@@ -135,7 +141,7 @@ func (s *Screen) Reset() {
 	s.ColourSet = -1
 	s.On, s.Interrupts, s.BigSprites = false, false, false
 	s.Backdrop = 0
-	s.Pixels, s.PixelColours, s.Up = nil, nil, 0
+	s.Pixels, s.Panel, s.PixelColours, s.Up = nil, nil, nil, 0
 	s.Overlay, s.OverlayBehind, s.Dots = nil, false, nil
 }
 

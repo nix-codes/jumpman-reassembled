@@ -53,7 +53,9 @@ In the game:
 - **0** pauses. Any of 1-9 resumes. The screen says to press 8, but any
   of them works.
 
-*JM LEVELS FAITHFUL* has the Atari 800 Jumpman's own menu: up and down
+*JM LEVELS FAITHFUL* starts with the picture of the Atari 800 Jumpman's title,
+with its tune, until a fire button or a digit is pressed. (Jumpman moving on it, the
+scrolling line and the demo aren't there yet.) Then it has Jumpman's own menu: up and down
 pick a game (some of the levels, all of them, or levels at random) and Z
 or X plays it, or its number, 1-5, does both; then 1-4 is the number of
 players. The speed isn't asked for: it's 4, and **1-8** in play change

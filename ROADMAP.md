@@ -108,7 +108,11 @@ step 1 (saving comes with the editor):
   frames, as Jumpman's title slides a block of its picture down 22
   lines (TitleScrollBitmap); on tiles each line is the picture redrawn
   a pixel lower on its characters, the cells it leaves cleared, so the
-  picture can take more characters on its way. Without them there's
+  picture can take more characters on its way. A screen of mode `pixels`
+  (2026-12-28) has a colour for each pixel instead, for Jumpman's title,
+  and steps of its own (`internal/scene/pixels.go`): `shapes` (a level's
+  `art` and `draw`), `fill`, `print` and `hues`, a colour that cycles.
+  Only the faithful cartridge uses it. Without a title and an ending there's
   none: the cartridge starts at the selection menu, and after its last
   level goes straight on to its levels at random (no defaults, the
   user's choice, 2026-12-05). Jumpman Junior Remade's title and ending are the

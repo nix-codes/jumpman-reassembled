@@ -170,11 +170,19 @@ func (s *Screen) Render(pix []byte) {
 	}
 	inPixels := s.Pixels != nil && s.Mode == Play && !s.UseTextNames
 	if inPixels {
-		for y := range PlayHeight {
-			for x, c := range s.Pixels[y] {
+		line := func(y int, colours *[Width]byte) {
+			for x, c := range colours {
 				if c != 0 {
 					set(x, y, Palette[shown(c&0x0F)&0x0F])
 				}
+			}
+		}
+		for y := range s.Pixels {
+			line(y, &s.Pixels[y])
+		}
+		if s.Panel != nil {
+			for y := range s.Panel {
+				line(PlayHeight+y, &s.Panel[y])
 			}
 		}
 	}

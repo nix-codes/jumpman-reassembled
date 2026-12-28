@@ -76,6 +76,10 @@ type Step struct {
 	Path    *Path    `json:"path,omitempty"`
 	Demo    *Demo    `json:"demo,omitempty"`
 	Cycle   *Cycle   `json:"cycle,omitempty"`
+	Shapes  *Shapes  `json:"shapes,omitempty"`
+	Fill    *Fill    `json:"fill,omitempty"`
+	Print   *Print   `json:"print,omitempty"`
+	Hues    *Hues    `json:"hues,omitempty"`
 	Wait    int      `json:"wait,omitempty"`
 	Key     *Key     `json:"key,omitempty"`
 	Skip    bool     `json:"skip,omitempty"`
@@ -96,6 +100,8 @@ type Key struct {
 //
 // "tiles" is its ending's: the play screen's characters (the font and
 // the game's tiles, which draw draws), in player 1's colours, blank.
+//
+// "pixels" has a colour for each pixel, and steps of its own (pixels.go).
 type Screen struct {
 	Mode     string `json:"mode"`
 	Backdrop int    `json:"backdrop"` // a colour, 1-15
@@ -431,8 +437,9 @@ func (a Art) check() error {
 
 // Screen modes.
 const (
-	ModeText  = "text"
-	ModeTiles = "tiles"
+	ModeText   = "text"
+	ModeTiles  = "tiles"
+	ModePixels = "pixels"
 )
 
 // The screen's size, in characters.
@@ -458,9 +465,16 @@ func (s Scene) Check() error {
 		return errors.New("a scene has at least one step")
 	}
 	screen, demo, dance, skip := false, false, false, false
+	mode := ""            // the screen's
 	arts := map[int]Art{} // the pictures drawn so far, by first character, where they are
 	for i, st := range s {
 		if err := st.check(screen, arts); err != nil {
+			return fmt.Errorf("step %d: %w", i+1, err)
+		}
+		if st.Screen != nil {
+			mode = st.Screen.Mode
+		}
+		if err := st.checkPixels(mode); err != nil {
 			return fmt.Errorf("step %d: %w", i+1, err)
 		}
 		if st.Demo != nil {
@@ -528,21 +542,21 @@ func (st Step) check(screen bool, arts map[int]Art) error {
 	set := 0
 	for _, b := range []bool{st.Screen != nil, st.Tiles != nil, st.Text != nil, st.Draw != nil, st.Sound != "", st.Walk != nil,
 		st.Birds != nil, st.Fires != nil, st.Dance != nil, st.Art != nil, st.Colours != nil, st.Slide != nil, st.Marquee != nil, st.Path != nil,
-		st.Demo != nil, st.Cycle != nil, st.Wait != 0, st.Key != nil, st.Skip} {
+		st.Demo != nil, st.Cycle != nil, st.Shapes != nil, st.Fill != nil, st.Print != nil, st.Hues != nil, st.Wait != 0, st.Key != nil, st.Skip} {
 		if b {
 			set++
 		}
 	}
 	if set != 1 {
-		return fmt.Errorf("a step is one of screen, tiles, text, draw, sound, walk, birds, fires, dance, art, colours, slide, marquee, path, demo, cycle, wait, key or skip: this one has %d", set)
+		return fmt.Errorf("a step is one of screen, tiles, text, draw, sound, walk, birds, fires, dance, art, colours, slide, marquee, shapes, fill, print, hues, path, demo, cycle, wait, key or skip: this one has %d", set)
 	}
 	if st.Screen == nil && !st.Skip && !screen {
 		return errors.New("the first step that draws or shows something comes after a screen step")
 	}
 	switch {
 	case st.Screen != nil:
-		if st.Screen.Mode != ModeText && st.Screen.Mode != ModeTiles {
-			return fmt.Errorf("screen mode %q: the modes are %q and %q", st.Screen.Mode, ModeText, ModeTiles)
+		if st.Screen.Mode != ModeText && st.Screen.Mode != ModeTiles && st.Screen.Mode != ModePixels {
+			return fmt.Errorf("screen mode %q: the modes are %q, %q and %q", st.Screen.Mode, ModeText, ModeTiles, ModePixels)
 		}
 		if st.Screen.Backdrop < 1 || st.Screen.Backdrop > 15 {
 			return fmt.Errorf("backdrop %d: a colour is 1-15", st.Screen.Backdrop)

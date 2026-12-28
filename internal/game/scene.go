@@ -36,7 +36,7 @@ func (g *Game) sceneSteps(sc scene.Scene, a *sceneAnims) {
 	for _, st := range sc {
 		switch {
 		case st.Screen != nil:
-			g.sceneScreen(st.Screen)
+			g.sceneScreen(st.Screen, a)
 		case st.Tiles != nil:
 			for i, p := range st.Tiles.Patterns {
 				b, _ := scene.PatternBytes(p) // checked as the file was read
@@ -113,6 +113,8 @@ func (g *Game) sceneSteps(sc scene.Scene, a *sceneAnims) {
 					groups[grp] = byte(b.Colour<<4 | b.Background)
 				}
 			}
+		case st.Shapes != nil, st.Fill != nil, st.Print != nil, st.Hues != nil:
+			g.scenePixelStep(st, a)
 		case st.Wait > 0:
 			for range st.Wait {
 				if !g.sceneFrame(a) {
@@ -183,6 +185,7 @@ type sceneAnims struct {
 	saved               *pathSaved // what the paths' sprites and patterns were before them
 	demo                *sceneDemo // the demo, once started
 	cycles              []*sceneCycle
+	hues                []*sceneHues
 	skip                bool // a press ends the scene (a skip step has run)
 	held                bool // a button was down at the last read
 	pressed             bool // the last read was a press
@@ -316,6 +319,7 @@ func (a *sceneAnims) frame(g *Game) {
 		a.demo.frame(g)
 	}
 	a.cycleFrame(g)
+	a.huesFrame(g)
 	if !a.started {
 		if a.paths != nil || a.demo != nil {
 			g.spriteListReset()
@@ -357,8 +361,13 @@ func (a *sceneAnims) frame(g *Game) {
 
 // sceneScreen clears the screen and sets it up: in text mode as
 // TITLE_SCREEN does (TEXT_SCREEN), with the game's sprites ready, as
-// START has them for the title; in tiles mode as CONGRATULATIONS does.
-func (g *Game) sceneScreen(s *scene.Screen) {
+// START has them for the title; in tiles mode as CONGRATULATIONS does; in
+// pixels mode for pixels.
+func (g *Game) sceneScreen(s *scene.Screen, a *sceneAnims) {
+	if s.Mode == scene.ModePixels {
+		g.scenePixels(byte(s.Backdrop), a)
+		return
+	}
 	if s.Mode == scene.ModeTiles {
 		g.sceneTiles()
 		g.textNamesScreen(0) // in player 1's colours
