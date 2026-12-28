@@ -16,7 +16,7 @@ func (k *Look) load() error {
 		return nil
 	}
 	shaders := map[string]*ebiten.Shader{}
-	for _, n := range []string{"background", "light", "blur", "compose", "post", "fire"} {
+	for _, n := range []string{"background", "light", "blur", "compose", "post", "fire", "headquarters"} {
 		src, err := shaderFiles.ReadFile("shaders/" + n + ".kage")
 		if err != nil {
 			return err
@@ -82,11 +82,11 @@ func (k *Look) Draw(dst *ebiten.Image, g *game.Game) error {
 	if l.resize(max(1, min(fit, maxScale))); l.size != old {
 		k.drawn = nil
 	}
-	if k.drawn != k.level {
+	if k.drawn != k.level || k.drawnTheme != k.theme {
 		k.drawLevel()
-		k.drawn = k.level
+		k.drawn, k.drawnTheme = k.level, k.theme
 	}
-	if err := k.hud.update(g.Screen.Names(), l.size, l.scale); err != nil {
+	if err := k.hud.update(g.Screen.Names(), l.size, l.scale, &k.theme); err != nil {
 		return err
 	}
 
@@ -102,7 +102,7 @@ func (k *Look) Draw(dst *ebiten.Image, g *game.Game) error {
 	if k.dark {
 		ambient = 0.24 + 0.1*k.calm
 	}
-	k.shade(l.scene, "compose", map[string]any{"Ambient": rgb{0.75, 0.9, 1.25}.mul(ambient).vec()}, l.backFull, l.lightFull, l.front)
+	k.shade(l.scene, "compose", map[string]any{"Ambient": k.theme.Ambient.mul(ambient).vec()}, l.backFull, l.lightFull, l.front)
 	l.scene.DrawImage(l.shine, &ebiten.DrawImageOptions{Blend: ebiten.BlendLighter})
 	k.drawBloom()
 
@@ -146,9 +146,10 @@ func (k *Look) drawLevel() {
 	body, neon, blocks := canvas{l.girders, l.scale}, canvas{l.neon, l.scale}, canvas{k.blocks, lightScale}
 
 	for _, d := range k.level.Ladders {
-		drawLadder(body, neon, d, 1)
+		drawLadder(body, neon, d, 1, &k.theme)
 	}
 
+	t := &k.theme
 	for _, g := range k.level.Girders {
 		offset := func(dy float64) []point {
 			ps := make([]point, len(g.Top))
@@ -167,7 +168,11 @@ func (k *Look) drawLevel() {
 		blocks.polygon(band(0, g.Thick), rgb{1, 1, 1}.opaque())
 		first, last := g.Top[0].X, g.Top[len(g.Top)-1].X
 		if g.Thick >= 5 {
-			body.polygon(band(0, g.Thick), rgb{0.030, 0.038, 0.052}.alpha(0.93))
+			body.polygon(band(0, g.Thick), t.Web.alpha(0.93))
+			if t.Headquarters {
+				k.drawPosts(body, neon, g)
+				continue
+			}
 			// The web, zigzag between the two beams, and its rivets.
 			n := max(2, int(math.Round((last-first)/4)))
 			var zig []point
@@ -179,20 +184,20 @@ func (k *Look) drawLevel() {
 				}
 				zig = append(zig, point{x, y})
 			}
-			body.path(zig, 0.8, steel.mul(1.15).opaque())
-			body.polygon(band(0, 1.7), steel.mul(1.5).opaque())
-			body.polygon(band(g.Thick-1.5, g.Thick), steelDark.mul(1.6).opaque())
+			body.path(zig, 0.8, t.Beam.mul(1.15).opaque())
+			body.polygon(band(0, 1.7), t.Beam.mul(1.5).opaque())
+			body.polygon(band(g.Thick-1.5, g.Thick), t.BeamDark.mul(1.6).opaque())
 			for _, p := range zig {
-				body.circle(p, 0.55, steel.mul(2.1).opaque())
+				body.circle(p, 0.55, t.Beam.mul(2.1).opaque())
 			}
-			neon.path(offset(g.Thick-0.3), 0.3, girderGlow.mul(0.22).opaque())
+			neon.path(offset(g.Thick-0.3), 0.3, t.Girder.mul(0.22).opaque())
 		} else {
-			body.polygon(band(0, g.Thick), steelDark.opaque())
+			body.polygon(band(0, g.Thick), t.BeamDark.opaque())
 		}
 		edge := offset(0.35)
 		edge[0].X += 0.35
 		edge[len(edge)-1].X -= 0.35
-		neon.path(edge, 0.7, girderGlow.mul(0.85).opaque())
+		neon.path(edge, 0.7, t.Girder.mul(0.85).opaque())
 	}
 }
 
@@ -200,6 +205,13 @@ func (k *Look) drawBack() {
 	at := point{}
 	if k.figure.Shown {
 		at = point{k.figure.At.X/screen.Width*2 - 1, k.figure.At.Y/screen.PlayHeight*2 - 1}
+	}
+	if k.theme.Headquarters {
+		k.shade(k.layers.back, "headquarters", map[string]any{
+			"Time": float32(k.time), "Scale": float32(backScale), "Calm": float32(k.calm),
+			"Look": []float32{float32(at.X), float32(at.Y * 0.4)},
+		})
+		return
 	}
 	powered := 1.0
 	if k.dark { // the lights come back as the bombs are taken
@@ -271,12 +283,12 @@ func (k *Look) drawFront() error {
 		if !b.Shown {
 			continue
 		}
-		c := bulletGlow
+		c := b.Colour
 		for i := 1; i < k.trail; i++ {
 			fade := 1 - float64(i)/float64(k.trail)
 			d := b.Trail[i-1].sub(b.Trail[i])
 			if d.len() > 0 {
-				k.glows.spot(shine, b.Trail[i].lerp(b.Trail[i-1], 0.5), d.mul(1.4), 1.3*fade+0.2, rgb{0.35, 0.5, 1}.mul(fade*(0.35+0.5*b.Fast)))
+				k.glows.spot(shine, b.Trail[i].lerp(b.Trail[i-1], 0.5), d.mul(1.4), 1.3*fade+0.2, b.TrailColour.mul(fade*(0.35+0.5*b.Fast)))
 			}
 		}
 		k.glows.round(shine, b.At, 5.5, c.mul(0.35+0.25*b.Fast))
@@ -285,7 +297,7 @@ func (k *Look) drawFront() error {
 	}
 	for i, m := range k.motes {
 		b := 0.10 + 0.09*math.Sin(k.time*1.3+float64(i)*2.1)
-		k.glows.round(shine, m, 0.5+0.15*float64(i%4), rgb{0.5, 0.8, 1}.mul(b))
+		k.glows.round(shine, m, 0.5+0.15*float64(i%4), k.theme.Motes.mul(b))
 	}
 	for _, p := range k.fx.particles {
 		c := p.Colour.mul(min(1, 1.6*p.Life/p.Total))
@@ -310,9 +322,9 @@ func (k *Look) drawFront() error {
 // drawRope draws a rope as two strands of light twisted together, which
 // run the way it carries the player. It sways, more with him on it.
 func (k *Look) drawRope(front, shine canvas, r rope, power float64) {
-	c, way := downGlow, 1.0
+	c, way := k.theme.Down, 1.0
 	if r.Up {
-		c, way = upGlow, -1
+		c, way = k.theme.Up, -1
 	}
 	sway := 0.35
 	if f := &k.figure; f.Shown && f.Pose == riding && math.Abs(f.At.X-r.X) < 5 && f.At.Y > r.Top && f.At.Y-10 < r.Bottom {
@@ -349,6 +361,11 @@ func (k *Look) beat(i int) float64 {
 
 func (k *Look) drawBomb(front, shine canvas, at point, i int) {
 	beat := k.beat(i)
+	bombGlow := k.theme.Bomb
+	if k.theme.Headquarters {
+		k.drawCross(front, shine, at, i)
+		return
+	}
 	for n := range 4 {
 		sin, cos := math.Sincos(float64(n)*math.Pi/2 + math.Pi/4)
 		d := point{cos, sin}
@@ -379,8 +396,8 @@ func (k *Look) drawFigure(front, shine canvas) {
 	// The scarf.
 	for i := len(f.Scarf) - 1; i > 0; i-- {
 		w := 1.35 - 0.12*float64(i)
-		front.line(f.Scarf[i-1], f.Scarf[i], w, scarfGlow.mul(0.9).opaque())
-		shine.line(f.Scarf[i-1], f.Scarf[i], w*0.6, scarfGlow.mul(0.42).opaque())
+		front.line(f.Scarf[i-1], f.Scarf[i], w, k.theme.Scarf.mul(0.9).opaque())
+		shine.line(f.Scarf[i-1], f.Scarf[i], w*0.6, k.theme.Scarf.mul(0.42).opaque())
 	}
 
 	// Falling, he shines more, to be seen where his light doesn't reach.
@@ -409,8 +426,8 @@ func (k *Look) drawFigure(front, shine canvas) {
 	limb(shoulder, j.Hands[back], 2.3, -kneeing(back), 0.72, suitDark)
 	limb(hip, j.Feet[back], 2.3, kneeing(back), 0.85, suitDark)
 	front.line(hip, chest, 2.45, rgb{0.02, 0.025, 0.04}.opaque())
-	front.line(hip, chest, 2.0, gold.opaque())
-	shine.line(hip, chest, 1.1, gold.mul(0.26).opaque())
+	front.line(hip, chest, 2.0, k.theme.Torso.opaque())
+	shine.line(hip, chest, 1.1, k.theme.Torso.mul(0.26).opaque())
 	if fromBehind { // his pack
 		front.line(hip.lerp(chest, 0.45), chest, 1.5, suitDark.opaque())
 		shine.circle(chest.lerp(hip, 0.3), 0.4, visor.mul(0.8).opaque())
@@ -529,7 +546,7 @@ func (k *Look) drawLight() {
 	}
 
 	for i, b := range k.level.Bombs {
-		light(b.add(point{0, -1}), rgb{1.0, 0.27, 0.12}.mul(0.30+0.55*k.beat(i)), 50)
+		light(b.add(point{0, -1}), k.bombLight().mul(0.30+0.55*k.beat(i)), 50)
 	}
 	if f := &k.figure; f.Shown && f.At.Y <= screen.PlayHeight+2 {
 		lamp, radius := 0.62, 62.0
@@ -543,7 +560,7 @@ func (k *Look) drawLight() {
 	}
 	for _, b := range k.bullet {
 		if b.Shown {
-			light(b.At, rgb{0.45, 0.6, 1}.mul(0.4+0.5*b.Fast), 34+18*b.Fast)
+			light(b.At, b.LightColour.mul(0.4+0.5*b.Fast), 34+18*b.Fast)
 		}
 	}
 	for _, f := range k.fires {

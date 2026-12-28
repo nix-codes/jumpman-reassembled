@@ -52,7 +52,7 @@ func spriteLadders(s *screen.Screen) []ladder {
 			}
 		}
 		if !found {
-			ls = append(ls, ladder{left, top, top + spriteHeight})
+			ls = append(ls, ladder{left, top, top + spriteHeight, firstRung})
 		}
 	}
 	return ls
@@ -116,15 +116,16 @@ func (m *movingLadder) end(way float64) point {
 	return point{m.Left + railGap/2, y}
 }
 
-// drawLadder draws a ladder: its body, and its neon at a brightness.
-func drawLadder(body, neon canvas, d ladder, bright float64) {
+// drawLadder draws a ladder: its body, and its neon at a brightness, in
+// t's colours.
+func drawLadder(body, neon canvas, d ladder, bright float64, t *theme) {
 	for _, x := range []float64{d.Left, d.Left + railGap} {
-		body.line(point{x, d.Top}, point{x, d.Bottom}, 1.9, steel.opaque())
-		neon.line(point{x, d.Top + 0.3}, point{x, d.Bottom - 0.3}, 0.55, ladderGlow.mul(0.85*bright).opaque())
+		body.line(point{x, d.Top}, point{x, d.Bottom}, 1.9, t.Rail.opaque())
+		neon.line(point{x, d.Top + 0.3}, point{x, d.Bottom - 0.3}, 0.55, t.Ladder.mul(0.85*bright).opaque())
 	}
-	for y := d.Top + 3; y < d.Bottom; y += 8 {
-		body.line(point{d.Left, y}, point{d.Left + railGap, y}, 1.6, steel.opaque())
-		neon.line(point{d.Left + 0.8, y - 0.35}, point{d.Left + railGap - 0.8, y - 0.35}, 0.5, ladderGlow.mul(0.6*bright).opaque())
+	for y := d.Top + d.Rung; y < d.Bottom; y += 8 {
+		body.line(point{d.Left, y}, point{d.Left + railGap, y}, 1.6, t.Rail.opaque())
+		neon.line(point{d.Left + 0.8, y - 0.35}, point{d.Left + railGap - 0.8, y - 0.35}, 0.5, t.Ladder.mul(0.6*bright).opaque())
 	}
 }
 
@@ -132,7 +133,7 @@ func (k *Look) drawLadders(front, shine canvas, power float64) {
 	power = max(0, power)
 	for i := range k.ladders {
 		m := &k.ladders[i]
-		drawLadder(front, shine, m.ladder, power*(1.1+0.6*m.Surge))
+		drawLadder(front, shine, m.ladder, power*(1.1+0.6*m.Surge), &k.theme)
 		for _, way := range []float64{-1, 1} {
 			bright := 0.45 // the end it's heading for
 			if way == -m.Way {

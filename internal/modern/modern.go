@@ -1,11 +1,13 @@
 // Package modern shows the game with modern graphics: lights that cast
 // shadows, glow, particles, a jointed Jumpman who moves smoothly, over a
-// view of Jupiter. It's a prototype, for Jumpman Junior's 12 levels.
+// view of Jupiter. It's a prototype, for Jumpman Junior's 12 levels
+// and the first of Jumpman's (JM LEVELS FAITHFUL), each game with a theme of
+// its own (theme.go).
 //
 // It only reads the game, between frames: the game plays as it does with
 // the original's graphics, to the frame. What it shows it finds in the
-// video chip's tables (tiles and sprites) and the player's state; level 4's
-// stones it tells apart by the game's own sprite table.
+// video chip's tables (tiles and sprites), a level's pixels and the player's
+// state; level 4's stones it tells apart by the game's own sprite table.
 //
 // A frame is drawn in layers: the backdrop; the light, at a lower
 // resolution; the front, what stands in the light; and the glow, what
@@ -63,8 +65,10 @@ const (
 // Look is the modern look.
 type Look struct {
 	time         float64 // seconds
+	theme        theme
 	names        playNames
-	shown        bool // it was showing on the last frame
+	pixels       screen.Bitmap // Jumpman's levels are drawn in pixels, not in tiles
+	shown        bool          // it was showing on the last frame
 	level        *level
 	bombs        int     // at most so far, on this level
 	calm         float64 // the share of the bombs taken, moving smoothly
@@ -97,23 +101,25 @@ type Look struct {
 	hud          hud
 	glyphs       glyphs
 
-	shaders map[string]*ebiten.Shader
-	glow    *ebiten.Image
-	glows   glows
-	layers  layers
-	drawn   *level // the level layers.girders shows
-	blocks  *ebiten.Image
-	white   *ebiten.Image // a pixel
+	shaders    map[string]*ebiten.Shader
+	glow       *ebiten.Image
+	glows      glows
+	layers     layers
+	drawn      *level // the level layers.girders shows, and in what theme
+	drawnTheme theme
+	blocks     *ebiten.Image
+	white      *ebiten.Image // a pixel
 }
 
 // bullets are the bullets on screen, by their place in the sprite table.
 type bullets [3]struct {
-	Shown       bool
-	At          point
-	target      point
-	left, since int
-	Trail       [weaveTrail]point
-	Fast        float64 // 0 creeping, 1 fired
+	Shown                            bool
+	At                               point
+	target                           point
+	left, since                      int
+	Trail                            [weaveTrail]point
+	Fast                             float64 // 0 creeping, 1 fired
+	Colour, TrailColour, LightColour rgb
 }
 
 // The frames a bullet's trail lasts. Level 7's bullets weave: theirs is long
@@ -140,10 +146,10 @@ type layers struct {
 const lastLevel = 12
 
 // Shows reports whether g is at what the modern look is made for: the
-// play screen of one of the original's levels.
+// play screen of one of Junior's levels, or of one of Jumpman's that has it.
 func Shows(g *game.Game) bool {
 	s := &g.Screen
-	return g.Cartridge.Original && g.Level >= 1 && g.Level <= lastLevel && s.On && s.Mode == screen.Play && !s.UseTextNames
+	return showsJumpman(g) || g.Cartridge.Original && g.Level >= 1 && g.Level <= lastLevel && s.On && s.Mode == screen.Play && !s.UseTextNames
 }
 
 // Update moves the look on, after each frame of the game.
@@ -154,6 +160,12 @@ func (k *Look) Update(g *game.Game) {
 		k.fires, k.ladders, k.bars, k.burn = nil, nil, nil, 0
 		k.stones, k.built, k.letters, k.revealed = [4]stone{}, nil, nil, nil
 		k.portals, k.egg, k.chaser, k.birds = nil, egg{}, chaser{}, nil
+		return
+	}
+	k.theme = themeOf(g)
+	k.fx.theme = &k.theme
+	if k.theme.Headquarters {
+		k.updateJumpman(g)
 		return
 	}
 	k.dark = g.Level == darkLevel
@@ -191,7 +203,11 @@ func (k *Look) Update(g *game.Game) {
 	k.updateRevealed()
 	k.updateBuilt()
 	k.fx.update(k.level, k.wind)
+	k.updateMotes()
+}
 
+// updateMotes moves the dust in the air.
+func (k *Look) updateMotes() {
 	if len(k.motes) == 0 {
 		for range 46 {
 			k.motes = append(k.motes, point{between(0, screen.Width), between(0, screen.PlayHeight)})
@@ -217,12 +233,7 @@ func (k *Look) readTiles(names *playNames) {
 		}
 	}
 	if old == nil || !k.shown || changed > 24 {
-		k.bombs, k.calm = 0, 0
-		k.power = 0
-		k.fx, k.built = effects{}, nil
-		k.fires, k.ladders, k.bars, k.burn = nil, nil, nil, 0
-		k.stones, k.letters, k.revealed = [4]stone{}, nil, nil
-		k.portals, k.egg, k.chaser, k.birds = nil, egg{}, chaser{}, nil
+		k.restart()
 	}
 	k.bombs = max(k.bombs, len(k.level.Bombs))
 	if k.power == 0 {
@@ -233,6 +244,35 @@ func (k *Look) readTiles(names *playNames) {
 		return
 	}
 	k.showChanges(&was)
+}
+
+// restart forgets the level before.
+func (k *Look) restart() {
+	k.bombs, k.calm = 0, 0
+	k.power = 0
+	k.fx, k.built = effects{theme: &k.theme}, nil
+	k.fires, k.ladders, k.bars, k.burn = nil, nil, nil, 0
+	k.stones, k.letters, k.revealed = [4]stone{}, nil, nil
+	k.portals, k.egg, k.chaser, k.birds = nil, egg{}, chaser{}, nil
+}
+
+// updateJumpman is Update on one of Jumpman's levels.
+func (k *Look) updateJumpman(g *game.Game) {
+	s := &g.Screen
+	k.dark, k.wind = false, point{}
+	if k.level == nil || !k.shown || *s.Pixels != k.pixels {
+		k.readBitmap(s.Pixels)
+	}
+	k.shown = true
+	k.power = min(1, k.power+1.0/70)
+	if k.bombs > 0 {
+		k.calm += (1 - float64(len(k.level.Bombs))/float64(k.bombs) - k.calm) * 0.03
+	}
+	k.updateFigure(g)
+	k.trail = trailLength
+	k.updateBullets(s)
+	k.fx.update(k.level, k.wind)
+	k.updateMotes()
 }
 
 func (k *Look) updateFigure(g *game.Game) {
@@ -259,7 +299,7 @@ func (k *Look) updateFigure(g *game.Game) {
 		k.fx.dust(f.At, 7)
 	}
 	if f.Pose == tumbling && was != tumbling {
-		k.fx.sparks(f.At.add(point{0, -5}), 22, gold, 1.0)
+		k.fx.sparks(f.At.add(point{0, -5}), 22, k.theme.Torso, 1.0)
 		k.fx.flash(f.At.add(point{0, -5}), rgb{1, 0.25, 0.2}, 60, 20)
 		k.fx.shake = max(k.fx.shake, 1.5)
 		if k.atFire(f.At) || k.atStone(f.At) {
@@ -333,19 +373,24 @@ func (k *Look) updateBullets(s *screen.Screen) {
 				b.Trail[i] = at
 			}
 		}
+		b.Colour, b.TrailColour, b.LightColour = bulletGlow, rgb{0.35, 0.5, 1}, rgb{0.45, 0.6, 1}
+		if k.theme.Headquarters { // each level has a colour for them
+			b.TrailColour = lights[a.Colour&0x0F]
+			b.Colour, b.LightColour = b.TrailColour.mix(rgb{1, 1, 1}, 0.2), b.TrailColour
+		}
 		step := at.sub(b.target).len()
 		b.At = follow(b.At, b.target, at, &b.left, &b.since)
 		b.target = at
 		if step > 2 && b.Fast == 0 {
 			b.Fast = 1
-			k.fx.flash(b.At, bulletGlow, 60, 14)
-			k.fx.sparks(b.At, 16, bulletGlow, 0.9)
+			k.fx.flash(b.At, b.Colour, 60, 14)
+			k.fx.sparks(b.At, 16, b.Colour, 0.9)
 		}
 		copy(b.Trail[1:], b.Trail[:])
 		b.Trail[0] = b.At
 		if b.Fast > 0 && rand.IntN(3) == 0 {
 			k.fx.add(particle{At: b.At, V: point{between(-0.15, 0.15), between(-0.15, 0.15)},
-				Colour: rgb{0.35, 0.5, 1}, Size: 0.35, Life: between(12, 28), Drag: 0.97})
+				Colour: b.TrailColour, Size: 0.35, Life: between(12, 28), Drag: 0.97})
 		}
 	}
 	for ; n < len(k.bullet); n++ {

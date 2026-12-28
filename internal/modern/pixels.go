@@ -1,0 +1,325 @@
+package modern
+
+import (
+	"math"
+
+	"jumpman/internal/screen"
+)
+
+// Jumpman's levels, read back from their pixels as Junior's are from their
+// tiles (level.go). A pixel's own colour says what it's part of; the shapes
+// are the cartridge's: girders in pieces 6 pixels by 6 with holes in them,
+// ladders 10 wide, ropes 4 wide, and bombs 6 by 6.
+
+const (
+	pieceHeight   = 6 // a girder's
+	pixelBombSize = 6
+)
+
+// readPixels finds what the level is made of in b.
+func readPixels(b *screen.Bitmap) *level {
+	l := &level{}
+	at := func(x, y int) byte {
+		if x < 0 || x >= screen.Width || y < 0 || y >= screen.PlayHeight {
+			return 0
+		}
+		return b[y][x]
+	}
+
+	l.Ropes = pixelRopes(at, pixelGirder, true)
+	l.Ropes = append(l.Ropes, pixelRopes(at, pixelWavy, false)...)
+	l.Ladders = pixelLadders(at)
+	l.Bombs = pixelBombs(b)
+
+	inRope := func(x, y int) bool {
+		for _, r := range l.Ropes {
+			if r.Up && math.Abs(float64(x)+0.5-r.X) < 2 && float64(y) >= r.Top && float64(y) < r.Bottom {
+				return true
+			}
+		}
+		return false
+	}
+	runs := make([][]run, screen.Width)
+	for x := range runs {
+		girder := func(y int) bool { return at(x, y) == pixelGirder && !inRope(x, y) }
+		for y := 0; y < screen.PlayHeight; y++ {
+			if !girder(y) {
+				continue
+			}
+			// A whole piece, with its hole or without; or what's left of one,
+			// at the top as the level slides in, or under something.
+			thick := pieceHeight
+			if !girder(y+1) || !girder(y+4) || !girder(y+5) {
+				for thick = 1; thick < pieceHeight && girder(y+thick); thick++ {
+				}
+				if y == 0 && thick == 2 && girder(4) && girder(5) {
+					thick = 6
+				} else if y == 0 && thick <= 2 && girder(thick+2) { // the hole
+					thick += 4
+				}
+			}
+			runs[x] = append(runs[x], run{y, thick})
+			y += thick - 1
+		}
+	}
+	bridge(runs, at)
+	for x, rs := range runs {
+		for _, r := range rs {
+			for y := r.top; y < min(r.top+r.thick, screen.PlayHeight); y++ {
+				l.Solid[y][x] = true
+			}
+		}
+	}
+	l.Girders = joinRuns(runs, 1)
+	return l
+}
+
+// bridge puts back the girder behind ladders and bombs: between two whole
+// runs with nothing but them in between.
+func bridge(runs [][]run, at func(x, y int) byte) {
+	const widest = 14 // more than a ladder
+	covered := func(x, top int) bool {
+		for _, dy := range []int{0, 1, 4, 5} {
+			if at(x, top+dy) == 0 {
+				return false
+			}
+		}
+		return true
+	}
+	whole := func(x, top int) (run, bool) {
+		for _, r := range runs[x] {
+			if d := r.top - top; r.thick == pieceHeight && d >= -4 && d <= 4 {
+				return r, true
+			}
+		}
+		return run{}, false
+	}
+	for x := range runs {
+		for _, from := range runs[x] {
+			if from.thick != pieceHeight || x+1 >= len(runs) {
+				continue
+			}
+			if _, ok := whole(x+1, from.top); ok {
+				continue
+			}
+			for to := x + 2; to < min(x+widest, len(runs)); to++ {
+				end, ok := whole(to, from.top)
+				if !ok {
+					continue
+				}
+				tops, clear := make([]int, 0, widest), true
+				for c := x + 1; c < to; c++ {
+					top := from.top + int(math.Round(float64((end.top-from.top)*(c-x))/float64(to-x)))
+					clear = clear && (covered(c, top) || covered(c, from.top) || covered(c, end.top))
+					tops = append(tops, top)
+				}
+				if !clear {
+					break
+				}
+				for i, top := range tops {
+					c := x + 1 + i
+					keep := runs[c][:0:0]
+					for _, r := range runs[c] {
+						if r.top+r.thick <= top || r.top >= top+pieceHeight {
+							keep = append(keep, r)
+						}
+					}
+					runs[c] = append(keep, run{top, pieceHeight})
+				}
+				break
+			}
+		}
+	}
+}
+
+// pixelLadders are the ladders: two rails of 2 pixels, railGap
+// apart.
+func pixelLadders(at func(x, y int) byte) []ladder {
+	rail := func(x, y int) bool { return at(x, y) == pixelLadder && at(x+1, y) == pixelLadder }
+	rails := func(x, y int) bool { return rail(x, y) && rail(x+railGap, y) && at(x-1, y) != pixelLadder }
+	var ls []ladder
+	for x := range screen.Width - railGap - 1 {
+		for y := 0; y < screen.PlayHeight; y++ {
+			if !rails(x, y) {
+				continue
+			}
+			d := ladder{Left: float64(x + 1), Top: float64(y), Rung: -1}
+			for ; rails(x, y); y++ {
+				if d.Rung < 0 && rail(x+3, y) && rail(x+5, y) {
+					d.Rung = math.Mod(float64(y)+1-d.Top, 8)
+				}
+			}
+			if d.Rung == 0 { // cut through the middle of it
+				d.Rung = 8
+			}
+			if d.Rung < 0 { // none
+				d.Rung = float64(y)
+			}
+			d.Bottom = float64(y)
+			ls = append(ls, d)
+		}
+	}
+	return ls
+}
+
+// pixelRopes are the ropes of colour c: 2 pixels wide, going to and fro by
+// their width, every 2 lines those up and every 4 those down.
+func pixelRopes(at func(x, y int) byte, c byte, up bool) []rope {
+	// side is where the rope is at line y of the 4 pixels from x: -1 left, 1
+	// right, 0 it isn't there.
+	side := func(x, y int) int {
+		on := func(dx int) bool { return at(x+dx, y) == c }
+		switch {
+		case on(-1) || on(4):
+			return 0
+		case on(0) && on(1) && !on(2) && !on(3):
+			return -1
+		case !on(0) && !on(1) && on(2) && on(3):
+			return 1
+		}
+		return 0
+	}
+	stretch := 2 // lines on a side
+	if !up {
+		stretch = 4
+	}
+	var rs []rope
+	for x := range screen.Width - 3 {
+		n := len(rs)
+		for y := 0; y < screen.PlayHeight; y++ {
+			top, turns, same := y, 0, 0
+			for ; side(x, y) != 0; y++ {
+				if y > top && side(x, y) != side(x, y-1) {
+					turns, same = turns+1, 0
+				}
+				if same++; same > stretch { // it's something straight
+					break
+				}
+			}
+			if turns == 0 {
+				continue
+			}
+			// Going on under a girder, it's the same rope.
+			if len(rs) > n && float64(top)-rs[len(rs)-1].Bottom <= pieceHeight {
+				rs[len(rs)-1].Bottom = float64(y)
+				continue
+			}
+			rs = append(rs, rope{float64(x + 2), float64(top), float64(y), up})
+		}
+	}
+	return rs
+}
+
+// pixelBombs are the middles of the bombs.
+func pixelBombs(b *screen.Bitmap) []point {
+	var seen [screen.PlayHeight][screen.Width]bool
+	var at []point
+	for y := range b {
+		for x := range b[y] {
+			if b[y][x] != pixelBomb || seen[y][x] {
+				continue
+			}
+			left, bottom := x, y
+			seen[y][x] = true
+			for todo := [][2]int{{x, y}}; len(todo) > 0; {
+				p := todo[0]
+				todo = todo[1:]
+				left, bottom = min(left, p[0]), max(bottom, p[1])
+				for dy := -1; dy <= 1; dy++ {
+					for dx := -1; dx <= 1; dx++ {
+						nx, ny := p[0]+dx, p[1]+dy
+						if nx < 0 || nx >= screen.Width || ny < 0 || ny >= screen.PlayHeight || seen[ny][nx] || b[ny][nx] != pixelBomb {
+							continue
+						}
+						seen[ny][nx] = true
+						todo = append(todo, [2]int{nx, ny})
+					}
+				}
+			}
+			// By its bottom: at the top of the screen, sliding in, that's
+			// what there is of it.
+			at = append(at, point{float64(left) + pixelBombSize/2, float64(bottom+1) - pixelBombSize/2})
+		}
+	}
+	return at
+}
+
+// slid reports whether b is old moved down, as a new level comes in
+// (levelWipe in package game).
+func slid(b, old *screen.Bitmap) bool {
+	const by = 2
+	for y := by; y < len(b); y++ {
+		if b[y] != old[y-by] {
+			return false
+		}
+	}
+	return true
+}
+
+// newLook is how many pixels have to change at once for it to be another
+// level, not what a bomb does.
+const newLook = 3000
+
+// readBitmap takes in new pixels, as readTiles does tiles.
+func (k *Look) readBitmap(b *screen.Bitmap) {
+	old, was := k.level, k.pixels
+	k.level, k.pixels = readPixels(b), *b
+	changed := 0
+	for y := range b {
+		for x := range b[y] {
+			if b[y][x] != was[y][x] {
+				changed++
+			}
+		}
+	}
+	sliding := slid(b, &was)
+	if old == nil || !k.shown || changed > newLook && !sliding {
+		k.restart()
+	}
+	k.bombs = max(k.bombs, len(k.level.Bombs))
+	if k.power > 0 && !sliding {
+		k.showPixelChanges(old)
+	}
+}
+
+// showPixelChanges shows what a bomb's taking changed in the level.
+func (k *Look) showPixelChanges(old *level) {
+	now := k.level
+	for _, b := range old.Bombs {
+		there := false
+		for _, n := range now.Bombs {
+			there = there || n == b
+		}
+		if !there {
+			k.bombAt = b
+			k.fx.bombTaken(b)
+		}
+	}
+	// Girders, a piece at a time.
+	lost := func(x, y int) bool { return old.Solid[y][x] && !now.Solid[y][x] }
+	var done [screen.PlayHeight][screen.Width]bool
+	for x := range screen.Width {
+		for y := range screen.PlayHeight {
+			if done[y][x] || !lost(x, y) {
+				continue
+			}
+			for dy := range min(pieceHeight+2, screen.PlayHeight-y) {
+				for dx := range min(pieceHeight, screen.Width-x) {
+					done[y+dy][x+dx] = true
+				}
+			}
+			k.fx.girderLost(point{float64(x), float64(y)})
+		}
+	}
+	for _, d := range old.Ladders {
+		for y := d.Top; y < d.Bottom; y += 8 {
+			there := false
+			for _, n := range now.Ladders {
+				there = there || n.Left == d.Left && n.Top <= y+4 && n.Bottom > y+4
+			}
+			if !there {
+				k.fx.ladderLost(point{d.Left, y})
+			}
+		}
+	}
+}

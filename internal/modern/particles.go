@@ -48,6 +48,7 @@ type effects struct {
 	flashes   []flash
 	waves     []wave
 	shake     float64
+	theme     *theme
 }
 
 const maxParticles = 1500
@@ -94,7 +95,7 @@ func (e *effects) bombTaken(at point) {
 	e.flash(at, rgb{0.55, 1.0, 0.95}, 95, 34)
 	e.wave(at, 2.6)
 	e.sparks(at, 46, rgb{1.0, 0.62, 0.25}, 1.5)
-	e.sparks(at, 34, rgb{0.35, 0.95, 1.0}, 1.0)
+	e.sparks(at, 34, e.theme.Defused, 1.0)
 	e.shake = max(e.shake, 1.1)
 }
 
@@ -102,10 +103,10 @@ func (e *effects) bombTaken(at point) {
 func (e *effects) girderLost(at point) {
 	for range 5 {
 		e.chunks = append(e.chunks, chunk{At: at.add(point{between(0, 8), between(0, 6)}),
-			V: point{between(-0.4, 0.4), between(-0.9, 0.1)}, Spin: between(-0.2, 0.2), Size: between(1.2, 2.8), Life: 140, Glow: girderGlow})
+			V: point{between(-0.4, 0.4), between(-0.9, 0.1)}, Spin: between(-0.2, 0.2), Size: between(1.2, 2.8), Life: 140, Glow: e.theme.Girder})
 	}
-	e.sparks(at.add(point{4, 3}), 14, rgb{0.3, 1.0, 0.7}, 0.9)
-	e.flash(at.add(point{4, 3}), rgb{0.25, 0.8, 0.55}, 45, 26)
+	e.sparks(at.add(point{4, 3}), 14, e.theme.Broken, 0.9)
+	e.flash(at.add(point{4, 3}), e.theme.BrokenLight, 45, 26)
 	e.shake = max(e.shake, 1.8)
 }
 

@@ -34,14 +34,15 @@ var hudFont = sync.OnceValue(func() *opentype.Font {
 })
 
 type hud struct {
+	theme theme
 	names screen.Names // what img shows
 	size  image.Point
 	img   *ebiten.Image
 }
 
 // update draws the panel again if what it shows, or its size, changed.
-func (h *hud) update(names *screen.Names, size image.Point, scale float64) error {
-	if h.img != nil && h.names == *names && h.size == size {
+func (h *hud) update(names *screen.Names, size image.Point, scale float64, t *theme) error {
+	if h.img != nil && h.theme == *t && h.names == *names && h.size == size {
 		return nil
 	}
 	face, err := opentype.NewFace(hudFont(), &opentype.FaceOptions{Size: 9 * scale, DPI: 72, Hinting: font.HintingNone})
@@ -51,18 +52,21 @@ func (h *hud) update(names *screen.Names, size image.Point, scale float64) error
 	defer face.Close()
 	pic := image.NewRGBA(image.Rectangle{Max: size})
 	bar := image.Rect(0, int(screen.PlayHeight*scale), size.X, size.Y)
-	draw.Draw(pic, bar, image.NewUniform(rgb{0.010, 0.016, 0.034}.opaque()), image.Point{}, draw.Src)
+	draw.Draw(pic, bar, image.NewUniform(t.Panel.opaque()), image.Point{}, draw.Src)
 	bar.Max.Y = bar.Min.Y + max(1, int(scale*0.4))
-	draw.Draw(pic, bar, image.NewUniform(rgb{0.10, 0.42, 0.48}.opaque()), image.Point{}, draw.Src)
+	draw.Draw(pic, bar, image.NewUniform(t.PanelEdge.opaque()), image.Point{}, draw.Src)
 
 	d := font.Drawer{Dst: pic, Face: face}
 	for i, n := range names {
 		if n <= ' ' || n >= data.FirstTile || onPanel(names[:], i) { // level 8's letters: drawLetters
 			continue
 		}
-		c := hudLetters
+		if t.Headquarters && i < playRows*columns { // the tiles the level slides in on
+			continue
+		}
+		c := t.Letters
 		if n >= '0' && n <= '9' {
-			c = hudDigits
+			c = t.Digits
 		}
 		d.Src = image.NewUniform(c.opaque())
 		w := d.MeasureString(string(rune(n)))
@@ -77,13 +81,13 @@ func (h *hud) update(names *screen.Names, size image.Point, scale float64) error
 		h.img = ebiten.NewImage(size.X, size.Y)
 	}
 	h.img.WritePixels(pic.Pix)
-	h.names, h.size = *names, size
+	h.names, h.size, h.theme = *names, size, *t
 
 	c := canvas{h.img, scale}
 	for i, n := range names {
-		if n == lifeTile {
+		if n == lifeTile && !(t.Headquarters && i < playRows*columns) {
 			at := point{float64(i%columns*8 + 4), float64(i/columns*8 + 1)}
-			gold := hudDigits.opaque()
+			gold := t.Lives.opaque()
 			c.circle(at.add(point{0, 1}), 1.1, gold)
 			c.line(at.add(point{0, 2.6}), at.add(point{0, 4.2}), 1.3, gold)
 			c.path([]point{at.add(point{-2, 1.4}), at.add(point{0, 2.8}), at.add(point{2, 1.4})}, 0.7, gold)

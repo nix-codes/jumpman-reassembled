@@ -1,0 +1,201 @@
+//kage:unit pixels
+
+// Jumpman's backdrop: Jupiter Headquarters, down in the planet's clouds. Its
+// three command centers stand out of them; the first, the nearest, is
+// crumbling. Their lights come back as the bombs are taken.
+package main
+
+var Time float
+var Scale float // pixels a game pixel
+var Look vec2   // the player's place, -1 to 1
+var Calm float  // 0 to 1: the share of the bombs taken
+
+func hash(p vec2) float {
+	q := fract(p * vec2(0.1031, 0.1137))
+	q += dot(q, q.yx+33.33)
+	return fract((q.x + q.y) * q.x * 7.13)
+}
+
+func noise(p vec2) float {
+	i := floor(p)
+	f := fract(p)
+	f = f * f * (3 - 2*f)
+	return mix(mix(hash(i), hash(i+vec2(1, 0)), f.x), mix(hash(i+vec2(0, 1)), hash(i+vec2(1, 1)), f.x), f.y)
+}
+
+func fbm(p vec2) float {
+	v := 0.0
+	a := 0.5
+	for i := 0; i < 4; i++ {
+		v += a * noise(p)
+		p = p*2.03 + vec2(17.1, 9.2)
+		a *= 0.5
+	}
+	return v
+}
+
+// moon is a moon of radius r at at: its colour, and how much of p it covers.
+func moon(p, at vec2, r float, c vec3) vec4 {
+	d := (p - at) / r
+	l := length(d)
+	if l > 1.1 {
+		return vec4(0)
+	}
+	z := sqrt(max(1-l*l, 0))
+	light := clamp(dot(vec3(d, z), normalize(vec3(0.75, 0.35, 0.35))), 0, 1)
+	c *= (0.10 + 0.75*light) * (0.7 + 0.6*fbm(d*3+at))
+	return vec4(c, smoothstep(1.06, 0.94, l))
+}
+
+// lightning is how strong a flash is now, x where it is, in the clouds.
+func lightning(seed float) vec2 {
+	t := Time*0.31 + seed*7.7
+	n := floor(t)
+	in := fract(t)
+	on := step(0.62, hash(vec2(n, seed*3+1)))
+	flash := exp(-in*16) + 0.7*exp(-abs(in-0.16)*40)
+	return vec2(on*flash, hash(vec2(n, seed*5+2))*256)
+}
+
+// centre is a command center: a tower in tiers with a platform round each,
+// and a mast. at is the middle of its foot. It gives its colour and cover.
+func centre(p, at vec2, wide, high, seed, broken float, air vec3) vec4 {
+	q := vec2(p.x-at.x, at.y-p.y)
+	h := q.y / high
+	if h < 0 || h > 1.25 || abs(q.x) > wide*1.6 {
+		return vec4(0)
+	}
+	w := wide
+	if h > 0.38 {
+		w = wide * 0.68
+	}
+	if h > 0.66 {
+		w = wide * 0.42
+	}
+	if h > 0.86 {
+		w = wide * 0.18
+	}
+	if h > 0.97 {
+		w = 0.5
+	}
+	// Platforms.
+	for i := 0; i < 3; i++ {
+		f := 0.38 + 0.28*float(i)
+		if i == 2 {
+			f = 0.86
+		}
+		d := (h - f) * high
+		if d > -3 && d < 0.6 {
+			w = max(w, wide*(1.32-0.36*float(i))+d*0.8)
+		}
+	}
+	// The broken one ends in a jagged edge, and has holes.
+	top := 1.2
+	if broken > 0 {
+		top = 0.80 + 0.13*noise(vec2(q.x*0.55, seed)) + 0.05*hash(vec2(floor(q.x*0.8), seed))
+	}
+	edge := smoothstep(w+0.4, w-0.4, abs(q.x))
+	if h > top || edge <= 0 {
+		return vec4(0)
+	}
+	side := q.x / max(w, 0.5)
+	c := vec3(0.030, 0.022, 0.034) + vec3(0.085, 0.045, 0.030)*smoothstep(0.35, 1, side)
+	c *= 0.75 + 0.5*step(0.25, fract(q.y/11))
+	// Windows, more of them as the power comes back.
+	cell := floor(vec2(q.x+100, q.y) / vec2(2.5, 3.5))
+	in := fract(vec2(q.x+100, q.y) / vec2(2.5, 3.5))
+	n := hash(cell + seed)
+	power := 0.10 + 0.50*Calm
+	flicker := 1.0
+	if broken > 0 {
+		power = 0.05 + 0.42*Calm
+		flicker = 0.35 + 0.65*step(0.35*(1-Calm), hash(vec2(floor(Time*9), cell.x+cell.y*3)))
+	}
+	if n < power && h < 0.86 {
+		pane := step(0.25, in.x) * step(in.x, 0.8) * step(0.3, in.y) * step(in.y, 0.75)
+		tint := mix(vec3(0.95, 0.62, 0.24), vec3(0.45, 0.62, 1.0), step(0.72, hash(cell+seed+9)))
+		c += tint * pane * flicker * 0.42 * step(abs(side), 0.92)
+	}
+	// Fires inside the broken one, dying down.
+	if broken > 0 {
+		glow := smoothstep(0.50, 0.95, fbm(vec2(q.x*0.10+seed, q.y*0.07-Time*0.12))+0.22*smoothstep(0.50, 0.85, h))
+		glow *= 0.8 + 0.2*sin(Time*5+q.y*0.3)*sin(Time*3.1)
+		c += vec3(0.52, 0.15, 0.04) * glow * (1 - 0.85*Calm) * 0.62
+	}
+	return vec4(c+air, edge)
+}
+
+func Fragment(dst vec4, src vec2, color vec4) vec4 {
+	p := (dst.xy - imageDstOrigin()) / Scale
+
+	// The upper air, with the last stars and two of the moons.
+	sky := mix(vec3(0.014, 0.012, 0.036), vec3(0.120, 0.058, 0.044), smoothstep(0, 112, p.y))
+	sp := p + Look*0.6
+	cell := floor(sp / 6)
+	h := hash(cell + 5)
+	if h > 0.92 {
+		at := (cell + 0.2 + 0.6*vec2(hash(cell+11), hash(cell+23))) * 6
+		tw := 0.6 + 0.4*sin(Time*(0.6+h)+h*200)
+		sky += vec3(0.75, 0.66, 0.6) * tw * (h - 0.92) * 9 * smoothstep(0.5, 0, distance(sp, at)) * smoothstep(80, 10, p.y)
+	}
+	io := moon(p, vec2(126, 30)-Look*1.0, 10, vec3(0.62, 0.50, 0.22))
+	sky = mix(sky, io.rgb, io.a)
+	europa := moon(p, vec2(160, 20)-Look*0.8, 4.5, vec3(0.50, 0.50, 0.55))
+	sky = mix(sky, europa.rgb, europa.a)
+
+	a := lightning(1)
+	b := lightning(2)
+
+	// Jupiter's belts, seen from the side: long streaks, faster low down.
+	swirl := fbm(vec2(p.x*0.012+Time*0.010, p.y*0.05)) - 0.5
+	v := p.y + swirl*26
+	belt := 0.5 + 0.5*sin(v*0.155)
+	belt = mix(belt, 0.5+0.5*sin(v*0.37+1), 0.35)
+	streak := fbm(vec2(p.x*0.011-Time*0.016, v*0.24))
+	c := mix(vec3(0.125, 0.048, 0.032), vec3(0.270, 0.175, 0.110), belt) * (0.45 + 0.9*streak)
+	thick := smoothstep(34, 104, p.y+swirl*36)
+	sky = mix(sky, c, thick*0.88)
+	far := a.x * exp(-pow((p.x-a.y)/42, 2)-pow((p.y-104)/26, 2))
+	sky += vec3(0.30, 0.24, 0.42) * far * streak * 1.6
+
+	// The command centers, the farthest first, a bank of cloud before each.
+	for i := 0; i < 3; i++ {
+		f := float(i)
+		move := Look.x * (2 + 2.5*f)
+		tower := vec4(0)
+		air := vec3(0.075, 0.040, 0.034) * (1 - 0.42*f)
+		if i == 0 {
+			tower = centre(p, vec2(118-move, 150), 10, 84, 3, 0, air)
+		} else if i == 1 {
+			tower = centre(p, vec2(206-move, 166), 16, 128, 8, 0, air)
+		} else {
+			tower = centre(p, vec2(50-move, 182), 23, 158, 5, 1, air)
+			// Its smoke.
+			up := 60 - p.y
+			drift := p.x - (50 - move) - up*0.55
+			if up > -8 {
+				s := fbm(vec2(drift*0.055, p.y*0.045+Time*0.16))
+				w := 9 + up*0.42
+				s *= smoothstep(w, 0, abs(drift)) * smoothstep(-8, 10, up) * (1 - 0.75*Calm)
+				sky = mix(sky, vec3(0.050, 0.036, 0.040), clamp(s*1.7, 0, 0.85))
+			}
+		}
+		sky = mix(sky, tower.rgb, tower.a)
+
+		// The bank's top, in billows, lit along its edge.
+		x := p.x + move*1.4 + f*83
+		drift := Time * (0.6 + 0.7*f)
+		top := 128 + 17*f - 26*(fbm(vec2((x+drift)*0.021, f*4+Time*0.012))-0.45) - 7*(fbm(vec2((x+drift*1.6)*0.075, f*9))-0.45)
+		in := p.y - top
+		if in > 0 {
+			body := fbm(vec2((x+drift)*0.030, in*0.060+f*5) + vec2(0, fbm(vec2((x+drift)*0.05, in*0.09))*0.7))
+			bank := mix(vec3(0.150, 0.082, 0.058), vec3(0.052, 0.028, 0.036), smoothstep(0, 44, in)) * (0.45 + 1.05*body)
+			bank *= 1 - 0.20*f
+			bank += vec3(0.150, 0.088, 0.050) * exp(-in*0.50) * (0.55 + 0.45*Calm)
+			glow := b.x * exp(-pow((p.x-b.y)/36, 2)-pow((in-16)/20, 2)) * (0.5 + 0.25*f)
+			bank += vec3(0.34, 0.27, 0.48) * glow * body * 1.7
+			sky = mix(sky, bank, smoothstep(0, 1.6, in)*0.96)
+		}
+	}
+	return vec4(sky, 1)
+}

@@ -56,10 +56,14 @@ func (g girder) at(x float64) float64 {
 	return g.Top[len(g.Top)-1].Y
 }
 
-// ladder is a ladder: its rails at Left and Left+railGap.
-type ladder struct{ Left, Top, Bottom float64 }
+// ladder is a ladder: its rails at Left and Left+railGap, its first
+// rung Rung below its top.
+type ladder struct{ Left, Top, Bottom, Rung float64 }
 
-const railGap = 8
+const (
+	railGap   = 8
+	firstRung = 3 // Junior's ladders' Rung
+)
 
 // rope is a line that carries the player: up, or down.
 type rope struct {
@@ -106,7 +110,7 @@ func readLevel(names *playNames) *level {
 		return names[row*columns+col]
 	}
 
-	var runs [screen.Width / half][]run
+	runs := make([][]run, screen.Width/half)
 	for c := range runs {
 		for y := 0; y < screen.PlayHeight; y++ {
 			set := false
@@ -131,39 +135,7 @@ func readLevel(names *playNames) *level {
 			}
 		}
 	}
-	// Join the runs that meet, column by column.
-	used := map[[2]int]bool{}
-	for c := range runs {
-		for i, r := range runs[c] {
-			if used[[2]int{c, i}] {
-				continue
-			}
-			g := girder{Thick: float64(r.thick), Top: []point{{float64(c * half), float64(r.top)}}}
-			at, end := r, c
-			for next := c; ; {
-				g.Top = append(g.Top, point{float64(next*half) + half/2, float64(at.top)})
-				end = next
-				next++
-				found := false
-				if next < len(runs) {
-					for j, s := range runs[next] {
-						if d := s.top - at.top; !used[[2]int{next, j}] && d >= -2 && d <= 2 {
-							used[[2]int{next, j}] = true
-							at, found = s, true
-							break
-						}
-					}
-				}
-				if !found {
-					break
-				}
-			}
-			g.Top = append(g.Top, point{float64((end + 1) * half), float64(at.top)})
-			g.Top = straighten(g.Top)
-			l.Girders = append(l.Girders, g)
-		}
-	}
-
+	l.Girders = joinRuns(runs, half)
 	for col := range columns {
 		for row := range playRows {
 			n := tile(row, col)
@@ -177,7 +149,7 @@ func readLevel(names *playNames) *level {
 				for isLadder(tile(end, col)) {
 					end++
 				}
-				l.Ladders = append(l.Ladders, ladder{float64(col*8 + 4), float64(row * 8), float64(end * 8)})
+				l.Ladders = append(l.Ladders, ladder{float64(col*8 + 4), float64(row * 8), float64(end * 8), firstRung})
 			}
 			isUp := func(n byte) bool { return n == tileUpRope || n == tileUpRopeTop }
 			if isUp(n) && !isUp(above) {
@@ -206,6 +178,44 @@ func readLevel(names *playNames) *level {
 		}
 	}
 	return l
+}
+
+// joinRuns makes girders of the runs that meet, column by column, each column
+// width pixels wide.
+func joinRuns(runs [][]run, width int) []girder {
+	var gs []girder
+	used := map[[2]int]bool{}
+	for c := range runs {
+		for i, r := range runs[c] {
+			if used[[2]int{c, i}] {
+				continue
+			}
+			g := girder{Thick: float64(r.thick), Top: []point{{float64(c * width), float64(r.top)}}}
+			at, end := r, c
+			for next := c; ; {
+				g.Top = append(g.Top, point{float64(next*width) + float64(width)/2, float64(at.top)})
+				end = next
+				next++
+				found := false
+				if next < len(runs) {
+					for j, s := range runs[next] {
+						if d := s.top - at.top; !used[[2]int{next, j}] && d >= -2 && d <= 2 {
+							used[[2]int{next, j}] = true
+							at, found = s, true
+							break
+						}
+					}
+				}
+				if !found {
+					break
+				}
+			}
+			g.Top = append(g.Top, point{float64((end + 1) * width), float64(at.top)})
+			g.Top = straighten(g.Top)
+			gs = append(gs, g)
+		}
+	}
+	return gs
 }
 
 // straighten makes slopes of stairs: a short step between two others

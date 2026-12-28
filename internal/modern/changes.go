@@ -163,7 +163,7 @@ func (e *effects) partCame(at point, lit bool) {
 func (e *effects) ladderLost(at point) {
 	piece := func(p point, turn float64) {
 		e.chunks = append(e.chunks, chunk{At: p, V: point{between(-0.4, 0.4), between(-0.8, 0.1)}, Turn: turn,
-			Spin: between(-0.15, 0.15), Size: between(1.6, 2.8), Life: 140, Glow: ladderGlow})
+			Spin: between(-0.15, 0.15), Size: between(1.6, 2.8), Life: 140, Glow: e.theme.Ladder})
 	}
 	for _, x := range []float64{0, railGap} {
 		piece(at.add(point{x, 2}), math.Pi/2)
@@ -171,8 +171,8 @@ func (e *effects) ladderLost(at point) {
 	}
 	piece(at.add(point{railGap / 2, 3}), 0)
 	middle := at.add(point{railGap / 2, 4})
-	e.sparks(middle, 12, ladderGlow, 0.9)
-	e.flash(middle, ladderGlow.mul(0.8), 45, 26)
+	e.sparks(middle, 12, e.theme.Ladder, 0.9)
+	e.flash(middle, e.theme.Ladder.mul(0.8), 45, 26)
 	e.shake = max(e.shake, 1.8)
 }
 
