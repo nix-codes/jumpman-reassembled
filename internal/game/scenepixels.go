@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"slices"
 
 	"jumpman/internal/font"
@@ -35,7 +36,7 @@ func (g *Game) scenePixels(backdrop byte, a *sceneAnims) {
 	for c := range g.Screen.PixelColours {
 		g.Screen.PixelColours[c] = byte(c)
 	}
-	a.hues = nil
+	a.hues, a.letters = nil, nil
 	a.touch = new(pixel.Touch)
 }
 
@@ -62,6 +63,22 @@ func (g *Game) scenePixelStep(st scene.Step, a *sceneAnims) {
 		for y := f.Y; y < f.Y+f.Height; y++ {
 			for x := f.X; x < f.X+f.Width; x++ {
 				g.setPixel(x, y, byte(f.Colour))
+			}
+		}
+	case st.Letters != nil:
+		a.letters = st.Letters
+	case st.Ticker != nil:
+		g.sceneTicker(st.Ticker, a)
+	case st.Print != nil && st.Print.Letters:
+		p := st.Print
+		w, h := a.letters.Size()
+		for i := range len(p.Chars) {
+			for y := range h {
+				for x := range w {
+					if a.letters.Set(p.Chars[i], x, y) {
+						g.setPixel(p.X+i*w+x, p.Y+y, byte(p.Colour))
+					}
+				}
 			}
 		}
 	case st.Print != nil:
@@ -91,6 +108,32 @@ func (g *Game) scenePixelStep(st scene.Step, a *sceneAnims) {
 		h := &sceneHues{Hues: st.Hues, frames: st.Hues.Frames}
 		a.hues = append(a.hues, h)
 		h.show(g)
+	}
+}
+
+// sceneTicker runs a ticker step: each frame the window is drawn again, the
+// text further in.
+func (g *Game) sceneTicker(t *scene.Ticker, a *sceneAnims) {
+	w, h := a.letters.Size()
+	var chars, colours []byte
+	for _, r := range t.Text {
+		chars = append(chars, r.Chars...)
+		colours = append(colours, bytes.Repeat([]byte{byte(r.Colour)}, len(r.Chars))...)
+	}
+	for n := 1; n <= t.Length(a.letters); n++ {
+		for x := range t.Width {
+			at := t.In(n) - t.Width + x // in the text
+			for y := range h {
+				colour := byte(0)
+				if at >= 0 && at < len(chars)*w && a.letters.Set(chars[at/w], at%w, y) {
+					colour = colours[at/w]
+				}
+				g.setPixel(t.X+x, t.Y+y, colour)
+			}
+		}
+		if !g.sceneFrame(a) {
+			return
+		}
 	}
 }
 

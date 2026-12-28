@@ -112,6 +112,9 @@ step 1 (saving comes with the editor):
   (2026-12-28) has a colour for each pixel instead, for Jumpman's title,
   and steps of its own (`internal/scene/pixels.go`): `shapes` (a level's
   `art` and `draw`), `fill`, `print` and `hues`, a colour that cycles.
+  With `letters` of its own, wider than the font's, it can `print` them, and
+  a `ticker` scrolls them through a window, some in another colour
+  (`internal/scene/letters.go`).
   Its player is Jumpman's (`internal/scene/player.go`): a `player` step
   moves them with input of its own on the shapes' `touch`, `poses` has them
   dance, `jolt` shows the screen some lines higher for some frames, and

@@ -263,3 +263,107 @@ func fromHex(c byte) byte {
 	}
 	return c - 'A' + 10
 }
+
+// TestTitleMarquee: the author's line is on the title from frame 671 to 861, as
+// in Jumpman, and the marquee goes through the bottom line as there: its letters
+// are the original's on its frames (testdata/jm-title-marquee.txt), 3 pixels to
+// 2 clocks, the numbers and words in the hue the sign's border has. It takes 800
+// frames, from 862, and leaves nothing behind.
+func TestTitleMarquee(t *testing.T) {
+	b, err := os.ReadFile("testdata/jm-title-marquee.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const letters, rows, clocks, yellow = 184, 7, 160, 10
+	want := map[int][]string{}
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")[1:]
+	for ; len(lines) > rows; lines = lines[rows+1:] {
+		var n int
+		fmt.Sscan(lines[0], &n)
+		want[n] = lines[1 : rows+1]
+	}
+	if len(want) != 9 {
+		t.Fatalf("%d frames to compare, want 9", len(want))
+	}
+	m := startMenuGame(t, faithful(t))
+	var changes []int // the frames the line gets letters on, or loses them
+	was := false
+	for n := range 1700 {
+		m.run(1)
+		if n < 600 {
+			continue
+		}
+		at := shot(m.Game)
+		lit := false
+		for y := letters; y < letters+rows; y++ {
+			for x := range screen.Width {
+				lit = lit || at(x, y) != 1
+			}
+		}
+		if lit != was {
+			changes = append(changes, n)
+			was = lit
+		}
+		if want[n] == nil {
+			continue
+		}
+		in := max(n-861, 0) // the clocks the marquee has moved
+		hue := int(fromHex("D4FDAEC7"[(n-5)/8%8]))
+		for y, row := range want[n] {
+			for c := range clocks {
+				col := c - clocks + in // of the text
+				x := 248 - in*3/2 + (col*3+1)>>1
+				if x < 8 {
+					continue
+				}
+				shown := map[byte]int{'.': 1, 'a': yellow, 'w': hue}[row[c]]
+				if got := at(x, letters+y); got != shown {
+					t.Fatalf("frame %d, clock %d, row %d: pixel %d is colour %d, want %d", n, c, y, x, got, shown)
+				}
+			}
+		}
+	}
+	if got := fmt.Sprint(changes); got != "[671 862 863 1651]" {
+		t.Errorf("the bottom line changes between blank and not on %s", got)
+	}
+}
+
+// TestSceneTicker: a ticker step moves its text through its window alone, each
+// part in its colour, for as many frames as it takes to come in, and a letters
+// print is as wide as the letters.
+func TestSceneTicker(t *testing.T) {
+	r, _ := keyScene(t, input.Controller{}, `{"screen": {"mode": "pixels", "backdrop": 4}},
+		{"letters": {"A": ["###.", "#..."], "B": [".#..", "####"]}},
+		{"print": {"x": 100, "y": 20, "letters": true, "colour": 5, "chars": "A B"}},
+		{"wait": 2},
+		{"fill": {"x": 9, "y": 180, "width": 8, "height": 2, "colour": 13}},
+		{"ticker": {"x": 10, "y": 180, "width": 6, "dx": 3, "frames": 2, "text": [{"chars": "A", "colour": 6}, {"chars": "B ", "colour": 7}]}},
+		{"fill": {"x": 0, "y": 0, "width": 1, "height": 1, "colour": 9}}, {"key": {}}`)
+	line := func(x, y, n int) (s string) {
+		at := shot(r.Game)
+		for i := range n {
+			s += string("0123456789ABCDEF"[at(x+i, y)])
+		}
+		return s
+	}
+	var seen []string
+	for range 30 {
+		frames(t, r, 1)
+		if line(0, 0, 1) == "9" {
+			break
+		}
+		if s := line(9, 180, 8); s[0] == 'D' {
+			seen = append(seen, s)
+		}
+	}
+	want := "D444446D D444666D D446664D D666447D"
+	if got := strings.Join(seen[:min(4, len(seen))], " "); got != want {
+		t.Errorf("the ticker shows %s, want %s", got, want)
+	}
+	if len(seen) != 8 { // 12 pixels, 3 every 2 frames
+		t.Errorf("the ticker takes %d frames, want 8", len(seen))
+	}
+	if a, b := line(100, 20, 12), line(100, 21, 12); a != "555444444544" || b != "544444445555" {
+		t.Errorf("the letters are %s, %s", a, b)
+	}
+}

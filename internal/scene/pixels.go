@@ -12,7 +12,7 @@ import (
 // A pixels screen (ModePixels) has a colour for each of its 256 by 192
 // pixels, as the levels drawn in pixels have, for the Atari 800 Jumpman's
 // screens, which the tiles' two colours a line can't show. It has steps of
-// its own, those here and the player's (player.go), and none of the tiles' but
+// its own, those here, the letters' (letters.go) and the player's (player.go), and none of the tiles' but
 // sound, wait, key and skip:
 //
 //	{"screen": {"mode": "pixels", "backdrop": 1}}
@@ -80,11 +80,13 @@ func (f Fill) check() error {
 // Print writes text in the font at any pixel, over what's there: X, Y is
 // the first character's top left, and each is Advance pixels right of the
 // last: 8 (if left out), or fewer, down to 6, for narrow text, as ASCII's
-// characters are 5 wide, or little more.
+// characters are 5 wide, or little more. With Letters it's in the screen's
+// letters (letters.go), each as far from the last as they're wide.
 type Print struct {
 	X       int    `json:"x"`
 	Y       int    `json:"y"`
 	Advance int    `json:"advance,omitempty"`
+	Letters bool   `json:"letters,omitempty"`
 	Colour  int    `json:"colour"`
 	Chars   string `json:"chars"`
 }
@@ -97,7 +99,10 @@ func (p Print) Step() int {
 	return p.Advance
 }
 
-func (p Print) check() error {
+func (p Print) check(l Letters) error {
+	if p.Letters {
+		return p.checkLetters(l)
+	}
 	chars, err := Chars(p.Chars)
 	if err != nil {
 		return err
@@ -113,6 +118,25 @@ func (p Print) check() error {
 	}
 	if p.X < 0 || p.Y < 0 || p.X+len(chars)*p.Step() > screen.Width || p.Y+8 > screen.Height {
 		return fmt.Errorf("%d characters from %d, %d go off the screen, %d by %d pixels", len(chars), p.X, p.Y, screen.Width, screen.Height)
+	}
+	if p.Colour < 1 || p.Colour > 15 {
+		return fmt.Errorf("colour %d: a colour is 1-15", p.Colour)
+	}
+	return nil
+}
+
+func (p Print) checkLetters(l Letters) error {
+	if p.Chars == "" {
+		return errors.New("print has no characters")
+	}
+	if p.Advance != 0 {
+		return errors.New(`"advance" is for the font: letters are as far apart as they're wide`)
+	}
+	if err := l.has(p.Chars); err != nil {
+		return err
+	}
+	if w, h := l.Size(); p.X < 0 || p.Y < 0 || p.X+len(p.Chars)*w > screen.Width || p.Y+h > screen.Height {
+		return fmt.Errorf("%d letters from %d, %d go off the screen, %d by %d pixels", len(p.Chars), p.X, p.Y, screen.Width, screen.Height)
 	}
 	if p.Colour < 1 || p.Colour > 15 {
 		return fmt.Errorf("colour %d: a colour is 1-15", p.Colour)
@@ -148,25 +172,32 @@ func (h Hues) check() error {
 }
 
 // checkPixels checks that a step is one its screen has, and, if it's a
-// pixels screen's own, the step.
-func (st Step) checkPixels(mode string) error {
-	own := st.Shapes != nil || st.Fill != nil || st.Print != nil || st.Hues != nil ||
+// pixels screen's own, the step; l are the letters the screen has.
+func (st Step) checkPixels(mode string, l Letters) error {
+	own := st.Shapes != nil || st.Fill != nil || st.Print != nil || st.Hues != nil || st.Letters != nil || st.Ticker != nil ||
 		st.Player != nil || st.Poses != nil || st.Jolt != nil || st.Lower != nil
 	any := st.Screen != nil || st.Sound != "" || st.Wait != 0 || st.Key != nil || st.Skip
 	switch {
 	case own && mode != ModePixels:
-		return fmt.Errorf("shapes, fill, print, hues, player, poses, jolt and lower are for a screen of mode %q", ModePixels)
+		return fmt.Errorf("shapes, fill, print, hues, letters, ticker, player, poses, jolt and lower are for a screen of mode %q", ModePixels)
 	case !own && !any && mode == ModePixels:
-		return fmt.Errorf("a screen of mode %q has only the steps shapes, fill, print, hues, player, poses, jolt, lower, sound, wait, key and skip", ModePixels)
+		return fmt.Errorf("a screen of mode %q has only the steps shapes, fill, print, hues, letters, ticker, player, poses, jolt, lower, sound, wait, key and skip", ModePixels)
 	case st.Shapes != nil:
 		_, err := st.Shapes.Stamps()
 		return err
 	case st.Fill != nil:
 		return st.Fill.check()
 	case st.Print != nil:
-		return st.Print.check()
+		return st.Print.check(l)
 	case st.Hues != nil:
 		return st.Hues.check()
+	case st.Letters != nil:
+		if len(st.Letters) == 0 {
+			return errors.New("letters has none")
+		}
+		return st.Letters.check()
+	case st.Ticker != nil:
+		return st.Ticker.check(l)
 	}
 	return nil
 }
