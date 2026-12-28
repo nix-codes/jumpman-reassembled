@@ -8,6 +8,7 @@
  "jump_up_passes_ropes": true,
  "floor_bounces": true,
  "wide_walk": true,
+ "no_life_bonus": true,
  "player_colours": [
   15,
   7

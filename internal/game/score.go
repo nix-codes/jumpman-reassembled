@@ -158,9 +158,16 @@ func (g *Game) bonusTick() {
 
 // LIFE_BONUS: at the end of a level, after the bonus has gone to the
 // score: 25 x LEVEL points for each life, one life at a time, counted up
-// in the bonus field.
+// in the bonus field. With Rules.NoLifeBonus there's none, only what's left
+// of the level's end tune.
 func (g *Game) lifeBonus() {
 	g.rules.letterBonus()
+	if g.Cartridge.Rules.NoLifeBonus {
+		for g.Sound.Playing() {
+			g.waitFrames(1)
+		}
+		return
+	}
 	g.clearBonus()
 	g.printTexts(data.LifeBonusText)
 	for range g.Level {

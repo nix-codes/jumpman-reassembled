@@ -78,6 +78,11 @@ type Rules struct {
 	// a jump, are those of Jumpman's figure, apart walking and together
 	// standing, and a ladder holds them by its rails too.
 	WideWalk bool `json:"wide_walk,omitempty"`
+	// NoLifeBonus: a level's end gives nothing for the lives left, as in
+	// Jumpman; the next level comes once the tune is over. Jumpman Junior
+	// gives 25 x the level's number for each. (A level with AtariPlayer
+	// never gives it.)
+	NoLifeBonus bool `json:"no_life_bonus,omitempty"`
 }
 
 // Opening is how a new level comes on screen.

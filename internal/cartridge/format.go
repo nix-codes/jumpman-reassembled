@@ -51,6 +51,9 @@ import (
 // "floor_bounces" and "wide_walk", true, give the player Jumpman's rules
 // of movement (Rules); left out, they're Jumpman Junior's.
 //
+// "no_life_bonus", true, gives nothing for the lives left at a level's end, as
+// Jumpman; left out, each gives 25 x the level's number.
+//
 // "menu" is the cartridge's own selection menu, as the Atari 800 Jumpman's
 // (Menu): games, each some of the levels ("random": levels at random from
 // the first on, for ever) and its winning screen; left out, it's Jumpman
