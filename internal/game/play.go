@@ -74,6 +74,9 @@ func (g *Game) playLevel() {
 // life.
 func (g *Game) playTurn() (completed bool) {
 	for {
+		if g.rules.secondScreen() {
+			g.secondScreen()
+		}
 		if g.keypadCommands() == 0 {
 			g.pause()
 		}
@@ -97,7 +100,7 @@ func (g *Game) playTurn() (completed bool) {
 			if !g.playerDied() {
 				return false
 			}
-			if g.atariField() != nil && g.BombsLeft == 0 {
+			if g.atariField() != nil && (g.BombsLeft == 0 || g.onSecond) {
 				return true
 			}
 			continue
@@ -126,7 +129,7 @@ func (g *Game) playTurn() (completed bool) {
 				if !g.playerDied() {
 					return false
 				}
-				if g.BombsLeft == 0 {
+				if g.BombsLeft == 0 || g.onSecond {
 					return true
 				}
 				continue
@@ -143,7 +146,8 @@ func (g *Game) playTurn() (completed bool) {
 // player spins, loses a life, and starts the level again if they have
 // one left: it returns false if they haven't. On a level with the Atari's
 // player they can take the last bomb as they lie there: BombsLeft is 0 then,
-// and no life lost.
+// and no life lost. On a level's second screen losing a life ends the level,
+// too.
 func (g *Game) playerDied() bool {
 	g.rules.fallEnded()
 	g.play(soundset.Death)
@@ -166,6 +170,10 @@ func (g *Game) playerDied() bool {
 	g.rules.died()
 	if g.loseLife() {
 		return false
+	}
+	if g.onSecond {
+		g.leaveSecond()
+		return true
 	}
 	g.playerStart()
 	if g.atariField() != nil {
@@ -288,6 +296,7 @@ func lowBits(n byte) byte {
 // a cartridge with Jumpman's opening, wipes it in: levelWipe). With more
 // than one player, the GET READY screen comes first.
 func (g *Game) levelSetup() {
+	g.onSecond = false
 	g.takeLevelSprites()
 	g.Bonus = g.level().Bonus
 	g.Clock.Frames = 0

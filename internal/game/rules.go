@@ -41,6 +41,7 @@ type levelRules interface {
 	// deadFrames waits n frames between a death and the next life.
 	deadFrames(n byte, p hazard.DeadPhase)
 	dots() []screen.Dot  // what shows besides the sprites: the Atari's bullets
+	secondScreen() bool  // a hazard has opened the level's second screen
 	letterBonus()        // the level is complete: before the life bonus
 	ending()             // the ending comes next, after this level
 	dark() bool          // the map stays off the screen (level 9)
@@ -82,6 +83,8 @@ func (o originalRules) lateFrame() {}
 func (o originalRules) floor() []hazard.Footing { return nil }
 
 func (o originalRules) carriers() []hazard.Carrier { return nil }
+
+func (o originalRules) secondScreen() bool { return false }
 
 func (o originalRules) dots() []screen.Dot { return nil }
 

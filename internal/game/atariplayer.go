@@ -50,6 +50,14 @@ type atari struct {
 	// its first tick puts it back.
 	NoLegs bool
 
+	// Feet: the picture whose line under the body counts, 0 for Picture. Drawing
+	// a second screen turns the body's pictures only, and the first tick after
+	// it goes by them.
+	Feet byte
+	// SlowFall: the fall was under way as a second screen was drawn, and goes on
+	// at the game's speed (PlayerDelay = EnemyDelay).
+	SlowFall bool
+
 	// DyingTick, DyingTurn: where the two pictures of lying dead are in their
 	// turns (DeathAnimDelay, DeathAnimToggle), which nothing sets back: a death
 	// goes on from the last one's, in the next level and the next game too,
@@ -203,7 +211,14 @@ func (g *Game) atariLook(p *pixelField) {
 	a := &j.Atari
 	a.Body, a.Legs = 0, 0
 	top := g.atariTop()
+	feet := a.Picture
+	if a.Feet != 0 {
+		feet = a.Feet
+	}
 	for dy, line := range pixel.AtariFigure[a.Picture-1] {
+		if dy == 10 {
+			line = pixel.AtariFigure[feet-1][dy]
+		}
 		for dx := range line {
 			if line[dx] != '#' || dy == 10 && a.NoLegs {
 				continue
@@ -308,6 +323,7 @@ func (g *Game) atariTick() {
 	}
 	a.NoLegs = false
 	a.WasClock, a.WasY = a.Clock-a.Carried, j.Y
+	a.Feet = 0
 	defer func() { g.setPlayerFrame(atariFrames[a.Picture]) }()
 	stick, fire := g.stickAndFire()
 	touching := a.Body | a.Legs
@@ -579,9 +595,9 @@ func (g *Game) atariFallFrame() (died bool) {
 func (g *Game) atariFall() {
 	j := &g.Jumpman
 	a := &j.Atari
-	a.FallWait = 2
-	a.Jolt = false
+	a.Feet, a.Jolt = 0, false
 	if !a.Moving {
+		a.SlowFall = false
 		if j.signedY() >= atariBottomY {
 			a.Dead = true
 			return
@@ -589,6 +605,9 @@ func (g *Game) atariFall() {
 		a.Moving = true
 		a.BouncePath = 1
 		g.startWhistle()
+	}
+	if a.FallWait = 2; a.SlowFall {
+		a.FallWait = g.Players.Cur().Speed
 	}
 	g.fallPitch()
 	g.playAt(soundset.FallStep, j.Y)
@@ -669,14 +688,7 @@ const (
 // it: the player doesn't fall for it, for they no longer move.
 func (g *Game) atariLevelEnd() {
 	a := &g.Jumpman.Atari
-	pace, next := g.Players.Cur().Speed, g.Clock.SpeedCountdown
-	if a.Moving {
-		pace, next = 2, a.FallWait
-	}
-	a.EndTick = atariEndTicks - (pace - next)
-	if next == 1 { // a tick due in the next frame comes yet
-		a.EndTick = 1
-	}
+	g.stopTicks()
 	g.buildSpriteList()
 	g.addScore(g.Bonus)
 	g.drawScore()

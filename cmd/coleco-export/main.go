@@ -77,6 +77,9 @@ func main() {
 		if l.Variants != nil {
 			log.Fatalf("level %d has variants, which the ROM can't have", i+1)
 		}
+		if l.Second != nil {
+			log.Fatalf("level %d has a second screen, which the ROM can't have", i+1)
+		}
 		n := i + 1
 		pix := l.Shapes.Build()
 		lc := levelColoursOf(l.Shapes)

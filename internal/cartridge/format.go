@@ -115,6 +115,23 @@ import (
 // on the level before picks, the first variant if they lost their last life on it.
 // "lives_up_to" goes up from one to the next, and the last has none. Such a
 // level has nothing else, and a variant has no variants.
+//
+// "bomb_points" is what each of the level's bombs is worth, 1-9999: 100 if
+// left out.
+//
+// "second_screen" is another screen that the level can go on to, as JM's level
+// 30 does, on a level with "atari_player" and a hazard that opens it (the
+// "keys"):
+//
+//	"second_screen": {"bullets": 4, "bullet_colour": 10, "bomb_points": 500,
+//	  "atari_player": {...}, "shapes": {...}, "hazards": [...]}
+//
+// As it opens, play stops for half a second, the screen black and the player
+// spinning, while the bullets fly on; then it goes on from where they are, with
+// the second screen's shapes and hazards. The bombs left carry over from the
+// first screen: that many of the second's end the level, and so does losing a
+// life there, as if they had been taken, unless it's the last life. The next
+// turn on the level starts on its first screen.
 
 // Format is the version of the file format this package reads and writes.
 const Format = 1
@@ -149,13 +166,25 @@ type fileLevel struct {
 	Spell         *spell       `json:"spell,omitempty"`
 	Touch         [][]stroke   `json:"touch_draws,omitempty"`
 	Map           []string     `json:"map,omitempty"`
+	Points        int          `json:"bomb_points,omitempty"`
 	Shapes        *fileShapes  `json:"shapes,omitempty"`
 	AtariPlayer   *AtariPlayer `json:"atari_player,omitempty"`
+	Second        *fileSecond  `json:"second_screen,omitempty"`
 	Events        []event      `json:"events,omitempty"`
 	// Hazards are each a JSON object, read by package hazard.
 	Hazards []json.RawMessage `json:"hazards,omitempty"`
 	// Variants are instead of all the others.
 	Variants []fileVariant `json:"variants,omitempty"`
+}
+
+// fileSecond is a level's second screen.
+type fileSecond struct {
+	Bullets      int               `json:"bullets"`
+	BulletColour int               `json:"bullet_colour,omitempty"`
+	Points       int               `json:"bomb_points,omitempty"`
+	AtariPlayer  *AtariPlayer      `json:"atari_player,omitempty"`
+	Shapes       *fileShapes       `json:"shapes,omitempty"`
+	Hazards      []json.RawMessage `json:"hazards,omitempty"`
 }
 
 type fileVariant struct {
@@ -300,6 +329,9 @@ func (fl fileLevel) read(outfit [2]byte) (Level, error) {
 	if l.PlayerColours == [2]byte{} {
 		l.PlayerColours = outfit
 	}
+	if l.Second != nil {
+		l.Second.PlayerColours = l.PlayerColours
+	}
 	return l, nil
 }
 
@@ -426,6 +458,13 @@ func (fl fileLevel) level() (l Level, err error) {
 		return l, errors.New(`"bullet_colour" is set, but the level has no bullets`)
 	case fl.BulletColour != 0 && (fl.BulletColour < 2 || fl.BulletColour > 15):
 		return l, fmt.Errorf(`"bullet_colour" is %d: it should be 2-15`, fl.BulletColour)
+	}
+	if fl.Points < 0 || fl.Points > maxBonus {
+		return l, fmt.Errorf(`"bomb_points" is %d: it should be 1-%d`, fl.Points, maxBonus)
+	}
+	l.BombPoints = fl.Points
+	if fl.Second != nil && fl.Shapes == nil {
+		return l, errors.New(`"second_screen" takes a level drawn in pixels ("shapes")`)
 	}
 	l.Weave, l.Dark, l.BulletColour = fl.Weave, fl.Dark, byte(fl.BulletColour)
 	if l.PlayerColours, err = playerColours(fl.PlayerColours); err != nil {
@@ -677,7 +716,53 @@ func (fl fileLevel) shapesLevel(l Level) (Level, error) {
 	}) {
 		return l, errors.New(`"shapes": "bombs" is empty, and no hazard holds bombs: the level could never end`)
 	}
-	return l, nil
+	return l, fl.second(&l)
+}
+
+// second reads the level's second screen, after its hazards: one of them must
+// open it, and it must have the bombs that can be left by then.
+func (fl fileLevel) second(l *Level) error {
+	var opener hazard.Opener
+	for _, c := range l.Hazards {
+		h, _ := c.New(l.HazardLevel())
+		if o, ok := h.(hazard.Opener); ok {
+			opener = o
+			if fl.Second == nil {
+				return fmt.Errorf(`the hazard %s opens the level's "second_screen", which is missing`, c.Kind)
+			}
+		}
+	}
+	s := fl.Second
+	switch {
+	case s == nil:
+		return nil
+	case opener == nil:
+		return errors.New(`"second_screen" is set, but no hazard opens it`)
+	case fl.AtariPlayer == nil || s.AtariPlayer == nil:
+		return errors.New(`"second_screen" takes "atari_player", on both screens`)
+	case fl.Hidden != 0:
+		return errors.New(`"second_screen" can't be used with "hidden_bombs"`)
+	}
+	l2, err := fileLevel{Name: fl.Name, Bonus: fl.Bonus, Backdrop: fl.Backdrop, Start: fl.Start, Bullets: s.Bullets, BulletColour: s.BulletColour,
+		Points: s.Points, AtariPlayer: s.AtariPlayer, Shapes: s.Shapes, Hazards: s.Hazards}.level()
+	if err != nil {
+		return fmt.Errorf(`"second_screen": %w`, err)
+	}
+	left := len(l.Bombs)
+	if l.BombsNeeded != 0 {
+		left = l.BombsNeeded
+	}
+	for _, c := range slices.Concat(l.Hazards, l2.Hazards) {
+		h, _ := c.New(l2.HazardLevel())
+		if _, ok := h.(hazard.BombHolder); ok {
+			return fmt.Errorf(`"second_screen" can't be used with the hazard %s, which holds bombs`, c.Kind)
+		}
+	}
+	if left -= opener.OpensAfter(); left > len(l2.Bombs) {
+		return fmt.Errorf(`"second_screen" has %d bombs, but %d can be left as it opens: the level could never end`, len(l2.Bombs), left)
+	}
+	l.Second = &l2
+	return nil
 }
 
 // isMapChar reports whether c can be in a map: a space, or one of the
@@ -840,6 +925,7 @@ func encodeLevel(l *Level, outfit [2]byte) fileLevel {
 		Dark:         l.Dark,
 		Hidden:       l.HiddenBombs,
 		Needed:       l.BombsNeeded,
+		Points:       l.BombPoints,
 	}
 	if o := l.PlayerColours; o != [2]byte{} && o != outfit {
 		fl.PlayerColours = []int{int(o[0]), int(o[1])}
@@ -863,6 +949,10 @@ func encodeLevel(l *Level, outfit [2]byte) fileLevel {
 	}
 	if l.Shapes != nil {
 		fl.Shapes, fl.AtariPlayer = encodeShapes(l.Shapes), l.AtariPlayer
+		if l.Second != nil {
+			s := encodeLevel(l.Second, l.Second.PlayerColours)
+			fl.Second = &fileSecond{Bullets: s.Bullets, BulletColour: s.BulletColour, Points: s.Points, AtariPlayer: s.AtariPlayer, Shapes: s.Shapes, Hazards: s.Hazards}
+		}
 		return fl
 	}
 	rows := make([][]byte, len(l.Map))

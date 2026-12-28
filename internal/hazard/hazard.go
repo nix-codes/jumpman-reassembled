@@ -187,6 +187,14 @@ type Waker interface {
 	Wakes() bool
 }
 
+// Opener is a Hazard that opens the level's second screen ("second_screen"),
+// which it must have: Opened, asked before every frame of play, is whether it
+// has, and OpensAfter how many of the level's bombs are taken by then at the least.
+type Opener interface {
+	Opened() bool
+	OpensAfter() int
+}
+
 // DeadPhase is how far a DeadFrame is from the next life.
 type DeadPhase int
 
@@ -352,6 +360,11 @@ type World interface {
 	PlaySoundAt(e soundset.Event, height byte)
 	// AddScore adds points to the player's score, and shows it.
 	AddScore(points int)
+	// Score is the player's score.
+	Score() int
+	// TakeScore takes points off the player's score, down to 0, and shows it.
+	// Points that gave an extra life don't give it again.
+	TakeScore(points int)
 	// DrawShape stamps the level's shape name (its "art") at x, y,
 	// the shape's top-left corner, into the playfield: on screen at
 	// once, and touched as the level's own shapes are. Only on a level

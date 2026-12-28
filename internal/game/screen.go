@@ -170,9 +170,13 @@ func (g *Game) level() *data.Level { return &g.cartLevel().Level }
 
 // cartLevel is the current level as the cartridge has it, with its
 // settings (none on the original's levels): the variant the players have of
-// it, if it has any.
+// it, if it has any, and its second screen while it's on that.
 func (g *Game) cartLevel() *cartridge.Level {
-	return g.Cartridge.Levels[g.Level-1].For(int(g.variantLives))
+	l := g.Cartridge.Levels[g.Level-1].For(int(g.variantLives))
+	if g.onSecond && l.Second != nil {
+		return l.Second
+	}
+	return l
 }
 
 // lastLevel is the cartridge's last level.

@@ -76,6 +76,37 @@ func (c *cartridgeRules) start() {
 	}
 }
 
+// secondScreen: a hazard has opened the second screen.
+func (c *cartridgeRules) secondScreen() bool {
+	for _, h := range c.hazards {
+		if o, ok := h.(hazard.Opener); ok && o.Opened() {
+			return true
+		}
+	}
+	return false
+}
+
+// goOn starts the second screen's rules, was being the first's: its hazards
+// start, but the first's bullets fly on as its own, more of them only once play
+// goes on (moreBullets), and the bombs left stay.
+func (c *cartridgeRules) goOn(was *cartridgeRules) {
+	c.loadSprites()
+	if was.bullets != nil && c.bullets != nil {
+		c.bullets, c.hazards[len(c.hazards)-1] = was.bullets, was.bullets
+	}
+	for _, h := range c.hazards {
+		if h != hazard.Hazard(was.bullets) {
+			h.Start(world{c.g})
+		}
+	}
+}
+
+func (c *cartridgeRules) moreBullets() {
+	if c.bullets != nil {
+		c.bullets.Become(c.level.Bullets, c.level.BulletColour)
+	}
+}
+
 // loadSprites: the original's sprite patterns, then the level's hazards'
 // own over them (LOAD_SPRITE_PATTERNS, then the same for each), as the
 // level starts: the next level, or another player's, may have others.
@@ -462,6 +493,11 @@ func (w world) Speed() int { return int(w.g.Players.Cur().Speed) }
 func (w world) PlaySoundAt(e soundset.Event, height byte) { w.g.playAt(e, height) }
 func (w world) PlacePlayer(x, y byte)                     { w.g.Jumpman.X, w.g.Jumpman.Y = x, y }
 func (w world) Solid(x, y byte) bool                      { return w.g.field.solid(x, y) }
+func (w world) Score() int                                { return w.g.Players.Cur().Score }
+func (w world) TakeScore(points int) {
+	w.g.takeScore(points)
+	w.g.drawScore()
+}
 func (w world) AddScore(points int) {
 	w.g.addScore(points)
 	w.g.drawScore()

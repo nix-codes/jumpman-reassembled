@@ -1499,7 +1499,7 @@ func TestPixelCycle(t *testing.T) {
 
 // TestFaithfulLooks: the faithful cartridge's player is white and cyan
 // on every level (the cartridge's outfit; JMJ's dark yellow is the
-// ladders' colour on most of them); level 7's and 15's bombs cycle through
+// ladders' colour on most of them); level 7's, 15's and 30's bombs cycle through
 // JM's 16 hues, one a frame.
 func TestFaithfulLooks(t *testing.T) {
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
@@ -1513,11 +1513,11 @@ func TestFaithfulLooks(t *testing.T) {
 		}
 		cy := l.Shapes.Cycle
 		if cy != nil {
-			if got := fmt.Sprintf("%X", cy.Shown); got != map[int]string{7: "0A08060D0D050505040707030C0C0A0E", 15: "0A06060D0D0404040407070C0C0C0A0E"}[i+1] {
+			if got := fmt.Sprintf("%X", cy.Shown); got != map[int]string{7: "0A08060D0D050505040707030C0C0A0E", 15: "0A06060D0D0404040407070C0C0C0A0E", 30: "0A06060D0D0404040407070C0C0C0A0E"}[i+1] {
 				t.Errorf("level %d's bombs cycle through %s", i+1, got)
 			}
 		}
-		switch cycles := i+1 == 7 || i+1 == 15; {
+		switch cycles := i+1 == 7 || i+1 == 15 || i+1 == 30; {
 		case cycles && (cy == nil || cy.Colour != 8 || len(cy.Shown) != 16 || cy.Frames != 1):
 			t.Errorf("level %d's bombs cycle as %+v", i+1, cy)
 		case !cycles && cy != nil:

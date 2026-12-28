@@ -47,6 +47,8 @@ const (
 	jmBombWhistleArea = 10
 	jmPlayerToneArea  = 11
 	jmWhistleChannel  = 2
+	jmScreenArea      = 2
+	jmScreenChannel   = 1
 )
 
 func newJM() *Set {
@@ -220,6 +222,22 @@ func jmCodeSounds(s *Set, fallStart Sounds) {
 		c.Own(saucer)
 	}
 	s.Events["saucers/quiet"] = func(c Context) { Release(c.OwnSong(saucer)) }
+
+	// Level 30's second screen being drawn (SecondScreenFx): each frame two
+	// tones, each at a random height (AUDC3-4 $A5, AUDF3-4 RANDOM), until it's
+	// there. In areas that are free then: a whistle's, and the title's.
+	high, low := add(Held(jmBombWhistleArea, jmWhistleChannel, 0)), add(Held(jmScreenArea, jmScreenChannel, 0))
+	s.Events[Screen.Name] = func(Context) {}
+	s.Events[ScreenStep.Name] = func(c Context) {
+		for _, i := range []int{high, low} {
+			Hold(c.OwnSong(i), PokeyTone(c.Random(), 5))
+			c.Own(i)
+		}
+	}
+	s.Events[ScreenEnd.Name] = func(c Context) {
+		Release(c.OwnSong(high))
+		Release(c.OwnSong(low))
+	}
 
 	// Level 17's birds (BirdSound): every other tick, for as long as it
 	// lasts, a faint noise as they rise (AUDC2 $81, AUDF2 $20), a louder and

@@ -120,6 +120,8 @@ func (w *fakeWorld) PlaySoundAt(e soundset.Event, height byte) {
 func (w *fakeWorld) MovePlayer(dx, dy int) { w.x += byte(dx); w.y += byte(dy) }
 func (w *fakeWorld) PlacePlayer(x, y byte) { w.x, w.y = x, y }
 func (w *fakeWorld) AddScore(points int)   { w.score += points }
+func (w *fakeWorld) Score() int            { return w.score }
+func (w *fakeWorld) TakeScore(points int)  { w.score -= points }
 func (w *fakeWorld) DefuseBomb()           { w.defused++ }
 func (w *fakeWorld) QuickRandom() byte     { return w.Random() }
 func (w *fakeWorld) SpritesTouching() bool { return w.touching }
@@ -1311,7 +1313,7 @@ func TestPrizes(t *testing.T) {
 		{`{"kind": "prizes", "bombs": []}`, `"bombs" is empty`},
 		{`{"kind": "prizes", "bombs": [{"x": 1, "y": 2}]}`, `bomb 1: there's no bomb at x 1, y 2`},
 		{`{"kind": "prizes", "bombs": [{"x": 14, "y": 76}, {"x": 14, "y": 76}]}`, `bomb 2 at x 14, y 76 is listed twice`},
-		{`{"kind": "prizes", "points": 0, "bombs": [{"x": 14, "y": 76}]}`, `"points" is 0: it should be 1-9999`},
+		{`{"kind": "prizes", "points": -1, "bombs": [{"x": 14, "y": 76}]}`, `"points" is -1: it should be 0-9999`},
 	} {
 		if _, _, err := Parse([]byte(c.json), lv); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", c.json, err, c.want)

@@ -83,6 +83,14 @@ func NewAtariBullets(n int, colour byte) *AtariBullets {
 	return &AtariBullets{colour: colour, list: make([]atariBullet, n)}
 }
 
+// Become has them go on as n bullets, 1-4, in a colour, as a level goes on to
+// its second screen: those in fly on, and more come in on the next tick.
+func (b *AtariBullets) Become(n int, colour byte) {
+	list := make([]atariBullet, n)
+	copy(list, b.list)
+	b.list, b.colour = list, NewAtariBullets(n, colour).colour
+}
+
 // Start: none is in. That game never sets the count back: until play starts
 // it goes on at 5 frames a tick, whatever the speed, and so is anywhere in
 // those 5 as it does (measured). wait counts from the frame that begins the

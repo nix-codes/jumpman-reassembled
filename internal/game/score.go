@@ -22,8 +22,24 @@ func (g *Game) addScore(points int) {
 	score := &g.Players.Cur().Score
 	before := *score / lifeEvery
 	*score = (*score + points) % scoreLimit
-	if *score/lifeEvery != before {
+	if n := *score / lifeEvery; n != before {
+		if p := g.Players.Cur(); p.LifeGiven != 0 && n == p.LifeGiven {
+			p.LifeGiven = 0
+			return
+		}
 		g.extraLife()
+	}
+}
+
+// takeScore takes points off the current player's score, down to 0. (Not in
+// the original.) If that goes back past where they got an extra life, they
+// don't get it again.
+func (g *Game) takeScore(points int) {
+	p := g.Players.Cur()
+	before := p.Score / lifeEvery
+	p.Score = max(p.Score-points, 0)
+	if p.Score/lifeEvery < before && p.LifeGiven == 0 {
+		p.LifeGiven = before
 	}
 }
 

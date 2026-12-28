@@ -98,6 +98,8 @@ type Game struct {
 	// when that state took it over (special.go).
 	special     levelState
 	specialLeft [specialSize]byte
+	// onSecond is whether the level is on its second screen (secondscreen.go).
+	onSecond bool
 	// rules are what the level does beyond what every level does: its
 	// routines on the original, its hazards and settings on other
 	// cartridges (rules.go).
@@ -186,6 +188,9 @@ type Player struct {
 	Lives    byte    // PLAYER_LIVES
 	Score    int     // PLAYER_SCORES (3 BCD bytes each in the original)
 	Initials [3]byte // PLAYER_INITIALS: indexes into INITIAL_CHARS
+	// LifeGiven, if not 0, is the multiple of the score that has given an extra
+	// life already, points taken back having put them under it (takeScore).
+	LifeGiven int
 }
 
 // Cur is the player whose turn it is.

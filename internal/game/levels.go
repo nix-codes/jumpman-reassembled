@@ -76,7 +76,7 @@ func (g *Game) collectBomb() (last bool) {
 	}
 	g.play(soundset.BombTake)
 	g.rules.bombTouched() // BOMB_TOUCHED
-	g.addScore(100)
+	g.addScore(g.bombPoints())
 	g.drawScore()
 
 	bomb := g.field.takeBomb()
@@ -84,6 +84,14 @@ func (g *Game) collectBomb() (last bool) {
 	g.field.drawEvent(bomb)
 	g.BombsLeft--
 	return g.BombsLeft == 0
+}
+
+// bombPoints is what a bomb of the level is worth.
+func (g *Game) bombPoints() int {
+	if n := g.cartLevel().BombPoints; n != 0 {
+		return n
+	}
+	return 100
 }
 
 // ADD_LEVEL_SPRITES: adds the level's own sprites (LEVEL_SPRITE_LIST:

@@ -113,6 +113,9 @@ func TestSoundSets(t *testing.T) {
 	for _, e := range soundset.Core {
 		events[e.Name] = true
 	}
+	for _, e := range soundset.Screens {
+		events[e.Name] = true
+	}
 	for _, kind := range hazard.Kinds() {
 		for _, e := range (hazard.Config{Kind: kind}).Sounds() {
 			events[e.Name] = true

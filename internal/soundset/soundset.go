@@ -203,6 +203,17 @@ var (
 	Climb   = Songs("climb", 36)
 )
 
+// The events of a level going on to its second screen, on cartridges with such a
+// level only: as it begins, each frame until play goes on, and the end of that.
+var (
+	Screen     = Songs("screen", 34)
+	ScreenStep = Event{Name: "screen-step", JMJ: func(Context) {}}
+	ScreenEnd  = Event{Name: "screen-end", JMJ: func(Context) {}}
+)
+
+// Screens are those of a second screen.
+var Screens = []Event{Screen, ScreenStep, ScreenEnd}
+
 // Core are the events of the game itself, on any cartridge.
 var Core = []Event{
 	Title, LevelStart, LevelEnd, Death, HighScores, TableEnd, Ending, KeyClick, Initial,

@@ -110,6 +110,9 @@ func (c *Cartridge) SoundEvents() []soundset.Event {
 		for _, h := range l.Hazards {
 			events = append(events, h.Sounds()...)
 		}
+		if l.Second != nil {
+			events = append(events, soundset.Screens...)
+		}
 	})
 	return events
 }
@@ -149,6 +152,13 @@ type Level struct {
 	// are there to be taken for their points, as JM's level 7's top
 	// four are (LVL_BOMBS_LEFT 12 of 16). 0 is all of them.
 	BombsNeeded int
+	// BombPoints is what each bomb is worth; 0 is 100.
+	BombPoints int
+	// Second, if set, is the screen the level can go on to (hazard.Opener),
+	// its name, bonus, backdrop, start and outfit this one's: the bombs left
+	// carry over to it, and a life lost there ends the level. Both have
+	// AtariPlayer.
+	Second *Level
 	// TouchDraws are drawn in turn, one on each bomb touched, over and
 	// over: level 6's centre climb, wavy then dotted again.
 	TouchDraws []data.Drawing
@@ -196,8 +206,15 @@ func (l *Level) For(lives int) *Level {
 }
 
 // EachLevel calls f with each level a player can meet, a level's variants each
-// in place of it, and what to call it: "level 3", "level 25, variant 2".
-func (c *Cartridge) EachLevel(f func(where string, l *Level)) {
+// in place of it and a second screen after its first, and what to call it:
+// "level 3", "level 25, variant 2", "level 30, second screen".
+func (c *Cartridge) EachLevel(each func(where string, l *Level)) {
+	f := func(where string, l *Level) {
+		each(where, l)
+		if l.Second != nil {
+			each(where+", second screen", l.Second)
+		}
+	}
 	for i := range c.Levels {
 		l, where := &c.Levels[i], fmt.Sprintf("level %d", i+1)
 		if len(l.Variants) == 0 {

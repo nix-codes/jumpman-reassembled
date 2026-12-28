@@ -33,6 +33,8 @@ type pixelField struct {
 	behindTouch *pixel.Touch
 	// hides counts the bombs that have hidden one of the level's Hide.
 	hides int
+	// blank shows all of it in the backdrop's colour.
+	blank bool
 }
 
 // paint draws s into what's seen, and what the Atari's player touches.
@@ -107,6 +109,11 @@ func (p *pixelField) frame() {
 	if j := &p.g.Jumpman; j.Fall.Falling || j.Atari.Dead || j.Atari.EndTick != 0 {
 		p.unhide()
 	}
+	defer func() {
+		if p.blank {
+			p.blankOut()
+		}
+	}()
 	c := p.shapes.Cycle
 	if c == nil {
 		return
@@ -117,6 +124,12 @@ func (p *pixelField) frame() {
 	p.frames = c.Frames
 	p.step = (p.step + 1) % len(c.Shown)
 	p.shown[c.Colour] = c.Shown[p.step]
+}
+
+func (p *pixelField) blankOut() {
+	for c := range p.shown {
+		p.shown[c] = p.g.cartLevel().Backdrop
+	}
 }
 
 // look: as FindContact on tiles, without the grid. The player's outline
