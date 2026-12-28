@@ -25,6 +25,8 @@ func TestParseErrors(t *testing.T) {
 	}
 	const screen = `{"screen": {"mode": "text", "backdrop": 4}}`
 	// a 24-pixel wide, 16-line picture on cells' edges: 6 cells, 9 a line lower
+	const pixels = `{"screen": {"mode": "pixels", "backdrop": 1}}`
+	const player = `{"player": {"from": {"x": 0, "y": 55}, "speed": 3, "input": [{"ticks": 1}]}}`
 	art168 := `{"art": {"x": 0, "y": 0, "first": 168, "colour": 11, "pixels": [` + strings.Repeat(`"########################",`, 15) + `"########################"]}}`
 	tests := []struct{ scene, want string }{
 		{`[]`, "at least one step"},
@@ -136,6 +138,20 @@ func TestParseErrors(t *testing.T) {
 		{`[{"screen": {"mode": "pixels", "backdrop": 1}}, {"shapes": {"art": {"a": {"pixels": ["2"]}}, "draw": [{"shape": "a", "x": 0, "y": 176}]}}]`, `outside the play area`},
 		{`[{"screen": {"mode": "pixels", "backdrop": 1}}, {"text": {"row": 0, "col": 0, "chars": "A"}}]`, `has only the steps shapes`},
 		{`[` + screen + `, {"fill": {"x": 0, "y": 0, "width": 1, "height": 1, "colour": 1}}]`, `are for a screen of mode "pixels"`},
+		{`[` + pixels + `, {"player": {"speed": 3, "input": [{"ticks": 1}]}}]`, `the first player step places the player`},
+		{`[` + pixels + `, ` + player + `, ` + pixels + `, {"player": {"speed": 3, "input": [{"ticks": 1}]}}]`, `step 4: the first player step places the player`},
+		{`[` + pixels + `, {"player": {"from": {"x": -17, "y": 55}, "speed": 3, "input": [{"ticks": 1}]}}]`, `"from" is -17, 55`},
+		{`[` + pixels + `, {"player": {"from": {"x": 0, "y": 55}, "speed": 0, "input": [{"ticks": 1}]}}]`, `a tick every 0 frames`},
+		{`[` + pixels + `, ` + player + `, {"player": {"first": 2, "speed": 3, "input": [{"ticks": 1}]}}]`, `"first" is 2`},
+		{`[` + pixels + `, ` + player + `, {"player": {"speed": 3}}]`, `has no input`},
+		{`[` + pixels + `, {"poses": [{"picture": 4, "frames": 1}]}]`, `poses come after a player step`},
+		{`[` + pixels + `, ` + player + `, {"poses": []}]`, `there are no poses`},
+		{`[` + pixels + `, ` + player + `, {"poses": [{"picture": 4, "frames": 1}, {"picture": 22, "frames": 1}]}]`, `pose 2: picture 22`},
+		{`[` + pixels + `, ` + player + `, {"poses": [{"picture": 4}]}]`, `0 clocks, 0 frames`},
+		{`[` + pixels + `, {"jolt": {"lines": 0, "frames": 2}}]`, `0 lines for 2 frames`},
+		{`[` + pixels + `, {"lower": {"x": 0, "y": 100, "width": 8, "height": 32, "by": 2, "times": 23, "frames": 5}}]`, `8 by 32 at 0, 100 goes off`},
+		{`[` + pixels + `, {"lower": {"x": 0, "y": 100, "width": 8, "height": 32, "by": 2, "times": 0, "frames": 5}}]`, `2 lines, 0 times`},
+		{`[` + screen + `, {"jolt": {"lines": 1, "frames": 2}}]`, `are for a screen of mode "pixels"`},
 		{`[` + screen + `, {"key": {"ticks": 65536}}]`, "key for 65536 ticks"},
 		{`[` + screen + `, {"key": {}, "wait": 1}]`, "this one has 2"},
 		{`[` + screen + `, {"skip": false}]`, "this one has 0"},

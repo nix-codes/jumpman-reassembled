@@ -26,6 +26,11 @@ type pixelField struct {
 	// has them, instead of pix.
 	atari *cartridge.AtariPlayer
 	touch *pixel.Touch
+	// held and up are a scene's (sceneplayer.go): the Atari's player doesn't
+	// fall for standing on nothing, and what's drawn is shown, and touched, so
+	// many lines higher.
+	held bool
+	up   int
 	// behind and behindTouch are the level behind its curtain, pix and touch
 	// being the curtain with what has been shown of it (reveal); nil without
 	// one. What changes in play changes in both.

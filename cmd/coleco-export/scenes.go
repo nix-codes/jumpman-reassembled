@@ -163,7 +163,8 @@ func stepName(st scene.Step) string {
 	for name, set := range map[string]bool{"walk": st.Walk != nil, "birds": st.Birds != nil, "fires": st.Fires != nil,
 		"dance": st.Dance != nil, "art": st.Art != nil, "colours": st.Colours != nil, "slide": st.Slide != nil,
 		"marquee": st.Marquee != nil, "path": st.Path != nil, "demo": st.Demo != nil, "cycle": st.Cycle != nil,
-		"shapes": st.Shapes != nil, "fill": st.Fill != nil, "print": st.Print != nil, "hues": st.Hues != nil} {
+		"shapes": st.Shapes != nil, "fill": st.Fill != nil, "print": st.Print != nil, "hues": st.Hues != nil,
+		"player": st.Player != nil, "poses": st.Poses != nil, "jolt": st.Jolt != nil, "lower": st.Lower != nil} {
 		if set {
 			return name
 		}

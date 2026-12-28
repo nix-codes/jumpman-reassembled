@@ -112,6 +112,10 @@ step 1 (saving comes with the editor):
   (2026-12-28) has a colour for each pixel instead, for Jumpman's title,
   and steps of its own (`internal/scene/pixels.go`): `shapes` (a level's
   `art` and `draw`), `fill`, `print` and `hues`, a colour that cycles.
+  Its player is Jumpman's (`internal/scene/player.go`): a `player` step
+  moves them with input of its own on the shapes' `touch`, `poses` has them
+  dance, `jolt` shows the screen some lines higher for some frames, and
+  `lower` slides a block down, lifting whoever it touches.
   Only the faithful cartridge uses it. Without a title and an ending there's
   none: the cartridge starts at the selection menu, and after its last
   level goes straight on to its levels at random (no defaults, the

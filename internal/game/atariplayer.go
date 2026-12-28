@@ -195,6 +195,9 @@ func signed(y byte) int {
 func (g *Game) atariTop() int {
 	a := &g.Jumpman.Atari
 	y := g.Jumpman.signedY() + 1
+	if p := g.atariField(); p != nil {
+		y += p.up
+	}
 	if a.Jolt && (g.Players.Cur().Speed > 1 || a.FallWait == 1 || a.EndTick != 0) {
 		y += joltLines
 	}
@@ -330,7 +333,7 @@ func (g *Game) atariTick() {
 	switch {
 	case j.Jump.Dir != 0:
 		g.atariJumpOn(stick)
-	case touching.holds(): // OnGround
+	case touching.holds() || g.atariField().held: // OnGround
 		j.Fall.SteppedOffEdge = false
 		if !fire || !g.atariJump(stick) {
 			g.atariStick(stick)

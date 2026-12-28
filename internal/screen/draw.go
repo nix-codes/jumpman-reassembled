@@ -195,14 +195,14 @@ func (s *Screen) Render(pix []byte) {
 		}
 	}
 
+	covered := func(x, y int) bool { // by Pixels, as they're shown
+		y += s.Up
+		return inPixels && y < PlayHeight && s.Pixels[y][x] != 0
+	}
 	if s.Overlay != nil && inPixels {
-		covered := func(x, y int) bool {
-			y += s.Up
-			return s.OverlayBehind && y < PlayHeight && s.Pixels[y][x] != 0
-		}
 		for y := range PlayHeight {
 			for x, c := range s.Overlay[y] {
-				if c != 0 && !covered(x, y) {
+				if c != 0 && !(s.OverlayBehind && covered(x, y)) {
 					set(x, y, Palette[shown(c&0x0F)&0x0F])
 				}
 			}
@@ -231,7 +231,7 @@ func (s *Screen) Render(pix []byte) {
 		for y := range size {
 			for x := range size {
 				sx, sy := sp.X+x, sp.Y+y
-				if sx < 0 || sx >= Width || sy < 0 || sy >= Height || !lines[i][sy] || !s.spritePixel(sp, x, y) {
+				if sx < 0 || sx >= Width || sy < 0 || sy >= Height || !lines[i][sy] || !s.spritePixel(sp, x, y) || s.SpritesBehind && covered(sx, sy) {
 					continue
 				}
 				set(sx, sy, Palette[sp.Colour])

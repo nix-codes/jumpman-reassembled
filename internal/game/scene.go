@@ -5,6 +5,7 @@ import (
 
 	"jumpman/internal/data"
 	"jumpman/internal/font"
+	"jumpman/internal/pixel"
 	"jumpman/internal/scene"
 	"jumpman/internal/screen"
 	"jumpman/internal/soundset"
@@ -22,12 +23,13 @@ import (
 func (g *Game) runScene(sc scene.Scene) {
 	a := sceneAnims{held: g.pressing()}
 	g.sceneSteps(sc, &a)
-	if a.started || a.paths != nil || a.demo != nil {
+	if a.started || a.paths != nil || a.demo != nil || a.player != nil {
 		g.spriteListReset()
 		g.updateSprites()
 	}
 	a.endPaths(g)
 	a.endDemo(g)
+	a.endPlayer(g)
 }
 
 // sceneSteps runs a scene's steps, until the last or a press ends it.
@@ -113,7 +115,8 @@ func (g *Game) sceneSteps(sc scene.Scene, a *sceneAnims) {
 					groups[grp] = byte(b.Colour<<4 | b.Background)
 				}
 			}
-		case st.Shapes != nil, st.Fill != nil, st.Print != nil, st.Hues != nil:
+		case st.Shapes != nil, st.Fill != nil, st.Print != nil, st.Hues != nil,
+			st.Player != nil, st.Poses != nil, st.Jolt != nil, st.Lower != nil:
 			g.scenePixelStep(st, a)
 		case st.Wait > 0:
 			for range st.Wait {
@@ -186,10 +189,13 @@ type sceneAnims struct {
 	demo                *sceneDemo // the demo, once started
 	cycles              []*sceneCycle
 	hues                []*sceneHues
-	skip                bool // a press ends the scene (a skip step has run)
-	held                bool // a button was down at the last read
-	pressed             bool // the last read was a press
-	ended               bool // a press has ended the scene
+	touch               *pixel.Touch // what a pixels screen's player touches
+	player              *scenePlayer // that player, once started
+	jolt                scene.Jolt   // the jolt going on: its frames left
+	skip                bool         // a press ends the scene (a skip step has run)
+	held                bool         // a button was down at the last read
+	pressed             bool         // the last read was a press
+	ended               bool         // a press has ended the scene
 }
 
 // scenePath is a path step going on: its ticks, and its sprites (nil
@@ -320,6 +326,7 @@ func (a *sceneAnims) frame(g *Game) {
 	}
 	a.cycleFrame(g)
 	a.huesFrame(g)
+	a.playerFrame(g)
 	if !a.started {
 		if a.paths != nil || a.demo != nil {
 			g.spriteListReset()

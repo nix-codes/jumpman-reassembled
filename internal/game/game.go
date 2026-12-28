@@ -64,6 +64,9 @@ type Game struct {
 	// place of the controller's (not in the original; Jumpman's
 	// StickState and TriggerState forced).
 	forced *forcedStick
+	// silent: nothing starts a sound, as a scene's silent player moves (not
+	// in the original).
+	silent bool
 
 	// The game: the levels, the players, and the level they're on.
 
@@ -303,6 +306,9 @@ func (g *Game) play(e soundset.Event) { g.playAt(e, 0) }
 
 // playAt plays event e's sounds, which follow height (soundset.Context).
 func (g *Game) playAt(e soundset.Event, height byte) {
+	if g.silent {
+		return
+	}
 	jmj := func(n int) int {
 		m := g.soundTable.JMJ(n)
 		if m == 0 {

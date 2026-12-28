@@ -105,6 +105,9 @@ type Screen struct {
 	// Only the PC shows it.
 	Up int
 
+	// SpritesBehind shows the sprites only where Pixels is 0.
+	SpritesBehind bool
+
 	status byte
 }
 
@@ -143,6 +146,7 @@ func (s *Screen) Reset() {
 	s.Backdrop = 0
 	s.Pixels, s.Panel, s.PixelColours, s.Up = nil, nil, nil, 0
 	s.Overlay, s.OverlayBehind, s.Dots = nil, false, nil
+	s.SpritesBehind = false
 }
 
 // Clear empties all the tables.

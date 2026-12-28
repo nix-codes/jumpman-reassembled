@@ -24,6 +24,8 @@ func (h *sceneHues) show(g *Game) {
 
 // scenePixels clears the screen for a scene's pixels.
 func (g *Game) scenePixels(backdrop byte, a *sceneAnims) {
+	a.endPlayer(g)
+	a.player, a.jolt = nil, scene.Jolt{}
 	g.clearScreen()
 	g.field = nil
 	g.pixelScreen()
@@ -34,6 +36,7 @@ func (g *Game) scenePixels(backdrop byte, a *sceneAnims) {
 		g.Screen.PixelColours[c] = byte(c)
 	}
 	a.hues = nil
+	a.touch = new(pixel.Touch)
 }
 
 // setPixel sets a pixel of a scene's screen, in the play area or below it.
@@ -52,6 +55,7 @@ func (g *Game) scenePixelStep(st scene.Step, a *sceneAnims) {
 		stamps, _ := st.Shapes.Stamps() // checked as the file was read
 		for _, s := range stamps {
 			pixel.Paint(g.Screen.Pixels, s)
+			a.touch.Paint(s)
 		}
 	case st.Fill != nil:
 		f := st.Fill
@@ -72,6 +76,16 @@ func (g *Game) scenePixelStep(st scene.Step, a *sceneAnims) {
 				}
 			}
 		}
+	case st.Player != nil:
+		a.startPlayer(g, st.Player)
+		for st.Player.Wait && !a.player.done() && g.sceneFrame(a) {
+		}
+	case st.Poses != nil:
+		a.startPoses(g, st.Poses)
+	case st.Jolt != nil:
+		a.jolt = *st.Jolt
+	case st.Lower != nil:
+		g.sceneLower(st.Lower, a)
 	case st.Hues != nil:
 		a.hues = slices.DeleteFunc(a.hues, func(h *sceneHues) bool { return h.Colour == st.Hues.Colour })
 		h := &sceneHues{Hues: st.Hues, frames: st.Hues.Frames}
