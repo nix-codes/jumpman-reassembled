@@ -61,7 +61,8 @@ it at once. Each game but the random one ends with a
 winning screen. A game has Jumpman's 7 lives, and another every 10,000
 points (`"lives"`); the other cartridges have 4, and one every 7,500.
 Its status panel shows 6 spare lives and a "+" for more, the others' 12.
-A level's end gives nothing for the lives left (`"no_life_bonus"`), as in
+A level's end gives nothing for the lives left (`"no_life_bonus"`), and the
+next level comes as soon as the end tune is over (`"no_end_pause"`), as in
 Jumpman. A cartridge file gets a menu like it with `"menu"`
 (`internal/cartridge/format.go`).
 

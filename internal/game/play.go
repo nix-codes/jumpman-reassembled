@@ -226,10 +226,11 @@ func (g *Game) outOfLives() {
 }
 
 // LEVEL_COMPLETE: the bonus goes to the score, one of the four level-end
-// tunes plays, then the life bonus (none with Rules.NoLifeBonus, or on
-// a level with the Atari 800 Jumpman's player, as in that game). After the last level (the first
-// time) comes the ending: the original's, or a cartridge's own, if it
-// has one.
+// tunes plays, for 390 frames or (Rules.NoEndPause) until it's over, then
+// the life bonus (none with Rules.NoLifeBonus). A level with the Atari 800
+// Jumpman's player ends as in that game, with neither pause nor life bonus.
+// After the last level (the first time) comes the ending: the original's,
+// or a cartridge's own, if it has one.
 func (g *Game) levelComplete() {
 	g.Players.Cur().TotalBonus += g.Bonus
 	if g.atariField() != nil {
@@ -239,13 +240,21 @@ func (g *Game) levelComplete() {
 		g.soundReset()
 		g.addScore(g.Bonus)
 		g.drawScore()
+		g.soundLasts = 0
 		g.play(soundset.LevelEnd)
-		g.waitFrames(390)
+		if g.Cartridge.Rules.NoEndPause {
+			for g.soundLasts > 0 || g.Sound.Playing() {
+				g.soundLasts--
+				g.waitFrames(1)
+			}
+		} else {
+			g.waitFrames(390)
+		}
 		g.lifeBonus()
 	}
 	g.spriteListReset()
 	g.updateSprites()
-	if g.atariField() != nil {
+	if g.atariField() != nil || g.Cartridge.Rules.NoEndPause {
 		g.waitFrames(atariNextFrames)
 	}
 	if g.Flags.RandomLevels || g.Level != g.lastLevel() {

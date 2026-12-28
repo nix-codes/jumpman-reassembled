@@ -79,10 +79,13 @@ type Rules struct {
 	// standing, and a ladder holds them by its rails too.
 	WideWalk bool `json:"wide_walk,omitempty"`
 	// NoLifeBonus: a level's end gives nothing for the lives left, as in
-	// Jumpman; the next level comes once the tune is over. Jumpman Junior
-	// gives 25 x the level's number for each. (A level with AtariPlayer
-	// never gives it.)
+	// Jumpman, and never cuts its tune. Jumpman Junior gives 25 x the
+	// level's number for each. (A level with AtariPlayer never gives it.)
 	NoLifeBonus bool `json:"no_life_bonus,omitempty"`
+	// NoEndPause: the next level comes as soon as a level's end tune is
+	// over, as in Jumpman. Jumpman Junior waits 390 frames from its start,
+	// however short it is. (A level with AtariPlayer never waits longer.)
+	NoEndPause bool `json:"no_end_pause,omitempty"`
 }
 
 // Opening is how a new level comes on screen.

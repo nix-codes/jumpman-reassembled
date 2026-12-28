@@ -9,6 +9,7 @@
  "floor_bounces": true,
  "wide_walk": true,
  "no_life_bonus": true,
+ "no_end_pause": true,
  "player_colours": [
   15,
   7

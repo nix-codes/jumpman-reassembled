@@ -52,7 +52,9 @@ import (
 // of movement (Rules); left out, they're Jumpman Junior's.
 //
 // "no_life_bonus", true, gives nothing for the lives left at a level's end, as
-// Jumpman; left out, each gives 25 x the level's number.
+// Jumpman; left out, each gives 25 x the level's number. "no_end_pause",
+// true, goes on to the next level as soon as the end tune is over, as Jumpman;
+// left out, it takes 390 frames at least.
 //
 // "menu" is the cartridge's own selection menu, as the Atari 800 Jumpman's
 // (Menu): games, each some of the levels ("random": levels at random from
