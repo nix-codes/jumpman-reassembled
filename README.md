@@ -22,8 +22,9 @@ Options: `-scale N` sets the window scale (default: the largest that
 fits), `-fullscreen` starts full screen,
 `-cartridge file.json` plays a cartridge file without the menu,
 `-level N` plays only level N of the cartridge, for one player at
-`-speed N` (default 3), without the title or the menus: when the last
-bomb is taken or the last life lost, `*` plays it again,
+`-speed N` (default 3) with `-lives N` (default 4; they choose among a
+level's variants), without the title or the menus: when the last bomb is
+taken or the last life lost, `*` plays it again,
 `-report` (with `-cartridge`) prints how its levels drawn in pixels
 fit the ColecoVision's limits, and exits (going past them only warns),
 `-play session.txt` replays a recorded session and then hands over to

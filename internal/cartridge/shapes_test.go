@@ -410,3 +410,93 @@ func TestAtariPlayerErrors(t *testing.T) {
 		t.Errorf("Junior's player above the top: got %v", err)
 	}
 }
+
+// TestVariants: a level with variants is the one of the lives a game starts with
+// until another is asked for, writes and reads back, and is refused with what's
+// wrong where it's malformed.
+func TestVariants(t *testing.T) {
+	c, err := Parse([]byte(atariTest(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := func(l *Level) string { return strings.Trim(l.Name.Chars, "\x75 ") }
+	some := func(names ...string) (vs []Variant) {
+		for i, n := range names {
+			l := c.Levels[0]
+			l.Name.Chars = strings.Replace(l.Name.Chars, "PIXELS", n, 1)
+			l.Name.Col = (32 - len(l.Name.Chars)) / 2
+			vs = append(vs, Variant{UpTo: 3 + 2*i, Level: l})
+		}
+		vs[len(vs)-1].UpTo = 0
+		return vs
+	}
+	b, err := Encode("T", []Level{{Variants: some("FEW", "SOME", "MANY")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := Parse(b)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, b)
+	}
+	if len(back.Levels) != 1 || name(&back.Levels[0]) != "SOME" {
+		t.Fatalf("%d levels, the first %q: want 1, SOME", len(back.Levels), name(&back.Levels[0]))
+	}
+	for lives, want := range map[int]string{1: "FEW", 3: "FEW", 4: "SOME", 5: "SOME", 6: "MANY", 200: "MANY"} {
+		if got := name(back.Levels[0].For(lives)); got != want {
+			t.Errorf("with %d lives: %s, want %s", lives, got, want)
+		}
+	}
+	if l := &c.Levels[0]; l.For(9) != l {
+		t.Error("a level without variants isn't itself")
+	}
+	if again, err := Encode("T", back.Levels); err != nil || string(again) != string(b) {
+		t.Errorf("written again it differs: %v", err)
+	}
+	var seen []string
+	back.EachLevel(func(where string, l *Level) { seen = append(seen, where+" "+name(l)) })
+	if want := []string{"level 1, variant 1 FEW", "level 1, variant 2 SOME", "level 1, variant 3 MANY"}; !slices.Equal(seen, want) {
+		t.Errorf("the levels are %q, want %q", seen, want)
+	}
+	for _, tt := range []struct{ name, old, new, want string }{
+		{"not increasing", `"lives_up_to": 5`, `"lives_up_to": 3`, `variant 2's "lives_up_to" is 3: it should be 4-255`},
+		{"none before the last", `"lives_up_to": 3,`, ``, `variant 1's "lives_up_to" is 0: it should be 1-255`},
+		{"more beside them", `"variants": [`, `"name": "N", "variants": [`, `a level with "variants" has nothing else`},
+		{"a bad level", `"name": "SOME",`, `"name": "SOME", "atari": 1,`, `atari`},
+	} {
+		s := strings.Replace(string(b), tt.old, tt.new, 1)
+		if _, err := Parse([]byte(s)); s == string(b) || err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: got %v, want an error with %q", tt.name, err, tt.want)
+		}
+	}
+	for want, vs := range map[string][]Variant{
+		`"variants" has 1: it should have 2 or more`: some("ONE"),
+		`variant 2, the last, has "lives_up_to"`:     {some("A", "B")[0], {UpTo: 9, Level: c.Levels[0]}},
+		`variant 2 has variants itself`:              {some("A", "B")[0], {Level: Level{Variants: some("C", "D")}}},
+	} {
+		b, err := Encode("T", []Level{{Variants: vs}})
+		if err == nil {
+			_, err = Parse(b)
+		}
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("got %v, want an error with %q", err, want)
+		}
+	}
+}
+
+// TestCurtainErrors: what "curtain" asks for.
+func TestCurtainErrors(t *testing.T) {
+	good := atariTest(t)
+	with := func(s, curtain string) string {
+		return strings.Replace(s, `"draw": [`, `"curtain": [`+curtain+`], "draw": [`, 1)
+	}
+	for _, tt := range []struct{ file, want string }{
+		{with(good, ``), `"curtain" is empty`},
+		{with(good, `{"shape": "bomb", "x": 8, "y": 0}`), `"curtain" draws the bomb shape`},
+		{with(good, `{"shape": "nothing", "x": 8, "y": 0}`), `nothing`},
+		{with(pixelTest(t), `{"shape": "girder", "x": 8, "y": 0}`), `"curtain" takes "atari_player"`},
+	} {
+		if _, err := Parse([]byte(tt.file)); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("got %v, want an error with %q", err, tt.want)
+		}
+	}
+}

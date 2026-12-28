@@ -70,11 +70,14 @@ type Game struct {
 	// Cartridge is the levels played (not in the original, which has
 	// only its own 12): cartridge.JumpmanJunior, the original, or one
 	// from a file, whose levels have no routines of their own.
-	Cartridge  *cartridge.Cartridge
-	Players    Players
-	Level      byte          // LEVEL: 1 to the cartridge's last level
-	Flags      flags         // GAME_FLAGS: whether to draw the level, and whether levels come at random
-	HighScores [20]highScore // HIGH_SCORE_TABLE
+	Cartridge *cartridge.Cartridge
+	Players   Players
+	Level     byte // LEVEL: 1 to the cartridge's last level
+	// variantLives are the lives that pick which of the level's variants the
+	// player has (not in the original): levelSetup sets it, for the turn.
+	variantLives byte
+	Flags        flags         // GAME_FLAGS: whether to draw the level, and whether levels come at random
+	HighScores   [20]highScore // HIGH_SCORE_TABLE
 
 	// The level being played.
 
@@ -179,6 +182,10 @@ type Player struct {
 	Lives    byte    // PLAYER_LIVES
 	Score    int     // PLAYER_SCORES (3 BCD bytes each in the original)
 	Initials [3]byte // PLAYER_INITIALS: indexes into INITIAL_CHARS
+	// EndLives are the lives they ended their last level with, before its
+	// bonuses, which can give one more; 0 before the first (not in the
+	// original).
+	EndLives byte
 }
 
 // Cur is the player whose turn it is.

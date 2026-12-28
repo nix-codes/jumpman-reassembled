@@ -70,12 +70,14 @@ func main() {
 		for i := range cart.Levels {
 			cart.Levels[i].Bullets = 0
 		}
+		cart.EachLevel(func(_ string, l *cartridge.Level) { l.Bullets = 0 })
 	}
 	if *noHazards {
 		for i := range cart.Levels {
 			cart.Levels[i].Hazards = nil
 			cart.Levels[i].Sprites = data.SpriteRange{}
 		}
+		cart.EachLevel(func(_ string, l *cartridge.Level) { l.Hazards, l.Sprites = nil, data.SpriteRange{} })
 	}
 	s, err := session.Parse(*script)
 	if err != nil {

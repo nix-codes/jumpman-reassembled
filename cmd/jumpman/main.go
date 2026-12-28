@@ -58,6 +58,7 @@ func main() {
 	cartPath := flag.String("cartridge", "", "play the cartridge in this JSON file, without the cartridge menu")
 	level := flag.Int("level", 0, "play only this level of the cartridge, for one player")
 	speed := flag.Int("speed", 3, "with -level, the player's speed, 1-8 (frames between game-speed ticks)")
+	lives := flag.Int("lives", 4, "with -level, the lives the player starts with, 1-9, which choose among a level's variants")
 	report := flag.Bool("report", false, "with -cartridge, print how its levels drawn in pixels fit the ColecoVision, and exit")
 	flag.Parse()
 
@@ -92,7 +93,7 @@ func main() {
 		m.script = &s
 	}
 	if *level != 0 {
-		m.levelPlay = &game.LevelPlay{Level: byte(*level), Speed: byte(*speed), Lives: 4}
+		m.levelPlay = &game.LevelPlay{Level: byte(*level), Speed: byte(*speed), Lives: byte(*lives)}
 	}
 	if *headless || cart != nil || m.script != nil || m.levelPlay != nil {
 		if err := m.start(cart); err != nil {

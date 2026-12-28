@@ -216,6 +216,10 @@ func (g *Game) atariLook(p *pixelField) {
 			}
 		}
 	}
+	if p.offCurtain() {
+		a.Body &^= touchLadder | touchWavy
+		a.Legs &^= touchLadder | touchWavy
+	}
 	for _, f := range g.rules.floor() { // as green (RideHook)
 		body, legs := j.atariTouches(f.Art, pixel.Clock(f.X), f.Y)
 		if body {

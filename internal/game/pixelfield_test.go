@@ -1839,20 +1839,26 @@ func TestFaithfulBalls(t *testing.T) {
 // TestFaithfulPlatforms' are.
 func finish(t *testing.T, n int, steps string) *Runner {
 	t.Helper()
+	return finishWith(t, n, 4, steps)
+}
+
+// finishWith is finish, with so many lives.
+func finishWith(t *testing.T, n int, lives byte, steps string) *Runner {
+	t.Helper()
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Levels[n-1].Bullets == 0 && n != 23 {
+	if c.Levels[n-1].Bullets == 0 && n != 23 && n != 25 {
 		t.Error("no bullets, want some")
 	}
 	c.Levels[n-1].Bullets = 0
 	if n == 22 {
 		c.Levels[n-1].Hazards = nil // at random too
 	}
-	score := 100 * len(c.Levels[n-1].Shapes.Bombs)
+	score := 100 * len(c.Levels[n-1].For(int(lives)).Shapes.Bombs)
 	var in [2]input.Controller
-	r := startLevel(t, c, &in, LevelPlay{Level: byte(n), Speed: 4, Lives: 4})
+	r := startLevel(t, c, &in, LevelPlay{Level: byte(n), Speed: 4, Lives: lives})
 	untilAppeared(t, r)
 	frames(t, r, 5)
 	for _, s := range strings.Fields(steps) {
@@ -1863,8 +1869,8 @@ func finish(t *testing.T, n int, steps string) *Runner {
 			frames(t, r, 1)
 		}
 	}
-	if p := r.Game.Players.Cur(); r.Outcome() != Completed || p.Lives != 4 || int(p.Score) != score {
-		t.Errorf("it ends with %v, %d lives, score %d, %d bombs left; want 4 and %d", r.Outcome(), p.Lives, p.Score, r.Game.BombsLeft, score)
+	if p := r.Game.Players.Cur(); r.Outcome() != Completed || p.Lives != lives || int(p.Score) != score {
+		t.Errorf("it ends with %v, %d lives, score %d, %d bombs left; want %d and %d", r.Outcome(), p.Lives, p.Score, r.Game.BombsLeft, lives, score)
 	}
 	return r
 }
@@ -2007,6 +2013,155 @@ func TestFaithfulShadows(t *testing.T) {
 			t.Fatal("standing still, the player isn't caught by the shadow")
 		}
 		frames(t, r, 1)
+	}
+}
+
+// TestFaithfulMazes: each of level 25's mazes can be finished in one life (the
+// sticks are level25.py's FINISH), behind its curtain, the third with its guards.
+func TestFaithfulMazes(t *testing.T) {
+	for _, m := range []struct {
+		lives  byte
+		bombs  int
+		guards int
+		steps  string
+	}{
+		{3, 11, 0, ".9 r8 .12 r44 .12 l96 .12 l64 .12 L4 .12 u12 .20 L4 .4 u12 .76 l32 .12 l20 .12 r20 .12 u44 .12 R4 .12 l12 .24 R4 .20 r12 " +
+			".76 l20 .12 l44 .12 r64 .12 R4 .12 l12 .68 R4 .4 r40 .12 R4 .72 R4 .20 r40 .12 R4 .12 u40 .12 l8 .12 d64 .12 d12 .12 L4 " +
+			".44 u12 .20 r8 .12 r12 .84 L4 .88 R4 .36 u12 .56 l8 .12 L4 .20 l40 .16 l64 .12 L4 .20 l40 .60"},
+		{5, 10, 0, ".9 r8 .12 r44 .12 l4 .12 l32 .12 l128 .12 L4 .52 l12 .12 l64 .12 r4 .12 r64 .12 R4 .20 r40 .12 R4 .28 r40 .12 L4 .20 r40 " +
+			".16 L4 .92 l4 .4 L4 .84 u44 .12 L4 .28 l40 .12 l32 .12 R4 .20 u12 .12 R4 .28 r12 .24 R4 .36 r12 .12 R4 .28 r40 .16 R4 " +
+			".44 l40 .12 l12 .84 R4 .80 r44 .12 R4 .60 r40 .12 L4 .20 u12 .12 L4 .20 l12 .60"},
+		{6, 11, 1, ".9 r8 .12 l4 .12 l128 .12 l4 .12 r4 .12 L4 .168 l8 .12 L4 .64 l32 .12 r12 .12 u32 .12 u44 .12 R4 .44 r12 .12 r32 .12 r4 " +
+			".12 l44 .12 L4 .36 L4 .36 r8 .12 d180 .12 d64 .12 R4 .60 L4 .56 d64 .12 d8 .12 l12 .12 r8 .12 u44 .12 R4 .44 R4 .116 U4 " +
+			".108 r12 .12 R4 .52 r128 .12 R4 .64 L4 .52 d64 .12 d20 .12 R4 .56 L4 .56 d8 .12 d64 .12 l32 .12 L4 .76 l12 .12 l8 .60"},
+	} {
+		g := finishWith(t, 25, m.lives, m.steps).Game
+		if l := g.cartLevel(); len(l.Shapes.Bombs) != m.bombs || len(l.Hazards) != m.guards {
+			t.Errorf("with %d lives: %d bombs, %d hazards, want %d and %d", m.lives, len(l.Shapes.Bombs), len(l.Hazards), m.bombs, m.guards)
+		}
+	}
+}
+
+// TestCurtain: level 25 shows its curtain alone until the player goes by: then
+// what's behind it, which they touch, stays shown, through their deaths too.
+func TestCurtain(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 25, Speed: 4, Lives: 3})
+	p := r.Game.field.(*pixelField)
+	off := func() (n int) {
+		curtain, _ := p.shapes.BuildCurtain()
+		for y := range p.pix {
+			for x := range p.pix[y] {
+				if p.pix[y][x] != curtain[y][x] {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	if n := off(); n != 0 {
+		t.Errorf("%d pixels aren't the curtain's before the player's there", n)
+	}
+	untilAppeared(t, r)
+	in[0].Right = true
+	frames(t, r, 40)
+	in[0].Right = false
+	frames(t, r, 12)
+	was := off()
+	if was == 0 {
+		t.Fatal("the player shows nothing")
+	}
+	if g := r.Game; g.Jumpman.Fall.Falling || g.Jumpman.signedY() != 159 {
+		t.Errorf("the player's at Y %d, falling %v: want them on the hidden floor", g.Jumpman.signedY(), g.Jumpman.Fall.Falling)
+	}
+	r.Game.startFall()
+	for n := 0; r.Game.Players.Cur().Lives == 3; n++ {
+		if n > 1500 {
+			t.Fatal("the death never ends")
+		}
+		frames(t, r, 1)
+	}
+	frames(t, r, 60) // into the next life
+	if n := off(); n < was {
+		t.Errorf("%d pixels are shown after a death, %d before", n, was)
+	}
+}
+
+// TestVariants: level 25 is one of three mazes, by the lives left as the level
+// before is over, its bonus life not counted, for each player their own; it
+// stays the same through deaths, and level 26 or the end follows any of them.
+func TestVariants(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	vs := c.Levels[24].Variants
+	if len(vs) != 3 {
+		t.Fatalf("%d variants, want 3", len(vs))
+	}
+	which := func(g *Game) int {
+		for i := range vs {
+			if g.cartLevel() == &vs[i].Level {
+				return i + 1
+			}
+		}
+		return 0
+	}
+	for lives, want := range map[byte]int{1: 1, 3: 1, 4: 2, 5: 2, 6: 3, 9: 3} {
+		r := startLevel(t, c, new([2]input.Controller), LevelPlay{Level: 25, Speed: 4, Lives: lives})
+		g := r.Game
+		if got := which(g); got != want || g.Level != 25 {
+			t.Errorf("started with %d lives: variant %d of level %d, want %d of 25", lives, got, g.Level, want)
+		}
+		if lives == 1 {
+			continue
+		}
+		untilAppeared(t, r)
+		g.startFall()
+		for n := 0; g.Players.Cur().Lives == lives; n++ {
+			if n > 1500 {
+				t.Fatal("the death never ends")
+			}
+			frames(t, r, 1)
+		}
+		frames(t, r, 60)
+		if got := which(g); got != want {
+			t.Errorf("after a death from %d lives: variant %d, want still %d", lives, got, want)
+		}
+	}
+
+	// Two players finish level 24, the first getting a life for its bonus: each
+	// has the maze of the lives they had, and level 26 follows.
+	c.Levels = append(c.Levels[:25:25], c.Levels[0])
+	r := startLevel(t, c, new([2]input.Controller), LevelPlay{Level: 24, Speed: 4, Lives: 3, Game: true})
+	g := r.Game
+	g.Players.Count = 2
+	g.Players.All[0].Score = 7400
+	g.Players.All[1] = g.Players.All[0]
+	g.Players.All[1].Lives = 6
+	for _, want := range []struct{ level, player, variant int }{{24, 0, 0}, {24, 1, 0}, {25, 0, 1}, {25, 1, 3}, {26, 0, 0}} {
+		for n := 0; int(g.Level) != want.level || int(g.Players.Current) != want.player || g.Jumpman.Atari.EndTick != 0; n++ {
+			if n > 3000 {
+				t.Fatalf("level %d, player %d never comes: at level %d, player %d", want.level, want.player+1, g.Level, g.Players.Current+1)
+			}
+			frames(t, r, 1)
+		}
+		if want.level == 26 {
+			break
+		}
+		untilAppeared(t, r)
+		frames(t, r, 20)
+		if got := which(g); got != want.variant {
+			t.Errorf("level %d, player %d: variant %d, want %d", want.level, want.player+1, got, want.variant)
+		}
+		if want.level == 25 && want.player == 0 && g.Players.Cur().Lives != 4 {
+			t.Errorf("player 1 has %d lives on level 25, want the 4th for the bonus", g.Players.Cur().Lives)
+		}
+		g.BombsLeft = 0
 	}
 }
 

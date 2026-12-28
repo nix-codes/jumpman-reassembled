@@ -24,7 +24,9 @@ fields of the level in the file and of `cartridge.Level`, run by the
 game: `weave` (the bullets weave), `dark`, `hidden_bombs`,
 `bombs_needed` (the level ends before all its bombs are taken), `spell`
 (level 8's letters) and `touch_draws` (drawings made as bombs are
-touched). Those need more of the game than a hazard can reach. Add a
+touched), `variants` (one level of several, chosen by the lives left as
+the level before ends) and the shapes' `curtain` (stamps that hide the
+level until the player goes by). Those need more of the game than a hazard can reach. Add a
 setting the same way they were added, in `internal/cartridge/format.go`
 and `internal/game/hazards.go`.
 
@@ -285,4 +287,5 @@ input and compares what the player sees at every frame.
 | `slideladder` | `x`, `y`, `rungs`, `left`, `right`, `colour`; `marks`: `x`, `y`; `colours` (2-15 each), `every` (8) | a ladder that slides 3 pixels a tick from `left` to `right` and back, through a player's fall too, climbed at its middle; the player goes with it on each of their ticks they touch it, jumping and falling too (a `Carrier`); still while the player is dead; the marks, 12×2, hang still and kill, to the pixel, white, but flashing in `colours` while the player is on the ladder (JM's level 19, LADDER CHALLENGE; levels with `atari_player` only) |
 | `flakes` | `count` (1-4), `frames` (1-250), `colours` (2-15 each), `every` (8) | snowflakes that come in at a random height from either side and fly across, 3 pixels every 4th frame at any speed, turning straight at the player on their column or their line; harmless but for freezing the player they touch (a `Freezer`), who flashes in their colour, for `frames` (246) or until a flake touches them falling; the flake flies off upwards, drifting at random; still while the player is dead (JM's level 22, FREEZE) |
 | `shadows` | `count` (1-4, 3), `colour` (2-15, 14) | shadows of the player: each bomb taken lets out the next, which goes the way the player has gone from where the life started, a step a tick, in the Atari 800 Jumpman's figure; one that catches up with the player kills them, to the pixel; still through the player's fall, gone once they're dead (JM's level 23, FOLLOW THE LEADER) |
+| `guards` | `right`, `left` (shapes), `guards` (1-8: `x`, `y`) | guards that stand still and turn to face the player, as drawn in the level's shapes, behind the playfield, and so hidden by a `curtain`; they kill on touch, to the pixel, seen or not; over the playfield while the player appears after a death (JM's level 25, MYSTERY MAZE) |
 | `patrol` | `from`, `to`, `y`, `speed`, `colour` | paces between two points; kills (this guide's example) |

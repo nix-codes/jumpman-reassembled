@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -99,6 +100,20 @@ import (
 // and dotted again:
 //
 //	"touch_draws": [[{"row": 1, "col": 15, "down": true, "tiles": "SSSS"}], [...]]
+//
+// "variants" makes one level of several, all of the same number, of which a
+// player gets one by the lives they had, the one in play counted, as they
+// ended the level before (or start with, in a game that starts there), as JM's
+// level 25 has three mazes:
+//
+//	{"variants": [{"lives_up_to": 3, "level": {"name": ...}},
+//	              {"lives_up_to": 5, "level": {...}},
+//	              {"level": {...}}]}
+//
+// The first with enough "lives_up_to" is theirs until they've finished it,
+// however many lives they lose or win there, and each player has their own.
+// "lives_up_to" goes up from one to the next, and the last has none. Such a
+// level has nothing else, and a variant has no variants.
 
 // Format is the version of the file format this package reads and writes.
 const Format = 1
@@ -138,6 +153,29 @@ type fileLevel struct {
 	Events        []event      `json:"events,omitempty"`
 	// Hazards are each a JSON object, read by package hazard.
 	Hazards []json.RawMessage `json:"hazards,omitempty"`
+	// Variants are instead of all the others.
+	Variants []fileVariant `json:"variants,omitempty"`
+}
+
+type fileVariant struct {
+	UpTo  int       `json:"lives_up_to,omitempty"`
+	Level fileLevel `json:"level"`
+}
+
+// MarshalJSON leaves out what a level with variants hasn't.
+func (fl fileLevel) MarshalJSON() ([]byte, error) {
+	type plain fileLevel
+	var v any = plain(fl)
+	if fl.Variants != nil {
+		v = struct {
+			Variants []fileVariant `json:"variants"`
+		}{fl.Variants}
+	}
+	var b bytes.Buffer
+	e := json.NewEncoder(&b)
+	e.SetEscapeHTML(false)
+	err := e.Encode(v)
+	return b.Bytes(), err
 }
 
 // point is a sprite position.
@@ -235,21 +273,65 @@ func Parse(b []byte) (*Cartridge, error) {
 		return nil, err
 	}
 	for i, fl := range f.Levels {
-		l, err := fl.level()
+		l, err := fl.read(outfit)
 		if err != nil {
-			if fl.Name != "" {
-				return nil, fmt.Errorf("level %d (%s): %w", i+1, fl.Name, err)
-			}
-			return nil, fmt.Errorf("level %d: %w", i+1, err)
-		}
-		// The cartridge's outfit goes into the level, so that the level
-		// keeps it played anywhere else.
-		if l.PlayerColours == [2]byte{} {
-			l.PlayerColours = outfit
+			return nil, fmt.Errorf("level %d%w", i+1, err)
 		}
 		c.Levels = append(c.Levels, l)
 	}
 	return c, nil
+}
+
+// read is level, or with variants each of them, with the cartridge's outfit
+// in any that has none, so that it keeps it played anywhere else. An error
+// begins with the level's name, if it has one.
+func (fl fileLevel) read(outfit [2]byte) (Level, error) {
+	if fl.Variants != nil {
+		return fl.variants(outfit)
+	}
+	l, err := fl.level()
+	if err != nil {
+		if fl.Name != "" {
+			return l, fmt.Errorf(" (%s): %w", fl.Name, err)
+		}
+		return l, fmt.Errorf(": %w", err)
+	}
+	if l.PlayerColours == [2]byte{} {
+		l.PlayerColours = outfit
+	}
+	return l, nil
+}
+
+// variants reads a level's variants.
+func (fl fileLevel) variants(outfit [2]byte) (Level, error) {
+	if !reflect.DeepEqual(fl, fileLevel{Variants: fl.Variants}) {
+		return Level{}, errors.New(`: a level with "variants" has nothing else: its settings are in each variant's "level"`)
+	}
+	if len(fl.Variants) < 2 {
+		return Level{}, fmt.Errorf(`: "variants" has %d: it should have 2 or more`, len(fl.Variants))
+	}
+	var out []Variant
+	below := 0
+	for i, v := range fl.Variants {
+		last := i == len(fl.Variants)-1
+		switch {
+		case v.Level.Variants != nil:
+			return Level{}, fmt.Errorf(": variant %d has variants itself", i+1)
+		case last && v.UpTo != 0:
+			return Level{}, fmt.Errorf(`: variant %d, the last, has "lives_up_to": it should have none, being for all the lives left`, i+1)
+		case !last && (v.UpTo <= below || v.UpTo > 255):
+			return Level{}, fmt.Errorf(`: variant %d's "lives_up_to" is %d: it should be %d-255, more than the one before's`, i+1, v.UpTo, below+1)
+		}
+		below = v.UpTo
+		l, err := v.Level.read(outfit)
+		if err != nil {
+			return Level{}, fmt.Errorf(", variant %d%w", i+1, err)
+		}
+		out = append(out, Variant{UpTo: v.UpTo, Level: l})
+	}
+	l := *(&Level{Variants: out}).For(StartLives)
+	l.Variants = out
+	return l, nil
 }
 
 // jsonError adds the line to a JSON error that has an offset.
@@ -565,6 +647,9 @@ func (fl fileLevel) shapesLevel(l Level) (Level, error) {
 	if err := fl.Shapes.level(&l); err != nil {
 		return l, fmt.Errorf(`"shapes": %w`, err)
 	}
+	if l.Shapes.Curtain != nil && fl.AtariPlayer == nil {
+		return l, errors.New(`"shapes": "curtain" takes "atari_player", whose moves show what's behind it`)
+	}
 	if p := fl.AtariPlayer; p != nil {
 		if err := p.check(l.Shapes); err != nil {
 			return l, fmt.Errorf(`"atari_player": %w`, err)
@@ -707,72 +792,17 @@ func EncodeCartridge(c *Cartridge) ([]byte, error) {
 	var outfit [2]byte
 	if len(c.Levels) > 0 {
 		outfit = c.Levels[0].PlayerColours
-		for _, l := range c.Levels {
+		c.EachLevel(func(_ string, l *Level) {
 			if l.PlayerColours != outfit {
 				outfit = [2]byte{}
 			}
-		}
+		})
 	}
 	if outfit != [2]byte{} {
 		f.PlayerColours = []int{int(outfit[0]), int(outfit[1])}
 	}
-	for _, l := range c.Levels {
-		fl := fileLevel{
-			Name:         strings.TrimPrefix(l.Name.Chars, nameBlock),
-			Bonus:        l.Bonus,
-			Backdrop:     int(l.Backdrop),
-			Start:        point{X: int(l.StartX), Y: startY(l)},
-			Bullets:      l.Bullets,
-			Weave:        l.Weave,
-			BulletColour: int(l.BulletColour),
-			Dark:         l.Dark,
-			Hidden:       l.HiddenBombs,
-			Needed:       l.BombsNeeded,
-		}
-		if o := l.PlayerColours; o != [2]byte{} && o != outfit {
-			fl.PlayerColours = []int{int(o[0]), int(o[1])}
-		}
-		for _, d := range l.TouchDraws {
-			var fd []stroke
-			for _, s := range d {
-				fd = append(fd, stroke(s))
-			}
-			fl.Touch = append(fl.Touch, fd)
-		}
-		if s := l.Spell; s != nil {
-			fs := &spell{Word: s.Word, Panel: cell{Row: s.Top / 32, Col: s.Top % 32}}
-			for _, b := range l.Bombs {
-				fs.Letters = append(fs.Letters, letter{Bomb: cell{b.Row, b.Col}, Letter: string(s.Letters[b.Pos()])})
-			}
-			fl.Spell = fs
-		}
-		for _, h := range l.Hazards {
-			fl.Hazards = append(fl.Hazards, h.JSON)
-		}
-		if l.Shapes != nil {
-			fl.Shapes, fl.AtariPlayer = encodeShapes(l.Shapes), l.AtariPlayer
-			f.Levels = append(f.Levels, fl)
-			continue
-		}
-		rows := make([][]byte, len(l.Map))
-		for r, row := range l.Map {
-			rows[r] = []byte(row)
-		}
-		for _, b := range l.Bombs {
-			rows[b.Row][b.Col] = bomb
-			if len(b.Event) == 0 {
-				continue
-			}
-			e := event{Bomb: cell{Row: b.Row, Col: b.Col}}
-			for _, s := range b.Event {
-				e.Draw = append(e.Draw, stroke(s))
-			}
-			fl.Events = append(fl.Events, e)
-		}
-		for _, row := range rows {
-			fl.Map = append(fl.Map, string(row))
-		}
-		f.Levels = append(f.Levels, fl)
+	for i := range c.Levels {
+		f.Levels = append(f.Levels, encodeLevel(&c.Levels[i], outfit))
 	}
 	var buf bytes.Buffer
 	e := json.NewEncoder(&buf)
@@ -782,4 +812,72 @@ func EncodeCartridge(c *Cartridge) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// encodeLevel is l as the file has it, its outfit left out if it's outfit, the
+// cartridge's.
+func encodeLevel(l *Level, outfit [2]byte) fileLevel {
+	if l.Variants != nil {
+		var fl fileLevel
+		for i := range l.Variants {
+			v := &l.Variants[i]
+			fl.Variants = append(fl.Variants, fileVariant{UpTo: v.UpTo, Level: encodeLevel(&v.Level, outfit)})
+		}
+		return fl
+	}
+	fl := fileLevel{
+		Name:         strings.TrimPrefix(l.Name.Chars, nameBlock),
+		Bonus:        l.Bonus,
+		Backdrop:     int(l.Backdrop),
+		Start:        point{X: int(l.StartX), Y: startY(*l)},
+		Bullets:      l.Bullets,
+		Weave:        l.Weave,
+		BulletColour: int(l.BulletColour),
+		Dark:         l.Dark,
+		Hidden:       l.HiddenBombs,
+		Needed:       l.BombsNeeded,
+	}
+	if o := l.PlayerColours; o != [2]byte{} && o != outfit {
+		fl.PlayerColours = []int{int(o[0]), int(o[1])}
+	}
+	for _, d := range l.TouchDraws {
+		var fd []stroke
+		for _, s := range d {
+			fd = append(fd, stroke(s))
+		}
+		fl.Touch = append(fl.Touch, fd)
+	}
+	if s := l.Spell; s != nil {
+		fs := &spell{Word: s.Word, Panel: cell{Row: s.Top / 32, Col: s.Top % 32}}
+		for _, b := range l.Bombs {
+			fs.Letters = append(fs.Letters, letter{Bomb: cell{b.Row, b.Col}, Letter: string(s.Letters[b.Pos()])})
+		}
+		fl.Spell = fs
+	}
+	for _, h := range l.Hazards {
+		fl.Hazards = append(fl.Hazards, h.JSON)
+	}
+	if l.Shapes != nil {
+		fl.Shapes, fl.AtariPlayer = encodeShapes(l.Shapes), l.AtariPlayer
+		return fl
+	}
+	rows := make([][]byte, len(l.Map))
+	for r, row := range l.Map {
+		rows[r] = []byte(row)
+	}
+	for _, b := range l.Bombs {
+		rows[b.Row][b.Col] = bomb
+		if len(b.Event) == 0 {
+			continue
+		}
+		e := event{Bomb: cell{Row: b.Row, Col: b.Col}}
+		for _, s := range b.Event {
+			e.Draw = append(e.Draw, stroke(s))
+		}
+		fl.Events = append(fl.Events, e)
+	}
+	for _, row := range rows {
+		fl.Map = append(fl.Map, string(row))
+	}
+	return fl
 }

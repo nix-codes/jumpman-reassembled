@@ -54,6 +54,14 @@ import (
 // "bombs" can be empty only if a hazard holds the level's bombs (a
 // hazard.BombHolder, as "runaways").
 //
+// "curtain", on a level with "atari_player", is stamps as "draw"'s, which are
+// what's seen and touched as the level starts, instead of "draw" and the bombs.
+// Those are behind it, and as the player moves what's around them shows for
+// good, 24 pixels by 22 lines, as JM's level 25's mazes do (pixel.Level's
+// Curtain):
+//
+//	"curtain": [{"shape": "curtain", "x": 8, "y": 0, "count": 40, "dx": 6}]
+//
 // The tile-only settings ("events", "spell", "touch_draws", "dark")
 // can't be used on a level drawn in pixels yet. Hazards can: they're told
 // the level in pixels (hazard.Level's Pixels) instead of its map.
@@ -77,6 +85,8 @@ type fileShapes struct {
 	// LadderRails has a ladder's rails hold the player too, not only its
 	// rungs (pixel.Level's LadderRails): "ladder_rails": true.
 	LadderRails bool `json:"ladder_rails,omitempty"`
+	// Curtain hides the level until the player has been there.
+	Curtain []fileStamp `json:"curtain,omitempty"`
 }
 
 type fileCycle struct {
@@ -228,6 +238,17 @@ func (fs *fileShapes) level(l *Level) error {
 		l.Shapes.Bombs = append(l.Shapes.Bombs, b)
 		cx, cy := fb.X+bomb.Width()/2, fb.Y+bomb.Height()/2
 		l.Bombs = append(l.Bombs, data.Bomb{Row: cy / 8, Col: cx / 8})
+	}
+	if fs.Curtain != nil {
+		if len(fs.Curtain) == 0 {
+			return errors.New(`"curtain" is empty`)
+		}
+		if l.Shapes.Curtain, err = stamps(`"curtain"`, fs.Curtain); err != nil {
+			return err
+		}
+		if slices.ContainsFunc(l.Shapes.Curtain, func(s pixel.Stamp) bool { return s.Shape == bomb }) {
+			return errors.New(`"curtain" draws the bomb shape: bombs are behind it`)
+		}
 	}
 	if err := hiddenBombs(l.Shapes); err != nil {
 		return err
@@ -434,7 +455,7 @@ func encodeShapes(l *pixel.Level) *fileShapes {
 		}
 		return out
 	}
-	fs.Draw = stamps(l.Draw)
+	fs.Draw, fs.Curtain = stamps(l.Draw), stamps(l.Curtain)
 	for _, b := range l.Bombs {
 		fs.Bombs = append(fs.Bombs, fileBomb{X: b.X, Y: b.Y, Hidden: b.Hidden, Draw: stamps(b.Event)})
 	}

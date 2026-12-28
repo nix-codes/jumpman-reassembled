@@ -74,6 +74,9 @@ func main() {
 		if l.Shapes == nil {
 			log.Fatalf("level %d isn't drawn in pixels", i+1)
 		}
+		if l.Variants != nil {
+			log.Fatalf("level %d has variants, which the ROM can't have", i+1)
+		}
 		n := i + 1
 		pix := l.Shapes.Build()
 		lc := levelColoursOf(l.Shapes)

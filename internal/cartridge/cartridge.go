@@ -106,11 +106,11 @@ func (o Opening) String() string {
 // game's own, and those of the kinds of hazard they have.
 func (c *Cartridge) SoundEvents() []soundset.Event {
 	events := slices.Clone(soundset.Core)
-	for _, l := range c.Levels {
+	c.EachLevel(func(_ string, l *Level) {
 		for _, h := range l.Hazards {
 			events = append(events, h.Sounds()...)
 		}
-	}
+	})
 	return events
 }
 
@@ -166,6 +166,46 @@ type Level struct {
 	// AtariPlayer, if set, has the Atari 800 Jumpman's player on the
 	// level, which must be drawn in pixels.
 	AtariPlayer *AtariPlayer
+	// Variants, if set, are what the level can be, by the lives a player
+	// comes to it with (For), as JM's level 25 has three mazes. The rest is
+	// then the one a new game's lives give (StartLives): what those who
+	// don't ask for a variant see.
+	Variants []Variant
+}
+
+// Variant is one of a level's, for a player with up to UpTo lives, the one in
+// play counted; 0 is any number.
+type Variant struct {
+	UpTo  int
+	Level Level
+}
+
+// StartLives is how many lives a game starts with.
+const StartLives = 4
+
+// For is the level as a player who comes to it with lives, the one in play
+// counted, has it: l itself unless it has variants.
+func (l *Level) For(lives int) *Level {
+	for i := range l.Variants {
+		if v := &l.Variants[i]; v.UpTo == 0 || lives <= v.UpTo {
+			return &v.Level
+		}
+	}
+	return l
+}
+
+// EachLevel calls f with each level a player can meet, a level's variants each
+// in place of it, and what to call it: "level 3", "level 25, variant 2".
+func (c *Cartridge) EachLevel(f func(where string, l *Level)) {
+	for i := range c.Levels {
+		l, where := &c.Levels[i], fmt.Sprintf("level %d", i+1)
+		if len(l.Variants) == 0 {
+			f(where, l)
+		}
+		for k := range l.Variants {
+			f(fmt.Sprintf("%s, variant %d", where, k+1), &l.Variants[k].Level)
+		}
+	}
 }
 
 // AtariPlayer is what a level tells the Atari 800 Jumpman's player: the
@@ -219,16 +259,16 @@ func (l *Level) Hardware() (r pixel.Report, ok bool) {
 // refuses nothing.
 func (c *Cartridge) Report() string {
 	var b strings.Builder
-	for i, l := range c.Levels {
+	c.EachLevel(func(where string, l *Level) {
 		r, ok := l.Hardware()
 		if !ok {
-			continue
+			return
 		}
-		fmt.Fprintf(&b, "level %d, %s:\n", i+1, strings.TrimPrefix(l.Name.Chars, nameBlock))
+		fmt.Fprintf(&b, "%s, %s:\n", where, strings.TrimPrefix(l.Name.Chars, nameBlock))
 		for _, line := range strings.Split(strings.TrimSuffix(r.String(), "\n"), "\n") {
 			fmt.Fprintf(&b, "  %s\n", line)
 		}
-	}
+	})
 	if b.Len() == 0 {
 		return "no level is drawn in pixels: the tile maps are the original's own tiles\n"
 	}
@@ -239,13 +279,13 @@ func (c *Cartridge) Report() string {
 // past, a line each, saying which level.
 func (c *Cartridge) Warnings() []string {
 	var out []string
-	for i, l := range c.Levels {
+	c.EachLevel(func(where string, l *Level) {
 		if r, ok := l.Hardware(); ok {
 			for _, w := range r.Warnings() {
-				out = append(out, fmt.Sprintf("level %d: %s", i+1, w))
+				out = append(out, fmt.Sprintf("%s: %s", where, w))
 			}
 		}
-	}
+	})
 	return out
 }
 
