@@ -2428,7 +2428,8 @@
        "floors": 12
       }
      ]
-    }
+    },
+    "letter": "B"
    },
    {
     "name": "INTERMEDIATE",
@@ -2451,7 +2452,8 @@
        "floors": 12
       }
      ]
-    }
+    },
+    "letter": "I"
    },
    {
     "name": "ADVANCED",
@@ -2474,7 +2476,8 @@
        "lit": true
       }
      ]
-    }
+    },
+    "letter": "A"
    },
    {
     "name": "GRAND LOOP",
@@ -2499,12 +2502,99 @@
        "lit": true
       }
      ]
-    }
+    },
+    "letter": "G"
    },
    {
     "name": "RANDOMIZER",
     "first": 12,
-    "random": true
+    "random": true,
+    "letter": "R"
+   }
+  ]
+ },
+ "high_scores": {
+  "scores": [
+   {
+    "initials": "IM ",
+    "points": 17025,
+    "letter": "B"
+   },
+   {
+    "initials": "DOC",
+    "points": 16925
+   },
+   {
+    "initials": " A ",
+    "points": 16125,
+    "letter": "B"
+   },
+   {
+    "initials": "DOC",
+    "points": 14025
+   },
+   {
+    "initials": "PIG",
+    "points": 13425
+   },
+   {
+    "initials": "DOC",
+    "points": 12750
+   },
+   {
+    "initials": "DO ",
+    "points": 12175
+   },
+   {
+    "initials": "IM ",
+    "points": 12000,
+    "letter": "R"
+   },
+   {
+    "initials": "DOC",
+    "points": 11600
+   }
+  ],
+  "bonuses": [
+   {
+    "initials": "IM ",
+    "points": 5900,
+    "letter": "B"
+   },
+   {
+    "initials": " A ",
+    "points": 5000,
+    "letter": "B"
+   },
+   {
+    "initials": "DOC",
+    "points": 4200
+   },
+   {
+    "initials": "IM ",
+    "points": 4100,
+    "letter": "R"
+   },
+   {
+    "initials": "DOC",
+    "points": 3800
+   },
+   {
+    "initials": "BIG",
+    "points": 3700,
+    "letter": "R"
+   },
+   {
+    "initials": "DOC",
+    "points": 3200
+   },
+   {
+    "initials": "PIG",
+    "points": 3100
+   },
+   {
+    "initials": "DOC",
+    "points": 2900
    }
   ]
  },

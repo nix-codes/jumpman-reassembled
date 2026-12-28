@@ -32,6 +32,9 @@ type Cartridge struct {
 	// GameOver is what a player's last life ends with: Scores, Jumpman
 	// Junior's, unless the cartridge picks another.
 	GameOver GameOver
+	// HighScores are the lists shown after the game over Melt, and after a
+	// won game, as they are before anyone has played, or nil for none.
+	HighScores *HighScores
 	// Rules are how the player moves where Jumpman's and Jumpman
 	// Junior's differ.
 	Rules Rules
@@ -129,8 +132,8 @@ const (
 	Scores GameOver = iota
 	// Melt is the Atari 800 Jumpman's (GameOver $5FF4): the screen melts away
 	// with noise, the final score and the total bonus show while a tune
-	// plays, and the menu comes by itself. A won game goes from its winning
-	// screen straight to the menu.
+	// plays, then the cartridge's HighScores, and the menu comes by itself. A
+	// won game goes from its winning screen straight to the high scores.
 	Melt
 )
 

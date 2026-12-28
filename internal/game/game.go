@@ -85,6 +85,11 @@ type Game struct {
 	endLives   byte
 	Flags      flags         // GAME_FLAGS: whether to draw the level, and whether levels come at random
 	HighScores [20]highScore // HIGH_SCORE_TABLE
+	// Tops are the high scores of a cartridge with Jumpman's (not in the
+	// original), and SaveTops, if set, keeps them as a player has entered
+	// their initials.
+	Tops     *cartridge.HighScores
+	SaveTops func(*cartridge.HighScores)
 
 	// The level being played.
 
@@ -285,7 +290,7 @@ func New(cart *cartridge.Cartridge, chip sound.Chip, controllers *[2]input.Contr
 	if cart == nil {
 		cart = cartridge.JumpmanJunior
 	}
-	g := &Game{Cartridge: cart, Input: controllers, SoundSet: cart.SoundSet}
+	g := &Game{Cartridge: cart, Input: controllers, SoundSet: cart.SoundSet, Tops: cart.HighScores.Clone()}
 	if g.SoundSet == nil {
 		g.SoundSet = soundset.JMJ
 	}

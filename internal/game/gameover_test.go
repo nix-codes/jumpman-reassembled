@@ -32,7 +32,10 @@ func faithfulGame(t *testing.T, n, players int) menuGame {
 
 // at is the colour at x, y of the screen's pixels.
 func (m menuGame) at(x, y int) byte {
-	if p := m.Game.Screen.Pixels; p != nil {
+	if p := m.Game.Screen.Panel; p != nil && y >= screen.PlayHeight {
+		return p[y-screen.PlayHeight][x]
+	}
+	if p := m.Game.Screen.Pixels; p != nil && y < screen.PlayHeight {
 		return p[y][x]
 	}
 	return 0
@@ -41,6 +44,15 @@ func (m menuGame) at(x, y int) byte {
 // inScores is whether the final scores show: the F's stem.
 func (m menuGame) inScores() bool {
 	return m.at(22, finalScoreY+2) == finalWords && m.at(22, finalScoreY+15) == finalWords
+}
+
+// inTops is whether the high scores show: the T of TOP SCORES and the H of HIGH
+// BONUS.
+func (m menuGame) inTops() bool {
+	const t, h = meltLeft + 5*wideWidth + 6, meltLeft + 5*wideWidth + 3
+	bonus := topsY + 8*topsList
+	return m.at(t, topsY) == 0 && m.at(t, topsY+1) != 0 && m.at(t, topsY+7) != 0 && m.at(t, topsY+8) == 0 &&
+		m.at(h, bonus) == 0 && m.at(h, bonus+1) != 0 && m.at(h, bonus+7) != 0 && m.at(h, bonus+8) == 0
 }
 
 // inMenu is whether the cartridge's menu shows.
@@ -63,7 +75,8 @@ func TestOnlyFaithfulMelts(t *testing.T) {
 
 // TestGameOverMelts: the last life lost, the screen melts, in as many steps and
 // frames as in Jumpman (measured: 306-364 to the scores), shaking and with
-// noise; the scores show for their tune's 321, and the menu comes by itself.
+// noise; the scores show for their tune's 321, the high scores for 249, and the
+// menu comes by itself.
 func TestGameOverMelts(t *testing.T) {
 	for _, tt := range []struct{ level, wait int }{{1, 0}, {1, 13}, {7, 0}, {10, 5}, {12, 0}, {15, 3}, {25, 0}, {30, 0}} {
 		m := faithfulGame(t, 4, 1)
@@ -74,7 +87,10 @@ func TestGameOverMelts(t *testing.T) {
 		}
 		m.run(tt.wait)
 		p := g.Players.Cur()
-		p.Lives, p.Score = 1, 50000
+		p.Lives, p.Score, p.TotalBonus = 1, 50000, 0
+		for i := range g.Tops.Scores {
+			g.Tops.Scores[i].Points = 50000 // it's no new one
+		}
 		g.startFall()
 		m.until("last life lost", func() bool { return p.Lives == 0 })
 		panel := *g.names()
@@ -125,9 +141,16 @@ func TestGameOverMelts(t *testing.T) {
 		if scores != finalFrames {
 			t.Errorf("level %d: the scores show for %d frames, want %d", tt.level, scores, finalFrames)
 		}
+		tops := 0
+		for ; m.inTops(); tops++ {
+			m.run(1)
+		}
+		if tops != topsFrames {
+			t.Errorf("level %d: the high scores show for %d frames, want %d", tt.level, tops, topsFrames)
+		}
 		m.run(2)
 		if !m.inMenu() {
-			t.Errorf("level %d: no menu after the scores", tt.level)
+			t.Errorf("level %d: no menu after the high scores", tt.level)
 		}
 		// And a new game can be played.
 		m.run(20)
@@ -186,7 +209,7 @@ func TestFinalScoresPicture(t *testing.T) {
 }
 
 // TestGameOverTwo: with two players the first to go has their own game over, and
-// the other plays on; the menu comes after the second's.
+// the other plays on; the menu comes after the second's. Both see the high scores.
 func TestGameOverTwo(t *testing.T) {
 	m := faithfulGame(t, 1, 2)
 	g := m.Game
@@ -200,6 +223,10 @@ func TestGameOverTwo(t *testing.T) {
 			t.Fatalf("the scores are player %d's, want %d's", g.Players.Current+1, i+1)
 		}
 		m.until("the end of them", func() bool { return !m.inScores() })
+		if !m.inTops() {
+			t.Fatalf("no high scores after player %d's scores", i+1)
+		}
+		m.until("the end of the high scores", func() bool { return !m.inTops() })
 		m.run(2)
 		if m.inMenu() != (i == 1) {
 			t.Fatalf("after player %d's scores: menu %v", i+1, m.inMenu())
@@ -207,7 +234,8 @@ func TestGameOverTwo(t *testing.T) {
 	}
 }
 
-// TestWonGameDoesNotMelt: from the winning screen straight to the menu.
+// TestWonGameDoesNotMelt: from the winning screen straight to the high scores,
+// then the menu.
 func TestWonGameDoesNotMelt(t *testing.T) {
 	m := faithfulGame(t, 1, 1)
 	g := m.Game
@@ -216,9 +244,13 @@ func TestWonGameDoesNotMelt(t *testing.T) {
 	g.BombsLeft = 0
 	m.until("winning screen", func() bool { return m.shows("FINAL SCORE:") })
 	m.until("the end of it", func() bool { return !m.shows("FINAL SCORE:") })
+	if !m.inTops() {
+		t.Error("no high scores after the winning screen")
+	}
+	m.until("the end of the high scores", func() bool { return !m.inTops() })
 	m.run(2)
 	if !m.inMenu() {
-		t.Error("no menu after the winning screen")
+		t.Error("no menu after the high scores")
 	}
 }
 

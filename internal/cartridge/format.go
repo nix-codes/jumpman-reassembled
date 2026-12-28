@@ -50,6 +50,14 @@ import (
 // scores, or "melt", the Atari 800 Jumpman's melting screen and final score,
 // then the menu.
 //
+// "high_scores", with "melt", are the Atari 800 Jumpman's two lists, shown
+// before the menu, as they are until someone plays: the best scores and the
+// best total bonuses, 9 lines each, highest first. "letter" is that of the game
+// in the "menu" ("letter" there too), if it was won or is a random one:
+//
+//	{"scores": [{"initials": "IM ", "points": 17025, "letter": "B"}, ...],
+//	 "bonuses": [...]}
+//
 // "edge_falls", "jump_up_passes_ladders", "jump_up_passes_ropes",
 // "floor_bounces" and "wide_walk", true, give the player Jumpman's rules
 // of movement (Rules); left out, they're Jumpman Junior's.
@@ -177,6 +185,7 @@ type file struct {
 	Ending      json.RawMessage `json:"ending,omitempty"`
 	Menu        *Menu           `json:"menu,omitempty"`
 	Lives       *Lives          `json:"lives,omitempty"`
+	HighScores  *HighScores     `json:"high_scores,omitempty"`
 	Levels      []fileLevel     `json:"levels"`
 }
 
@@ -319,6 +328,10 @@ func Parse(b []byte) (*Cartridge, error) {
 			return nil, fmt.Errorf(`"game_over" is %q: it should be "scores" or "melt"`, f.GameOver)
 		}
 		c.GameOver = o
+	}
+	c.HighScores = f.HighScores
+	if err := c.checkHighScores(); err != nil {
+		return nil, fmt.Errorf(`"high_scores": %w`, err)
 	}
 	for _, s := range []struct {
 		key  string
@@ -906,7 +919,7 @@ func startY(l Level) int {
 // EncodeCartridge writes c as a cartridge file: its title, its scenes
 // and its levels. Its sound set is written if it isn't the default.
 func EncodeCartridge(c *Cartridge) ([]byte, error) {
-	f := file{Format: Format, Title: c.Title, Rules: c.Rules, Menu: c.Menu, Lives: c.Lives}
+	f := file{Format: Format, Title: c.Title, Rules: c.Rules, Menu: c.Menu, Lives: c.Lives, HighScores: c.HighScores}
 	if c.SoundSet != nil && c.SoundSet.Name != soundset.Default {
 		f.Sounds = c.SoundSet.Name
 	}

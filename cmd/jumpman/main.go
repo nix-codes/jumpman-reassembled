@@ -65,6 +65,7 @@ func main() {
 
 	m := newMachine()
 	m.debug = *debug
+	m.keepScores = !*headless && *play == ""
 	m.pick.carts = cartridge.Included()
 	var cart *cartridge.Cartridge
 	if *cartPath != "" {
@@ -176,6 +177,8 @@ type machine struct {
 	picking bool     // the cartridge menu is open, and no game is running
 
 	levelPlay *game.LevelPlay // -level: the first game is a level play
+
+	keepScores bool // high scores are kept in a file: not with -headless or -play
 }
 
 func newMachine() *machine {
@@ -193,6 +196,9 @@ func (m *machine) start(cart *cartridge.Cartridge) error {
 		m.game = r
 	} else {
 		m.game = game.Start(cart, m.psg, &m.input)
+		if m.keepScores {
+			keepScores(m.game.Game)
+		}
 	}
 	m.game.Game.InfiniteLives = m.menu.infinite
 	m.frames = 0

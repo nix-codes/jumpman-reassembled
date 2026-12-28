@@ -39,7 +39,7 @@ func (g *Game) gameWon() {
 		g.Players.Cur().Lives = 0
 		// Neither returns after the last.
 		if g.melts() {
-			g.meltScores() // it has shown the scores
+			g.meltScores(true) // it has shown the scores
 		} else {
 			g.outOfLives()
 		}

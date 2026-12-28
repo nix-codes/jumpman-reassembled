@@ -69,7 +69,13 @@ starts as the last bomb is taken, and the next level comes as soon as it's
 over (`"no_end_pause"`), as in Jumpman. After the last life the screen melts
 away with noise, the final score and total bonus show while a tune plays, and
 the menu comes by itself (`"game_over": "melt"`); a won game goes there from its
-winning screen. (Jumpman's high scores, before the menu, aren't there yet.) A cartridge file gets a menu like it with `"menu"`
+winning screen. Before the menu come Jumpman's high scores (`"high_scores"`), the
+best scores and the best total bonuses, starting with those it was delivered
+with; a new one asks for initials: up and down pick a letter, Z or X goes on. The
+letter after a score is the game's, if it was won (a random game always has its R).
+They're kept in `jumpman/jm-levels-faithful-scores.json` in the user's
+configuration directory (`~/.config` on Linux, `%AppData%` on Windows); delete it to
+start again. A cartridge file gets a menu like it with `"menu"`
 (`internal/cartridge/format.go`).
 
 ### Debug keys (`-debug`)

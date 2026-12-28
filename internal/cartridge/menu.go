@@ -25,6 +25,9 @@ type MenuGame struct {
 	// random levels, without end.
 	Random bool `json:"random,omitempty"`
 	Win    *Win `json:"win,omitempty"`
+	// Letter marks the game in the high scores (HighScores): if it was
+	// won, or random, which can't be.
+	Letter string `json:"letter,omitempty"`
 }
 
 // Win is a game's winning screen, Jumpman's (VariantComplete, EndScreen):
@@ -73,6 +76,9 @@ func (m *Menu) check(levels int) error {
 
 func (g *MenuGame) check(levels int) error {
 	if err := checkText("name", g.Name, maxGameName); err != nil {
+		return err
+	}
+	if err := checkLetter(g.Letter); err != nil {
 		return err
 	}
 	if g.First < 1 || g.First > levels {
