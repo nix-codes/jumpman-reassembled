@@ -27,6 +27,7 @@ func TestLives(t *testing.T) {
 	}{
 		{nil, 4, 7500, 1000},
 		{&Lives{Start: 7, ExtraEvery: 10000}, 7, 10000, 2000},
+		{&Lives{Start: 7, ExtraEvery: 10000, Icons: 6}, 7, 10000, 2000},
 	} {
 		c, err := read(tt.lives)
 		if err != nil {
@@ -34,6 +35,10 @@ func TestLives(t *testing.T) {
 		}
 		if c.StartLives() != tt.start || c.ExtraLifeEvery() != tt.every || int(c.Levels[0].Bonus) != tt.bonus {
 			t.Errorf("%+v: %d lives, one every %d, bonus %d", tt.lives, c.StartLives(), c.ExtraLifeEvery(), c.Levels[0].Bonus)
+		}
+		most, plus := c.LifeIcons()
+		if own := tt.lives != nil && tt.lives.Icons == 6; plus != own || own && most != 6 || !own && most != 12 {
+			t.Errorf("%+v: %d icons, plus %v", tt.lives, most, plus)
 		}
 	}
 	for _, tt := range []struct {
@@ -43,6 +48,7 @@ func TestLives(t *testing.T) {
 		{Lives{Start: 0, ExtraEvery: 10000}, `"lives": "start" is 0: it should be 1-9`},
 		{Lives{Start: 10, ExtraEvery: 10000}, `"lives": "start" is 10`},
 		{Lives{Start: 7}, `"lives": "extra_every" is 0: it should be 1000-999999`},
+		{Lives{Start: 7, ExtraEvery: 10000, Icons: 12}, `"lives": "icons" is 12: it should be 1-11`},
 	} {
 		if _, err := read(&tt.lives); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%+v: %v, want %s", tt.lives, err, tt.want)

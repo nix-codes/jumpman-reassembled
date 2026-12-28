@@ -1,6 +1,7 @@
 package game
 
 import (
+	"strings"
 	"testing"
 
 	"jumpman/internal/cartridge"
@@ -41,5 +42,33 @@ func TestCartridgeLives(t *testing.T) {
 	}
 	if !found {
 		t.Error("the faithful cartridge isn't included")
+	}
+}
+
+// TestLifeIcons: the faithful cartridge's status panel shows up to 6 spare
+// lives and a "+" for more, as Jumpman's; the others' up to 12.
+func TestLifeIcons(t *testing.T) {
+	for _, c := range cartridge.Included() {
+		most, more := 12, ""
+		if c.Title == "JM LEVELS FAITHFUL" {
+			most, more = 6, "+"
+		}
+		r, err := StartLevel(c, psg.NewPSG(), new([2]input.Controller), LevelPlay{Level: 1, Speed: 4, Lives: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := r.Game
+		for lives := 20; lives >= 1; lives-- { // down, so that what's gone must be cleared
+			g.Players.Cur().Lives = byte(lives)
+			g.drawLives()
+			want := strings.Repeat("`", min(lives-1, most)) // lifeTile
+			if lives-1 > most {
+				want += more
+			}
+			want += strings.Repeat(" ", 12-len(want))
+			if got := string(g.names()[livesPos : livesPos+12]); got != want {
+				t.Errorf("%s, %d lives: %q, want %q", c.Title, lives, got, want)
+			}
+		}
 	}
 }

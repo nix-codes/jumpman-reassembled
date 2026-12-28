@@ -119,7 +119,8 @@
  },
  "lives": {
   "start": 7,
-  "extra_every": 10000
+  "extra_every": 10000,
+  "icons": 6
  },
  "levels": [
   {

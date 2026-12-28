@@ -205,11 +205,17 @@ type Variant struct {
 }
 
 // Lives are how many lives a game gives: Start, the one in play counted, and
-// another each time the score passes a multiple of ExtraEvery.
+// another each time the score passes a multiple of ExtraEvery. Icons is how many
+// spare lives the status panel shows, a "+" after them if there are more; with 0
+// it's Jumpman Junior's, 12 and no "+".
 type Lives struct {
 	Start      int `json:"start"`
 	ExtraEvery int `json:"extra_every"`
+	Icons      int `json:"icons,omitempty"`
 }
+
+// PanelLives is the panel's places for spare lives.
+const PanelLives = 12
 
 // Jumpman Junior's.
 var juniorLives = Lives{Start: 4, ExtraEvery: 7500}
@@ -221,6 +227,9 @@ func (l *Lives) check() error {
 	}
 	if l.ExtraEvery < 1000 || l.ExtraEvery > 999999 {
 		return fmt.Errorf(`"extra_every" is %d: it should be 1000-999999`, l.ExtraEvery)
+	}
+	if l.Icons < 0 || l.Icons >= PanelLives {
+		return fmt.Errorf(`"icons" is %d: it should be 1-%d, or left out`, l.Icons, PanelLives-1)
 	}
 	return nil
 }
@@ -237,6 +246,15 @@ func (c *Cartridge) StartLives() int { return c.lives().Start }
 
 // ExtraLifeEvery is the points from one extra life to the next.
 func (c *Cartridge) ExtraLifeEvery() int { return c.lives().ExtraEvery }
+
+// LifeIcons is the most spare lives the status panel shows, and whether a "+"
+// after them says there are more.
+func (c *Cartridge) LifeIcons() (most int, plus bool) {
+	if n := c.lives().Icons; n > 0 {
+		return n, true
+	}
+	return PanelLives, false
+}
 
 // For is the level as a game that comes to it with lives, the one in play
 // counted, has it: l itself unless it has variants. With 0, the last player to

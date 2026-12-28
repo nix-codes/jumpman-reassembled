@@ -60,6 +60,7 @@ players. The speed isn't asked for: it's 4, and **1-8** in play change
 it at once. Each game but the random one ends with a
 winning screen. A game has Jumpman's 7 lives, and another every 10,000
 points (`"lives"`); the other cartridges have 4, and one every 7,500.
+Its status panel shows 6 spare lives and a "+" for more, the others' 12.
 A level's end gives nothing for the lives left (`"no_life_bonus"`), as in
 Jumpman. A cartridge file gets a menu like it with `"menu"`
 (`internal/cartridge/format.go`).

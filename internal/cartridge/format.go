@@ -64,10 +64,12 @@ import (
 //	   "win": {"life_bonus": 100, "towers": [{"x": 68, "floors": 8, "lit": true}, ...]}},
 //	  {"name": "RANDOMIZER", "first": 12, "random": true}]}
 //
-// "lives" is the lives a game gives, {"start": 7, "extra_every": 10000} for
-// the Atari 800 Jumpman's: those it starts with, 1-9, the one in play counted,
-// and the points, 1000-999999, from one extra life to the next. Left out,
-// they're Jumpman Junior's, 4 and 7500.
+// "lives" is the lives a game gives, {"start": 7, "extra_every": 10000, "icons": 6}
+// for the Atari 800 Jumpman's: those it starts with, 1-9, the one in play counted,
+// and the points, 1000-999999, from one extra life to the next. "icons",
+// 1-11, is the most spare lives the status panel shows, a "+" after them for
+// more; left out, 12 and no "+". Without "lives", they're Jumpman Junior's, 4
+// and 7500.
 //
 // "atari_player" gives a level drawn in pixels the Atari 800 Jumpman's
 // player, with all of its rules of movement, in place of the cartridge's

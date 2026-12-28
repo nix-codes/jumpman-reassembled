@@ -1,6 +1,7 @@
 package game
 
 import (
+	"jumpman/internal/cartridge"
 	"jumpman/internal/data"
 	"jumpman/internal/soundset"
 )
@@ -79,16 +80,21 @@ const (
 )
 
 // DRAW_LIVES: a life tile for each of the current player's lives but the
-// one in play, up to 12.
+// one in play, up to 12, or up to the cartridge's own number and a "+" for
+// more, as the Atari 800 Jumpman (DrawStatusLine $4600: 6).
 func (g *Game) drawLives() {
-	lives := g.names()[livesPos : livesPos+12]
+	lives := g.names()[livesPos : livesPos+cartridge.PanelLives]
 	g.fill(lives, ' ')
-	spare := g.Players.Cur().Lives - 1 // 255 with no lives: drawn as 12
+	spare := g.Players.Cur().Lives - 1 // 255 with no lives: drawn as the most
 	if spare == 0 {
 		return
 	}
-	for i := range min(spare, 12) {
+	most, plus := g.Cartridge.LifeIcons()
+	for i := range min(int(spare), most) {
 		lives[i] = lifeTile
+	}
+	if plus && int(spare) > most {
+		lives[most] = '+'
 	}
 }
 
