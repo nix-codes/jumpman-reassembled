@@ -130,6 +130,44 @@ func TestShapesCycle(t *testing.T) {
 	}
 }
 
+// TestShapesHide: "hide" is groups of colours; it writes and reads back.
+func TestShapesHide(t *testing.T) {
+	with := func(s, hide string) string {
+		return strings.Replace(s, `"draw": [`, `"hide": [`+hide+`], "draw": [`, 1)
+	}
+	good := atariTest(t)
+	c, err := Parse([]byte(with(good, `"8", "24"`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := c.Levels[0].Shapes.Hide, [][]byte{{8}, {2, 4}}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("hide %v, want %v", got, want)
+	}
+	b, err := Encode(c.Title, c.Levels)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := Parse(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(back.Levels, c.Levels) {
+		t.Errorf("read back differently:\n%s", b)
+	}
+	for _, tt := range []struct{ file, want string }{
+		{with(good, `"8"`), `"hide" has 1 groups`},
+		{with(good, `"8", ""`), `group 2 is empty`},
+		{with(good, `"8", "0"`), `hex digits 1-F`},
+		{with(good, `"8", "28"`), `colour 8 twice`},
+		{with(strings.Replace(good, `"draw": [`, `"cycle": {"colour": "8", "shown": "ad"}, "draw": [`, 1), `"8", "2"`), `which "cycle" shows`},
+		{with(pixelTest(t), `"8", "2"`), `"hide" takes "atari_player"`},
+	} {
+		if _, err := Parse([]byte(tt.file)); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("got %v, want an error with %q", err, tt.want)
+		}
+	}
+}
+
 // TestShapesWideFeet: "wide_feet" and "ladder_rails" set the level's; it writes
 // and reads back.
 func TestShapesWideFeet(t *testing.T) {

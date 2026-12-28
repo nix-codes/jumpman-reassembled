@@ -92,6 +92,11 @@ type Level struct {
 	// Curtain, if set, is what's seen and touched as the level starts, Draw
 	// and the bombs being behind it until the Atari's player comes near.
 	Curtain []Stamp
+	// Hide, if set, is groups of colours: each bomb taken shows the last one
+	// again and hides the next, from the first on and round. As the player
+	// falls or is dead, and as the level ends, all are shown, until the next
+	// bomb. Hidden pixels show the backdrop, and are touched as ever.
+	Hide [][]byte
 }
 
 // Cycle shows the pixels of colour Colour in each of Shown in turn, the

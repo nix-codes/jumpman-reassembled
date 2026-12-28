@@ -62,6 +62,14 @@ import (
 //
 //	"curtain": [{"shape": "curtain", "x": 8, "y": 0, "count": 40, "dx": 6}]
 //
+// "hide", on a level with "atari_player", is groups of the art's colours, hex
+// digits, for the bombs to hide in turn, as in JM's level 28 (pixel.Level's
+// Hide). Here the first bomb taken hides the red bombs, the next shows them again
+// and hides the green, the third the bombs again; what's hidden is still there,
+// and all of it shows as the player falls or is dead, until the next bomb:
+//
+//	"hide": ["8", "2"]
+//
 // The tile-only settings ("events", "spell", "touch_draws", "dark")
 // can't be used on a level drawn in pixels yet. Hazards can: they're told
 // the level in pixels (hazard.Level's Pixels) instead of its map.
@@ -87,6 +95,8 @@ type fileShapes struct {
 	LadderRails bool `json:"ladder_rails,omitempty"`
 	// Curtain hides the level until the player has been there.
 	Curtain []fileStamp `json:"curtain,omitempty"`
+	// Hide is what the bombs hide in turn.
+	Hide []string `json:"hide,omitempty"`
 }
 
 type fileCycle struct {
@@ -171,6 +181,9 @@ func (fs *fileShapes) level(l *Level) error {
 			cy.Frames = c.Frames
 		}
 		l.Shapes.Cycle = cy
+	}
+	if err := hide(l.Shapes, fs); err != nil {
+		return err
 	}
 	l.Shapes.WideFeet, l.Shapes.LadderRails = fs.WideFeet, fs.LadderRails
 	shapes := map[string]*pixel.Shape{}
@@ -257,6 +270,39 @@ func (fs *fileShapes) level(l *Level) error {
 		l.Map[r] = strings.Repeat(" ", 32)
 	}
 	l.LadderColumns, l.WavyColumns = l.Shapes.Columns()
+	return nil
+}
+
+// hide sets l's Hide from fs, whose groups are of different colours, none of
+// them the cycling one, which would show itself again.
+func hide(l *pixel.Level, fs *fileShapes) error {
+	if fs.Hide == nil {
+		return nil
+	}
+	if len(fs.Hide) < 2 {
+		return fmt.Errorf(`"hide" has %d groups of colours: it should have 2 or more`, len(fs.Hide))
+	}
+	used := map[byte]bool{}
+	for i, digits := range fs.Hide {
+		if digits == "" {
+			return fmt.Errorf(`"hide": group %d is empty`, i+1)
+		}
+		var group []byte
+		for _, d := range digits {
+			c := hexColour(string(d))
+			switch {
+			case c < 1:
+				return fmt.Errorf(`"hide": group %d is %q: it should be colours, hex digits 1-F`, i+1, digits)
+			case used[byte(c)]:
+				return fmt.Errorf(`"hide" has colour %c twice`, d)
+			case l.Cycle != nil && l.Cycle.Colour == byte(c):
+				return fmt.Errorf(`"hide" has colour %c, which "cycle" shows`, d)
+			}
+			used[byte(c)] = true
+			group = append(group, byte(c))
+		}
+		l.Hide = append(l.Hide, group)
+	}
 	return nil
 }
 
@@ -433,6 +479,13 @@ func encodeShapes(l *pixel.Level) *fileShapes {
 			fc.Frames = c.Frames
 		}
 		fs.Cycle = fc
+	}
+	for _, group := range l.Hide {
+		digits := ""
+		for _, c := range group {
+			digits += string("0123456789ABCDEF"[c])
+		}
+		fs.Hide = append(fs.Hide, digits)
 	}
 	for _, sh := range l.Shapes {
 		f := fileShape{}

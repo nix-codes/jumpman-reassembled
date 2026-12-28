@@ -651,6 +651,9 @@ func (fl fileLevel) shapesLevel(l Level) (Level, error) {
 	if l.Shapes.Curtain != nil && fl.AtariPlayer == nil {
 		return l, errors.New(`"shapes": "curtain" takes "atari_player", whose moves show what's behind it`)
 	}
+	if l.Shapes.Hide != nil && fl.AtariPlayer == nil {
+		return l, errors.New(`"shapes": "hide" takes "atari_player"`)
+	}
 	if p := fl.AtariPlayer; p != nil {
 		if err := p.check(l.Shapes); err != nil {
 			return l, fmt.Errorf(`"atari_player": %w`, err)

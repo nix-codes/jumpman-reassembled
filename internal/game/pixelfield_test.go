@@ -2091,6 +2091,69 @@ func TestCurtain(t *testing.T) {
 	}
 }
 
+// TestFaithfulHidden: level 28 can be finished in one life (the sticks are
+// level28.py's FINISH).
+func TestFaithfulHidden(t *testing.T) {
+	finish(t, 28, "d28 r56 R4 .56 R4 .56 d64 r12 l164 L4 .56 l28 L4 .56 l28 d64 l4 u128 r100 R4 .56 R4 .56 l28 R4 .56 r64 u64 L4 .56 R4 .56 U4 "+
+		".56 r12 l12 L4 .56 l48 L4 .72 L4 .56 l48 L4 .56 l12 R4 .56 r64 l64")
+}
+
+// TestHide: level 28's bombs hide the bombs and the girders in turn, both still
+// touched as ever; all shows as the player falls, through the death and into the
+// next life, until the next bomb, which hides what's due, and as the level ends.
+func TestHide(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Levels[27].Bullets = 0
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 28, Speed: 4, Lives: 3})
+	untilAppeared(t, r)
+	p := r.Game.field.(*pixelField)
+	look := func(what string, girders, bombs bool) {
+		t.Helper()
+		if g, l, b := p.shown[2] != 1, p.shown[4] != 1, p.shown[8] != 1; g != girders || !l || b != bombs {
+			t.Errorf("%s: girders %v, ladders %v, bombs %v shown; want %v, true, %v", what, g, l, b, girders, bombs)
+		}
+	}
+	take := func(i int) {
+		t.Helper()
+		b, left := p.shapes.Bombs[i], r.Game.BombsLeft
+		r.Game.Jumpman.X, r.Game.Jumpman.Y = byte(b.X-2), byte(b.Y-5)
+		frames(t, r, 5)
+		if r.Game.BombsLeft != left-1 || r.Game.Jumpman.Fall.Falling {
+			t.Fatalf("bomb %d: %d left of %d, falling %v", i+1, r.Game.BombsLeft, left, r.Game.Jumpman.Fall.Falling)
+		}
+	}
+	look("at the start", true, true)
+	take(0)
+	look("1 bomb taken", true, false)
+	take(3)
+	look("2 taken", false, true)
+	take(4)
+	look("3 taken", true, false)
+	frames(t, r, 60)
+	look("a second on", true, false)
+	r.Game.Jumpman.X, r.Game.Jumpman.Y = 164, 140 // no bomb below
+	r.Game.startFall()
+	frames(t, r, 2)
+	look("falling", true, true)
+	for n := 0; r.Game.Players.Cur().Lives == 3; n++ {
+		if n > 1500 {
+			t.Fatal("the death never ends")
+		}
+		frames(t, r, 1)
+	}
+	frames(t, r, 60)
+	look("the next life", true, true)
+	take(5)
+	look("4 taken", false, true)
+	r.Game.Jumpman.Atari.EndTick = atariEndTicks
+	p.frame()
+	look("the level ending", true, true)
+}
+
 // TestVariants: level 25 is one of three mazes, by the lives left as the level
 // before is over, its bonus life not counted, and stays the same through deaths.
 // With several players the last turn on level 24 picks for all, as in the

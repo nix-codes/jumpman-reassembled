@@ -31,6 +31,8 @@ type pixelField struct {
 	// one. What changes in play changes in both.
 	behind      *pixel.Bitmap
 	behindTouch *pixel.Touch
+	// hides counts the bombs that have hidden one of the level's Hide.
+	hides int
 }
 
 // paint draws s into what's seen, and what the Atari's player touches.
@@ -56,12 +58,39 @@ func (p *pixelField) build() {
 	}
 	p.g.BombsLeft = byte(len(p.shapes.Bombs))
 	for c := range p.shown {
-		p.shown[c] = byte(c)
+		p.shown[c] = p.colour(byte(c))
 	}
+	p.step, p.frames, p.hides = -1, 0, 0
+}
+
+// colour is the colour the level shows c in, but for its Cycle and Hide.
+func (p *pixelField) colour(c byte) byte {
 	if p.shapes.Shown != nil {
-		p.shown = *p.shapes.Shown
+		return p.shapes.Shown[c]
 	}
-	p.step, p.frames = -1, 0
+	return c
+}
+
+// hideNext: a bomb taken shows all the level's Hide but the next of it
+// (BombAction1 of JM's level 28).
+func (p *pixelField) hideNext() {
+	if p.shapes.Hide == nil {
+		return
+	}
+	p.unhide()
+	for _, c := range p.shapes.Hide[p.hides%len(p.shapes.Hide)] {
+		p.shown[c] = p.g.cartLevel().Backdrop
+	}
+	p.hides++
+}
+
+// unhide shows all the level's Hide.
+func (p *pixelField) unhide() {
+	for _, group := range p.shapes.Hide {
+		for _, c := range group {
+			p.shown[c] = p.colour(c)
+		}
+	}
 }
 
 // show: the screen shows the pixels themselves, so what changes them
@@ -72,8 +101,12 @@ func (p *pixelField) show() {
 
 // frame: each frame the level is on the screen (cyclePixels), a cycling
 // colour shows the next of its colours when its frames are up. The first
-// frame shows the first.
+// frame shows the first. While the player isn't alive, or the level ends,
+// nothing is hidden (RevealOnDeath of JM's level 28).
 func (p *pixelField) frame() {
+	if j := &p.g.Jumpman; j.Fall.Falling || j.Atari.Dead || j.Atari.EndTick != 0 {
+		p.unhide()
+	}
 	c := p.shapes.Cycle
 	if c == nil {
 		return
@@ -292,6 +325,7 @@ func (p *pixelField) bombAt(x, y int) int {
 func (p *pixelField) removeBomb(i int) { p.paint(p.shapes.BombStamp(i, true)) }
 
 func (p *pixelField) drawEvent(i int) {
+	p.hideNext()
 	for _, s := range p.shapes.Bombs[i].Event {
 		p.paint(s)
 	}
