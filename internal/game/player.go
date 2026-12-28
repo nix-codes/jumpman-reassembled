@@ -142,12 +142,15 @@ func (g *Game) xInList(xs []byte, offset byte) bool {
 // the player. A cartridge level's hazard can push them (hazard.Pusher):
 // its direction, with fire, instead of the joystick. On a level whose
 // hazards take the fire button (hazard.Shooter), the player's own fire
-// doesn't jump.
+// doesn't jump. One that has frozen the player (hazard.Freezer) lets go of both.
 func (g *Game) readJoystick() {
 	stick, fire := g.joystick()
 	if g.forced == nil {
 		if g.rules.takesFire(stick) {
 			fire = 0
+		}
+		if g.rules.frozen() {
+			stick, fire = 0, 0
 		}
 		if d := g.rules.push(); d != 0 {
 			stick, fire = d, 1

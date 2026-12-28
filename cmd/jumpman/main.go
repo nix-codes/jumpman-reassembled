@@ -19,8 +19,9 @@
 // -play replays a session recorded with coleco-reveng (its input by
 // frame), then hands over to the keyboard. -debug adds a debug menu on
 // F10 at any time, which pauses the game:
-// up and down pick an item, left and right the level, Enter (or Z, X)
-// chooses, F10 or Escape closes it.
+// up and down pick an item, left and right the level or infinite lives on
+// or off, Enter (or Z, X) chooses, F10 or Escape closes it. N and P go to
+// the next level and the one before, with the lives and score as they are.
 //
 // -modern shows Jumpman Junior's 12 levels with modern graphics
 // (package modern) and modern sound (package
@@ -63,10 +64,11 @@ func main() {
 	screenshot := flag.String("screenshot", "", "with -headless, save the last frame as a PNG")
 	play := flag.String("play", "", "session script to replay")
 	wav := flag.String("wav", "", "with -headless, save the sound as a WAV file")
-	debug := flag.Bool("debug", false, "add a debug menu on F10")
+	debug := flag.Bool("debug", false, "add a debug menu on F10 (levels, infinite lives), and N and P for the next level and the one before")
 	cartPath := flag.String("cartridge", "", "play the cartridge in this JSON file, without the cartridge menu")
 	level := flag.Int("level", 0, "play only this level of the cartridge, for one player")
 	speed := flag.Int("speed", 3, "with -level, the player's speed, 1-8 (frames between game-speed ticks)")
+	lives := flag.Int("lives", 0, "with -level, the lives the player starts with, 1-9 (default the cartridge's: 4, or 7 for JM LEVELS FAITHFUL), which choose among a level's variants")
 	report := flag.Bool("report", false, "with -cartridge, print how its levels drawn in pixels fit the ColecoVision, and exit")
 	modernLook := flag.Bool("modern", false, "show Jumpman Junior's 12 levels with modern graphics and sound (F9 toggles)")
 	flag.Parse()
@@ -74,6 +76,7 @@ func main() {
 	m := newMachine()
 	m.debug = *debug
 	m.modern = *modernLook
+	m.keepScores = !*headless && *play == ""
 	m.pick.carts = cartridge.Included()
 	var cart *cartridge.Cartridge
 	if *cartPath != "" {
@@ -103,7 +106,14 @@ func main() {
 		m.script = &s
 	}
 	if *level != 0 {
-		m.levelPlay = &game.LevelPlay{Level: byte(*level), Speed: byte(*speed), Lives: 4}
+		if *lives == 0 {
+			c := cart
+			if c == nil {
+				c = cartridge.JumpmanJunior
+			}
+			*lives = c.StartLives()
+		}
+		m.levelPlay = &game.LevelPlay{Level: byte(*level), Speed: byte(*speed), Lives: byte(*lives)}
 	}
 	if *headless || cart != nil || m.script != nil || m.levelPlay != nil {
 		if err := m.start(cart); err != nil {
@@ -183,6 +193,8 @@ type machine struct {
 
 	levelPlay *game.LevelPlay // -level: the first game is a level play
 
+	keepScores bool // high scores are kept in a file: not with -headless or -play
+
 	sound   *modernsound.Sound // the original's sound, or the modern one
 	modern  bool               // the modern graphics and sound are on, for the levels they're for
 	look    modern.Look        // kept up to date even when they're off
@@ -214,7 +226,11 @@ func (m *machine) start(cart *cartridge.Cartridge) error {
 		m.game = r
 	} else {
 		m.game = game.Start(cart, m.psg, &m.input)
+		if m.keepScores {
+			keepScores(m.game.Game)
+		}
 	}
+	m.game.Game.InfiniteLives = m.menu.infinite
 	m.frames = 0
 	m.picking = false
 	m.muted.Store(false)
@@ -282,6 +298,13 @@ func (m *machine) Update() error {
 		m.muted.Store(true)
 		return nil
 	}
+	if m.debug && !m.menu.open {
+		for key, by := range levelKeys {
+			if inpututil.IsKeyJustPressed(key) {
+				m.game.MoveLevel(by)
+			}
+		}
+	}
 	if m.menu.open {
 		for key, k := range menuKeys {
 			if inpututil.IsKeyJustPressed(key) {
@@ -290,6 +313,7 @@ func (m *machine) Update() error {
 				}
 			}
 		}
+		m.game.Game.InfiniteLives = m.menu.infinite
 		if !m.menu.open {
 			m.muted.Store(false)
 		}
@@ -311,6 +335,9 @@ func (m *machine) play(live func() input.Controller) {
 	}
 	m.look.Update(m.game.Game)
 }
+
+// levelKeys are -debug's keys for the next level and the one before.
+var levelKeys = map[ebiten.Key]int{ebiten.KeyN: 1, ebiten.KeyP: -1}
 
 // menuKeys are the keys the debug menu answers.
 var menuKeys = map[ebiten.Key]menuKey{

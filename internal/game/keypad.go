@@ -9,7 +9,9 @@ const numKeys = 12
 // KEYPAD_COMMANDS: reads the keypad: * plays again, # goes to the
 // selection menu. Otherwise it returns the key (0 means pause).
 func (g *Game) keypadCommands() byte {
-	return g.starHash(g.readKeypad())
+	key := g.starHash(g.readKeypad())
+	g.speedKey(key)
+	return key
 }
 
 // STAR_HASH: * (KEY_STAR) restarts at PLAY_AGAIN, # (KEY_HASH) at
@@ -18,8 +20,10 @@ func (g *Game) keypadCommands() byte {
 func (g *Game) starHash(key byte) byte {
 	switch key {
 	case input.KeyStar:
+		g.still = stillStart
 		g.jump(g.star)
 	case input.KeyHash:
+		g.still = stillMenu
 		g.jump(g.hash)
 	}
 	return key

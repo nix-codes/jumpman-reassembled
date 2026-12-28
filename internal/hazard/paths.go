@@ -19,13 +19,14 @@ import (
 //
 // [dx, dy, steps] moves dx, dy pixels a step. {"go": path} goes on with
 // another path, from its start, and {"when": condition, "go": path} does
-// so if the condition holds. Every path ends with a go.
+// so if the condition holds. {"rest": steps} stands still for so many.
+// Every path ends with a go.
 type pathNet struct {
 	steps []pathStep
 	start map[string]int // each path's first step
 }
 
-// pathStep is a move, or with n 0 a go: to step to, if when (an index of
+// pathStep is a move, or a rest, one of 0, 0, or with n 0 a go: to step to, if when (an index of
 // the kind's conditions) holds, or always if it's always.
 type pathStep struct {
 	dx, dy, n int
@@ -88,9 +89,19 @@ func (net *pathNet) parseStep(raw json.RawMessage, conds []string) (pathStep, er
 	var s struct {
 		When *string `json:"when"`
 		Go   string  `json:"go"`
+		Rest *int    `json:"rest"`
 	}
 	if err := Decode(raw, &s); err != nil {
 		return pathStep{}, err
+	}
+	if s.Rest != nil {
+		if s.When != nil || s.Go != "" {
+			return pathStep{}, fmt.Errorf(`%s: a "rest" is a step of its own`, raw)
+		}
+		if *s.Rest < 1 || *s.Rest > 255 {
+			return pathStep{}, fmt.Errorf(`"rest" is %d steps: it should be 1-255`, *s.Rest)
+		}
+		return pathStep{n: *s.Rest}, nil
 	}
 	to, ok := net.start[s.Go]
 	if !ok {
@@ -194,13 +205,32 @@ func (w *pathWalker) step(net *pathNet, holds func(when int) bool) (moved bool, 
 		w.y += w.dy
 		return true, 0
 	}
+	return false, w.read(net, holds)
+}
+
+// stride takes a step of the walker's move, at its end the first of the next
+// one, so a move of n steps takes n (as PlatformHandler, NextSegment). turned
+// is whether it read one.
+func (w *pathWalker) stride(net *pathNet) (turned bool) {
+	if turned = w.left == 0; turned {
+		w.read(net, nil)
+	}
+	w.left--
+	w.x += w.dx
+	w.y += w.dy
+	return turned
+}
+
+// read reads the walker's next move, going where the gos before it say, and
+// returns how many forks it took.
+func (w *pathWalker) read(net *pathNet, holds func(when int) bool) (forks int) {
 	for {
 		s := net.steps[w.at]
 		w.at++
 		switch {
 		case s.n != 0:
 			w.dx, w.dy, w.left = s.dx, s.dy, s.n
-			return false, forks
+			return forks
 		case s.when == always:
 			w.at = s.to
 		case holds(s.when):

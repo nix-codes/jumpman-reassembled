@@ -10,7 +10,11 @@ import (
 // SELECTION_MENU: restarts from the selection menu (# during play).
 func (g *Game) selectionMenu() {
 	g.soundReset()
-	g.menu()
+	if g.Cartridge.Menu != nil {
+		g.gameMenu()
+	} else {
+		g.menu()
+	}
 	g.playAgain()
 }
 
@@ -38,16 +42,25 @@ func (g *Game) setUpPlay() {
 	g.initSprites()
 }
 
-// NEW_GAME: every player gets 4 lives and a score of 0; level 1, player 1.
+// NEW_GAME: every player gets 4 lives, or the cartridge's own number, and a
+// score of 0; level 1, player 1.
 func (g *Game) newGame() {
-	g.Players.setAll(func(p *Player) { p.Lives = 4 })
+	lives := byte(g.Cartridge.StartLives())
+	g.Players.setAll(func(p *Player) { p.Lives = lives })
+	g.variantLives = lives
 	g.Level = 1
+	if g.picked != nil {
+		g.Level = byte(g.picked.First)
+	}
 	if g.DebugLevel != 0 {
 		g.Level = g.DebugLevel
 	}
+	if g.picked == nil {
+		g.picked = g.gameWith(g.Level)
+	}
 	g.at(NewGameLevelSet)
 	g.Clock.SpeedCountdown = 1
-	g.Players.setAll(func(p *Player) { p.Score = 0 })
+	g.Players.setAll(func(p *Player) { p.Score, p.LifeGiven, p.TotalBonus = 0, 0, 0 })
 	g.Players.Current = 0
 }
 
@@ -57,7 +70,9 @@ func (g *Game) newGame() {
 func (g *Game) playLevel() {
 	for {
 		g.levelSetup()
-		if g.playTurn() {
+		completed := g.playTurn()
+		g.endLives = g.Players.Cur().Lives
+		if completed {
 			g.levelComplete()
 		} else {
 			g.outOfLives()
@@ -70,9 +85,15 @@ func (g *Game) playLevel() {
 // player has taken the last bomb, and false when they've lost their last
 // life.
 func (g *Game) playTurn() (completed bool) {
+	g.panelShown = true
+	defer func() { g.panelShown = false }()
 	for {
+		if g.rules.secondScreen() {
+			g.secondScreen()
+		}
 		if g.keypadCommands() == 0 {
 			g.pause()
+			g.keyHeld = g.readKeypad() // the key that ended it isn't a speed
 		}
 		g.waitFrame()
 		g.frameService()
@@ -82,7 +103,9 @@ func (g *Game) playTurn() (completed bool) {
 		g.field.look(true)
 		// A hazard's defused bombs (World.DefuseBomb) can take the last.
 		last := g.collectBomb() || g.BombsLeft == 0
-		if last && g.atariField() == nil {
+		if g.atariField() != nil {
+			g.atariCarried()
+		} else if last {
 			return true
 		}
 		if g.fallStep() {
@@ -91,6 +114,9 @@ func (g *Game) playTurn() (completed bool) {
 			}
 			if !g.playerDied() {
 				return false
+			}
+			if g.atariField() != nil && (g.BombsLeft == 0 || g.onSecond) {
+				return true
 			}
 			continue
 		}
@@ -118,6 +144,9 @@ func (g *Game) playTurn() (completed bool) {
 				if !g.playerDied() {
 					return false
 				}
+				if g.BombsLeft == 0 || g.onSecond {
+					return true
+				}
 				continue
 			}
 			g.rules.lateFrame()
@@ -130,13 +159,18 @@ func (g *Game) playTurn() (completed bool) {
 
 // PLAY_LEVEL.player_died: the player's fall reached the bottom. The
 // player spins, loses a life, and starts the level again if they have
-// one left: it returns false if they haven't.
+// one left: it returns false if they haven't. On a level with the Atari's
+// player they can take the last bomb as they lie there: BombsLeft is 0 then,
+// and no life lost. On a level's second screen losing a life ends the level,
+// too.
 func (g *Game) playerDied() bool {
 	g.rules.fallEnded()
 	g.play(soundset.Death)
 	g.buildSpriteList()
 	if g.atariField() != nil {
-		g.atariDying()
+		if g.atariDying() {
+			return true
+		}
 	} else {
 		for range 32 {
 			g.deathFrame(0x24)
@@ -151,6 +185,10 @@ func (g *Game) playerDied() bool {
 	g.rules.died()
 	if g.loseLife() {
 		return false
+	}
+	if g.onSecond {
+		g.leaveSecond()
+		return true
 	}
 	g.playerStart()
 	if g.atariField() != nil {
@@ -172,8 +210,13 @@ func (g *Game) deathFrame(p byte) {
 
 // OUT_OF_LIVES: the current player has lost their last life: the high
 // scores, then the next player's turn if anyone has lives left. If nobody
-// has, it waits for * or # (WAIT_KEY ends there).
+// has, it waits for * or # (WAIT_KEY ends there). A cartridge with Jumpman's
+// game over has that instead (meltedOver).
 func (g *Game) outOfLives() {
+	if g.melts() {
+		g.meltedOver()
+		return
+	}
 	g.soundReset()
 	g.highScores()
 	for _, p := range g.Players.All[:g.Players.Count] {
@@ -187,24 +230,45 @@ func (g *Game) outOfLives() {
 	}
 }
 
-// LEVEL_COMPLETE: the bonus goes to the score, one of the four level-end
-// tunes plays, then the life bonus. After the last level (the first
-// time) comes the ending: the original's, or a cartridge's own, if it
-// has one.
+// LEVEL_COMPLETE: 30 frames later the bonus goes to the score, one of the
+// four level-end tunes plays for 390 frames, then the life bonus (none with
+// Rules.NoLifeBonus). With Rules.NoEndPause the tune comes at once, and lasts
+// until it's over. A level with the Atari 800
+// Jumpman's player ends as in that game, with neither pause nor life bonus.
+// After the last level (the first time) comes the ending: the original's,
+// or a cartridge's own, if it has one.
 func (g *Game) levelComplete() {
+	g.Players.Cur().TotalBonus += g.Bonus
 	if g.atariField() != nil {
 		g.atariLevelEnd()
 	} else {
-		g.delay30()
-		g.soundReset()
+		if g.Cartridge.Rules.NoEndPause {
+			// The last bomb's sound goes on under the tune, but whistles stop.
+			g.play(soundset.FallEnd)
+			g.rules.fallEnded()
+		} else {
+			g.delay30()
+			g.soundReset()
+		}
 		g.addScore(g.Bonus)
 		g.drawScore()
+		g.soundLasts = 0
 		g.play(soundset.LevelEnd)
-		g.waitFrames(390)
+		if g.Cartridge.Rules.NoEndPause {
+			for g.soundLasts > 0 || g.Sound.Playing() {
+				g.soundLasts--
+				g.waitFrames(1)
+			}
+		} else {
+			g.waitFrames(390)
+		}
+		g.lifeBonus()
 	}
-	g.lifeBonus()
 	g.spriteListReset()
 	g.updateSprites()
+	if g.atariField() != nil || g.Cartridge.Rules.NoEndPause {
+		g.waitFrames(atariNextFrames)
+	}
 	if g.Flags.RandomLevels || g.Level != g.lastLevel() {
 		return
 	}
@@ -228,8 +292,11 @@ func (g *Game) nextPlayer() {
 	for {
 		next := g.Players.Current + 1
 		if next == g.Players.Count {
+			if p := g.picked; p != nil && !p.Random && (int(g.Level) == p.Last || g.Level == g.lastLevel()) {
+				g.gameWon() // doesn't return
+			}
 			level := g.Level + 1
-			if level > g.lastLevel() {
+			if level > g.lastLevel() || g.picked != nil && g.picked.Random {
 				g.Flags.RandomLevels = true
 			}
 			if g.Flags.RandomLevels {
@@ -243,6 +310,10 @@ func (g *Game) nextPlayer() {
 				level++
 			}
 			g.Level = level
+			g.variantLives = g.endLives // PickLevel25
+			if g.Flags.RandomLevels && g.picked != nil {
+				g.variantLives = g.randomVariant()
+			}
 			next = 0
 			g.Flags.DrawLevel = true
 		}
@@ -268,6 +339,7 @@ func lowBits(n byte) byte {
 // a cartridge with Jumpman's opening, wipes it in: levelWipe). With more
 // than one player, the GET READY screen comes first.
 func (g *Game) levelSetup() {
+	g.onSecond = false
 	g.takeLevelSprites()
 	g.Bonus = g.level().Bonus
 	g.Clock.Frames = 0
@@ -339,9 +411,11 @@ func (g *Game) pause() byte {
 	g.soundReset()
 	g.printTexts(data.PauseText)
 	var key byte
-	for key == 0 {
-		key = g.waitNewKey()
-	}
+	g.withoutStill(func() {
+		for key == 0 {
+			key = g.waitNewKey()
+		}
+	})
 	g.idleReset()
 	g.drawStatus()
 	return key

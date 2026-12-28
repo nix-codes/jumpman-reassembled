@@ -140,14 +140,17 @@ func TestGates(t *testing.T) {
 	}
 	p.w.x, p.w.y = 112, 22
 	for range 8 {
+		p.DeadFrame(p.w, Appearing)
+	}
+	if p.g[0].long != was-2 {
+		t.Errorf("touching the player as they appear gate 1 went from %d to %d lines in 8 frames, want 2 fewer", was, p.g[0].long)
+	}
+	p.Restart(p.w)
+	for range 20 {
 		p.DeadFrame(p.w, Ended)
 	}
 	if p.g[0].long != was-2 {
-		t.Errorf("touching the player as the level ends gate 1 went from %d to %d lines in 8 frames, want 2 fewer", was, p.g[0].long)
-	}
-	p.Restart(p.w)
-	if p.g[0].long != was-2 {
-		t.Error("the next life puts the gates back")
+		t.Errorf("the level's end, them touching, or the next life moves gate 1: %d lines, want %d", p.g[0].long, was-2)
 	}
 }
 

@@ -28,12 +28,25 @@ func TestOverlayKeys(t *testing.T) {
 
 	o.show(3, orig)
 	o.press(keyDown)
+	o.press(keyDown)
 	o.press(keyLeft) // only changes the level on its own line
 	if got := o.press(keyOK); got != 0 || o.open || o.level != 3 {
 		t.Fatalf("OK on resume: goTo %d, open %v, level %d", got, o.open, o.level)
 	}
 
+	o.press(keyUp) // closed: only the item moves
+	o.show(3, orig)
+	o.press(keyDown)
+	for _, on := range []bool{true, false, true} {
+		if got := o.press(keyOK); got != 0 || !o.open || o.infinite != on {
+			t.Fatalf("OK on infinite lives: goTo %d, open %v, on %v, want %v", got, o.open, o.infinite, on)
+		}
+	}
+
 	o.show(0, orig)
+	if !o.infinite {
+		t.Fatal("infinite lives forgotten as the menu opens again")
+	}
 	if o.level != 1 {
 		t.Fatalf("shown on the title (level 0): level %d, want 1", o.level)
 	}

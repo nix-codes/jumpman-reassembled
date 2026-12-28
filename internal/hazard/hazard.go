@@ -56,7 +56,7 @@ type Restarter interface {
 
 // Quieter is a Hazard with sounds that go on until it ends them
 // (soundset.Held): it ends them as the player's fall reaches the bottom,
-// before the death tune.
+// before the death tune, and with Rules.NoEndPause before a level's end tune.
 type Quieter interface {
 	Quiet(w World)
 }
@@ -81,6 +81,31 @@ type Ladder interface {
 	LadderColumns() []byte
 }
 
+// Floor is a Hazard whose pictures hold the player up as a girder does, on a
+// level with the Atari's player: Floor is asked every frame, after Frame, for
+// where the last frame showed them. A player whose body they touch they lift,
+// as girders do.
+type Floor interface {
+	Floor() []Footing
+}
+
+// Footing is a picture to stand on, as World.TouchesPlayer's, with its
+// top-left corner at screen X, Y.
+type Footing struct {
+	Art  []string
+	X, Y int
+}
+
+// Carrier is a Hazard with a ladder that moves, on a level with the Atari's
+// player. Carry is asked every frame, after Frame and before the player's
+// move: whether they're on it, which counts as touching a ladder with their
+// body, and how many colour clocks it takes them across in this frame. Column
+// is the player's X on it, where they can climb it, once ok.
+type Carrier interface {
+	Carry() (on bool, clocks int)
+	Column() (x int, ok bool)
+}
+
 // Pusher is a Hazard that can take the joystick from the player: as it's
 // read, Push returns a direction (input.StickUp, StickRight, StickLeft,
 // or a mix) to hold with fire, so the player jumps that way, or 0 to
@@ -88,6 +113,13 @@ type Ladder interface {
 // tick when the player isn't jumping or falling, and as a jump lands.
 type Pusher interface {
 	Push(w World) byte
+}
+
+// Freezer is a Hazard that can freeze the player: while Frozen, asked as
+// Pusher's Push is and before it, the joystick does nothing. A jump goes on,
+// and so do ropes, slopes and falls.
+type Freezer interface {
+	Frozen() bool
 }
 
 // Shooter is a Hazard that takes the fire button: while a level has one,
@@ -104,6 +136,12 @@ type Shooter interface {
 // that way then, and with the stick up, down or let go it does what it always does.
 type SideShooter interface {
 	ShootsAside()
+}
+
+// Dotter is a Hazard that shows dots besides its sprites, as the Atari's
+// bullets are: over the playfield, under all the sprites.
+type Dotter interface {
+	Dots() []screen.Dot
 }
 
 // Jumper is a Hazard that does something when the player jumps: Jumped
@@ -140,6 +178,21 @@ type LateFramer interface {
 // the Atari's player while the tune of its end plays.
 type DeadFramer interface {
 	DeadFrame(w World, p DeadPhase)
+}
+
+// Waker is a DeadFramer whose touch on the dead player sets the Atari's bullets
+// going too, as in that game: Wakes, asked after each DeadFrame, is whether it
+// touched the player in it.
+type Waker interface {
+	Wakes() bool
+}
+
+// Opener is a Hazard that opens the level's second screen ("second_screen"),
+// which it must have: Opened, asked before every frame of play, is whether it
+// has, and OpensAfter how many of the level's bombs are taken by then at the least.
+type Opener interface {
+	Opened() bool
+	OpensAfter() int
 }
 
 // DeadPhase is how far a DeadFrame is from the next life.
@@ -248,12 +301,22 @@ type World interface {
 	// PlayerAt is Player, as numbers: a Y above the screen's top is
 	// negative, and so is the X of an Atari player off its left edge.
 	PlayerAt() (x, y int)
+	// PlayerPicture is which of pixel.AtariFigure's pictures the player is
+	// in, from 1: Jumpman Junior's player's as the nearest, 1 if none is.
+	PlayerPicture() int
 	// TouchesPlayer reports whether art, a picture with a # for each of its
 	// pixels, a colour clock of the Atari's wide (a pixel and a half) and a
 	// line high, touches the player with its top-left corner at screen x, y:
 	// a pixel of the body, on a level with the Atari's player; their
 	// outline's box, on others.
 	TouchesPlayer(art []string, x, y int) bool
+	// BulletTouches reports whether one of the level's bullets, as the last
+	// frame showed them, touches the player: only on a level with the Atari's
+	// player (AtariBullets).
+	BulletTouches() bool
+	// HazardWakes reports whether one of the level's hazards touches the dead
+	// player and sets the bullets going (Waker).
+	HazardWakes() bool
 	// TouchesField reports whether art, a picture as TouchesPlayer's,
 	// touches anything of the playfield, whatever its kind, with its
 	// top-left corner at screen x, y. On a level with the Atari's player it
@@ -297,6 +360,11 @@ type World interface {
 	PlaySoundAt(e soundset.Event, height byte)
 	// AddScore adds points to the player's score, and shows it.
 	AddScore(points int)
+	// Score is the player's score.
+	Score() int
+	// TakeScore takes points off the player's score, down to 0, and shows it.
+	// Points that gave an extra life don't give it again.
+	TakeScore(points int)
 	// DrawShape stamps the level's shape name (its "art") at x, y,
 	// the shape's top-left corner, into the playfield: on screen at
 	// once, and touched as the level's own shapes are. Only on a level
@@ -307,6 +375,14 @@ type World interface {
 	// (all but its '.'s) set to 0, as a stamp's "erase" does. Like
 	// DrawShape, only on a level drawn in pixels, with that shape.
 	EraseShape(name string, x, y int)
+	// DrawOverlay and EraseOverlay are DrawShape and EraseShape over the
+	// playfield instead of in it: the shape stays where it is as the
+	// playfield jolts, and nothing touches it (use TouchesPlayer).
+	DrawOverlay(name string, x, y int)
+	EraseOverlay(name string, x, y int)
+	// OverlayBehind puts what DrawOverlay drew behind the playfield, or
+	// over it again, as it is when a level starts.
+	OverlayBehind(behind bool)
 	// LowerField moves w pixels by h lines of the playfield, from screen x,
 	// y, by lines down, over what's there, and leaves the lines at its top
 	// empty. Only on a level drawn in pixels.

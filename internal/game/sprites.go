@@ -154,19 +154,35 @@ func (g *Game) addSprites(n int, first byte) {
 
 // ADD_SPRITE: adds sprite n to the display list, before the end marker.
 func (g *Game) addSprite(n byte) {
-	g.SpriteOrder[g.SpriteCount] = 0
-	g.SpriteOrder[g.SpriteCount-1] = n
+	*g.spriteOrder(g.SpriteCount) = 0
+	*g.spriteOrder(g.SpriteCount - 1) = n
 	g.SpriteCount++
+}
+
+// spriteOrder is place i of the display list.
+func (g *Game) spriteOrder(i int) *byte {
+	if i < len(g.SpriteOrder) {
+		return &g.SpriteOrder[i]
+	}
+	return &g.SpriteMore[i-len(g.SpriteOrder)]
+}
+
+// SpriteList is the display list: the sprites shown, in order.
+func (g *Game) SpriteList() []byte {
+	return append(g.SpriteOrder[:], g.SpriteMore[:]...)[:g.SpriteCount]
 }
 
 // UPDATE_SPRITES: sends the display list's sprites to VRAM.
 func (g *Game) updateSprites() {
 	g.sprites()
 	// WR_SPR_NM_TBL ($1FC4): the display list's sprites, in its order.
-	for i, n := range g.SpriteOrder[:g.SpriteCount] {
+	for i, n := range g.SpriteList() {
 		g.Screen.Sprites[i] = g.SpriteAttrs[n]
 	}
-	g.Screen.Up = 0
+	g.Screen.Up, g.Screen.Dots = 0, nil
+	if g.SpriteCount > 1 && g.atariField() != nil { // the list isn't empty: in play
+		g.Screen.Dots = g.rules.dots()
+	}
 	if g.Jumpman.Atari.Jolt && g.atariField() != nil { // the screen moves with the sprites
 		g.Screen.Up = joltLines
 	}

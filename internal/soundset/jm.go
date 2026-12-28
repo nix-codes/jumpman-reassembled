@@ -20,12 +20,15 @@ import (
 //
 //	0-2  tunes (tone 1, 2, 3); JMJ's songs, which the set falls back to,
 //	     keep their own areas, 0-6. Area 2, the title's, is free in play:
-//	     a hunter's fork (6)
+//	     a hunter's fork (6), a snowflake (level 22's, 4),
+//	     a seeker's bleep (level 27's, 2)
+//	1-2  noise and its rate: level 17's birds, in play; the demo level's hum (8)
 //	3    tone 1: the bonus tick, a robot released, a vampire turning (JM's
-//	     priority 7)
+//	     priority 7), the demo level's warble (8)
 //	4    tone 1: the jump, a bomb taken (8)
 //	5    tone 1: an extra life, an initial entered (higher)
-//	6-7  noise and its rate (tone 3): the step clicks (4)
+//	6-7  noise and its rate (tone 3): the step clicks (4), a ball's
+//	     turn (level 18's, 7), a freeze (level 22's, 7)
 //	8-9  noise and its rate: a bullet (7), the fall's start (8), the
 //	     thud (8), a falling bomb's explosion (level 3's, 4), a shot and
 //	     a saucer hit (level 6's), a hailstone's bounce (level 13's, 4),
@@ -40,9 +43,12 @@ var JM = newJM()
 
 // JM's set's areas for the sounds it makes by code.
 const (
+	jmHissArea        = 1
 	jmBombWhistleArea = 10
 	jmPlayerToneArea  = 11
 	jmWhistleChannel  = 2
+	jmScreenArea      = 2
+	jmScreenChannel   = 1
 )
 
 func newJM() *Set {
@@ -131,7 +137,28 @@ func newJM() *Set {
 	}
 	set("dragons/sword", "l14-sword", noise...) // the dragons hazard's
 	set("dragons/hit", "fall", noise...)        // JM's own start of a fall
+	set("balls/turn", "l18-turn", 6, 7)         // the balls hazard's: under the fall and the thud, as there
+	set("flakes/home", "l22-homing", 2)         // the flakes hazard's: under tone 1's others (4)
+	set("flakes/leave", "l22-fly-off", 2)
+	set("flakes/freeze", "l22-freeze", 6, 7) // under the fall and the thud (7)
+	set("gunmen/fire", "bullet", noise...)   // the gunmen hazard's
+	set("gunmen/hit", "l26-hit", 3)
+	set(MenuOpen.Name, "menu", 2)
+	set(MenuNext.Name, "variant", 2)
+	set(WinLife.Name, "bonus-line", 3)
+	bleeps := make([]Sounds, 8) // the seekers hazard's: one of 8 at random, under tone 1's others (2)
+	for i := range bleeps {
+		bleeps[i] = play(own(fmt.Sprintf("l27-bleep-%d", i+1), 2))
+	}
+	s.Events["seekers/bleep"] = func(c Context) {
+		// Random steps a shift register by one bit, and the hazard bleeps
+		// when its last 3 are 0, now bits 1-3: the choice is by those above.
+		bleeps[c.Random()>>4&7](c)
+	}
 	jmCodeSounds(s, play(own("fall", noise...)))
+	set(DemoHum.Name, "title-anim-1", 1, 2) // under his steps, which there have a channel of their own
+	set(DemoWarble.Name, "title-anim-2", 3)
+	set(DemoFall.Name, "fall", noise...)
 	return s
 }
 
@@ -205,6 +232,62 @@ func jmCodeSounds(s *Set, fallStart Sounds) {
 		c.Own(saucer)
 	}
 	s.Events["saucers/quiet"] = func(c Context) { Release(c.OwnSong(saucer)) }
+
+	// Level 30's second screen being drawn (SecondScreenFx): each frame two
+	// tones, each at a random height (AUDC3-4 $A5, AUDF3-4 RANDOM), until it's
+	// there. In areas that are free then: a whistle's, and the title's.
+	high, low := add(Held(jmBombWhistleArea, jmWhistleChannel, 0)), add(Held(jmScreenArea, jmScreenChannel, 0))
+	s.Events[Screen.Name] = func(Context) {}
+	s.Events[ScreenStep.Name] = func(c Context) {
+		for _, i := range []int{high, low} {
+			Hold(c.OwnSong(i), PokeyTone(c.Random(), 5))
+			c.Own(i)
+		}
+	}
+	s.Events[ScreenEnd.Name] = func(c Context) {
+		Release(c.OwnSong(high))
+		Release(c.OwnSong(low))
+	}
+
+	// The screen melting at the game over (MeltVBI): each frame two noises,
+	// each at a random rate and volume (AUDC3 $80-$87, AUDC4 $60-$67, AUDF3-4
+	// RANDOM), until all sound is stopped. The chip has one: the louder.
+	meltNoise, meltRate := add(Held(8, 0, 0)), add(Held(9, 3, 0))
+	s.Events[MeltStep.Name] = func(c Context) {
+		random := func() (r byte) { // all its bits new
+			for range 8 {
+				r = c.Random()
+			}
+			return r
+		}
+		vol, audf := random()&7, random()
+		if v, f := random()&7, random(); v > vol {
+			vol, audf = v, f
+		}
+		Hold(c.OwnSong(meltNoise), uint16(PokeyAttenuation(vol))<<12|0x0700)
+		Hold(c.OwnSong(meltRate), 0xF000|(7*(uint16(audf)+1)+2)/4)
+		c.Own(meltNoise)
+		c.Own(meltRate)
+	}
+
+	// Level 17's birds (BirdSound): every other tick, for as long as it
+	// lasts, a faint noise as they rise (AUDC2 $81, AUDF2 $20), a louder and
+	// higher one as one flies at the player ($84, $10). The roost hazard
+	// plays them with the frames a tick lasts. Under any other noise.
+	hiss := func(audf uint16, vol byte) Sounds {
+		noise := add(sound.Song{Area: jmHissArea, Notes: []sound.Note{
+			{Kind: sound.Plain, Channel: 0, Tone: uint16(PokeyAttenuation(vol))<<12 | 0x0700, Length: 1}, {Kind: sound.End}}})
+		rate := add(sound.Song{Area: jmHissArea + 1, Notes: []sound.Note{ // silent: as cmd/jm-sounds converts noise
+			{Kind: sound.Plain, Channel: 3, Tone: 0xF000 | (7*(audf+1)+2)/4, Length: 1}, {Kind: sound.End, Channel: 3}}})
+		return func(c Context) {
+			for _, i := range []int{noise, rate} {
+				c.OwnSong(i).Notes[0].Length = c.Height
+				c.Own(i)
+			}
+		}
+	}
+	s.Events["roost/rise"] = hiss(0x20, 1)
+	s.Events["roost/chase"] = hiss(0x10, 4)
 }
 
 // JMSound is JM's sound name, converted (jm_data.go): a song for each

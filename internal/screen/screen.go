@@ -88,10 +88,25 @@ type Screen struct {
 	// PixelColours, if set, is the colour each of Pixels' colours is
 	// shown in.
 	PixelColours *[16]byte
+	// Panel, when set, is the lines below Pixels, where the status panel is,
+	// drawn over its tiles in the same way.
+	Panel *PanelBitmap
+	// Overlay, when set, is drawn over Pixels, in its colours, and stays
+	// where it is when they're shown higher (Up), as the sprites do; they
+	// are over it. With OverlayBehind it shows only where Pixels is 0.
+	Overlay       *Bitmap
+	OverlayBehind bool
+	// Dots are drawn over all that and under the sprites, however many are on
+	// a line, and stay where they are as the sprites do: the Atari 800
+	// Jumpman's bullets. Only the PC shows them.
+	Dots []Dot
 	// Up is how many lines higher than usual the tiles and Pixels are shown,
 	// the sprites staying where they are: the Atari 800 Jumpman's jolt.
 	// Only the PC shows it.
 	Up int
+
+	// SpritesBehind shows the sprites only where Pixels is 0.
+	SpritesBehind bool
 
 	status byte
 }
@@ -100,8 +115,18 @@ type Screen struct {
 // above the status panel.
 const PlayHeight = 22 * 8
 
+// Dot is a block of a colour with its top-left corner at X, Y, partly or
+// wholly off the play area if need be.
+type Dot struct {
+	X, Y, Width, Height int
+	Colour              byte
+}
+
 // Bitmap is a colour (0-15) for each pixel of the play area.
 type Bitmap [PlayHeight][Width]byte
+
+// PanelBitmap is a colour for each pixel below the play area.
+type PanelBitmap [Height - PlayHeight][Width]byte
 
 // Status register flags.
 const (
@@ -119,7 +144,9 @@ func (s *Screen) Reset() {
 	s.ColourSet = -1
 	s.On, s.Interrupts, s.BigSprites = false, false, false
 	s.Backdrop = 0
-	s.Pixels, s.PixelColours, s.Up = nil, nil, 0
+	s.Pixels, s.Panel, s.PixelColours, s.Up = nil, nil, nil, 0
+	s.Overlay, s.OverlayBehind, s.Dots = nil, false, nil
+	s.SpritesBehind = false
 }
 
 // Clear empties all the tables.

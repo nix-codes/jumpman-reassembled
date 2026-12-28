@@ -70,12 +70,14 @@ func main() {
 		for i := range cart.Levels {
 			cart.Levels[i].Bullets = 0
 		}
+		cart.EachLevel(func(_ string, l *cartridge.Level) { l.Bullets = 0 })
 	}
 	if *noHazards {
 		for i := range cart.Levels {
 			cart.Levels[i].Hazards = nil
 			cart.Levels[i].Sprites = data.SpriteRange{}
 		}
+		cart.EachLevel(func(_ string, l *cartridge.Level) { l.Hazards, l.Sprites = nil, data.SpriteRange{} })
 	}
 	s, err := session.Parse(*script)
 	if err != nil {
@@ -146,7 +148,11 @@ func main() {
 				p.Score, r.Game.Bonus, p.Lives)
 			// The level's bullets (after a level's end, the list keeps
 			// the last level's until the next has its own).
-			for i := range min(r.Game.Bullets.Count(), r.Game.Cartridge.Levels[r.Game.Level-1].Bullets) {
+			n := min(r.Game.Bullets.Count(), r.Game.Cartridge.Levels[r.Game.Level-1].Bullets)
+			if r.Game.Cartridge.Levels[r.Game.Level-1].AtariPlayer != nil {
+				n = 0 // the Atari's, which aren't sprites
+			}
+			for i := range n {
 				x, y, early := r.Game.Bullets.Sprite(i)
 				e := 0
 				if early {
@@ -161,7 +167,7 @@ func main() {
 					s := t[hs.First+i]
 					fmt.Printf(" %02X %02X %02X", s.X, s.Y, s.Pattern)
 				}
-				fmt.Print(" ", hazardOrder(r.Game.SpriteOrder[:r.Game.SpriteCount], hs))
+				fmt.Print(" ", hazardOrder(r.Game.SpriteList(), hs))
 			}
 			fmt.Println()
 			if *shot != "" && frame() == *shotAt {

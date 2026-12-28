@@ -108,7 +108,23 @@ step 1 (saving comes with the editor):
   frames, as Jumpman's title slides a block of its picture down 22
   lines (TitleScrollBitmap); on tiles each line is the picture redrawn
   a pixel lower on its characters, the cells it leaves cleared, so the
-  picture can take more characters on its way. Without them there's
+  picture can take more characters on its way. A screen of mode `pixels`
+  (2026-12-28) has a colour for each pixel instead, for Jumpman's title,
+  and steps of its own (`internal/scene/pixels.go`): `shapes` (a level's
+  `art` and `draw`), `fill`, `print` and `hues`, a colour that cycles.
+  With `letters` of its own, wider than the font's, it can `print` them, and
+  a `ticker` scrolls them through a window, some in another colour
+  (`internal/scene/letters.go`).
+  A `path` step's sprites can go in the Atari's colour clocks (`clocks`), and
+  a new screen can keep its player (`keep_player`): the demo level's.
+  Its player is Jumpman's (`internal/scene/player.go`): a `player` step
+  moves them with input of its own on the shapes' `touch`, `poses` has them
+  dance, `jolt` shows the screen some lines higher for some frames, and
+  `lower` slides a block down, lifting whoever it touches.
+  A `high_scores` step shows the cartridge's high scores, and `again`, the last,
+  starts the scene from the first; with `"idle_title": true` the title also comes
+  back when the joystick hasn't moved for a while (`internal/game/idle.go`).
+  Only the faithful cartridge uses it. Without a title and an ending there's
   none: the cartridge starts at the selection menu, and after its last
   level goes straight on to its levels at random (no defaults, the
   user's choice, 2026-12-05). Jumpman Junior Remade's title and ending are the

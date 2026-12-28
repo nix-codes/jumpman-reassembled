@@ -18,6 +18,9 @@ type cartridgeRules struct {
 	g       *Game
 	level   *cartridge.Level
 	hazards []hazard.Hazard
+	// bullets are the Atari's, on a level with its player that has any, and
+	// nil on others. They're the last of hazards.
+	bullets *hazard.AtariBullets
 
 	// weaveSteps are the bullets' steps along WEAVE_TABLE, when they
 	// weave (as level 7's do).
@@ -43,6 +46,10 @@ func newCartridgeRules(g *Game) *cartridgeRules {
 		}
 		c.hazards = append(c.hazards, h)
 	}
+	if l := c.level; l.AtariPlayer != nil && l.Bullets != 0 {
+		c.bullets = hazard.NewAtariBullets(l.Bullets, l.BulletColour)
+		c.hazards = append(c.hazards, c.bullets)
+	}
 	return c
 }
 
@@ -66,6 +73,37 @@ func (c *cartridgeRules) start() {
 		if b, ok := h.(hazard.BombHolder); ok {
 			c.g.BombsLeft += byte(b.Bombs())
 		}
+	}
+}
+
+// secondScreen: a hazard has opened the second screen.
+func (c *cartridgeRules) secondScreen() bool {
+	for _, h := range c.hazards {
+		if o, ok := h.(hazard.Opener); ok && o.Opened() {
+			return true
+		}
+	}
+	return false
+}
+
+// goOn starts the second screen's rules, was being the first's: its hazards
+// start, but the first's bullets fly on as its own, more of them only once play
+// goes on (moreBullets), and the bombs left stay.
+func (c *cartridgeRules) goOn(was *cartridgeRules) {
+	c.loadSprites()
+	if was.bullets != nil && c.bullets != nil {
+		c.bullets, c.hazards[len(c.hazards)-1] = was.bullets, was.bullets
+	}
+	for _, h := range c.hazards {
+		if h != hazard.Hazard(was.bullets) {
+			h.Start(world{c.g})
+		}
+	}
+}
+
+func (c *cartridgeRules) moreBullets() {
+	if c.bullets != nil {
+		c.bullets.Become(c.level.Bullets, c.level.BulletColour)
 	}
 }
 
@@ -142,6 +180,36 @@ func (c *cartridgeRules) hits() bool {
 	x, y := c.g.Jumpman.X, c.g.Jumpman.Y
 	for _, h := range c.hazards {
 		if h.Touches(x, y) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *cartridgeRules) floor() []hazard.Footing {
+	var fs []hazard.Footing
+	for _, h := range c.hazards {
+		if f, ok := h.(hazard.Floor); ok {
+			fs = append(fs, f.Floor()...)
+		}
+	}
+	return fs
+}
+
+func (c *cartridgeRules) carriers() []hazard.Carrier {
+	var cs []hazard.Carrier
+	for _, h := range c.hazards {
+		if k, ok := h.(hazard.Carrier); ok {
+			cs = append(cs, k)
+		}
+	}
+	return cs
+}
+
+// frozen: whether one of the hazards holds the joystick still.
+func (c *cartridgeRules) frozen() bool {
+	for _, h := range c.hazards {
+		if f, ok := h.(hazard.Freezer); ok && f.Frozen() {
 			return true
 		}
 	}
@@ -272,6 +340,16 @@ func (c *cartridgeRules) ending() {
 func (c *cartridgeRules) dark() bool          { return c.level.Dark }
 func (c *cartridgeRules) spriteLadders() bool { return c.level.SpriteLadders }
 
+func (c *cartridgeRules) dots() []screen.Dot {
+	var out []screen.Dot
+	for _, h := range c.hazards {
+		if d, ok := h.(hazard.Dotter); ok {
+			out = append(out, d.Dots()...)
+		}
+	}
+	return out
+}
+
 // hazardSprites draws the hazards into their slots. They keep their own
 // state, so there's nothing to take from the slots.
 type hazardSprites struct{ c *cartridgeRules }
@@ -304,6 +382,18 @@ func (w world) PlayerAt() (x, y int) {
 	return int(j.X), j.signedY()
 }
 
+func (w world) PlayerPicture() int {
+	if w.g.atariField() != nil {
+		return max(int(w.g.Jumpman.Atari.Picture), 1)
+	}
+	for i, p := range atariFrames {
+		if i != 0 && p == w.g.SpriteAttrs[playerSprite1].Pattern {
+			return i
+		}
+	}
+	return atariStanding
+}
+
 func (w world) TouchesPlayer(art []string, x, y int) bool {
 	j := &w.g.Jumpman
 	if w.g.atariField() != nil {
@@ -313,6 +403,22 @@ func (w world) TouchesPlayer(art []string, x, y int) bool {
 		for dx := range line {
 			px, py := x+dx*3/2-int(j.X)-2, y+dy-j.signedY()-1
 			if line[dx] == '#' && px >= 0 && px < 6 && py >= 0 && py < 10 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (w world) BulletTouches() bool {
+	c, ok := w.g.rules.(*cartridgeRules)
+	return ok && c.bullets != nil && c.bullets.TouchPlayer(w)
+}
+
+func (w world) HazardWakes() bool {
+	if c, ok := w.g.rules.(*cartridgeRules); ok {
+		for _, h := range c.hazards {
+			if k, ok := h.(hazard.Waker); ok && k.Wakes() {
 				return true
 			}
 		}
@@ -387,6 +493,11 @@ func (w world) Speed() int { return int(w.g.Players.Cur().Speed) }
 func (w world) PlaySoundAt(e soundset.Event, height byte) { w.g.playAt(e, height) }
 func (w world) PlacePlayer(x, y byte)                     { w.g.Jumpman.X, w.g.Jumpman.Y = x, y }
 func (w world) Solid(x, y byte) bool                      { return w.g.field.solid(x, y) }
+func (w world) Score() int                                { return w.g.Players.Cur().Score }
+func (w world) TakeScore(points int) {
+	w.g.takeScore(points)
+	w.g.drawScore()
+}
 func (w world) AddScore(points int) {
 	w.g.addScore(points)
 	w.g.drawScore()
@@ -411,6 +522,17 @@ func (w world) EraseShape(name string, x, y int) {
 		p.eraseShape(name, x, y)
 	}
 }
+func (w world) DrawOverlay(name string, x, y int) {
+	if p, ok := w.g.field.(*pixelField); ok {
+		p.overlay(name, x, y, false)
+	}
+}
+func (w world) EraseOverlay(name string, x, y int) {
+	if p, ok := w.g.field.(*pixelField); ok {
+		p.overlay(name, x, y, true)
+	}
+}
+func (w world) OverlayBehind(behind bool) { w.g.Screen.OverlayBehind = behind }
 func (w world) LowerField(x, y, width, h, by int) {
 	if p, ok := w.g.field.(*pixelField); ok {
 		p.lower(x, y, width, h, by)

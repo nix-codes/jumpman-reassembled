@@ -5,6 +5,7 @@ import (
 	"jumpman/internal/hazard"
 	"jumpman/internal/input"
 	"jumpman/internal/pixel"
+	"jumpman/internal/screen"
 	"jumpman/internal/soundset"
 )
 
@@ -14,7 +15,7 @@ import (
 // player (player.go) with the differences made up for. Names in brackets
 // are that game's.
 //
-// It goes by what the figure touches (atariPictures against pixel.Touch):
+// It goes by what the figure touches (pixel.AtariFigure against pixel.Touch):
 // Body's and Legs' contacts are its collision registers. Green holds the
 // player up, and so does any part of a ladder or a rope, in reach of being
 // climbed or not. With green at their body they're lifted 2 lines a tick:
@@ -50,6 +51,14 @@ type atari struct {
 	// its first tick puts it back.
 	NoLegs bool
 
+	// Feet: the picture whose line under the body counts, 0 for Picture. Drawing
+	// a second screen turns the body's pictures only, and the first tick after
+	// it goes by them.
+	Feet byte
+	// SlowFall: the fall was under way as a second screen was drawn, and goes on
+	// at the game's speed (PlayerDelay = EnemyDelay).
+	SlowFall bool
+
 	// DyingTick, DyingTurn: where the two pictures of lying dead are in their
 	// turns (DeathAnimDelay, DeathAnimToggle), which nothing sets back: a death
 	// goes on from the last one's, in the next level and the next game too,
@@ -60,6 +69,7 @@ type atari struct {
 
 	WasClock int // OldX, OldY: where the tick found them
 	WasY     byte
+	Carried  int // clocks a moving ladder took them across since the last frame: a move, to them
 }
 
 // The player's Y (Jumpman's, 33 less than that game's) where things end.
@@ -181,6 +191,20 @@ func signed(y byte) int {
 	return int(y)
 }
 
+// atariTop is the playfield's line under the first of the body's: a bounce's
+// jolt moves the playfield up, not the sprites (World.TouchesField).
+func (g *Game) atariTop() int {
+	a := &g.Jumpman.Atari
+	y := g.Jumpman.signedY() + 1
+	if p := g.atariField(); p != nil {
+		y += p.up
+	}
+	if a.Jolt && (g.Players.Cur().Speed > 1 || a.FallWait == 1 || a.EndTick != 0) {
+		y += joltLines
+	}
+	return y
+}
+
 // atariLook sets what the player touches, each frame, and Contact from it,
 // for the rest of the game: a bomb touched counts with the body only, and
 // not within 6 frames of the last while the player stays on one
@@ -190,17 +214,38 @@ func (g *Game) atariLook(p *pixelField) {
 	j := &g.Jumpman
 	a := &j.Atari
 	a.Body, a.Legs = 0, 0
-	for dy, line := range atariPictures[a.Picture-1] {
+	top := g.atariTop()
+	feet := a.Picture
+	if a.Feet != 0 {
+		feet = a.Feet
+	}
+	for dy, line := range pixel.AtariFigure[a.Picture-1] {
+		if dy == 10 {
+			line = pixel.AtariFigure[feet-1][dy]
+		}
 		for dx := range line {
 			if line[dx] != '#' || dy == 10 && a.NoLegs {
 				continue
 			}
-			c := colourContact(p.touch.At(a.Clock+dx, j.signedY()+1+dy))
+			c := colourContact(p.touch.At(a.Clock+dx, top+dy))
 			if dy < 10 {
 				a.Body |= c
 			} else {
 				a.Legs |= c
 			}
+		}
+	}
+	if p.offCurtain() {
+		a.Body &^= touchLadder | touchWavy
+		a.Legs &^= touchLadder | touchWavy
+	}
+	for _, f := range g.rules.floor() { // as green (RideHook)
+		body, legs := j.atariTouches(f.Art, pixel.Clock(f.X), f.Y)
+		if body {
+			a.Body |= touchDotted
+		}
+		if legs && !a.NoLegs {
+			a.Legs |= touchDotted
 		}
 	}
 	a.BombWait++
@@ -213,17 +258,47 @@ func (g *Game) atariLook(p *pixelField) {
 	}
 }
 
+// atariCarried: a moving ladder the player's body touches counts as one they
+// touch, and takes them along, before their own move (RideHandler).
+func (g *Game) atariCarried() {
+	j := &g.Jumpman
+	j.Atari.Carried = 0
+	for _, c := range g.rules.carriers() {
+		if on, clocks := c.Carry(); on {
+			j.Atari.Body |= touchLadder
+			j.Contact |= touchLadder
+			if clocks != 0 {
+				g.atariStep(int8(clocks), 0)
+				j.Atari.Carried += clocks
+			}
+		}
+	}
+}
+
+// atariLadders are the player's columns on the level's ladders, those that
+// move last (LadderX).
+func (g *Game) atariLadders() []int {
+	xs := g.atariField().atari.Ladders
+	for _, c := range g.rules.carriers() {
+		if x, ok := c.Column(); ok {
+			xs = append(xs[:len(xs):len(xs)], x)
+		}
+	}
+	return xs
+}
+
 // atariTakeBomb is the bomb the body touches, or -1.
 func (p *pixelField) atariTakeBomb() int {
 	j := &p.g.Jumpman
 	j.Atari.BombWait = 0
+	top := p.g.atariTop()
 	for i, b := range p.shapes.Bombs {
-		x, y := j.Atari.Clock-pixel.Clock(b.X), j.signedY()+1-b.Y
-		for dy, line := range atariPictures[j.Atari.Picture-1][:10] {
+		x, y := j.Atari.Clock-pixel.Clock(b.X), top-b.Y
+		for dy, line := range pixel.AtariFigure[j.Atari.Picture-1][:10] {
 			for dx := range line {
 				row, col := (y+dy)>>1, x+dx
 				if t := p.shapes.Bomb.Touch; line[dx] == '#' && row >= 0 && row < len(t) && col >= 0 && col < len(t[row]) &&
-					t[row][col] == 8 && p.touch.At(j.Atari.Clock+dx, j.signedY()+1+dy) == 8 {
+					t[row][col] == 8 && p.touch.At(j.Atari.Clock+dx, top+dy) == 8 {
 					return i
 				}
 			}
@@ -251,14 +326,15 @@ func (g *Game) atariTick() {
 		return
 	}
 	a.NoLegs = false
-	a.WasClock, a.WasY = a.Clock, j.Y
+	a.WasClock, a.WasY = a.Clock-a.Carried, j.Y
+	a.Feet = 0
 	defer func() { g.setPlayerFrame(atariFrames[a.Picture]) }()
 	stick, fire := g.stickAndFire()
 	touching := a.Body | a.Legs
 	switch {
 	case j.Jump.Dir != 0:
 		g.atariJumpOn(stick)
-	case touching.holds(): // OnGround
+	case touching.holds() || g.atariField().held: // OnGround
 		j.Fall.SteppedOffEdge = false
 		if !fire || !g.atariJump(stick) {
 			g.atariStick(stick)
@@ -279,11 +355,15 @@ func (g *Game) atariTick() {
 }
 
 // stickAndFire is the joystick as it moves the player: the hazards' push
-// instead of it if there's one, and no fire if a hazard takes it.
+// instead of it if there's one, no fire if a hazard takes it, and nothing if
+// one has frozen them.
 func (g *Game) stickAndFire() (stick byte, fire bool) {
 	s, f := g.joystick()
 	if g.rules.takesFire(s) {
 		f = 0
+	}
+	if g.rules.frozen() {
+		s, f = 0, 0
 	}
 	if d := g.rules.push(); d != 0 {
 		s, f = d, 1
@@ -357,7 +437,7 @@ func (g *Game) atariStick(stick byte) {
 func (g *Game) atariClimb(dy int8) bool {
 	j := &g.Jumpman
 	a := &j.Atari
-	clock, ok := columnAt(g.atariField().atari.Ladders, a.Clock)
+	clock, ok := columnAt(g.atariLadders(), a.Clock)
 	if !ok {
 		return false
 	}
@@ -441,9 +521,8 @@ func (g *Game) atariJumpOn(stick byte) {
 			}
 			return false
 		}
-		columns := g.atariField().atari
 		if (a.Body|a.Legs)&touchDotted != 0 ||
-			j.Jump.Dir != input.StickUp && a.Body.onPF1() && (on(columns.Ladders) || on(columns.Ropes)) {
+			j.Jump.Dir != input.StickUp && a.Body.onPF1() && (on(g.atariLadders()) || on(g.atariField().atari.Ropes)) {
 			j.Jump.Dir = 0
 			g.atariStick(stick)
 			return
@@ -520,9 +599,9 @@ func (g *Game) atariFallFrame() (died bool) {
 func (g *Game) atariFall() {
 	j := &g.Jumpman
 	a := &j.Atari
-	a.FallWait = 2
-	a.Jolt = false
+	a.Feet, a.Jolt = 0, false
 	if !a.Moving {
+		a.SlowFall = false
 		if j.signedY() >= atariBottomY {
 			a.Dead = true
 			return
@@ -530,6 +609,9 @@ func (g *Game) atariFall() {
 		a.Moving = true
 		a.BouncePath = 1
 		g.startWhistle()
+	}
+	if a.FallWait = 2; a.SlowFall {
+		a.FallWait = g.Players.Cur().Speed
 	}
 	g.fallPitch()
 	g.playAt(soundset.FallStep, j.Y)
@@ -572,8 +654,10 @@ func (a *atari) dyingTick() (turned bool) {
 
 // atariDying is the player lying dead (PlayerDying). A death starts with the
 // first picture unless its first tick turns it. The last tick's picture shows
-// for a frame in that game; here the next life is appearing by then.
-func (g *Game) atariDying() {
+// for a frame in that game; here the next life is appearing by then. A bomb
+// that the lying figure touches is taken, and if it's the last, the level ends
+// there, no life lost: last (LevelLoop goes on through a death).
+func (g *Game) atariDying() (last bool) {
 	a := &g.Jumpman.Atari
 	a.Picture = atariDead
 	for i := range atariDyingTicks {
@@ -581,16 +665,25 @@ func (g *Game) atariDying() {
 			a.Picture = atariDead + a.DyingTurn
 		}
 		if i == atariDyingTicks-1 {
-			return
+			break
 		}
 		g.setPlayerFrame([2]byte{0x24, 0x2C}[a.Picture-atariDead])
 		g.updateSprites()
-		g.rules.deadFrames(2, hazard.Lying)
+		for range 2 {
+			g.rules.deadFrames(1, hazard.Lying)
+			if g.atariLook(g.atariField()); g.collectBomb() {
+				return true
+			}
+		}
 		g.keypadCommands()
 	}
+	return false
 }
 
-const atariEndTicks = 9 // frames a tick of the player's as a level ends (PlayerDelay 8)
+const (
+	atariEndTicks   = 9 // frames a tick of the player's as a level ends (PlayerDelay 8)
+	atariNextFrames = 2 // from the end of its tune to the next level's screen, the disk's time aside
+)
 
 // atariLevelEnd is a level's end until its tune is over (EndLevelSequence).
 // The player stays as the last bomb found them, in the air too, and the
@@ -599,84 +692,47 @@ const atariEndTicks = 9 // frames a tick of the player's as a level ends (Player
 // it: the player doesn't fall for it, for they no longer move.
 func (g *Game) atariLevelEnd() {
 	a := &g.Jumpman.Atari
-	pace, next := g.Players.Cur().Speed, g.Clock.SpeedCountdown
-	if a.Moving {
-		pace, next = 2, a.FallWait
-	}
-	a.EndTick = atariEndTicks - (pace - next)
-	if next == 1 { // a tick due in the next frame comes yet
-		a.EndTick = 1
-	}
+	g.stopTicks()
 	g.buildSpriteList()
 	g.addScore(g.Bonus)
 	g.drawScore()
 	g.play(soundset.FallEnd)
 	g.soundLasts = 0
 	g.play(soundset.LevelEnd)
-	shot := false
 	for g.soundLasts > 0 || g.Sound.Playing() {
 		g.soundLasts--
 		if a.EndTick--; a.EndTick == 0 {
 			a.EndTick = atariEndTicks
 		}
 		g.rules.deadFrames(1, hazard.Ended)
-		if n := g.bulletCount(); n != 0 {
-			shot = shot || g.atariHit(n)
-			if g.Clock.SpeedCountdown--; g.Clock.SpeedCountdown == 0 {
-				g.Clock.SpeedCountdown = g.Players.Cur().Speed
-				if shot {
-					g.moveBullets()
-				}
-			}
-			g.updateSprites()
-		}
 		g.keypadCommands()
 	}
 	a.EndTick = 0
 }
 
-// atariHit: whether one of the n bullets touches the player's body
-// (P0PL). It's 2 clocks by 2 lines there, and Junior's dot is drawn over
-// its middle.
-func (g *Game) atariHit(n int) bool {
-	j := &g.Jumpman
-	body := atariPictures[j.Atari.Picture-1][:10]
-	for _, b := range g.Bullets.list[:n] {
-		if b.Y == hiddenY {
-			continue
-		}
-		left := int(b.X)
-		if b.FromLeft {
-			left -= 32
-		}
-		x, y := pixel.Clock(left-1)+3-j.Atari.Clock, signed(b.Y)+5-j.signedY()
-		for dy := max(y, 0); dy < min(y+2, len(body)); dy++ {
-			for dx := max(x, 0); dx < min(x+2, len(body[dy])); dx++ {
-				if body[dy][dx] == '#' {
-					return true
-				}
-			}
-		}
-	}
-	return false
-}
-
 // atariBodyTouches: whether a # of art, a picture in clocks and lines with
 // its top left at clock, line, is on a pixel of the player's body (P0PL).
 func (j *Jumpman) atariBodyTouches(art []string, clock, line int) bool {
-	body := atariPictures[j.Atari.Picture-1][:10]
+	body, _ := j.atariTouches(art, clock, line)
+	return body
+}
+
+// atariTouches is atariBodyTouches, and legs whether one is on the line under
+// the body (P1PL).
+func (j *Jumpman) atariTouches(art []string, clock, line int) (body, legs bool) {
+	man := pixel.AtariFigure[j.Atari.Picture-1]
 	for y, row := range art {
 		by := line + y - j.signedY() - 1
-		if by < 0 || by >= len(body) {
+		if by < 0 || by >= len(man) {
 			continue
 		}
 		for x := range row {
-			if bx := clock + x - j.Atari.Clock; row[x] == '#' && bx >= 0 && bx < len(body[by]) && body[by][bx] == '#' {
-				return true
+			if bx := clock + x - j.Atari.Clock; row[x] == '#' && bx >= 0 && bx < len(man[by]) && man[by][bx] == '#' {
+				body, legs = body || by < 10, legs || by == 10
 			}
 		}
 	}
-	return false
+	return body, legs
 }
 
 // atariDraw puts the player's sprites where the figure is: past the
@@ -686,12 +742,18 @@ func (g *Game) atariDraw() {
 	for _, n := range []int{playerSprite1, playerSprite2} {
 		s := &g.SpriteAttrs[n]
 		s.Colour &^= earlyClock
-		s.X, s.Y = byte(x), g.Jumpman.Y
-		switch {
-		case x < -16 || x > 255:
-			s.Y = hiddenY
-		case x < 0:
-			s.X, s.Colour = byte(x+32), s.Colour|earlyClock
-		}
+		s.Y = g.Jumpman.Y
+		placeSprite(s, x)
+	}
+}
+
+// placeSprite puts a sprite's left edge at x, which can be off the screen.
+func placeSprite(s *screen.Sprite, x int) {
+	s.X = byte(x)
+	switch {
+	case x < -16 || x > 255:
+		s.Y = hiddenY
+	case x < 0:
+		s.X, s.Colour = byte(x+32), s.Colour|earlyClock
 	}
 }

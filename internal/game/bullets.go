@@ -7,10 +7,11 @@ import (
 	"jumpman/internal/soundset"
 )
 
-// The bullets: up to 3 (BULLET_COUNTS per level), sprites 4-6. A bullet
-// creeps in from an edge, 1 pixel per tick, until it's level with the
-// player, then fires at them, 3 pixels per tick. Off the screen it starts
-// again at a random edge.
+// Jumpman Junior's bullets (levels with the Atari 800 Jumpman's player have
+// that game's, hazard.AtariBullets): up to 3 (BULLET_COUNTS per level),
+// sprites 4-6. A bullet creeps in from an edge, 1 pixel per tick, until it's
+// level with the player, then fires at them, 3 pixels per tick. Off the
+// screen it starts again at a random edge.
 
 const (
 	bulletSprite  = 4
@@ -65,8 +66,12 @@ func (b *bullets) drawSprites(t *[32]screen.Sprite) {
 }
 
 // BULLET_COUNT: how many bullets the current level has. (The table has
-// 10 entries; levels 11 and 12 read the 0s that follow.)
+// 10 entries; levels 11 and 12 read the 0s that follow.) The Atari's
+// (hazard.AtariBullets) aren't counted.
 func (g *Game) bulletCount() int {
+	if g.cartLevel().AtariPlayer != nil {
+		return 0
+	}
 	return g.level().Bullets
 }
 
@@ -220,11 +225,7 @@ func (g *Game) random7() byte {
 // hazards (the level's rules: LEVEL_HAZARDS, or package hazard's). A
 // hit starts a fall.
 func (g *Game) checkHits() {
-	hit := func(n int) bool { return g.hitTest(n, bulletSprite, data.BulletHitbox) }
-	if g.atariField() != nil {
-		hit = g.atariHit
-	}
-	if n := g.bulletCount(); n != 0 && hit(n) {
+	if n := g.bulletCount(); n != 0 && g.hitTest(n, bulletSprite, data.BulletHitbox) {
 		g.startFall()
 		return
 	}

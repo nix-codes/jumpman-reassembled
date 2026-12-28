@@ -166,11 +166,18 @@ func drawStrokes(d data.Drawing, put func(pos int, tile byte)) {
 }
 
 // level is the current level's data.
-func (g *Game) level() *data.Level { return &g.Cartridge.Levels[g.Level-1].Level }
+func (g *Game) level() *data.Level { return &g.cartLevel().Level }
 
 // cartLevel is the current level as the cartridge has it, with its
-// settings (none on the original's levels).
-func (g *Game) cartLevel() *cartridge.Level { return &g.Cartridge.Levels[g.Level-1] }
+// settings (none on the original's levels): the variant the players have of
+// it, if it has any, and its second screen while it's on that.
+func (g *Game) cartLevel() *cartridge.Level {
+	l := g.Cartridge.Levels[g.Level-1].For(int(g.variantLives))
+	if g.onSecond && l.Second != nil {
+		return l.Second
+	}
+	return l
+}
 
 // lastLevel is the cartridge's last level.
 func (g *Game) lastLevel() byte { return byte(len(g.Cartridge.Levels)) }

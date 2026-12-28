@@ -4,12 +4,13 @@ import (
 	"fmt"
 
 	"jumpman/internal/data"
+	"jumpman/internal/pixel"
 	"jumpman/internal/screen"
 	"jumpman/internal/soundset"
 )
 
-// Runaways are bombs that run away from the player, and are defused only
-// by catching them as they run. Modelled on Jumpman's level 11, RUNAWAY
+// Runaways are bombs that run away from the player, and are defused by
+// touching them, sitting or running. Modelled on Jumpman's level 11, RUNAWAY
 // (PlaceBombs, RunawayHandler, RunHandler, CatchRunaway). Only on a level
 // drawn in pixels: the sitting bombs are one of its shapes, drawn and
 // erased by the hazard, and the level's own "bombs" can be left empty.
@@ -21,8 +22,8 @@ import (
 // is how many bombs there are, 1 to the spots' number, all of them needed
 // to end the level (they're added to its bombs left). "shape" is the
 // sitting bomb, drawn in a colour that means nothing to the player (not
-// green, dark blue, dark red or red): touching a sitting bomb does
-// nothing, as in JM. "colour" is the runners', 2-15 (dark yellow, JM's
+// green, dark blue, dark red or red): the hazard takes it, not the level.
+// "colour" is the runners', 2-15 (dark yellow, JM's
 // $1A, if left out).
 //
 // JM's screen is a grid of 8 by 8 squares, 32 colour clocks by 32
@@ -46,6 +47,10 @@ import (
 //   - a runner touching the player, checked every frame, is caught: the
 //     bomb is defused, with the bomb's sound and 100 points, and the next
 //     catch waits 5 frames. Runners don't hurt the player;
+//   - so is a sitting bomb the player's body touches, however many run,
+//     and while they fall too (CheckBombPickup). It has no wait after a
+//     catch, nor a catch after it, but a wait of its own: 6 frames after the
+//     last while something is still touched;
 //   - after a lost life the runners go on, and the bombs stay where they
 //     are (no Restarter).
 //
@@ -56,17 +61,19 @@ import (
 // outline would, measured (game-recomp's docs/level-tiles/trace/level11.py);
 // a runner is 3 pixels a step, and so is JM's walk, so with 2 more pixels
 // it's the same steps, also for a player a pixel off JM's places. The
-// player touches a sitting bomb when a pixel of its colour is in the
-// outline's box.
+// player touches a sitting bomb as World.TouchesPlayer has it.
 type runaways struct {
-	shape  string
-	colour byte // the sitting bomb's pixels'
-	runC   byte // the runners'
-	spots  []runSpot
-	count  int
+	shape string
+	art   []string // its picture for World.TouchesPlayer
+	runC  byte     // the runners'
+	spots []runSpot
+	count int
 
 	run      [maxRunners]runner
-	cooldown int // CatchCooldown: frames to the next catch
+	cooldown int  // CatchCooldown: frames to the next catch
+	wait     int  // BombCooldown: frames since a sitting bomb was taken
+	touched  bool // the player touches a sitting bomb in this frame
+	took     int  // the spot whose bomb they took in this frame, or -1
 }
 
 type runSpot struct {
@@ -98,6 +105,7 @@ const (
 	runDY       = 2
 	runSize     = 6
 	runCooldown = 5
+	runWait     = 6
 	runReach    = 2 // how far a touch goes past the player's outline, across
 )
 
@@ -152,18 +160,19 @@ func newRunaways(settings []byte, level Level) (Hazard, error) {
 		return nil, fmt.Errorf(`"shape" is %q: the level has no such shape in "art"`, s.Shape)
 	}
 	h := &runaways{shape: s.Shape, runC: 10, count: s.Count}
-	colours := map[byte]bool{}
+	colours, colour := map[byte]bool{}, byte(0)
 	for _, r := range sh.Rows {
 		for _, c := range r {
 			if c != 0 && c < 16 {
 				colours[c] = true
-				h.colour = c
+				colour = c
 			}
 		}
 	}
-	if len(colours) != 1 || h.colour == 2 || h.colour == 4 || h.colour == 6 || h.colour == 8 {
-		return nil, fmt.Errorf(`shape %q should be drawn in one colour, not green (2), dark blue (4), dark red (6) or red (8): touching a sitting bomb does nothing`, s.Shape)
+	if len(colours) != 1 || colour <= 8 && colour%2 == 0 {
+		return nil, fmt.Errorf(`shape %q should be drawn in one colour, not green (2), dark blue (4), dark red (6) or red (8): the hazard takes the bombs, not the level`, s.Shape)
 	}
+	h.art = sittingArt(sh)
 	if s.Colour != nil {
 		if *s.Colour < 2 || *s.Colour > 15 {
 			return nil, fmt.Errorf(`"colour" is %d: it should be 2-15`, *s.Colour)
@@ -192,6 +201,24 @@ func newRunaways(settings []byte, level Level) (Hazard, error) {
 		return nil, fmt.Errorf(`"count" is %d: it should be 1-%d, the spots`, s.Count, len(s.Spots))
 	}
 	return h, nil
+}
+
+// sittingArt is the sitting bomb's shape as World.TouchesPlayer takes it. A
+// clock is the pixel it's mostly in, JM's bombs being drawn a pixel and a
+// half to a clock (0, 2, 3 and 5 of 6 pixels).
+func sittingArt(sh *pixel.Shape) (art []string) {
+	for _, row := range sh.Rows {
+		line := ""
+		for x := 0; x < len(row); x = (3*len(line) + 1) / 2 {
+			if row[x] == 0 || row[x] == pixel.Clear {
+				line += "."
+			} else {
+				line += "#"
+			}
+		}
+		art = append(art, line)
+	}
+	return art
 }
 
 func floorDiv(a, b int) int {
@@ -225,7 +252,7 @@ func (h *runaways) spotIn(cell int) int {
 
 // Start is PlaceBombs.
 func (h *runaways) Start(w World) {
-	h.run, h.cooldown = [maxRunners]runner{}, 0
+	h.run, h.cooldown, h.wait, h.touched, h.took = [maxRunners]runner{}, 0, 0, false, -1
 	for i := range h.spots {
 		h.spots[i].occupied = false
 	}
@@ -259,7 +286,7 @@ func (h *runaways) running() int {
 }
 
 func (h *runaways) startOne(w World) {
-	if h.caught(w) >= 0 || h.onBomb(w) || h.running() == maxRunners {
+	if h.caught(w) >= 0 || h.touched || h.running() == maxRunners {
 		return
 	}
 	if i := h.randomSpot(w); i >= 0 && h.spots[i].occupied {
@@ -318,7 +345,7 @@ func (h *runaways) step(w World, r *runner) {
 	}
 	for i := range h.spots {
 		s := &h.spots[i]
-		if !s.occupied && s.x == r.x && s.y == r.y {
+		if !s.occupied && i != h.took && s.x == r.x && s.y == r.y {
 			r.on = false
 			s.occupied = true
 			w.DrawShape(h.shape, s.x, s.y)
@@ -327,8 +354,25 @@ func (h *runaways) step(w World, r *runner) {
 	}
 }
 
-// Frame is CatchRunaway.
+// Frame is CatchRunaway, and CheckBombPickup, which in JM comes after the
+// frame's Tick.
 func (h *runaways) Frame(w World) {
+	h.catch(w)
+	h.took = -1
+	i := h.onBomb(w)
+	h.wait++
+	if h.touched = i >= 0; !h.touched {
+		h.wait = runWait
+	} else if h.wait >= runWait {
+		s := &h.spots[i]
+		s.occupied = false
+		h.took, h.wait = i, 0
+		w.EraseShape(h.shape, s.x, s.y)
+		w.DefuseBomb()
+	}
+}
+
+func (h *runaways) catch(w World) {
 	if h.cooldown > 0 {
 		h.cooldown--
 		return
@@ -360,18 +404,14 @@ func (h *runaways) caught(w World) int {
 	return -1
 }
 
-// onBomb: a pixel of a sitting bomb's colour in the player's box.
-func (h *runaways) onBomb(w World) bool {
-	px, py := w.Player()
-	x0, y0 := int(px)+2, playerY(py)+1
-	for y := y0; y < y0+10; y++ {
-		for x := x0; x < x0+6; x++ {
-			if w.Pixel(x, y) == h.colour {
-				return true
-			}
+// onBomb is the spot of the sitting bomb the player's body touches, or -1.
+func (h *runaways) onBomb(w World) int {
+	for i, s := range h.spots {
+		if s.occupied && w.TouchesPlayer(h.art, s.x, s.y) {
+			return i
 		}
 	}
-	return false
+	return -1
 }
 
 func (h *runaways) Draw(s []screen.Sprite) {

@@ -224,6 +224,7 @@ func (g *Game) waitForInterrupt() {
 	if g.runner.AfterWait != nil {
 		g.runner.AfterWait()
 	}
+	g.stillFrame()
 }
 
 // cyclePixels: each frame a pixel level is on the screen (as it opens,

@@ -585,10 +585,10 @@ func TestFaithfulHail(t *testing.T) {
 	}
 }
 
-// TestFaithfulDragons: level 14 can be finished in one life with its dragons
-// on, with the sword; straight down one catches the player. Fire with a
-// side throws and doesn't jump; with the stick up it jumps. Every fourth
-// dragon hit takes a piece off the bumps, seen and touched, for the lives after too.
+// TestFaithfulGates: level 15 can be finished in one life with its bars on,
+// the player fading out and back on the way; the bars at the guards catch a
+// player in sight, and one out of sight gets through. The bars are drawn over
+// the playfield, and behind it while the player is out of sight.
 func TestFaithfulGates(t *testing.T) {
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
 	if err != nil {
@@ -609,6 +609,10 @@ func TestFaithfulGates(t *testing.T) {
 	// Ten of its fourteen bombs, two of the hazard's among them, past the bars
 	// that swing (level15.py's FINISH, which finishes it in the original too).
 	r := start()
+	frames(t, r, 8)
+	if o := r.Game.Screen.Overlay; o == nil || *o == (screen.Bitmap{}) || r.Game.Screen.OverlayBehind {
+		t.Error("the bars aren't drawn over the playfield")
+	}
 	seen := map[[2]byte]bool{}
 	watch := func() { frames(t, r, 1); seen[colours(r)] = true }
 	lines := route(t, r, &in, "R231 L213 D39 R231 L213 D119 R231 ju L213 D159 L183 R213 U79", watch)
@@ -641,13 +645,23 @@ func TestFaithfulGates(t *testing.T) {
 	if got := colours(r); got != [2]byte{} {
 		t.Errorf("faded, the player is in colours %v, want none", got)
 	}
+	if !r.Game.Screen.OverlayBehind {
+		t.Error("faded, the bars are over the girders")
+	}
 	r.Game.startFall()
 	frames(t, r, 2)
+	if r.Game.Screen.OverlayBehind {
+		t.Error("falling, the bars are behind the girders")
+	}
 	if got := colours(r); got != own {
 		t.Errorf("falling, the player is in colours %v, want %v", got, own)
 	}
 }
 
+// TestFaithfulDragons: level 14 can be finished in one life with its dragons
+// on, with the sword; straight down one catches the player. Fire with a
+// side throws and doesn't jump; with the stick up it jumps. Every fourth
+// dragon hit takes a piece off the bumps, seen and touched, for the lives after too.
 func TestFaithfulDragons(t *testing.T) {
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
 	if err != nil {
@@ -696,7 +710,7 @@ func TestFaithfulDragons(t *testing.T) {
 			t.Fatal("fire to a side jumps")
 		}
 	}
-	if g.Jumpman.X >= x || swords().Colour != 13 {
+	if g.Jumpman.X >= x || swords().Colour != 5 {
 		t.Errorf("fire to the left: from X %d to %d, the sword %+v", x, g.Jumpman.X, swords())
 	}
 	in[0] = input.Controller{}
@@ -1485,7 +1499,7 @@ func TestPixelCycle(t *testing.T) {
 
 // TestFaithfulLooks: the faithful cartridge's player is white and cyan
 // on every level (the cartridge's outfit; JMJ's dark yellow is the
-// ladders' colour on most of them); level 7's and 15's bombs cycle through
+// ladders' colour on most of them); level 7's, 15's and 30's bombs cycle through
 // JM's 16 hues, one a frame.
 func TestFaithfulLooks(t *testing.T) {
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
@@ -1498,7 +1512,12 @@ func TestFaithfulLooks(t *testing.T) {
 			t.Errorf("level %d: player colours %v, want %v", i+1, l.PlayerColours, want)
 		}
 		cy := l.Shapes.Cycle
-		switch cycles := i+1 == 7 || i+1 == 15; {
+		if cy != nil {
+			if got := fmt.Sprintf("%X", cy.Shown); got != map[int]string{7: "0A08060D0D050505040707030C0C0A0E", 15: "0A06060D0D0404040407070C0C0C0A0E", 30: "0A06060D0D0404040407070C0C0C0A0E"}[i+1] {
+				t.Errorf("level %d's bombs cycle through %s", i+1, got)
+			}
+		}
+		switch cycles := i+1 == 7 || i+1 == 15 || i+1 == 30; {
 		case cycles && (cy == nil || cy.Colour != 8 || len(cy.Shown) != 16 || cy.Frames != 1):
 			t.Errorf("level %d's bombs cycle as %+v", i+1, cy)
 		case !cycles && cy != nil:
@@ -1562,11 +1581,10 @@ func TestFaithfulRungs(t *testing.T) {
 // ladder under the player; whatever jumps burn around the ladder, they
 // climb down it and back up; one or two burns hold them.
 // TestFaithfulRunaways: level 11's 12 bombs sit on 12 of its 18 spots,
-// drawn in dark yellow, and touching one does nothing; standing still,
-// the player sees them start running and sit down again; caught as
-// they run (the player put on each runner for a frame, then back at
-// the start), they're defused, 100 points each, and the twelfth ends
-// the level.
+// drawn in dark yellow; standing still, the player sees them start running
+// and sit down again; one they touch sitting is defused at once, 100 points,
+// in a fall too; and so are those caught as they run (the player put on each
+// runner for a frame, then back at the start); the twelfth ends the level.
 func TestFaithfulRunaways(t *testing.T) {
 	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
 	if err != nil {
@@ -1617,6 +1635,21 @@ func TestFaithfulRunaways(t *testing.T) {
 		t.Fatalf("standing still: ran %v, sat down again %v", ran, sat)
 	}
 
+	// On two sitting ones, standing and falling, each for a frame.
+	for _, falling := range []bool{false, true} {
+		i := slices.IndexFunc(set.Spots, func(sp struct{ X, Y int }) bool { return sp.Y < 140 && p.at(sp.X+2, sp.Y) == 10 })
+		sp, was, left, score := set.Spots[i], g.Jumpman, g.BombsLeft, g.Players.Cur().Score
+		g.Jumpman.X, g.Jumpman.Y = byte(sp.X-2), byte(sp.Y-1)
+		g.atariPlace()
+		g.Jumpman.Fall.Falling = falling
+		frames(t, r, 1)
+		if p.at(sp.X+2, sp.Y) != 0 || g.BombsLeft != left-1 || g.Players.Cur().Score != score+100 {
+			t.Fatalf("on the bomb at %d,%d, falling %v: %d bombs left of %d, %d points", sp.X, sp.Y, falling, g.BombsLeft, left, g.Players.Cur().Score-score)
+		}
+		g.Jumpman = was
+		frames(t, r, 1)
+	}
+
 	// Every girder is reached, runners or not: the centre girder, the
 	// y95's ends, the floor's, both halves of the y127's.
 	lines := route(t, r, &in, "D63 L101 R147 L123 D95 L67 R185 L171 D159 L15 R237 L219 U127 L153 R237 L219 U31 R237 L123 U-1", nil)
@@ -1653,6 +1686,747 @@ func TestFaithfulRunaways(t *testing.T) {
 	if r.Outcome() != Completed || g.Players.Cur().Lives != 4 || g.Players.Cur().Score-score < 1200 {
 		// The bonus is added as the level ends: at least the 12 catches.
 		t.Fatalf("outcome %v, %d lives, %d points", r.Outcome(), g.Players.Cur().Lives, g.Players.Cur().Score-score)
+	}
+}
+
+// TestFaithfulPlatforms: level 16 can be finished in one life with its
+// platforms (its bullets, which come at random, left out), over the gaps in
+// the middle and along the bottom on them. On one the player stands, going
+// where they walk and not where it goes; it rises under them, and they with it.
+func TestFaithfulPlatforms(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := c.Levels[15].Bullets; n != 2 {
+		t.Errorf("%d bullets, want 2", n)
+	}
+	c.Levels[15].Bullets = 0
+	var in [2]input.Controller
+	start := func() *Runner {
+		in = [2]input.Controller{}
+		r := startLevel(t, c, &in, LevelPlay{Level: 16, Speed: 4, Lives: 4})
+		untilAppeared(t, r)
+		return r
+	}
+	// The sticks, each for so many frames, capitals with fire: level16.py's
+	// FINISH, which finishes the original too.
+	const finish = "l95 .12 u128 .24 U4 .70 r30 .12 u80 .12 r40 .12 U4 .70 r22 .12 R4 .70 r50 .12 R4 .70 r10 .12 U4 .70 l14 .12 L4 .70 l18 " +
+		".12 d80 .12 r32 .12 U4 .70 d214 .12 r56 .12 l24 .12 u60 .12 r24 .12 l24 .12 u92 .12 l44 .504 L4 .70 l42 .12 l8 .12 L4 " +
+		".70 l38 .12 l48 .274 U2 .70 r22 .12 R4 .70 r10 .12 d80 .12 l32 .12 d216 .12 l32 .12 u60 .12 l16 .12 r16 .12 d60 .12 l16 " +
+		".12 r72 .24 r12 .12 r8 .12 r8 .12 r8 .12 r8 .12 r8 .12 r8 .12 r8 .12 r8 .12 r8 .12 r8 .12 r8 .1"
+	r := start()
+	frames(t, r, 5)
+	for _, s := range strings.Fields(finish) {
+		n, _ := strconv.Atoi(s[1:])
+		k := s[0] | 32
+		in[0] = input.Controller{Left: k == 'l', Right: k == 'r', Up: k == 'u', Down: k == 'd', FireLeft: s[0] >= 'A' && s[0] < 'a'}
+		for ; n > 0 && r.Outcome() == Playing; n-- {
+			frames(t, r, 1)
+		}
+	}
+	if p := r.Game.Players.Cur(); r.Outcome() != Completed || p.Lives != 4 || p.Score != 1400 {
+		t.Errorf("it ends with %v, %d lives, score %d, %d bombs left; want 4 and 1400", r.Outcome(), p.Lives, p.Score, r.Game.BombsLeft)
+	}
+
+	r = start()
+	g := r.Game
+	p := g.rules.(*cartridgeRules).hazards[0].(hazard.Floor)
+	for range 1000 { // on the right one's way up
+		if frames(t, r, 1); len(p.Floor()) == 2 && p.Floor()[1].X == 158 && p.Floor()[1].Y == 158 {
+			break
+		}
+	}
+	g.Jumpman.X, g.Jumpman.Y = 165, 147
+	for range 160 {
+		frames(t, r, 1)
+	}
+	f := p.Floor()[1]
+	if d := f.Y - int(g.Jumpman.Y); g.Jumpman.X != 165 || f.X != 158 || f.Y > 120 || d < 8 || d > 12 || g.Jumpman.Fall.Falling {
+		t.Errorf("the platform at %d, %d, the player at %d, %d: they should have come up with it", f.X, f.Y, g.Jumpman.X, g.Jumpman.Y)
+	}
+}
+
+// TestFaithfulRoost: level 17 can be finished in one life with its birds on
+// (there's no chance in them). Its last two bombs come up as the outer top ones
+// are taken, each over a ladder's foot, and take the rail at its corner with
+// them, in what's seen and what's touched.
+func TestFaithfulRoost(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 17, Speed: 4, Lives: 4})
+	untilAppeared(t, r)
+	p := r.Game.field.(*pixelField)
+	// The rail beside each of the two bombs, and the clock it's touched at.
+	rails := func() (seen, touched [2]byte) {
+		for i, x := range []int{15, 240} {
+			seen[i], touched[i] = p.at(x, 164), p.touch.At(pixel.Clock(x), 164)
+		}
+		return seen, touched
+	}
+	if seen, touched := rails(); seen != [2]byte{4, 4} || touched != [2]byte{4, 4} {
+		t.Errorf("the rails at the start: seen %d, touched %d", seen, touched)
+	}
+	// The sticks as TestFaithfulPlatforms': level17.py's FINISH.
+	const finish = "u55 U4 .60 r80 u64 l84 u64 r40 r40 u64 l40 r44 R4 .60 R4 .60 l8 R4 .60 r44 l44 d64 r44 .220 " +
+		"r36 d64 l80 d64 r80 d56 l36 L4 .60 l40 l40 l88 l41"
+	frames(t, r, 5)
+	for _, s := range strings.Fields(finish) {
+		n, _ := strconv.Atoi(s[1:])
+		k := s[0] | 32
+		in[0] = input.Controller{Left: k == 'l', Right: k == 'r', Up: k == 'u', Down: k == 'd', FireLeft: s[0] >= 'A' && s[0] < 'a'}
+		for ; n > 0 && r.Outcome() == Playing; n-- {
+			frames(t, r, 1)
+		}
+	}
+	if p := r.Game.Players.Cur(); r.Outcome() != Completed || p.Lives != 4 || p.Score != 1200 {
+		t.Errorf("it ends with %v, %d lives, score %d, %d bombs left; want 4 and 1200", r.Outcome(), p.Lives, p.Score, r.Game.BombsLeft)
+	}
+	if seen, touched := rails(); seen != [2]byte{} || touched != [2]byte{} {
+		t.Errorf("the rails once the bombs are taken: seen %d, touched %d", seen, touched)
+	}
+}
+
+// TestFaithfulBalls: level 18 can be finished in one life with its balls on
+// (its bullets, which come at random, left out); and a ball knocks the player
+// off, who stands where one comes up the middle ladder.
+func TestFaithfulBalls(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := c.Levels[17].Bullets; n != 2 {
+		t.Errorf("%d bullets, want 2", n)
+	}
+	c.Levels[17].Bullets = 0
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 18, Speed: 4, Lives: 4})
+	untilAppeared(t, r)
+	// The sticks as TestFaithfulPlatforms': level18.py's FINISH.
+	const finish = ".128 u16 .136 d95 l48 l60 U4 .60 .4 l16 U4 .32 .20 l16 u80 .12 r44 r8 R4 .60 r12 r12 R4 .60 r8 r8 R4 .60 r12 r36 .20 d56 .16 " +
+		"l20 L4 .76 .4 u28 .52 r40 L4 .52 .8 r32 U4 .60 r36 d88 L4 .52 .8 U4 .60 l60 U4 .60 l80 U4 .56 l48 U4 .56 l44 d88 l8 r24 U4 .34 " +
+		"R4 .60 r74 u44 .388 d44 r136 U4 .34 L4 .60 r95"
+	frames(t, r, 5)
+	for _, s := range strings.Fields(finish) {
+		n, _ := strconv.Atoi(s[1:])
+		k := s[0] | 32
+		in[0] = input.Controller{Left: k == 'l', Right: k == 'r', Up: k == 'u', Down: k == 'd', FireLeft: s[0] >= 'A' && s[0] < 'a'}
+		for ; n > 0 && r.Outcome() == Playing; n-- {
+			frames(t, r, 1)
+		}
+	}
+	if p := r.Game.Players.Cur(); r.Outcome() != Completed || p.Lives != 4 || p.Score != 1400 {
+		t.Errorf("it ends with %v, %d lives, score %d, %d bombs left; want 4 and 1400", r.Outcome(), p.Lives, p.Score, r.Game.BombsLeft)
+	}
+
+	in = [2]input.Controller{}
+	r = startLevel(t, c, &in, LevelPlay{Level: 18, Speed: 4, Lives: 4})
+	untilAppeared(t, r)
+	n := 0
+	for ; n < 400 && !r.Game.Jumpman.Fall.Falling; n++ {
+		frames(t, r, 1)
+	}
+	if n < 100 || n == 400 {
+		t.Errorf("standing at the start the player falls after %d frames, want a ball to knock them off", n)
+	}
+}
+
+// finish plays level n of the faithful cartridge in one life, its bullets, which
+// come at random, and level 22's flakes left out, with the sticks held as steps says, as
+// TestFaithfulPlatforms' are.
+func finish(t *testing.T, n int, steps string) *Runner {
+	t.Helper()
+	return finishWith(t, n, 4, steps)
+}
+
+// finishWith is finish, with so many lives.
+func finishWith(t *testing.T, n int, lives byte, steps string) *Runner {
+	t.Helper()
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Levels[n-1].Bullets == 0 && n != 23 && n != 25 && n != 26 && n != 27 {
+		t.Error("no bullets, want some")
+	}
+	c.Levels[n-1].Bullets = 0
+	if n == 22 {
+		c.Levels[n-1].Hazards = nil // at random too
+	}
+	score := 100 * len(c.Levels[n-1].For(int(lives)).Shapes.Bombs)
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: byte(n), Speed: 4, Lives: lives})
+	untilAppeared(t, r)
+	frames(t, r, 5)
+	for _, s := range strings.Fields(steps) {
+		n, _ := strconv.Atoi(s[1:])
+		k := s[0] | 32
+		in[0] = input.Controller{Left: k == 'l', Right: k == 'r', Up: k == 'u', Down: k == 'd', FireLeft: s[0] >= 'A' && s[0] < 'a'}
+		for ; n > 0 && r.Outcome() == Playing; n-- {
+			frames(t, r, 1)
+		}
+	}
+	if p := r.Game.Players.Cur(); r.Outcome() != Completed || p.Lives != lives || int(p.Score) != score {
+		t.Errorf("it ends with %v, %d lives, score %d, %d bombs left; want %d and %d", r.Outcome(), p.Lives, p.Score, r.Game.BombsLeft, lives, score)
+	}
+	return r
+}
+
+// TestFaithfulSlideladder: level 19 can be finished in one life with its sliding
+// ladder and marks on. The sticks are level19.py's FINISH.
+func TestFaithfulSlideladder(t *testing.T) {
+	finish(t, 19, ".152 l87 u64 r8 R4 .92 l124 L4 .184 r12 R4 .80 r40 R4 .120 r48 .8 u64 l32 U4 .104 l196 U4 .124 r12 u64 .132 r32 U4 .124 l172 "+
+		"u64 r112 R4 .100 R4 .100 r92 d64 l96 U4 .136 r104 d52 r56 d64 l56 d64 r60 .8 l292 .100 r56 u64 l56 u64 .24 r88 U4 .140 l160 "+
+		"d64 r56 d64 r176 u64 r56 u64 .16 l88 U4 .9")
+}
+
+// TestFaithfulFigurit: level 20 can be finished in one life (the sticks are
+// level20.py's FINISH), its bombs drawing and erasing what the player goes by,
+// or can't, after them.
+func TestFaithfulFigurit(t *testing.T) {
+	r := finish(t, 20, "u127 .8 r64 R4 .80 d84 .8 r128 U4 .102 L2 .152 l60 r12 U4 .102 U2 .72 r128 .12 l76 U4 .112 L4 .80 l140 .12 r32 d56 .8 r32 "+
+		"d192 .8 L4 .116 r8 R4 .64 r4 u192 .8 r184 .8 l296 .8 r112 d64 L4 .80 l52 .8 l20 U4 .92 U4 .100 r116 d192 .8 r28 R4 .92 R4 "+
+		".172 r44 R4 .84 r28 .8 l24 d64 .8 l36 r36 u64 .10 l22 L4 .80 l48 L4 .84 l20 u64 .8 L4 .100 l68 .8 r16 d128 .8 l16 .12 r157")
+	touch := r.Game.field.(*pixelField).touch
+	for _, c := range []struct {
+		what   string
+		x, y   int // in the original's pixels
+		colour byte
+	}{
+		{"the down-rope from the top girder", 45, 1, 6},
+		{"the up-rope at the left", 5, 24, 2},
+		{"the top girder, erased", 48, 5, 0},
+		{"the third girder's end, erased", 32, 37, 0},
+		{"the slope down, erased", 92, 6, 0},
+		{"the slope up", 88, 20, 2},
+		{"the girder it leads to", 148, 5, 2},
+		{"the girder moved down, erased", 80, 69, 0},
+		{"the girder moved down", 80, 73, 2},
+		{"the right ladder's gap", 140, 49, 0},
+		{"the left ladder's gap", 12, 61, 0},
+		{"the step, erased", 32, 73, 0},
+		{"the floor's hole", 120, 85, 0},
+	} {
+		if got := touch.At(c.x, 2*c.y); got != c.colour {
+			t.Errorf("%s: colour %d at %d,%d, want %d", c.what, got, c.x, c.y, c.colour)
+		}
+	}
+}
+
+// TestFaithfulJumpNRun: level 21 can be finished in one life (the sticks are
+// level21.py's FINISH), its bombs erasing pieces of the ladders and slopes.
+func TestFaithfulJumpNRun(t *testing.T) {
+	r := finish(t, 21, ".9 d54 R4 .152 R4 .68 r60 .8 u12 .8 u44 .8 l84 .12 l4 .8 L4 .68 l160 .8 l4 .8 d160 .8 r44 .16 R4 .88 d18 R4 .86 d160 .12 l52 "+
+		".74 L4 .68 l54 .76 l4 .8 r44 .8 R4 .92 r12 .8 R4 .68 R4 .68 r16 .74 R4 .68 R4 .68 l4 .8 l4 .8 l12 .8 d6 L4 .92 U4 .92 U4 .88 "+
+		"l40 .8 d78 R4 .68 l130 .8 l84 .8 u4 .8 R4 .76 r100 .8 r144 .8 u4 .8 L4 .60")
+	touch := r.Game.field.(*pixelField).touch
+	for _, c := range []struct {
+		what string
+		x, y int // in the original's pixels
+	}{
+		{"the top left slope", 53, 9},
+		{"the top right slope", 93, 6},
+		{"the second left slope", 30, 27},
+		{"the second right slope", 126, 27},
+		{"the middle ladder, upper gap", 76, 23},
+		{"the middle ladder, lower gap", 76, 51},
+		{"the low left ladder", 62, 75},
+		{"the low right ladder", 90, 75},
+	} {
+		if got := touch.At(c.x, 2*c.y); got != 0 {
+			t.Errorf("%s: colour %d at %d,%d, want it erased", c.what, got, c.x, c.y)
+		}
+	}
+}
+
+// TestFaithfulFreeze: level 22 can be finished in one life (the sticks are
+// level22.py's FINISH), its flakes, which come at random as the bullets do, left
+// out; and a flake that touches the player freezes them: the joystick held,
+// they don't walk until it's over, and then they do.
+func TestFaithfulFreeze(t *testing.T) {
+	finish(t, 22, ".1 u28 R4 .36 r24 R4 .60 r4 u40 L4 .32 r20 u32 R4 .32 r8 l28 d80 l96 .4 l88 L4 .32 u8 L4 .32 l4 .4 r24 d148 L4 .72 r68 R4 .60 "+
+		"l20 d80 l44 L4 .48 d92 r8 R4 .40 R4 .84 r48 u20 R4 .32 r84 R4 .48 d92 l8 L4 .40 u24 L4 .32 l12 u28 R4 .32 r28 R4 .20")
+
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Levels[21].Bullets = 0
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 22, Speed: 4, Lives: 4})
+	untilAppeared(t, r)
+	g := r.Game
+	frozen := func() bool { return g.rules.frozen() }
+	for i := 0; !frozen(); i++ {
+		if i == 5000 {
+			t.Fatal("no flake has touched the player standing still")
+		}
+		frames(t, r, 1)
+	}
+	for _, down := range []bool{false, true} { // on the ladder they start at
+		in[0] = input.Controller{Up: !down, Down: down}
+		y := g.Jumpman.Y
+		n := 0
+		for ; frozen(); n++ {
+			if frames(t, r, 1); frozen() && g.Jumpman.Y != y {
+				t.Fatalf("frozen, they climb from line %d to %d", y, g.Jumpman.Y)
+			}
+		}
+		if !down && n < 240 {
+			t.Errorf("they're frozen for %d frames, want 240 or more", n)
+		}
+		if frames(t, r, 8); !frozen() && g.Jumpman.Y == y {
+			t.Error("thawed, they don't climb")
+		}
+	}
+}
+
+// TestFaithfulShadows: level 23 can be finished in one life, its shadows after
+// the player (the sticks are level23.py's FINISH); and a player who takes a bomb
+// and then stands still is caught by its shadow.
+func TestFaithfulShadows(t *testing.T) {
+	finish(t, 23, ".1 l124 l100 r100 u128 l48 u64 l120 r28 R8 .88 r92 u64 l48 r168 d64 l64 d64 r64 "+
+		"d64 l120 u64 l168 r64 d64 l64 r16 d128 l16 r120 u64 r100 R8 .84")
+
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 23, Speed: 4, Lives: 4})
+	untilAppeared(t, r)
+	g := r.Game
+	bombs := g.BombsLeft
+	for i := 0; g.BombsLeft == bombs; i++ { // up the slope they start on, jumping at its bomb
+		if i == 60 {
+			t.Fatal("no bomb is taken")
+		}
+		in[0] = input.Controller{Left: true, FireLeft: true}
+		frames(t, r, 8)
+	}
+	in[0] = input.Controller{}
+	for i := 0; !g.Jumpman.Fall.Falling; i++ {
+		if i == 300 {
+			t.Fatal("standing still, the player isn't caught by the shadow")
+		}
+		frames(t, r, 1)
+	}
+}
+
+// TestFaithfulMazes: each of level 25's mazes can be finished in one life (the
+// sticks are level25.py's FINISH), behind its curtain, the third with its guards.
+func TestFaithfulMazes(t *testing.T) {
+	for _, m := range []struct {
+		lives  byte
+		bombs  int
+		guards int
+		steps  string
+	}{
+		{3, 11, 0, ".9 r8 .12 r44 .12 l96 .12 l64 .12 L4 .12 u12 .20 L4 .4 u12 .76 l32 .12 l20 .12 r20 .12 u44 .12 R4 .12 l12 .24 R4 .20 r12 " +
+			".76 l20 .12 l44 .12 r64 .12 R4 .12 l12 .68 R4 .4 r40 .12 R4 .72 R4 .20 r40 .12 R4 .12 u40 .12 l8 .12 d64 .12 d12 .12 L4 " +
+			".44 u12 .20 r8 .12 r12 .84 L4 .88 R4 .36 u12 .56 l8 .12 L4 .20 l40 .16 l64 .12 L4 .20 l40 .60"},
+		{5, 10, 0, ".9 r8 .12 r44 .12 l4 .12 l32 .12 l128 .12 L4 .52 l12 .12 l64 .12 r4 .12 r64 .12 R4 .20 r40 .12 R4 .28 r40 .12 L4 .20 r40 " +
+			".16 L4 .92 l4 .4 L4 .84 u44 .12 L4 .28 l40 .12 l32 .12 R4 .20 u12 .12 R4 .28 r12 .24 R4 .36 r12 .12 R4 .28 r40 .16 R4 " +
+			".44 l40 .12 l12 .84 R4 .80 r44 .12 R4 .60 r40 .12 L4 .20 u12 .12 L4 .20 l12 .60"},
+		{6, 11, 1, ".9 r8 .12 l4 .12 l128 .12 l4 .12 r4 .12 L4 .168 l8 .12 L4 .64 l32 .12 r12 .12 u32 .12 u44 .12 R4 .44 r12 .12 r32 .12 r4 " +
+			".12 l44 .12 L4 .36 L4 .36 r8 .12 d180 .12 d64 .12 R4 .60 L4 .56 d64 .12 d8 .12 l12 .12 r8 .12 u44 .12 R4 .44 R4 .116 U4 " +
+			".108 r12 .12 R4 .52 r128 .12 R4 .64 L4 .52 d64 .12 d20 .12 R4 .56 L4 .56 d8 .12 d64 .12 l32 .12 L4 .76 l12 .12 l8 .60"},
+	} {
+		g := finishWith(t, 25, m.lives, m.steps).Game
+		if l := g.cartLevel(); len(l.Shapes.Bombs) != m.bombs || len(l.Hazards) != m.guards {
+			t.Errorf("with %d lives: %d bombs, %d hazards, want %d and %d", m.lives, len(l.Shapes.Bombs), len(l.Hazards), m.bombs, m.guards)
+		}
+	}
+}
+
+// TestCurtain: level 25 shows its curtain alone until the player goes by: then
+// what's behind it, which they touch, stays shown, through their deaths too.
+func TestCurtain(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 25, Speed: 4, Lives: 3})
+	p := r.Game.field.(*pixelField)
+	off := func() (n int) {
+		curtain, _ := p.shapes.BuildCurtain()
+		for y := range p.pix {
+			for x := range p.pix[y] {
+				if p.pix[y][x] != curtain[y][x] {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	if n := off(); n != 0 {
+		t.Errorf("%d pixels aren't the curtain's before the player's there", n)
+	}
+	untilAppeared(t, r)
+	in[0].Right = true
+	frames(t, r, 40)
+	in[0].Right = false
+	frames(t, r, 12)
+	was := off()
+	if was == 0 {
+		t.Fatal("the player shows nothing")
+	}
+	if g := r.Game; g.Jumpman.Fall.Falling || g.Jumpman.signedY() != 159 {
+		t.Errorf("the player's at Y %d, falling %v: want them on the hidden floor", g.Jumpman.signedY(), g.Jumpman.Fall.Falling)
+	}
+	r.Game.startFall()
+	for n := 0; r.Game.Players.Cur().Lives == 3; n++ {
+		if n > 1500 {
+			t.Fatal("the death never ends")
+		}
+		frames(t, r, 1)
+	}
+	frames(t, r, 60) // into the next life
+	if n := off(); n < was {
+		t.Errorf("%d pixels are shown after a death, %d before", n, was)
+	}
+}
+
+// TestFaithfulHidden: level 28 can be finished in one life (the sticks are
+// level28.py's FINISH).
+func TestFaithfulHidden(t *testing.T) {
+	finish(t, 28, "d28 r56 R4 .56 R4 .56 d64 r12 l164 L4 .56 l28 L4 .56 l28 d64 l4 u128 r100 R4 .56 R4 .56 l28 R4 .56 r64 u64 L4 .56 R4 .56 U4 "+
+		".56 r12 l12 L4 .56 l48 L4 .72 L4 .56 l48 L4 .56 l12 R4 .56 r64 l64")
+}
+
+// TestFaithfulElevator: level 29 can be finished in one life with its lift, the
+// only way to and from the floor's bombs but the ropes up at the sides: down it from
+// the fourth girder, across it at the bottom and again at the top.
+func TestFaithfulElevator(t *testing.T) {
+	finish(t, 29, "l15 d64 l40 .8 l32 d64 r32 .8 r40 d64 l40 .8 l32 d64 r32 .8 l52 .44 R4 r60 .20 r56 .505 R4 .252 L4 .90 l57 .8 r72 .569 "+
+		"R4 .52 R4 .70 r61 .8 r48 .40 L4 l60 .20 d4 l28 .8 r56 .36 L4 l60 .20 d4 l28 .8 r56 .36 L4 l60 .20 d4 l28 .8 r56 .36 L4 "+
+		"l60 .20 d4 l28 .8 r56 .44 l4 .40 r8 L4 .60 l8 L4 .60 l28 .405 L4 .48 L4 .70 l45 L4 .60")
+}
+
+// TestHide: level 28's bombs hide the bombs and the girders in turn, both still
+// touched as ever; all shows as the player falls, through the death and into the
+// next life, until the next bomb, which hides what's due, and as the level ends.
+func TestHide(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Levels[27].Bullets = 0
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 28, Speed: 4, Lives: 3})
+	untilAppeared(t, r)
+	p := r.Game.field.(*pixelField)
+	look := func(what string, girders, bombs bool) {
+		t.Helper()
+		if g, l, b := p.shown[2] != 1, p.shown[4] != 1, p.shown[8] != 1; g != girders || !l || b != bombs {
+			t.Errorf("%s: girders %v, ladders %v, bombs %v shown; want %v, true, %v", what, g, l, b, girders, bombs)
+		}
+	}
+	take := func(i int) {
+		t.Helper()
+		b, left := p.shapes.Bombs[i], r.Game.BombsLeft
+		r.Game.Jumpman.X, r.Game.Jumpman.Y = byte(b.X-2), byte(b.Y-5)
+		frames(t, r, 5)
+		if r.Game.BombsLeft != left-1 || r.Game.Jumpman.Fall.Falling {
+			t.Fatalf("bomb %d: %d left of %d, falling %v", i+1, r.Game.BombsLeft, left, r.Game.Jumpman.Fall.Falling)
+		}
+	}
+	look("at the start", true, true)
+	take(0)
+	look("1 bomb taken", true, false)
+	take(3)
+	look("2 taken", false, true)
+	take(4)
+	look("3 taken", true, false)
+	frames(t, r, 60)
+	look("a second on", true, false)
+	r.Game.Jumpman.X, r.Game.Jumpman.Y = 164, 140 // no bomb below
+	r.Game.startFall()
+	frames(t, r, 2)
+	look("falling", true, true)
+	for n := 0; r.Game.Players.Cur().Lives == 3; n++ {
+		if n > 1500 {
+			t.Fatal("the death never ends")
+		}
+		frames(t, r, 1)
+	}
+	frames(t, r, 60)
+	look("the next life", true, true)
+	take(5)
+	look("4 taken", false, true)
+	r.Game.Jumpman.Atari.EndTick = atariEndTicks
+	p.frame()
+	look("the level ending", true, true)
+}
+
+// TestVariants: level 25 is one of three mazes, by the lives left as the level
+// before is over, its bonus life not counted, and stays the same through deaths.
+// With several players the last turn on level 24 picks for all, as in the
+// original, the first maze if it ends in their last death; level 26 follows any.
+func TestVariants(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	vs := c.Levels[24].Variants
+	if len(vs) != 3 {
+		t.Fatalf("%d variants, want 3", len(vs))
+	}
+	which := func(g *Game) int {
+		for i := range vs {
+			if g.cartLevel() == &vs[i].Level {
+				return i + 1
+			}
+		}
+		return 0
+	}
+	for lives, want := range map[byte]int{1: 1, 3: 1, 4: 2, 5: 2, 6: 3, 9: 3} {
+		r := startLevel(t, c, new([2]input.Controller), LevelPlay{Level: 25, Speed: 4, Lives: lives})
+		g := r.Game
+		if got := which(g); got != want || g.Level != 25 {
+			t.Errorf("started with %d lives: variant %d of level %d, want %d of 25", lives, got, g.Level, want)
+		}
+		if lives == 1 {
+			continue
+		}
+		untilAppeared(t, r)
+		g.startFall()
+		for n := 0; g.Players.Cur().Lives == lives; n++ {
+			if n > 1500 {
+				t.Fatal("the death never ends")
+			}
+			frames(t, r, 1)
+		}
+		frames(t, r, 60)
+		if got := which(g); got != want {
+			t.Errorf("after a death from %d lives: variant %d, want still %d", lives, got, want)
+		}
+	}
+
+	c.Levels = append(c.Levels[:25:25], c.Levels[0])
+	for _, tt := range []struct {
+		name  string
+		lives []byte // each player's on level 24, 0 for one out before it
+		dies  []bool // those who lose their last life on level 24
+		want  int
+	}{
+		{"the last's 6, not the first's 3", []byte{3, 6}, []bool{false, false}, 3},
+		{"the last's 3, before a bonus life", []byte{6, 3}, []bool{false, false}, 1},
+		{"the last's 5, before a bonus life", []byte{9, 1, 5}, []bool{false, false, false}, 2},
+		{"the last dies out", []byte{6, 1}, []bool{false, true}, 1},
+		{"the first dies out", []byte{1, 6}, []bool{true, false}, 3},
+		{"the last was out before", []byte{4, 0}, []bool{false, false}, 2},
+	} {
+		var in [2]input.Controller
+		r := startLevel(t, c, &in, LevelPlay{Level: 24, Speed: 4, Lives: 4, Game: true})
+		g := r.Game
+		g.Players.Count = byte(len(tt.lives))
+		for i, l := range tt.lives {
+			g.Players.All[i] = Player{Speed: 4, Lives: l, Score: 9900}
+		}
+		turn := func(level, player int) {
+			t.Helper()
+			for n := 0; int(g.Level) != level || int(g.Players.Current) != player; n++ {
+				if n > 5000 {
+					t.Fatalf("%s: level %d, player %d never comes: at level %d, player %d", tt.name, level, player+1, g.Level, g.Players.Current+1)
+				}
+				in[0].FireLeft = n%8 < 4 // past the high scores
+				frames(t, r, 1)
+			}
+			in[0].FireLeft = false
+			if level < 26 {
+				untilAppeared(t, r)
+				frames(t, r, 20)
+			}
+		}
+		for i, l := range tt.lives {
+			if l == 0 {
+				continue
+			}
+			turn(24, i)
+			if !tt.dies[i] {
+				g.BombsLeft = 0
+				continue
+			}
+			g.startFall()
+			for n := 0; g.Players.All[i].Lives != 0; n++ {
+				if n > 1500 {
+					t.Fatal("the death never ends")
+				}
+				frames(t, r, 1)
+			}
+		}
+		for i, l := range tt.lives {
+			if l == 0 || tt.dies[i] {
+				continue
+			}
+			turn(25, i)
+			if got := which(g); got != tt.want {
+				t.Errorf("%s: player %d has variant %d, want %d", tt.name, i+1, got, tt.want)
+			}
+			if got := g.Players.Cur().Lives; got != l+1 {
+				t.Errorf("%s: player %d has %d lives on level 25, want %d, one for the bonus", tt.name, i+1, got, l+1)
+			}
+			g.BombsLeft = 0
+		}
+		first := 0
+		for tt.lives[first] == 0 || tt.dies[first] {
+			first++
+		}
+		turn(26, first)
+	}
+}
+
+// TestFaithfulJungle: level 24 can be finished in one life (the sticks are
+// level24.py's FINISH), and the two bombs on the ropes up at the sides leave
+// them whole.
+func TestFaithfulJungle(t *testing.T) {
+	r := finish(t, 24, ".9 u20 .8 u96 .8 l8 R4 .68 l8 L4 .68 l8 R4 .68 d96 .8 l20 L4 .68 l8 L4 .74 r8 L4 .68 l8 .116 r8 .8 r44 .8 d160 .8 r20 R4 "+
+		".68 r20 R4 .68 R4 .68 L4 .68 L4 .68 u20 .8 l8 .8 l20 R4 .68 d20 .8 r44 R4 .68 l8 .8 r20 R4 .140 l8 L4 .128 L4 .80 r20 R4 "+
+		".68 r8 L4 .68 l44 L4 .68 l44 L4 .68 l44 .8 l44 R4 .68 r44 R4 .68 r20 .8 d160 .8 u8 .8 l8 R4 .92 U4 .100 l8 U4 .92 l20 U4 "+
+		".92 R4 .72 r8 .8 d160 .8 l20 L4 .68 l20 L4 .68 l8 L4 .68 l20 L4 .172 r8 .16 r44 R4 .60")
+	touch := r.Game.field.(*pixelField).touch
+	for _, x := range []int{6, 152} { // the ropes, in the original's pixels
+		for y := 52; y < 84; y++ {
+			if touch.At(x, 2*y) == 0 && touch.At(x+1, 2*y) == 0 {
+				t.Errorf("the rope at %d has a gap at line %d", x, y)
+			}
+		}
+	}
+}
+
+// TestFaithfulGunmen: level 26 can be finished in one life, its gunmen after the
+// player (the sticks are level26.py's FINISH), with fire never jumping; and one
+// who stands still where it starts is shot.
+func TestFaithfulGunmen(t *testing.T) {
+	finish(t, 26, ".60 d64 r32 d128 .4 L132 l36 .4 d64 L24 l32 d64 .24 L20 l48 .20")
+
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 26, Speed: 4, Lives: 4})
+	untilAppeared(t, r)
+	g := r.Game
+	y := g.Jumpman.Y
+	in[0] = input.Controller{FireLeft: true}
+	for i := 0; !g.Jumpman.Fall.Falling; i++ {
+		if g.Jumpman.Y != y {
+			t.Fatal("fire jumps")
+		}
+		if i == 2000 {
+			t.Fatal("standing still, the player isn't shot")
+		}
+		frames(t, r, 1)
+	}
+	if len(g.rules.dots()) == 0 {
+		t.Error("the shot doesn't show")
+	}
+}
+
+// TestFaithfulSeekers: level 27 can be finished in one life, its robots after
+// the player (the sticks are level27.py's FINISH), which way they look being the
+// game's own random numbers: the same each time, but the route is for these.
+func TestFaithfulSeekers(t *testing.T) {
+	finish(t, 27, ".4 u24 L4 .56 l24 L4 .56 l24 L4 .56 L4 .56 r24 u12 L4 .56 r100 r44 R4 .56 r4 r100 L4 .56 d64 R4 .56 l44 d64 r4 l44 L4 .56 l28 l12 r64 d100 d100 r12 R4 .56 l4 R4 "+
+		".56 u12 u4 l28 l12 r4 d4 r28 d4 u28 .16 u4 l4 L4 .56 u12 l64 R4 .56 r64 L4 .56 d100 r28 d64 l28 r4 L4 .56 l4 L4 .56 l28 r4 L4 .56 l48 L4 .56 R4 .56 r12 u64 l48")
+}
+
+// TestAtariJoltBomb: while a bounce's jolt has the playfield 2 lines up, what
+// the Atari's player touches is that much lower: a bomb their body's top just
+// reaches isn't touched.
+func TestAtariJoltBomb(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 20, Speed: 4, Lives: 4})
+	untilAppeared(t, r)
+	g := r.Game
+	p := g.field.(*pixelField)
+	j := &g.Jumpman
+	// Bomb (36,66), lines 132-137, as in the original's run that found it.
+	j.Atari.Clock, j.Atari.Picture = 38, 19
+	j.X = byte(atariX(38))
+	j.Atari.ShownX = j.X
+	for _, tt := range []struct {
+		y    byte
+		jolt bool
+		want bool
+	}{{135, false, true}, {135, true, false}, {133, true, true}} {
+		j.Y, j.Atari.Jolt = tt.y, tt.jolt
+		g.atariLook(p)
+		if got := j.Atari.Body&touchBomb != 0; got != tt.want || tt.want != (p.atariTakeBomb() >= 0) {
+			t.Errorf("at Y %d, jolt %v: a bomb touched %v, want %v", tt.y, tt.jolt, got, tt.want)
+		}
+	}
+}
+
+// TestAtariDyingBomb: a bomb the Atari's player touches as they lie dead is
+// taken, and the last ends the level, no life lost.
+func TestAtariDyingBomb(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, last := range []bool{false, true} {
+		var in [2]input.Controller
+		r := startLevel(t, c, &in, LevelPlay{Level: 16, Speed: 4, Lives: 4})
+		untilAppeared(t, r)
+		g := r.Game
+		g.Jumpman.X, g.Jumpman.Y = 90, 165 // by the bomb at 98, 164
+		g.Jumpman.Atari.Dead = true
+		if last {
+			g.BombsLeft = 1
+		}
+		left := g.BombsLeft
+		frames(t, r, 20)
+		if g.Players.Cur().Score != 100 || g.BombsLeft != left-1 || last != (r.Outcome() == Completed) || g.Players.Cur().Lives != 4 {
+			t.Errorf("last %v: score %d, %d bombs left of %d, %d lives, %v", last, g.Players.Cur().Score, g.BombsLeft, left, g.Players.Cur().Lives, r.Outcome())
+		}
+	}
+}
+
+// TestFaithfulBullets: level 11 can be finished in one life with its
+// runaways and its two bullets on, the bullets shown over the playfield, in
+// the original's colour. (The route was searched for; r24 holds the
+// stick right for 24 frames, .24 leaves it.)
+func TestFaithfulBullets(t *testing.T) {
+	c, err := cartridge.Load("../cartridge/cartridges/jm-levels-faithful.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r := startLevel(t, c, &in, LevelPlay{Level: 11, Speed: 4, Lives: 4})
+	untilAppeared(t, r)
+	g := r.Game
+	most, sat := 0, g.BombsLeft
+	for _, s := range strings.Fields("d16 .92 r96 .56 r20 u140 u100 u44 u44 l124 .88 r88 u124 d24 d16 r68 l120 .36 u136 r64 u100 u136 " +
+		"l96 l128 .140 r44 d68 r64 l64 d80 r100 .76 u124 r72 l88 d108 d84 d140 u108 d40 u80 r112 l44 l44 " +
+		".76 l52 u28 u48 l56 r116 r92 r132 u112") {
+		n, _ := strconv.Atoi(s[1:])
+		in[0] = input.Controller{Left: s[0] == 'l', Right: s[0] == 'r', Up: s[0] == 'u', Down: s[0] == 'd'}
+		for ; n > 0 && r.Outcome() == Playing; n-- {
+			frames(t, r, 1)
+			if g.Players.Cur().Lives != 4 || g.Jumpman.Atari.Dead {
+				t.Fatalf("killed at %s, %d bombs left", s, g.BombsLeft)
+			}
+			most = max(most, len(g.Screen.Dots))
+			for _, d := range g.Screen.Dots {
+				if d.Width != 3 || d.Height != 2 || d.Colour != 13 {
+					t.Fatalf("a bullet shows as %+v", d)
+				}
+			}
+		}
+	}
+	if r.Outcome() != Completed || sat != 12 || most != 2 {
+		t.Errorf("outcome %v, %d bombs left of %d, %d bullets at most, want 2", r.Outcome(), g.BombsLeft, sat, most)
 	}
 }
 

@@ -1579,6 +1579,54 @@ var jmSounds = map[string][]sound.Song{
 			{Kind: sound.End, Channel: 1},
 		}},
 	},
+	"l27-bleep-1": { // Bleep 1: Level 27: a robot touches something
+		{Area: 0, Notes: []sound.Note{
+			{Kind: sound.Plain, Channel: 1, Tone: 0x904A, Length: 2},
+			{Kind: sound.End, Channel: 1},
+		}},
+	},
+	"l27-bleep-2": { // Bleep 2: Level 27: a robot touches something
+		{Area: 0, Notes: []sound.Note{
+			{Kind: sound.Plain, Channel: 1, Tone: 0x9027, Length: 4},
+			{Kind: sound.End, Channel: 1},
+		}},
+	},
+	"l27-bleep-3": { // Bleep 3: Level 27: a robot touches something
+		{Area: 0, Notes: []sound.Note{
+			{Kind: sound.Plain, Channel: 1, Tone: 0x9090, Length: 2},
+			{Kind: sound.End, Channel: 1},
+		}},
+	},
+	"l27-bleep-4": { // Bleep 4: Level 27: a robot touches something
+		{Area: 0, Notes: []sound.Note{
+			{Kind: sound.Plain, Channel: 1, Tone: 0x906D, Length: 4},
+			{Kind: sound.End, Channel: 1},
+		}},
+	},
+	"l27-bleep-5": { // Bleep 5: Level 27: a robot touches something
+		{Area: 0, Notes: []sound.Note{
+			{Kind: sound.Plain, Channel: 1, Tone: 0x90D6, Length: 2},
+			{Kind: sound.End, Channel: 1},
+		}},
+	},
+	"l27-bleep-6": { // Bleep 6: Level 27: a robot touches something
+		{Area: 0, Notes: []sound.Note{
+			{Kind: sound.Plain, Channel: 1, Tone: 0x90B3, Length: 4},
+			{Kind: sound.End, Channel: 1},
+		}},
+	},
+	"l27-bleep-7": { // Bleep 7: Level 27: a robot touches something
+		{Area: 0, Notes: []sound.Note{
+			{Kind: sound.Plain, Channel: 1, Tone: 0x911C, Length: 2},
+			{Kind: sound.End, Channel: 1},
+		}},
+	},
+	"l27-bleep-8": { // Bleep 8: Level 27: a robot touches something
+		{Area: 0, Notes: []sound.Note{
+			{Kind: sound.Plain, Channel: 1, Tone: 0x90F9, Length: 4},
+			{Kind: sound.End, Channel: 1},
+		}},
+	},
 }
 
 // jmTuneTable is JM's TuneTable: the level-end tune each of its 16

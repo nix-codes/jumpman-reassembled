@@ -89,6 +89,14 @@ type Level struct {
 	// LadderRails: on a ladder's column its rails hold the player, as
 	// JM's do, not only its rungs: they climb past a missing rung.
 	LadderRails bool
+	// Curtain, if set, is what's seen and touched as the level starts, Draw
+	// and the bombs being behind it until the Atari's player comes near.
+	Curtain []Stamp
+	// Hide, if set, is groups of colours: each bomb taken shows the last one
+	// again and hides the next, from the first on and round. As the player
+	// falls or is dead, and as the level ends, all are shown, until the next
+	// bomb. Hidden pixels show the backdrop, and are touched as ever.
+	Hide [][]byte
 }
 
 // Cycle shows the pixels of colour Colour in each of Shown in turn, the
@@ -154,6 +162,16 @@ func (l *Level) BuildTouch() *Touch {
 		}
 	}
 	return t
+}
+
+// BuildCurtain is the curtain, as Build and BuildTouch are the level.
+func (l *Level) BuildCurtain() (*Bitmap, *Touch) {
+	b, t := new(Bitmap), new(Touch)
+	for _, s := range l.Curtain {
+		Paint(b, s)
+		t.Paint(s)
+	}
+	return b, t
 }
 
 // PutBomb draws bomb i, or with erase takes it off.

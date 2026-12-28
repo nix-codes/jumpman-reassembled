@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"jumpman/internal/data"
+	"jumpman/internal/pixel"
 	"jumpman/internal/soundset"
 )
 
@@ -35,7 +36,12 @@ import (
 // patterns, here the step's). AnimPosSound starts AnimSounds' sounds at
 // places with certain Xs: here a place's own sound. The positions are
 // the ColecoVision's, scaled from the Atari's as the other steps' are.
+//
+// With Clocks the Xs and DXs are the Atari's own, in colour clocks from its
+// playfield's left edge, a pixel and a half each, for moves of an odd number of
+// them. A place can then be off the screen: X -96 to 207, Y -64 to 191.
 type Path struct {
+	Clocks   bool          `json:"clocks,omitempty"`
 	Sprite   int           `json:"sprite"`
 	First    int           `json:"first"`
 	Frames   int           `json:"frames"`
@@ -67,23 +73,26 @@ const (
 type PathSprite struct {
 	Path    []PathEntry
 	Next    int // the next entry to read
-	Left    int // steps left of the move being made
+	Steps   int // steps left of the move being made
 	DX, DY  int
 	Frames  []int
 	X, Y    byte
+	Clocks  bool // the path's: Clock is the X, and not X
+	Clock   int
 	Colour  int
 	Pattern int // the pattern shown, an index in the path step's
 }
 
 // Done is whether the sprite is at its path's end.
-func (s *PathSprite) Done() bool { return s.Left == 0 && s.Next == len(s.Path) }
+func (s *PathSprite) Done() bool { return s.Steps == 0 && s.Next == len(s.Path) }
 
 // Tick is tick t (from 0) of the sprite: a step of a move, or its next
 // entry read. It returns the sound to play, if any.
 func (s *PathSprite) Tick(t int) string {
-	if s.Left > 0 {
-		s.Left--
+	if s.Steps > 0 {
+		s.Steps--
 		s.X += byte(s.DX)
+		s.Clock += s.DX
 		s.Y += byte(s.DY)
 		s.Pattern = s.Frames[t%len(s.Frames)]
 		return ""
@@ -95,10 +104,20 @@ func (s *PathSprite) Tick(t int) string {
 	s.Next++
 	if e.To != nil {
 		s.X, s.Y, s.Colour = byte(e.To.X), byte(e.To.Y), e.Colour
+		s.Clock = e.To.X
 	} else {
-		s.DX, s.DY, s.Left, s.Frames = e.DX, e.DY, e.Steps, e.Frames
+		s.DX, s.DY, s.Steps, s.Frames = e.DX, e.DY, e.Steps, e.Frames
 	}
 	return e.Sound
+}
+
+// Left is the screen's column of the sprite's first, in a path in clocks as the
+// shapes' (package pixel) have a clock's.
+func (s *PathSprite) Left() int {
+	if !s.Clocks {
+		return int(s.X)
+	}
+	return (3*s.Clock+1)>>1 + pixel.TouchLeft
 }
 
 // Ticks is how many ticks the path takes to end: its longest sprite's.
@@ -179,7 +198,10 @@ func (p Path) checkEntry(e PathEntry) error {
 		if e.Steps != 0 || e.DX != 0 || e.DY != 0 || e.Frames != nil {
 			return errors.New("a place (to) has no dx, dy, steps or frames")
 		}
-		if err := points("place", []Point{*e.To}, 1); err != nil {
+		if x, y := e.To.X, e.To.Y; p.Clocks && (x < -96 || x > 207 || y < -64 || y > 191) {
+			return fmt.Errorf("place at clock %d, line %d: X is -96 to 207, Y -64 to 191", x, y)
+		}
+		if err := points("place", []Point{*e.To}, 1); err != nil && !p.Clocks {
 			return err
 		}
 		if e.Colour < 0 || e.Colour > 15 {

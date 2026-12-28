@@ -29,6 +29,12 @@ type Cartridge struct {
 	// Opening is how a level comes on screen: WalkIn, Jumpman Junior's,
 	// unless the cartridge picks another.
 	Opening Opening
+	// GameOver is what a player's last life ends with: Scores, Jumpman
+	// Junior's, unless the cartridge picks another.
+	GameOver GameOver
+	// HighScores are the lists shown after the game over Melt, and after a
+	// won game, as they are before anyone has played, or nil for none.
+	HighScores *HighScores
 	// Rules are how the player moves where Jumpman's and Jumpman
 	// Junior's differ.
 	Rules Rules
@@ -37,6 +43,15 @@ type Cartridge struct {
 	// and after the last level goes straight on. (The original, the
 	// built-in cartridge, has its own, in code.)
 	TitleScreen, Ending scene.Scene
+	// IdleTitle is whether the title comes back by itself, as Jumpman's, when
+	// the joystick hasn't moved for over 2 minutes, in the menu and in play.
+	IdleTitle bool
+	// Menu is the cartridge's own selection menu, or nil for Jumpman
+	// Junior's. The games it offers end with their own winning screens, so
+	// it has no Ending.
+	Menu *Menu
+	// Lives are the lives a game gives, or nil for Jumpman Junior's.
+	Lives *Lives
 
 	// Original is set only on JumpmanJunior: its levels are the
 	// original's, played with their own routines and quirks (the state
@@ -72,6 +87,15 @@ type Rules struct {
 	// a jump, are those of Jumpman's figure, apart walking and together
 	// standing, and a ladder holds them by its rails too.
 	WideWalk bool `json:"wide_walk,omitempty"`
+	// NoLifeBonus: a level's end gives nothing for the lives left, as in
+	// Jumpman, and never cuts its tune. Jumpman Junior gives 25 x the
+	// level's number for each. (A level with AtariPlayer never gives it.)
+	NoLifeBonus bool `json:"no_life_bonus,omitempty"`
+	// NoEndPause: a level's end tune starts as the last bomb is taken, and
+	// the next level comes as soon as it's over, as in Jumpman. Jumpman
+	// Junior waits 30 frames before it, and 390 from its start, however
+	// short it is. (A level with AtariPlayer never waits.)
+	NoEndPause bool `json:"no_end_pause,omitempty"`
 }
 
 // Opening is how a new level comes on screen.
@@ -102,15 +126,56 @@ func (o Opening) String() string {
 	return fmt.Sprintf("Opening(%d)", int(o))
 }
 
+// GameOver is what comes when a player has lost their last life.
+type GameOver int
+
+const (
+	// Scores is Jumpman Junior's: the total score and the high scores, then
+	// a wait for * or #.
+	Scores GameOver = iota
+	// Melt is the Atari 800 Jumpman's (GameOver $5FF4): the screen melts away
+	// with noise, the final score and the total bonus show while a tune
+	// plays, then the cartridge's HighScores, and the menu comes by itself. A
+	// won game goes from its winning screen straight to the high scores.
+	Melt
+)
+
+// gameOvers are the game overs' names in a cartridge file.
+var gameOvers = map[string]GameOver{"scores": Scores, "melt": Melt}
+
+// String is the game over's name in a cartridge file.
+func (o GameOver) String() string {
+	for name, v := range gameOvers {
+		if v == o {
+			return name
+		}
+	}
+	return fmt.Sprintf("GameOver(%d)", int(o))
+}
+
 // SoundEvents are the sound events the cartridge's levels can play: the
-// game's own, and those of the kinds of hazard they have.
+// game's own, those of the kinds of hazard they have, and its scenes'.
 func (c *Cartridge) SoundEvents() []soundset.Event {
 	events := slices.Clone(soundset.Core)
-	for _, l := range c.Levels {
+	if c.Menu != nil {
+		events = append(events, soundset.Menus...)
+	}
+	if c.GameOver == Melt {
+		events = append(events, soundset.MeltStep)
+	}
+	for _, e := range soundset.Scenes {
+		if c.TitleScreen.Plays(e.Name) || c.Ending.Plays(e.Name) {
+			events = append(events, e)
+		}
+	}
+	c.EachLevel(func(_ string, l *Level) {
 		for _, h := range l.Hazards {
 			events = append(events, h.Sounds()...)
 		}
-	}
+		if l.Second != nil {
+			events = append(events, soundset.Screens...)
+		}
+	})
 	return events
 }
 
@@ -149,6 +214,13 @@ type Level struct {
 	// are there to be taken for their points, as JM's level 7's top
 	// four are (LVL_BOMBS_LEFT 12 of 16). 0 is all of them.
 	BombsNeeded int
+	// BombPoints is what each bomb is worth; 0 is 100.
+	BombPoints int
+	// Second, if set, is the screen the level can go on to (hazard.Opener),
+	// its name, bonus, backdrop, start and outfit this one's: the bombs left
+	// carry over to it, and a life lost there ends the level. Both have
+	// AtariPlayer.
+	Second *Level
 	// TouchDraws are drawn in turn, one on each bomb touched, over and
 	// over: level 6's centre climb, wavy then dotted again.
 	TouchDraws []data.Drawing
@@ -166,6 +238,103 @@ type Level struct {
 	// AtariPlayer, if set, has the Atari 800 Jumpman's player on the
 	// level, which must be drawn in pixels.
 	AtariPlayer *AtariPlayer
+	// Variants, if set, are what the level can be, by the lives the
+	// game comes to it with (For), as JM's level 25 has three mazes. The rest is
+	// then the one a new game's lives give (Cartridge.StartLives): what those who
+	// don't ask for a variant see.
+	Variants []Variant
+}
+
+// Variant is one of a level's, for a game that comes to it with up to UpTo lives,
+// the one in play counted; 0 is any number.
+type Variant struct {
+	UpTo  int
+	Level Level
+}
+
+// Lives are how many lives a game gives: Start, the one in play counted, and
+// another each time the score passes a multiple of ExtraEvery. Icons is how many
+// spare lives the status panel shows, a "+" after them if there are more; with 0
+// it's Jumpman Junior's, 12 and no "+".
+type Lives struct {
+	Start      int `json:"start"`
+	ExtraEvery int `json:"extra_every"`
+	Icons      int `json:"icons,omitempty"`
+}
+
+// PanelLives is the panel's places for spare lives.
+const PanelLives = 12
+
+// Jumpman Junior's.
+var juniorLives = Lives{Start: 4, ExtraEvery: 7500}
+
+// check says what's wrong with a cartridge's lives.
+func (l *Lives) check() error {
+	if l.Start < 1 || l.Start > 9 {
+		return fmt.Errorf(`"start" is %d: it should be 1-9`, l.Start)
+	}
+	if l.ExtraEvery < 1000 || l.ExtraEvery > 999999 {
+		return fmt.Errorf(`"extra_every" is %d: it should be 1000-999999`, l.ExtraEvery)
+	}
+	if l.Icons < 0 || l.Icons >= PanelLives {
+		return fmt.Errorf(`"icons" is %d: it should be 1-%d, or left out`, l.Icons, PanelLives-1)
+	}
+	return nil
+}
+
+func (c *Cartridge) lives() Lives {
+	if c.Lives == nil {
+		return juniorLives
+	}
+	return *c.Lives
+}
+
+// StartLives is how many lives a game starts with, the one in play counted.
+func (c *Cartridge) StartLives() int { return c.lives().Start }
+
+// ExtraLifeEvery is the points from one extra life to the next.
+func (c *Cartridge) ExtraLifeEvery() int { return c.lives().ExtraEvery }
+
+// LifeIcons is the most spare lives the status panel shows, and whether a "+"
+// after them says there are more.
+func (c *Cartridge) LifeIcons() (most int, plus bool) {
+	if n := c.lives().Icons; n > 0 {
+		return n, true
+	}
+	return PanelLives, false
+}
+
+// For is the level as a game that comes to it with lives, the one in play
+// counted, has it: l itself unless it has variants. With 0, the last player to
+// play the level before having lost it, it's the first.
+func (l *Level) For(lives int) *Level {
+	for i := range l.Variants {
+		if v := &l.Variants[i]; v.UpTo == 0 || lives <= v.UpTo {
+			return &v.Level
+		}
+	}
+	return l
+}
+
+// EachLevel calls f with each level a player can meet, a level's variants each
+// in place of it and a second screen after its first, and what to call it:
+// "level 3", "level 25, variant 2", "level 30, second screen".
+func (c *Cartridge) EachLevel(each func(where string, l *Level)) {
+	f := func(where string, l *Level) {
+		each(where, l)
+		if l.Second != nil {
+			each(where+", second screen", l.Second)
+		}
+	}
+	for i := range c.Levels {
+		l, where := &c.Levels[i], fmt.Sprintf("level %d", i+1)
+		if len(l.Variants) == 0 {
+			f(where, l)
+		}
+		for k := range l.Variants {
+			f(fmt.Sprintf("%s, variant %d", where, k+1), &l.Variants[k].Level)
+		}
+	}
 }
 
 // AtariPlayer is what a level tells the Atari 800 Jumpman's player: the
@@ -173,7 +342,8 @@ type Level struct {
 // down (LVL_SLIDE_X), each used from a step either side too. That player
 // has all of that game's rules of movement, its walk, jumps, climbs, ropes
 // and falls, whatever the cartridge's Rules, and touches the shapes as that
-// game has them (pixel.Touch).
+// game has them (pixel.Touch). The level's bullets are that game's too
+// (hazard.AtariBullets), up to 4.
 type AtariPlayer struct {
 	Ladders []int `json:"ladders"`
 	Ropes   []int `json:"ropes"`
@@ -218,16 +388,16 @@ func (l *Level) Hardware() (r pixel.Report, ok bool) {
 // refuses nothing.
 func (c *Cartridge) Report() string {
 	var b strings.Builder
-	for i, l := range c.Levels {
+	c.EachLevel(func(where string, l *Level) {
 		r, ok := l.Hardware()
 		if !ok {
-			continue
+			return
 		}
-		fmt.Fprintf(&b, "level %d, %s:\n", i+1, strings.TrimPrefix(l.Name.Chars, nameBlock))
+		fmt.Fprintf(&b, "%s, %s:\n", where, strings.TrimPrefix(l.Name.Chars, nameBlock))
 		for _, line := range strings.Split(strings.TrimSuffix(r.String(), "\n"), "\n") {
 			fmt.Fprintf(&b, "  %s\n", line)
 		}
-	}
+	})
 	if b.Len() == 0 {
 		return "no level is drawn in pixels: the tile maps are the original's own tiles\n"
 	}
@@ -238,13 +408,13 @@ func (c *Cartridge) Report() string {
 // past, a line each, saying which level.
 func (c *Cartridge) Warnings() []string {
 	var out []string
-	for i, l := range c.Levels {
+	c.EachLevel(func(where string, l *Level) {
 		if r, ok := l.Hardware(); ok {
 			for _, w := range r.Warnings() {
-				out = append(out, fmt.Sprintf("level %d: %s", i+1, w))
+				out = append(out, fmt.Sprintf("%s: %s", where, w))
 			}
 		}
-	}
+	})
 	return out
 }
 

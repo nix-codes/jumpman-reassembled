@@ -5,6 +5,7 @@ import (
 
 	"jumpman/internal/data"
 	"jumpman/internal/font"
+	"jumpman/internal/pixel"
 	"jumpman/internal/scene"
 	"jumpman/internal/screen"
 	"jumpman/internal/soundset"
@@ -20,14 +21,32 @@ import (
 // game-select menu. A button held as the scene starts isn't a press
 // until it's let go.
 func (g *Game) runScene(sc scene.Scene) {
-	a := sceneAnims{held: g.pressing()}
-	g.sceneSteps(sc, &a)
-	if a.started || a.paths != nil || a.demo != nil {
+	for held := g.pressing(); ; {
+		a := sceneAnims{held: held}
+		g.sceneRound(sc, &a)
+		if !a.again {
+			return
+		}
+		held = a.held
+	}
+}
+
+// sceneRound runs a scene once.
+func (g *Game) sceneRound(sc scene.Scene, a *sceneAnims) {
+	defer func() { // * and # too leave the joystick to the controller
+		if g.forced != nil {
+			a.endDemo(g)
+			a.endPlayer(g)
+		}
+	}()
+	g.sceneSteps(sc, a)
+	if a.started || a.paths != nil || a.demo != nil || a.player != nil {
 		g.spriteListReset()
 		g.updateSprites()
 	}
 	a.endPaths(g)
 	a.endDemo(g)
+	a.endPlayer(g)
 }
 
 // sceneSteps runs a scene's steps, until the last or a press ends it.
@@ -36,7 +55,7 @@ func (g *Game) sceneSteps(sc scene.Scene, a *sceneAnims) {
 	for _, st := range sc {
 		switch {
 		case st.Screen != nil:
-			g.sceneScreen(st.Screen)
+			g.sceneScreen(st.Screen, a)
 		case st.Tiles != nil:
 			for i, p := range st.Tiles.Patterns {
 				b, _ := scene.PatternBytes(p) // checked as the file was read
@@ -113,6 +132,9 @@ func (g *Game) sceneSteps(sc scene.Scene, a *sceneAnims) {
 					groups[grp] = byte(b.Colour<<4 | b.Background)
 				}
 			}
+		case st.Shapes != nil, st.Fill != nil, st.Print != nil, st.Hues != nil, st.Letters != nil, st.Ticker != nil,
+			st.Player != nil, st.Poses != nil, st.Jolt != nil, st.Lower != nil:
+			g.scenePixelStep(st, a)
 		case st.Wait > 0:
 			for range st.Wait {
 				if !g.sceneFrame(a) {
@@ -127,6 +149,10 @@ func (g *Game) sceneSteps(sc scene.Scene, a *sceneAnims) {
 			}
 		case st.Skip:
 			a.skip = true
+		case st.Tops != nil:
+			g.sceneTops(st.Tops, a)
+		case st.Again:
+			a.again = true
 		}
 		if a.ended {
 			return
@@ -183,10 +209,16 @@ type sceneAnims struct {
 	saved               *pathSaved // what the paths' sprites and patterns were before them
 	demo                *sceneDemo // the demo, once started
 	cycles              []*sceneCycle
-	skip                bool // a press ends the scene (a skip step has run)
-	held                bool // a button was down at the last read
-	pressed             bool // the last read was a press
-	ended               bool // a press has ended the scene
+	hues                []*sceneHues
+	letters             scene.Letters // a pixels screen's
+	touch               *pixel.Touch  // what a pixels screen's player touches
+	player              *scenePlayer  // that player, once started
+	jolt                scene.Jolt    // the jolt going on: its frames left
+	skip                bool          // a press ends the scene (a skip step has run)
+	held                bool          // a button was down at the last read
+	pressed             bool          // the last read was a press
+	ended               bool          // a press has ended the scene
+	again               bool          // the scene starts again (an again step has run)
 }
 
 // scenePath is a path step going on: its ticks, and its sprites (nil
@@ -226,7 +258,7 @@ func (a *sceneAnims) startPath(g *Game, p *scene.Path) {
 				}
 			}
 		}
-		s := &scene.PathSprite{Path: path}
+		s := &scene.PathSprite{Path: path, Clocks: p.Clocks}
 		run.sprites = append(run.sprites, s)
 		a.sprites[n] = s
 	}
@@ -279,7 +311,8 @@ func (a *sceneAnims) addPaths(g *Game) {
 				continue
 			}
 			n := run.Sprite + i
-			g.SpriteAttrs[n] = screen.Sprite{Y: s.Y, X: s.X, Pattern: byte(run.First + 4*s.Pattern), Colour: byte(s.Colour)}
+			g.SpriteAttrs[n] = screen.Sprite{Y: s.Y, Pattern: byte(run.First + 4*s.Pattern), Colour: byte(s.Colour)}
+			placeSprite(&g.SpriteAttrs[n], s.Left())
 			g.addSprite(byte(n))
 		}
 	}
@@ -316,8 +349,10 @@ func (a *sceneAnims) frame(g *Game) {
 		a.demo.frame(g)
 	}
 	a.cycleFrame(g)
+	a.huesFrame(g)
+	a.playerFrame(g)
 	if !a.started {
-		if a.paths != nil || a.demo != nil {
+		if a.player == nil && (a.paths != nil || a.demo != nil) {
 			g.spriteListReset()
 			if a.demo != nil {
 				g.addPlayer()
@@ -357,8 +392,13 @@ func (a *sceneAnims) frame(g *Game) {
 
 // sceneScreen clears the screen and sets it up: in text mode as
 // TITLE_SCREEN does (TEXT_SCREEN), with the game's sprites ready, as
-// START has them for the title; in tiles mode as CONGRATULATIONS does.
-func (g *Game) sceneScreen(s *scene.Screen) {
+// START has them for the title; in tiles mode as CONGRATULATIONS does; in
+// pixels mode for pixels.
+func (g *Game) sceneScreen(s *scene.Screen, a *sceneAnims) {
+	if s.Mode == scene.ModePixels {
+		g.scenePixels(s, a)
+		return
+	}
 	if s.Mode == scene.ModeTiles {
 		g.sceneTiles()
 		g.textNamesScreen(0) // in player 1's colours

@@ -64,17 +64,32 @@ type Game struct {
 	// place of the controller's (not in the original; Jumpman's
 	// StickState and TriggerState forced).
 	forced *forcedStick
+	// silent: nothing starts a sound, as a scene's silent player moves (not
+	// in the original).
+	silent bool
 
 	// The game: the levels, the players, and the level they're on.
 
 	// Cartridge is the levels played (not in the original, which has
 	// only its own 12): cartridge.JumpmanJunior, the original, or one
 	// from a file, whose levels have no routines of their own.
-	Cartridge  *cartridge.Cartridge
-	Players    Players
-	Level      byte          // LEVEL: 1 to the cartridge's last level
+	Cartridge *cartridge.Cartridge
+	Players   Players
+	Level     byte // LEVEL: 1 to the cartridge's last level
+	// variantLives are the lives that pick which of the level's variants all the
+	// players have (not in the original): endLives as the level came, or those
+	// a game or a level play starts with.
+	variantLives byte
+	// endLives are the lives the last turn ended with, before the level's
+	// bonuses, which can give one more; 0 if it was lost.
+	endLives   byte
 	Flags      flags         // GAME_FLAGS: whether to draw the level, and whether levels come at random
 	HighScores [20]highScore // HIGH_SCORE_TABLE
+	// Tops are the high scores of a cartridge with Jumpman's (not in the
+	// original), and SaveTops, if set, keeps them as a player has entered
+	// their initials.
+	Tops     *cartridge.HighScores
+	SaveTops func(*cartridge.HighScores)
 
 	// The level being played.
 
@@ -91,6 +106,8 @@ type Game struct {
 	// when that state took it over (special.go).
 	special     levelState
 	specialLeft [specialSize]byte
+	// onSecond is whether the level is on its second screen (secondscreen.go).
+	onSecond bool
 	// rules are what the level does beyond what every level does: its
 	// routines on the original, its hazards and settings on other
 	// cartridges (rules.go).
@@ -107,6 +124,7 @@ type Game struct {
 
 	SpriteCount int               // SPRITE_COUNT: sprites UpdateSprites sends
 	SpriteOrder [16]byte          // SPRITE_ORDER: the display list
+	SpriteMore  [17]byte          // the display list past SpriteOrder's end: hazards can have more sprites than the original
 	SpriteAttrs [32]screen.Sprite // SPRITE_ATTRS: the sprites' attributes, before they're sent
 	// spriteOwners are what's drawn into SpriteAttrs (sprites.go).
 	spriteOwners []spriteOwner
@@ -122,6 +140,19 @@ type Game struct {
 	// DebugLevel, if not 0, is the level games start at: set by the
 	// debug menu (debug.go), not in the original.
 	DebugLevel byte
+	// InfiniteLives, a debug tool: a death takes no life.
+	InfiniteLives bool
+	// picked is the game picked from the cartridge's own menu, if it has one
+	// (gamemenu.go).
+	picked *cartridge.MenuGame
+	// keyHeld is the keypad's key when last read for speedKey, and panelShown
+	// is while a turn is played, the status panel on the screen.
+	keyHeld byte
+	// still is the frames since the joystick last moved, and stillOff is while
+	// they aren't counted (idle.go).
+	still      int
+	stillOff   bool
+	panelShown bool
 
 	// star and hash are where * and # restart the game (StarHash):
 	// PLAY_AGAIN and SELECTION_MENU, or in a level play its start.
@@ -178,6 +209,11 @@ type Player struct {
 	Lives    byte    // PLAYER_LIVES
 	Score    int     // PLAYER_SCORES (3 BCD bytes each in the original)
 	Initials [3]byte // PLAYER_INITIALS: indexes into INITIAL_CHARS
+	// LifeGiven, if not 0, is the multiple of the score that has given an extra
+	// life already, points taken back having put them under it (takeScore).
+	LifeGiven int
+	// TotalBonus is the levels' bonuses so far, for the winning screen (win.go).
+	TotalBonus int
 }
 
 // Cur is the player whose turn it is.
@@ -258,7 +294,7 @@ func New(cart *cartridge.Cartridge, chip sound.Chip, controllers *[2]input.Contr
 	if cart == nil {
 		cart = cartridge.JumpmanJunior
 	}
-	g := &Game{Cartridge: cart, Input: controllers, SoundSet: cart.SoundSet}
+	g := &Game{Cartridge: cart, Input: controllers, SoundSet: cart.SoundSet, Tops: cart.HighScores.Clone()}
 	if g.SoundSet == nil {
 		g.SoundSet = soundset.JMJ
 	}
@@ -279,6 +315,9 @@ func (g *Game) play(e soundset.Event) { g.playAt(e, 0) }
 
 // playAt plays event e's sounds, which follow height (soundset.Context).
 func (g *Game) playAt(e soundset.Event, height byte) {
+	if g.silent {
+		return
+	}
 	jmj := func(n int) int {
 		m := g.soundTable.JMJ(n)
 		if m == 0 {

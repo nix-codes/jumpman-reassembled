@@ -1,6 +1,9 @@
 package game
 
-import "jumpman/internal/hazard"
+import (
+	"jumpman/internal/hazard"
+	"jumpman/internal/screen"
+)
 
 // A level's rules are what it does beyond what every level does, at the
 // points of play where the original's levels have routines of their own.
@@ -17,13 +20,16 @@ type levelRules interface {
 	// owners keep the state of the level's own sprites, which take
 	// their slots over as the level starts.
 	owners() []spriteOwner
-	start()     // LEVEL_INIT: the level starts
-	frame()     // each frame of play, before the timer counts
-	lateFrame() // the end of each frame, on a level with the Atari's player
-	timer()     // every TimerPeriod frames (LEVEL_TIMERS)
-	tick()      // each game-speed tick (LEVEL_SPECIALS)
-	hits() bool // whether the level's hazards touch the player (LEVEL_HAZARDS)
-	push() byte // a direction the level's hazards jump the player in, or 0
+	start()                     // LEVEL_INIT: the level starts
+	frame()                     // each frame of play, before the timer counts
+	lateFrame()                 // the end of each frame, on a level with the Atari's player
+	timer()                     // every TimerPeriod frames (LEVEL_TIMERS)
+	tick()                      // each game-speed tick (LEVEL_SPECIALS)
+	hits() bool                 // whether the level's hazards touch the player (LEVEL_HAZARDS)
+	floor() []hazard.Footing    // what the level's hazards hold the player up with, on a level with the Atari's player
+	carriers() []hazard.Carrier // the level's hazards' moving ladders, on a level with the Atari's player
+	frozen() bool               // the level's hazards hold the joystick still
+	push() byte                 // a direction the level's hazards jump the player in, or 0
 	// takesFire: the level's hazards take the fire button, with the
 	// joystick held this way: it doesn't jump.
 	takesFire(stick byte) bool
@@ -34,6 +40,8 @@ type levelRules interface {
 	died()              // the player has died, before they start again
 	// deadFrames waits n frames between a death and the next life.
 	deadFrames(n byte, p hazard.DeadPhase)
+	dots() []screen.Dot  // what shows besides the sprites: the Atari's bullets
+	secondScreen() bool  // a hazard has opened the level's second screen
 	letterBonus()        // the level is complete: before the life bonus
 	ending()             // the ending comes next, after this level
 	dark() bool          // the map stays off the screen (level 9)
@@ -72,6 +80,14 @@ func (o originalRules) frame() {}
 
 func (o originalRules) lateFrame() {}
 
+func (o originalRules) floor() []hazard.Footing { return nil }
+
+func (o originalRules) carriers() []hazard.Carrier { return nil }
+
+func (o originalRules) secondScreen() bool { return false }
+
+func (o originalRules) dots() []screen.Dot { return nil }
+
 func (o originalRules) timer() {
 	if f := o.routines.timer; f != nil {
 		f(o.g)
@@ -89,6 +105,7 @@ func (o originalRules) hits() bool {
 	return h != nil && o.g.hitTest(int(h.Sprites.Count), int(h.Sprites.First), h.Hitbox)
 }
 
+func (o originalRules) frozen() bool        { return false }
 func (o originalRules) push() byte          { return 0 }
 func (o originalRules) takesFire(byte) bool { return false }
 func (o originalRules) jumped()             {}

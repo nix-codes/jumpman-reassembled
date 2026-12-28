@@ -8,7 +8,6 @@ import (
 
 	"jumpman/internal/data"
 	"jumpman/internal/pixel"
-	"jumpman/internal/screen"
 )
 
 // A level drawn in pixels has "shapes" instead of "map" (never both):
@@ -54,14 +53,30 @@ import (
 // "bombs" can be empty only if a hazard holds the level's bombs (a
 // hazard.BombHolder, as "runaways").
 //
+// "curtain", on a level with "atari_player", is stamps as "draw"'s, which are
+// what's seen and touched as the level starts, instead of "draw" and the bombs.
+// Those are behind it, and as the player moves what's around them shows for
+// good, 24 pixels by 22 lines, as JM's level 25's mazes do (pixel.Level's
+// Curtain):
+//
+//	"curtain": [{"shape": "curtain", "x": 8, "y": 0, "count": 40, "dx": 6}]
+//
+// "hide", on a level with "atari_player", is groups of the art's colours, hex
+// digits, for the bombs to hide in turn, as in JM's level 28 (pixel.Level's
+// Hide). Here the first bomb taken hides the red bombs, the next shows them again
+// and hides the green, the third the bombs again; what's hidden is still there,
+// and all of it shows as the player falls or is dead, until the next bomb:
+//
+//	"hide": ["8", "2"]
+//
 // The tile-only settings ("events", "spell", "touch_draws", "dark")
 // can't be used on a level drawn in pixels yet. Hazards can: they're told
 // the level in pixels (hazard.Level's Pixels) instead of its map.
 type fileShapes struct {
-	Art   map[string]fileShape `json:"art"`
-	Draw  []fileStamp          `json:"draw"`
-	Bomb  string               `json:"bomb"`
-	Bombs []fileBomb           `json:"bombs"`
+	Art   map[string]pixel.FileShape `json:"art"`
+	Draw  []pixel.FileStamp          `json:"draw"`
+	Bomb  string                     `json:"bomb"`
+	Bombs []fileBomb                 `json:"bombs"`
 	// Colours shows a colour of the art as another, by hex digit: {"2":
 	// "4"} draws green, still stood on, in dark blue.
 	Colours map[string]string `json:"colours,omitempty"`
@@ -77,6 +92,10 @@ type fileShapes struct {
 	// LadderRails has a ladder's rails hold the player too, not only its
 	// rungs (pixel.Level's LadderRails): "ladder_rails": true.
 	LadderRails bool `json:"ladder_rails,omitempty"`
+	// Curtain hides the level until the player has been there.
+	Curtain []pixel.FileStamp `json:"curtain,omitempty"`
+	// Hide is what the bombs hide in turn.
+	Hide []string `json:"hide,omitempty"`
 }
 
 type fileCycle struct {
@@ -87,35 +106,12 @@ type fileCycle struct {
 
 const maxCycle = 256 // colours in a cycle
 
-type fileShape struct {
-	Column string   `json:"column,omitempty"`
-	Pixels []string `json:"pixels"`
-	Touch  []string `json:"touch,omitempty"`
-}
-
-type fileStamp struct {
-	Shape string `json:"shape"`
-	X     int    `json:"x"`
-	Y     int    `json:"y"`
-	Count int    `json:"count,omitempty"`
-	DX    int    `json:"dx,omitempty"`
-	DY    int    `json:"dy,omitempty"`
-	Erase bool   `json:"erase,omitempty"`
-}
-
 type fileBomb struct {
-	X      int         `json:"x"`
-	Y      int         `json:"y"`
-	Hidden bool        `json:"hidden,omitempty"`
-	Draw   []fileStamp `json:"draw,omitempty"`
+	X      int               `json:"x"`
+	Y      int               `json:"y"`
+	Hidden bool              `json:"hidden,omitempty"`
+	Draw   []pixel.FileStamp `json:"draw,omitempty"`
 }
-
-const (
-	maxShape = 256 // pixels across or down
-	maxCount = 255
-)
-
-var columnNames = map[string]pixel.Column{"": pixel.NoColumn, "ladder": pixel.Ladder, "wavy": pixel.Wavy}
 
 // level checks the shapes and converts them. The level's bombs (as
 // data.Level has them, for their count) are in the tile cells of their
@@ -130,7 +126,7 @@ func (fs *fileShapes) level(l *Level) error {
 			shown[c] = byte(c)
 		}
 		for from, to := range fs.Colours {
-			f, t := hexColour(from), hexColour(to)
+			f, t := pixel.HexColour(from), pixel.HexColour(to)
 			if f < 1 || t < 1 {
 				return fmt.Errorf(`"colours": %q: %q should be colours, hex digits 1-F`, from, to)
 			}
@@ -140,7 +136,7 @@ func (fs *fileShapes) level(l *Level) error {
 	}
 	if c := fs.Cycle; c != nil {
 		cy := &pixel.Cycle{Frames: 1}
-		if f := hexColour(c.Colour); f < 1 {
+		if f := pixel.HexColour(c.Colour); f < 1 {
 			return fmt.Errorf(`"cycle": "colour" is %q: it should be a colour, a hex digit 1-F`, c.Colour)
 		} else {
 			cy.Colour = byte(f)
@@ -149,7 +145,7 @@ func (fs *fileShapes) level(l *Level) error {
 			return fmt.Errorf(`"cycle": "shown" has %d colours: it should have 1-%d`, len(c.Shown), maxCycle)
 		}
 		for i := range len(c.Shown) {
-			t := hexColour(c.Shown[i : i+1])
+			t := pixel.HexColour(c.Shown[i : i+1])
 			if t < 1 {
 				return fmt.Errorf(`"cycle": "shown" colour %d is %q: it should be a hex digit 1-F`, i+1, c.Shown[i:i+1])
 			}
@@ -162,6 +158,9 @@ func (fs *fileShapes) level(l *Level) error {
 		}
 		l.Shapes.Cycle = cy
 	}
+	if err := hide(l.Shapes, fs); err != nil {
+		return err
+	}
 	l.Shapes.WideFeet, l.Shapes.LadderRails = fs.WideFeet, fs.LadderRails
 	shapes := map[string]*pixel.Shape{}
 	names := make([]string, 0, len(fs.Art))
@@ -170,17 +169,17 @@ func (fs *fileShapes) level(l *Level) error {
 	}
 	slices.Sort(names)
 	for _, name := range names {
-		sh, err := fs.Art[name].shape(name)
+		sh, err := fs.Art[name].Shape(name)
 		if err != nil {
 			return fmt.Errorf("shape %q: %w", name, err)
 		}
 		shapes[name] = sh
 		l.Shapes.Shapes = append(l.Shapes.Shapes, sh)
 	}
-	stamps := func(where string, fss []fileStamp) ([]pixel.Stamp, error) {
+	stamps := func(where string, fss []pixel.FileStamp) ([]pixel.Stamp, error) {
 		var out []pixel.Stamp
 		for i, f := range fss {
-			s, err := f.stamp(shapes)
+			s, err := f.Stamp(shapes)
 			if err != nil {
 				return nil, fmt.Errorf("%s, stamp %d: %w", where, i+1, err)
 			}
@@ -212,7 +211,7 @@ func (fs *fileShapes) level(l *Level) error {
 		return fmt.Errorf(`"bombs" has %d bombs: the most is %d`, len(fs.Bombs), maxBombs)
 	}
 	for i, fb := range fs.Bombs {
-		if !inside(bomb, fb.X, fb.Y) {
+		if !pixel.Inside(bomb, fb.X, fb.Y) {
 			return fmt.Errorf("bomb %d at x %d, y %d: its shape goes outside the play area", i+1, fb.X, fb.Y)
 		}
 		for j := range i {
@@ -229,6 +228,17 @@ func (fs *fileShapes) level(l *Level) error {
 		cx, cy := fb.X+bomb.Width()/2, fb.Y+bomb.Height()/2
 		l.Bombs = append(l.Bombs, data.Bomb{Row: cy / 8, Col: cx / 8})
 	}
+	if fs.Curtain != nil {
+		if len(fs.Curtain) == 0 {
+			return errors.New(`"curtain" is empty`)
+		}
+		if l.Shapes.Curtain, err = stamps(`"curtain"`, fs.Curtain); err != nil {
+			return err
+		}
+		if slices.ContainsFunc(l.Shapes.Curtain, func(s pixel.Stamp) bool { return s.Shape == bomb }) {
+			return errors.New(`"curtain" draws the bomb shape: bombs are behind it`)
+		}
+	}
 	if err := hiddenBombs(l.Shapes); err != nil {
 		return err
 	}
@@ -236,6 +246,39 @@ func (fs *fileShapes) level(l *Level) error {
 		l.Map[r] = strings.Repeat(" ", 32)
 	}
 	l.LadderColumns, l.WavyColumns = l.Shapes.Columns()
+	return nil
+}
+
+// hide sets l's Hide from fs, whose groups are of different colours, none of
+// them the cycling one, which would show itself again.
+func hide(l *pixel.Level, fs *fileShapes) error {
+	if fs.Hide == nil {
+		return nil
+	}
+	if len(fs.Hide) < 2 {
+		return fmt.Errorf(`"hide" has %d groups of colours: it should have 2 or more`, len(fs.Hide))
+	}
+	used := map[byte]bool{}
+	for i, digits := range fs.Hide {
+		if digits == "" {
+			return fmt.Errorf(`"hide": group %d is empty`, i+1)
+		}
+		var group []byte
+		for _, d := range digits {
+			c := pixel.HexColour(string(d))
+			switch {
+			case c < 1:
+				return fmt.Errorf(`"hide": group %d is %q: it should be colours, hex digits 1-F`, i+1, digits)
+			case used[byte(c)]:
+				return fmt.Errorf(`"hide" has colour %c twice`, d)
+			case l.Cycle != nil && l.Cycle.Colour == byte(c):
+				return fmt.Errorf(`"hide" has colour %c, which "cycle" shows`, d)
+			}
+			used[byte(c)] = true
+			group = append(group, byte(c))
+		}
+		l.Hide = append(l.Hide, group)
+	}
 	return nil
 }
 
@@ -271,53 +314,6 @@ func hiddenBombs(l *pixel.Level) error {
 	return nil
 }
 
-// shape checks a shape's pixel art.
-func (f fileShape) shape(name string) (*pixel.Shape, error) {
-	col, ok := columnNames[f.Column]
-	if !ok {
-		return nil, fmt.Errorf(`"column" is %q: it should be "ladder" or "wavy", or left out`, f.Column)
-	}
-	if len(f.Pixels) == 0 || len(f.Pixels[0]) == 0 {
-		return nil, errors.New(`"pixels" is empty`)
-	}
-	sh := &pixel.Shape{Name: name, Column: col}
-	var err error
-	if sh.Rows, err = pixelRows(f.Pixels); err != nil {
-		return nil, err
-	}
-	if sh.Touch, err = pixelRows(f.Touch); err != nil {
-		return nil, fmt.Errorf(`"touch": %w`, err)
-	}
-	return sh, nil
-}
-
-// pixelRows checks rows of pixels and converts them.
-func pixelRows(rows []string) (out [][]byte, err error) {
-	if len(rows) > maxShape || len(rows) > 0 && len(rows[0]) > maxShape {
-		return nil, fmt.Errorf("it's %d by %d pixels: the most is %d by %d", len(rows[0]), len(rows), maxShape, maxShape)
-	}
-	for r, row := range rows {
-		if len(row) != len(rows[0]) {
-			return nil, fmt.Errorf("row %d is %d pixels wide, row 1 %d: they should all be the same", r+1, len(row), len(rows[0]))
-		}
-		pixels := make([]byte, len(row))
-		for c := range len(row) {
-			switch ch := row[c]; {
-			case ch == '.':
-				pixels[c] = pixel.Clear
-			case ch >= '0' && ch <= '9':
-				pixels[c] = ch - '0'
-			case ch >= 'A' && ch <= 'F':
-				pixels[c] = ch - 'A' + 10
-			default:
-				return nil, fmt.Errorf("row %d, pixel %d: %q isn't a colour (0-9, A-F) or '.'", r+1, c+1, ch)
-			}
-		}
-		out = append(out, pixels)
-	}
-	return out, nil
-}
-
 // check checks the player's columns, and that the level's shapes say what
 // this player touches.
 func (p *AtariPlayer) check(l *pixel.Level) error {
@@ -340,61 +336,9 @@ func (p *AtariPlayer) check(l *pixel.Level) error {
 	return nil
 }
 
-// stamp checks a stamp: its shape is in shapes, and each copy inside the
-// play area.
-func (f fileStamp) stamp(shapes map[string]*pixel.Shape) (pixel.Stamp, error) {
-	sh, ok := shapes[f.Shape]
-	if !ok {
-		return pixel.Stamp{}, fmt.Errorf("there's no shape %q in \"art\"", f.Shape)
-	}
-	count := f.Count
-	if count == 0 {
-		count = 1
-	}
-	if count < 0 || count > maxCount {
-		return pixel.Stamp{}, fmt.Errorf(`"count" is %d: it should be 1-%d`, f.Count, maxCount)
-	}
-	s := pixel.Stamp{Shape: sh, X: f.X, Y: f.Y, Count: count, DX: f.DX, DY: f.DY, Erase: f.Erase}
-	for i, p := range s.Places() {
-		if !inside(sh, p[0], p[1]) {
-			return s, fmt.Errorf("copy %d of %q, at x %d, y %d, goes outside the play area", i+1, f.Shape, p[0], p[1])
-		}
-	}
-	return s, nil
-}
-
-// inside reports whether sh at x, y is inside the play area.
-func inside(sh *pixel.Shape, x, y int) bool {
-	return x >= 0 && y >= 0 && x+sh.Width() <= screen.Width && y+sh.Height() <= screen.PlayHeight
-}
-
-// hexColour is the colour the hex digit s names, -1 if it isn't one.
-func hexColour(s string) int {
-	if len(s) != 1 {
-		return -1
-	}
-	return strings.Index("0123456789ABCDEF", strings.ToUpper(s))
-}
-
-// encodeRows is rows of pixels as the file has them.
-func encodeRows(rows [][]byte) (out []string) {
-	for _, row := range rows {
-		var b strings.Builder
-		for _, c := range row {
-			if c == pixel.Clear {
-				b.WriteByte('.')
-			} else {
-				b.WriteByte("0123456789ABCDEF"[c])
-			}
-		}
-		out = append(out, b.String())
-	}
-	return out
-}
-
 // encodeShapes is l's shapes as the file has them.
 func encodeShapes(l *pixel.Level) *fileShapes {
-	fs := &fileShapes{Art: map[string]fileShape{}, Bomb: l.Bomb.Name, WideFeet: l.WideFeet, LadderRails: l.LadderRails}
+	fs := &fileShapes{Art: map[string]pixel.FileShape{}, Bomb: l.Bomb.Name, WideFeet: l.WideFeet, LadderRails: l.LadderRails}
 	if l.Shown != nil {
 		fs.Colours = map[string]string{}
 		for c, to := range l.Shown {
@@ -413,20 +357,20 @@ func encodeShapes(l *pixel.Level) *fileShapes {
 		}
 		fs.Cycle = fc
 	}
-	for _, sh := range l.Shapes {
-		f := fileShape{}
-		for name, c := range columnNames {
-			if c == sh.Column {
-				f.Column = name
-			}
+	for _, group := range l.Hide {
+		digits := ""
+		for _, c := range group {
+			digits += string("0123456789ABCDEF"[c])
 		}
-		f.Pixels, f.Touch = encodeRows(sh.Rows), encodeRows(sh.Touch)
-		fs.Art[sh.Name] = f
+		fs.Hide = append(fs.Hide, digits)
 	}
-	stamps := func(ss []pixel.Stamp) []fileStamp {
-		var out []fileStamp
+	for _, sh := range l.Shapes {
+		fs.Art[sh.Name] = pixel.EncodeShape(sh)
+	}
+	stamps := func(ss []pixel.Stamp) []pixel.FileStamp {
+		var out []pixel.FileStamp
 		for _, s := range ss {
-			f := fileStamp{Shape: s.Shape.Name, X: s.X, Y: s.Y, Erase: s.Erase}
+			f := pixel.FileStamp{Shape: s.Shape.Name, X: s.X, Y: s.Y, Erase: s.Erase}
 			if s.Count != 1 {
 				f.Count, f.DX, f.DY = s.Count, s.DX, s.DY
 			}
@@ -434,7 +378,7 @@ func encodeShapes(l *pixel.Level) *fileShapes {
 		}
 		return out
 	}
-	fs.Draw = stamps(l.Draw)
+	fs.Draw, fs.Curtain = stamps(l.Draw), stamps(l.Curtain)
 	for _, b := range l.Bombs {
 		fs.Bombs = append(fs.Bombs, fileBomb{X: b.X, Y: b.Y, Hidden: b.Hidden, Draw: stamps(b.Event)})
 	}

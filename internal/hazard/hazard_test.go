@@ -23,7 +23,8 @@ type fakeWorld struct {
 	sounds   []int
 	songs    map[int]*sound.Song
 	score    int
-	drawn    []drawnShape    // DrawShape's and EraseShape's
+	drawn    []drawnShape    // DrawShape's and EraseShape's, DrawOverlay's and EraseOverlay's
+	behind   bool            // OverlayBehind's
 	pix      map[[2]int]byte // Pixel's colours, 0 where not set
 	defused  int
 	field    func(x, y int) bool // whether something is drawn there, for TouchesField
@@ -33,10 +34,14 @@ type fakeWorld struct {
 	still    bool // the player doesn't move in this frame
 	lowered  [][5]int
 	falling  bool
-	shown    int // ColourPlayer's
+	shot     bool // a bullet touches the player
+	shown    int  // ColourPlayer's
+	picture  int
 }
 
 func (w *fakeWorld) Joystick() (dx, dy int, fire bool) { return w.dx, w.dy, w.fire }
+func (w *fakeWorld) BulletTouches() bool               { return w.shot }
+func (w *fakeWorld) HazardWakes() bool                 { return false }
 func (w *fakeWorld) PlayerMoves() bool                 { return !w.still }
 func (w *fakeWorld) PlayerFalling() bool               { return w.falling }
 func (w *fakeWorld) ColourPlayer(c int)                { w.shown = c }
@@ -58,10 +63,16 @@ func (w *fakeWorld) EraseShape(name string, x, y int) {
 	w.drawn = append(w.drawn, drawnShape{name: name, x: x, y: y, erase: true})
 }
 
+func (w *fakeWorld) DrawOverlay(name string, x, y int)  { w.DrawShape(name, x, y) }
+func (w *fakeWorld) EraseOverlay(name string, x, y int) { w.EraseShape(name, x, y) }
+func (w *fakeWorld) OverlayBehind(behind bool)          { w.behind = behind }
+
 func (w *fakeWorld) Pixel(x, y int) byte { return w.pix[[2]int{x, y}] }
 
 func (w *fakeWorld) Random() byte        { w.r += 37; return w.r }
 func (w *fakeWorld) Player() (x, y byte) { return w.x, w.y }
+
+func (w *fakeWorld) PlayerPicture() int { return max(w.picture, 1) }
 
 func (w *fakeWorld) PlayerAt() (x, y int) { return int(w.x), playerY(w.y) }
 
@@ -109,6 +120,8 @@ func (w *fakeWorld) PlaySoundAt(e soundset.Event, height byte) {
 func (w *fakeWorld) MovePlayer(dx, dy int) { w.x += byte(dx); w.y += byte(dy) }
 func (w *fakeWorld) PlacePlayer(x, y byte) { w.x, w.y = x, y }
 func (w *fakeWorld) AddScore(points int)   { w.score += points }
+func (w *fakeWorld) Score() int            { return w.score }
+func (w *fakeWorld) TakeScore(points int)  { w.score -= points }
 func (w *fakeWorld) DefuseBomb()           { w.defused++ }
 func (w *fakeWorld) QuickRandom() byte     { return w.Random() }
 func (w *fakeWorld) SpritesTouching() bool { return w.touching }
@@ -1300,7 +1313,7 @@ func TestPrizes(t *testing.T) {
 		{`{"kind": "prizes", "bombs": []}`, `"bombs" is empty`},
 		{`{"kind": "prizes", "bombs": [{"x": 1, "y": 2}]}`, `bomb 1: there's no bomb at x 1, y 2`},
 		{`{"kind": "prizes", "bombs": [{"x": 14, "y": 76}, {"x": 14, "y": 76}]}`, `bomb 2 at x 14, y 76 is listed twice`},
-		{`{"kind": "prizes", "points": 0, "bombs": [{"x": 14, "y": 76}]}`, `"points" is 0: it should be 1-9999`},
+		{`{"kind": "prizes", "points": -1, "bombs": [{"x": 14, "y": 76}]}`, `"points" is -1: it should be 0-9999`},
 	} {
 		if _, _, err := Parse([]byte(c.json), lv); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", c.json, err, c.want)
@@ -1681,20 +1694,12 @@ func TestRunaways(t *testing.T) {
 	}
 
 	// Nothing in the picked square: the bomb in the player's square,
-	// C's, runs, scared, with its sound. On a sitting bomb's pixel, no
-	// bomb starts.
+	// C's, runs, scared, with its sound.
 	w, _ = start(append(pick(0, 0), 0)...)
 	w.x, w.y = 20, 40
-	w.pix = map[[2]int]byte{{22, 41}: 1}
 	h.Tick(w)
 	if want := []drawnShape{{name: "sitting", x: 14, y: 36, erase: true}}; !slices.Equal(w.drawn, want) || len(w.sounds) == 0 {
 		t.Fatalf("scared: %v, sounds %v", w.drawn, w.sounds)
-	}
-	w, _ = start(pick(1, 1)...)
-	w.pix = map[[2]int]byte{{203, 155}: 10}
-	h.Tick(w)
-	if len(w.drawn) != 0 {
-		t.Fatalf("on a sitting bomb: %v, want nothing started", w.drawn)
 	}
 
 	// Up off the top (y -32, JM's sprite Y 0), it comes back in there,
@@ -1705,5 +1710,75 @@ func TestRunaways(t *testing.T) {
 	}
 	if h.Draw(s); s[0].Y != 256-31 {
 		t.Fatalf("up past the top: sprite Y %d, want %d (y -30)", s[0].Y, 256-31)
+	}
+}
+
+// TestRunawaysSitting: a sitting bomb the player touches is defused at once,
+// whether none, one or two others run and just after one is caught, and no
+// bomb starts running in that frame. While they still touch another they wait
+// 6 frames for it; once they've touched none, they don't.
+func TestRunawaysSitting(t *testing.T) {
+	// D and E, in squares (2,2) and (3,2), touch the player at 81,37 both.
+	const json = `{"kind": "runaways", "shape": "sitting", "count": 5,
+		"spots": [{"x": 14, "y": 6}, {"x": 53, "y": 6}, {"x": 14, "y": 36}, {"x": 78, "y": 36}, {"x": 80, "y": 36}]}`
+	lv := runLevel()
+	c, _, err := Parse([]byte(json), lv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hz, _ := c.New(lv)
+	h := hz.(*runaways)
+	start := func(running int) *runWorld {
+		w := &runWorld{&fakeWorld{x: 200, y: 150}, nil}
+		for _, p := range [][]byte{pick(1, 1), pick(2, 1), pick(1, 2), pick(2, 2), pick(3, 2)} {
+			w.rs = append(w.rs, p...)
+		}
+		h.Start(w)
+		for i := range running {
+			w.rs = append(pick(1+i, 1), 0) // A, B: up
+			h.Tick(w)
+		}
+		h.Frame(w) // away from them all
+		w.drawn = nil
+		return w
+	}
+	for running := range 3 {
+		w := start(running)
+		w.x, w.y = 16, 36 // on C
+		h.Frame(w)
+		if want := []drawnShape{{name: "sitting", x: 14, y: 36, erase: true}}; w.defused != 1 || !slices.Equal(w.drawn, want) || h.running() != running {
+			t.Errorf("%d running: %d defused, %v, %d running after", running, w.defused, w.drawn, h.running())
+		}
+		w.rs = append(pick(2, 2), 0)
+		if h.Tick(w); h.running() != running {
+			t.Errorf("%d running: one starts in the frame a sitting bomb is taken", running)
+		}
+		h.Frame(w)
+		w.rs = append(pick(2, 2), 0)
+		if h.Tick(w); w.defused != 1 || h.running() != min(running+1, maxRunners) {
+			t.Errorf("%d running: %d defused and %d running a frame later", running, w.defused, h.running())
+		}
+	}
+
+	// A caught, C the frame after.
+	w := start(1)
+	w.x, w.y = byte(h.run[0].x-2), byte(h.run[0].y-1)
+	h.Frame(w)
+	w.x, w.y = 16, 36
+	if h.Frame(w); w.defused != 2 || h.running() != 0 {
+		t.Errorf("after a catch: %d defused, want 2, %d running", w.defused, h.running())
+	}
+
+	w = start(0)
+	w.x, w.y = 81, 37
+	var at []int
+	for i := range 10 {
+		n := w.defused
+		if h.Frame(w); w.defused != n {
+			at = append(at, i)
+		}
+	}
+	if !slices.Equal(at, []int{0, 6}) {
+		t.Errorf("on two at once: taken in frames %v, want 0 and 6", at)
 	}
 }

@@ -22,8 +22,10 @@ Options: `-scale N` sets the window scale (default: the largest that
 fits), `-fullscreen` starts full screen,
 `-cartridge file.json` plays a cartridge file without the menu,
 `-level N` plays only level N of the cartridge, for one player at
-`-speed N` (default 3), without the title or the menus: when the last
-bomb is taken or the last life lost, `*` plays it again,
+`-speed N` (default 3) with `-lives N` (default the cartridge's own, 4
+or *JM LEVELS FAITHFUL*'s 7; they choose among a level's variants),
+without the title or the menus: when the last bomb is taken or the last
+life lost, `*` plays it again,
 `-report` (with `-cartridge`) prints how its levels drawn in pixels
 fit the ColecoVision's limits, and exits (going past them only warns),
 `-play session.txt` replays a recorded session and then hands over to
@@ -54,8 +56,40 @@ In the game:
   graphics and modern ones, a prototype (`-modern` starts with them on),
   and the sound with them.
 
+*JM LEVELS FAITHFUL* starts with the Atari 800 Jumpman's title: its tune, and
+Jumpman jumping in, being lifted by the sign as it comes down, and dancing on it
+over the scrolling line, then his demo level and the high scores, round and round
+until a fire button or a digit is pressed. It comes back by itself when the
+joystick hasn't moved for 2 1/4 minutes, in the menu, in play and while initials are
+entered, and the game is gone, as in Jumpman (`"idle_title"`; fire and the digits
+don't count, and if the joystick isn't touched at all in a game it's 1 3/4
+minutes); a paused game stays. Then it has Jumpman's own menu: up and down
+pick a game (some of the levels, all of them, or levels at random) and Z
+or X plays it, or its number, 1-5, does both; then 1-4 is the number of
+players. The speed isn't asked for: it's 4, and **1-8** in play change
+it at once. Each game but the random one ends with a
+winning screen. A game has Jumpman's 7 lives, and another every 10,000
+points (`"lives"`); the other cartridges have 4, and one every 7,500.
+Its status panel shows 6 spare lives and a "+" for more, the others' 12.
+A level's end gives nothing for the lives left (`"no_life_bonus"`), its tune
+starts as the last bomb is taken, and the next level comes as soon as it's
+over (`"no_end_pause"`), as in Jumpman. After the last life the screen melts
+away with noise, the final score and total bonus show while a tune plays, and
+the menu comes by itself (`"game_over": "melt"`); a won game goes there from its
+winning screen. Before the menu come Jumpman's high scores (`"high_scores"`), the
+best scores and the best total bonuses, starting with those it was delivered
+with; a new one asks for initials: up and down pick a letter, Z or X goes on. The
+letter after a score is the game's, if it was won (a random game always has its R).
+They're kept in `jumpman/jm-levels-faithful-scores.json` in the user's
+configuration directory (`~/.config` on Linux, `%AppData%` on Windows); delete it to
+start again. A cartridge file gets a menu like it with `"menu"`
+(`internal/cartridge/format.go`).
+
 ### Debug keys (`-debug`)
 
 - **F10** opens a debug menu at any time and pauses the game. Up and down
   pick an item, left and right change the level, Enter (or Z or X)
-  chooses, and F10 or Escape closes it.
+  chooses, and F10 or Escape closes it. Its INFINITE LIVES makes deaths
+  take no lives.
+- **N** and **P** go to the next level and the one before, keeping the
+  lives and scores.

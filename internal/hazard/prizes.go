@@ -18,13 +18,15 @@ import (
 //	{"kind": "prizes", "points": 400, "bombs": [{"x": 62, "y": 6}, {"x": 92, "y": 6}]}
 //
 // bombs are the prize bombs, by their x, y in the level's "bombs";
-// points is what each adds, 1-9999 (400, if left out, making JM's 500
+// points is what each adds, 0-9999 (400, if left out, making JM's 500
 // with the bomb's).
 //
 // The "500" is JM's sprite, 8x26: two of the game's sprites, one above
 // the other. It stays where it started, at the player's X and 9 lines
 // above their Y, as JM's; another prize taken while it shows starts it
-// again there. It keeps showing through a death, as JM's. The state is
+// again there. It keeps showing through a death, as JM's. With "goes_on": true
+// its time goes on there and at the level's end too, as on JM's level 30; else
+// it stands still. The state is
 // JM's: the frames it has shown (BonusTimer), where, and the cycling
 // colour's frame count and index (CycleStep's).
 type prizes struct {
@@ -65,11 +67,9 @@ func init() {
 
 func newPrizes(settings []byte, level Level) (Hazard, error) {
 	var s struct {
-		Points *int `json:"points"`
-		Bombs  []struct {
-			X int `json:"x"`
-			Y int `json:"y"`
-		} `json:"bombs"`
+		Points *int     `json:"points"`
+		GoesOn bool     `json:"goes_on"`
+		Bombs  []bombAt `json:"bombs"`
 	}
 	if err := Decode(settings, &s); err != nil {
 		return nil, err
@@ -79,25 +79,43 @@ func newPrizes(settings []byte, level Level) (Hazard, error) {
 	}
 	h := &prizes{points: prizePoints}
 	if s.Points != nil {
-		if *s.Points < 1 || *s.Points > maxPoints {
-			return nil, fmt.Errorf(`"points" is %d: it should be 1-%d`, *s.Points, maxPoints)
+		if *s.Points < 0 || *s.Points > maxPoints {
+			return nil, fmt.Errorf(`"points" is %d: it should be 0-%d`, *s.Points, maxPoints)
 		}
 		h.points = *s.Points
 	}
 	if len(s.Bombs) == 0 {
 		return nil, fmt.Errorf(`"bombs" is empty: no bomb is a prize`)
 	}
-	for i, b := range s.Bombs {
+	var err error
+	if h.bombs, err = pixelBombs(level, s.Bombs); err != nil {
+		return nil, err
+	}
+	if s.GoesOn {
+		return lastingPrizes{h}, nil
+	}
+	return h, nil
+}
+
+// bombAt is a bomb's x, y in the level's "bombs".
+type bombAt struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
+// pixelBombs are the cells of the level's bombs at places.
+func pixelBombs(level Level, places []bombAt) (cells []Cell, err error) {
+	for i, b := range places {
 		c, ok := level.PixelBomb(b.X, b.Y)
 		if !ok {
 			return nil, fmt.Errorf("bomb %d: there's no bomb at x %d, y %d (or another shares its cell)", i+1, b.X, b.Y)
 		}
-		if slices.Contains(h.bombs, c) {
+		if slices.Contains(cells, c) {
 			return nil, fmt.Errorf("bomb %d at x %d, y %d is listed twice", i+1, b.X, b.Y)
 		}
-		h.bombs = append(h.bombs, c)
+		cells = append(cells, c)
 	}
-	return h, nil
+	return cells, nil
 }
 
 func (h *prizes) Sprites() int { return 2 }
@@ -129,6 +147,12 @@ func (h *prizes) Frame(World) {
 		}
 	}
 }
+
+// lastingPrizes are prizes with goes_on.
+type lastingPrizes struct{ *prizes }
+
+// DeadFrame: the "500" goes on (BonusHandler).
+func (h lastingPrizes) DeadFrame(w World, _ DeadPhase) { h.Frame(w) }
 
 func (h *prizes) Draw(s []screen.Sprite) {
 	if h.shown == 0 {

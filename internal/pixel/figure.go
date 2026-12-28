@@ -1,11 +1,12 @@
-package game
+package pixel
 
-// atariPictures are the player's figure in the Atari 800's Jumpman, for
-// what it touches there (atariplayer.go), a # a colour clock wide and a
-// line high: 10 lines of body (JumpmanGfx $3D00), then the line under it, a
-// sprite of its own (LegsGfx $3DE8). The game shows Jumpman Junior's
+// AtariFigure are the pictures of the player's figure in the Atari 800's
+// Jumpman, picture 1 first, for what it touches there (atariplayer.go in
+// package game) and for hazards that look like it, a # a colour clock wide
+// and a line high: 10 lines of body (JumpmanGfx $3D00), then the line under
+// it, a sprite of its own (LegsGfx $3DE8). The game shows Jumpman Junior's
 // (atariFrames).
-var atariPictures = [...][11]string{
+var AtariFigure = [...][11]string{
 	// 1: standing
 	{"...##...", "...##...", "..####..", ".#.##.#.", "..####..", "...##...", "...##...", "...##...", "...##...", "..####..", "..####.."},
 	// 2: on a rope

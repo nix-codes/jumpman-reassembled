@@ -1,6 +1,7 @@
 package game
 
 import (
+	"jumpman/internal/cartridge"
 	"jumpman/internal/data"
 	"jumpman/internal/soundset"
 )
@@ -12,18 +13,34 @@ import (
 const (
 	scoreLimit = 1000000
 	bonusLimit = 10000
-	lifeEvery  = 7500 // an extra life each time the score passes a multiple
 )
 
 // ADD_SCORE: adds points to the current player's score. Passing another
-// multiple of 7,500 gives an extra life. (So does wrapping past 999,999,
-// which changes the count of 7,500s too.)
+// multiple of 7,500, or of the cartridge's own number (cartridge.Lives),
+// gives an extra life. (So does wrapping past 999,999, which changes the
+// count of 7,500s too.)
 func (g *Game) addScore(points int) {
-	score := &g.Players.Cur().Score
+	score, lifeEvery := &g.Players.Cur().Score, g.Cartridge.ExtraLifeEvery()
 	before := *score / lifeEvery
 	*score = (*score + points) % scoreLimit
-	if *score/lifeEvery != before {
+	if n := *score / lifeEvery; n != before {
+		if p := g.Players.Cur(); p.LifeGiven != 0 && n == p.LifeGiven {
+			p.LifeGiven = 0
+			return
+		}
 		g.extraLife()
+	}
+}
+
+// takeScore takes points off the current player's score, down to 0. (Not in
+// the original.) If that goes back past where they got an extra life, they
+// don't get it again.
+func (g *Game) takeScore(points int) {
+	p, lifeEvery := g.Players.Cur(), g.Cartridge.ExtraLifeEvery()
+	before := p.Score / lifeEvery
+	p.Score = max(p.Score-points, 0)
+	if p.Score/lifeEvery < before && p.LifeGiven == 0 {
+		p.LifeGiven = before
 	}
 }
 
@@ -40,6 +57,9 @@ func (g *Game) extraLife() {
 // LOSE_LIFE: takes a life from the current player. It returns true when
 // that was their last; otherwise it redraws the lives.
 func (g *Game) loseLife() (last bool) {
+	if g.InfiniteLives {
+		return false
+	}
 	g.Players.Cur().Lives--
 	if g.Players.Cur().Lives == 0 {
 		return true
@@ -60,16 +80,21 @@ const (
 )
 
 // DRAW_LIVES: a life tile for each of the current player's lives but the
-// one in play, up to 12.
+// one in play, up to 12, or up to the cartridge's own number and a "+" for
+// more, as the Atari 800 Jumpman (DrawStatusLine $4600: 6).
 func (g *Game) drawLives() {
-	lives := g.names()[livesPos : livesPos+12]
+	lives := g.names()[livesPos : livesPos+cartridge.PanelLives]
 	g.fill(lives, ' ')
-	spare := g.Players.Cur().Lives - 1 // 255 with no lives: drawn as 12
+	spare := g.Players.Cur().Lives - 1 // 255 with no lives: drawn as the most
 	if spare == 0 {
 		return
 	}
-	for i := range min(spare, 12) {
+	most, plus := g.Cartridge.LifeIcons()
+	for i := range min(int(spare), most) {
 		lives[i] = lifeTile
+	}
+	if plus && int(spare) > most {
+		lives[most] = '+'
 	}
 }
 
@@ -139,9 +164,16 @@ func (g *Game) bonusTick() {
 
 // LIFE_BONUS: at the end of a level, after the bonus has gone to the
 // score: 25 x LEVEL points for each life, one life at a time, counted up
-// in the bonus field.
+// in the bonus field. With Rules.NoLifeBonus there's none, only what's left
+// of the level's end tune.
 func (g *Game) lifeBonus() {
 	g.rules.letterBonus()
+	if g.Cartridge.Rules.NoLifeBonus {
+		for g.Sound.Playing() {
+			g.waitFrames(1)
+		}
+		return
+	}
 	g.clearBonus()
 	g.printTexts(data.LifeBonusText)
 	for range g.Level {

@@ -164,16 +164,25 @@ func (s *Screen) Render(pix []byte) {
 		}
 	}
 
-	if s.Pixels != nil && s.Mode == Play && !s.UseTextNames {
-		shown := func(c byte) byte { return c }
-		if s.PixelColours != nil {
-			shown = func(c byte) byte { return s.PixelColours[c] }
-		}
-		for y := range PlayHeight {
-			for x, c := range s.Pixels[y] {
+	shown := func(c byte) byte { return c }
+	if s.PixelColours != nil {
+		shown = func(c byte) byte { return s.PixelColours[c] }
+	}
+	inPixels := s.Pixels != nil && s.Mode == Play && !s.UseTextNames
+	if inPixels {
+		line := func(y int, colours *[Width]byte) {
+			for x, c := range colours {
 				if c != 0 {
 					set(x, y, Palette[shown(c&0x0F)&0x0F])
 				}
+			}
+		}
+		for y := range s.Pixels {
+			line(y, &s.Pixels[y])
+		}
+		if s.Panel != nil {
+			for y := range s.Panel {
+				line(PlayHeight+y, &s.Panel[y])
 			}
 		}
 	}
@@ -183,6 +192,30 @@ func (s *Screen) Render(pix []byte) {
 		copy(pix, pix[s.Up*line:Height*line])
 		for y := Height - s.Up; y < Height; y++ { // what's below goes on as the last line
 			copy(pix[y*line:], pix[(Height-1-s.Up)*line:(Height-s.Up)*line])
+		}
+	}
+
+	covered := func(x, y int) bool { // by Pixels, as they're shown
+		y += s.Up
+		return inPixels && y < PlayHeight && s.Pixels[y][x] != 0
+	}
+	if s.Overlay != nil && inPixels {
+		for y := range PlayHeight {
+			for x, c := range s.Overlay[y] {
+				if c != 0 && !(s.OverlayBehind && covered(x, y)) {
+					set(x, y, Palette[shown(c&0x0F)&0x0F])
+				}
+			}
+		}
+	}
+
+	if inPixels {
+		for _, d := range s.Dots {
+			for y := max(d.Y, 0); y < min(d.Y+d.Height, PlayHeight); y++ {
+				for x := max(d.X, 0); x < min(d.X+d.Width, Width); x++ {
+					set(x, y, Palette[d.Colour&0x0F])
+				}
+			}
 		}
 	}
 
@@ -198,7 +231,7 @@ func (s *Screen) Render(pix []byte) {
 		for y := range size {
 			for x := range size {
 				sx, sy := sp.X+x, sp.Y+y
-				if sx < 0 || sx >= Width || sy < 0 || sy >= Height || !lines[i][sy] || !s.spritePixel(sp, x, y) {
+				if sx < 0 || sx >= Width || sy < 0 || sy >= Height || !lines[i][sy] || !s.spritePixel(sp, x, y) || s.SpritesBehind && covered(sx, sy) {
 					continue
 				}
 				set(sx, sy, Palette[sp.Colour])

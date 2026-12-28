@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -44,17 +45,56 @@ import (
 // the Atari 800 Jumpman's sounds. Left out, it's "jmj", Jumpman
 // Junior's. "opening" is how a new level comes on screen: "walk" (left
 // out), Jumpman Junior's walk-in, or "wipe", the Atari 800 Jumpman's
-// level sliding down in from the top.
+// level sliding down in from the top. "game_over" is what a player's last
+// life ends with: "scores" (left out), Jumpman Junior's total score and high
+// scores, or "melt", the Atari 800 Jumpman's melting screen and final score,
+// then the menu.
+//
+// "high_scores", with "melt", are the Atari 800 Jumpman's two lists, shown
+// before the menu, as they are until someone plays: the best scores and the
+// best total bonuses, 9 lines each, highest first. "letter" is that of the game
+// in the "menu" ("letter" there too), if it was won or is a random one:
+//
+//	{"scores": [{"initials": "IM ", "points": 17025, "letter": "B"}, ...],
+//	 "bonuses": [...]}
+//
+// "idle_title", true, brings the "title_screen" back when the joystick hasn't
+// moved for 8,192 frames, 2 1/4 minutes, in the menu, in play or while initials
+// are entered, as Jumpman: fire and the keypad don't count. A paused game stays.
 //
 // "edge_falls", "jump_up_passes_ladders", "jump_up_passes_ropes",
 // "floor_bounces" and "wide_walk", true, give the player Jumpman's rules
 // of movement (Rules); left out, they're Jumpman Junior's.
 //
+// "no_life_bonus", true, gives nothing for the lives left at a level's end, as
+// Jumpman; left out, each gives 25 x the level's number. "no_end_pause",
+// true, starts the end tune as the last bomb is taken and goes on to the next
+// level as soon as it's over, as Jumpman; left out, the tune comes 30 frames
+// later, and takes 390 at least.
+//
+// "menu" is the cartridge's own selection menu, as the Atari 800 Jumpman's
+// (Menu): games, each some of the levels ("random": levels at random from
+// the first on, for ever) and its winning screen; left out, it's Jumpman
+// Junior's. With one, the speed is 4 until the keys 1-8 change it in play:
+//
+//	{"title": "GAME OPTIONS", "games": [
+//	  {"name": "BEGINNER", "first": 1, "last": 8,
+//	   "win": {"life_bonus": 100, "towers": [{"x": 68, "floors": 8, "lit": true}, ...]}},
+//	  {"name": "RANDOMIZER", "first": 12, "random": true}]}
+//
+// "lives" is the lives a game gives, {"start": 7, "extra_every": 10000, "icons": 6}
+// for the Atari 800 Jumpman's: those it starts with, 1-9, the one in play counted,
+// and the points, 1000-999999, from one extra life to the next. "icons",
+// 1-11, is the most spare lives the status panel shows, a "+" after them for
+// more; left out, 12 and no "+". Without "lives", they're Jumpman Junior's, 4
+// and 7500.
+//
 // "atari_player" gives a level drawn in pixels the Atari 800 Jumpman's
 // player, with all of its rules of movement, in place of the cartridge's
 // (AtariPlayer): {"ladders": [27, 75], "ropes": []}, the player's X on
 // each ladder and on each rope that carries them down. Its shapes then
-// need "touch" (shapes.go).
+// need "touch" (shapes.go). The level's bullets are Jumpman's too, and can
+// be 4.
 //
 // A level has a "map" or, drawn in pixels, "shapes" (shapes.go), never
 // both. The map is the play area in the characters of data.MapChars (as in
@@ -98,15 +138,48 @@ import (
 // and dotted again:
 //
 //	"touch_draws": [[{"row": 1, "col": 15, "down": true, "tiles": "SSSS"}], [...]]
+//
+// "variants" makes one level of several, all of the same number, of which a
+// game gets one by the lives left, the one in play counted, as the level before
+// ended (or that it starts with, if it starts there), as JM's level 25 has three
+// mazes:
+//
+//	{"variants": [{"lives_up_to": 3, "level": {"name": ...}},
+//	              {"lives_up_to": 5, "level": {...}},
+//	              {"level": {...}}]}
+//
+// The first with enough "lives_up_to" is it, however many lives are lost or won
+// there. With several players it's the same for all: the one with the last turn
+// on the level before picks, the first variant if they lost their last life on it.
+// "lives_up_to" goes up from one to the next, and the last has none. Such a
+// level has nothing else, and a variant has no variants.
+//
+// "bomb_points" is what each of the level's bombs is worth, 1-9999: 100 if
+// left out.
+//
+// "second_screen" is another screen that the level can go on to, as JM's level
+// 30 does, on a level with "atari_player" and a hazard that opens it (the
+// "keys"):
+//
+//	"second_screen": {"bullets": 4, "bullet_colour": 10, "bomb_points": 500,
+//	  "atari_player": {...}, "shapes": {...}, "hazards": [...]}
+//
+// As it opens, play stops for half a second, the screen black and the player
+// spinning, while the bullets fly on; then it goes on from where they are, with
+// the second screen's shapes and hazards. The bombs left carry over from the
+// first screen: that many of the second's end the level, and so does losing a
+// life there, as if they had been taken, unless it's the last life. The next
+// turn on the level starts on its first screen.
 
 // Format is the version of the file format this package reads and writes.
 const Format = 1
 
 type file struct {
-	Format  int    `json:"format"`
-	Title   string `json:"title"`
-	Sounds  string `json:"sounds,omitempty"`
-	Opening string `json:"opening,omitempty"`
+	Format   int    `json:"format"`
+	Title    string `json:"title"`
+	Sounds   string `json:"sounds,omitempty"`
+	Opening  string `json:"opening,omitempty"`
+	GameOver string `json:"game_over,omitempty"`
 	Rules
 	// PlayerColours are the levels' "player_colours" where a level has
 	// none of its own.
@@ -114,6 +187,10 @@ type file struct {
 	// TitleScreen and Ending are scenes (package scene).
 	TitleScreen json.RawMessage `json:"title_screen,omitempty"`
 	Ending      json.RawMessage `json:"ending,omitempty"`
+	IdleTitle   bool            `json:"idle_title,omitempty"`
+	Menu        *Menu           `json:"menu,omitempty"`
+	Lives       *Lives          `json:"lives,omitempty"`
+	HighScores  *HighScores     `json:"high_scores,omitempty"`
 	Levels      []fileLevel     `json:"levels"`
 }
 
@@ -132,11 +209,46 @@ type fileLevel struct {
 	Spell         *spell       `json:"spell,omitempty"`
 	Touch         [][]stroke   `json:"touch_draws,omitempty"`
 	Map           []string     `json:"map,omitempty"`
+	Points        int          `json:"bomb_points,omitempty"`
 	Shapes        *fileShapes  `json:"shapes,omitempty"`
 	AtariPlayer   *AtariPlayer `json:"atari_player,omitempty"`
+	Second        *fileSecond  `json:"second_screen,omitempty"`
 	Events        []event      `json:"events,omitempty"`
 	// Hazards are each a JSON object, read by package hazard.
 	Hazards []json.RawMessage `json:"hazards,omitempty"`
+	// Variants are instead of all the others.
+	Variants []fileVariant `json:"variants,omitempty"`
+}
+
+// fileSecond is a level's second screen.
+type fileSecond struct {
+	Bullets      int               `json:"bullets"`
+	BulletColour int               `json:"bullet_colour,omitempty"`
+	Points       int               `json:"bomb_points,omitempty"`
+	AtariPlayer  *AtariPlayer      `json:"atari_player,omitempty"`
+	Shapes       *fileShapes       `json:"shapes,omitempty"`
+	Hazards      []json.RawMessage `json:"hazards,omitempty"`
+}
+
+type fileVariant struct {
+	UpTo  int       `json:"lives_up_to,omitempty"`
+	Level fileLevel `json:"level"`
+}
+
+// MarshalJSON leaves out what a level with variants hasn't.
+func (fl fileLevel) MarshalJSON() ([]byte, error) {
+	type plain fileLevel
+	var v any = plain(fl)
+	if fl.Variants != nil {
+		v = struct {
+			Variants []fileVariant `json:"variants"`
+		}{fl.Variants}
+	}
+	var b bytes.Buffer
+	e := json.NewEncoder(&b)
+	e.SetEscapeHTML(false)
+	err := e.Encode(v)
+	return b.Bytes(), err
 }
 
 // point is a sprite position.
@@ -168,6 +280,7 @@ const (
 	maxName    = 31   // characters: a row, less the block before the name
 	maxBonus   = 9999 // the status panel's 4 digits
 	maxBullets = 3    // the game's bullet sprites
+	maxAtari   = 4    // and the Atari's
 	maxStartY  = 175  // sprite Y: the bottom of the play area
 	minAtariY  = -11  // the Atari's player can stand on the play area's top line
 	maxBombs   = 255
@@ -214,6 +327,17 @@ func Parse(b []byte) (*Cartridge, error) {
 		}
 		c.Opening = o
 	}
+	if f.GameOver != "" {
+		o, ok := gameOvers[f.GameOver]
+		if !ok {
+			return nil, fmt.Errorf(`"game_over" is %q: it should be "scores" or "melt"`, f.GameOver)
+		}
+		c.GameOver = o
+	}
+	c.HighScores = f.HighScores
+	if err := c.checkHighScores(); err != nil {
+		return nil, fmt.Errorf(`"high_scores": %w`, err)
+	}
 	for _, s := range []struct {
 		key  string
 		raw  json.RawMessage
@@ -226,28 +350,97 @@ func Parse(b []byte) (*Cartridge, error) {
 		if err != nil {
 			return nil, fmt.Errorf(`"%s": %w`, s.key, err)
 		}
+		if sc.HasTops() && c.HighScores == nil {
+			return nil, fmt.Errorf(`"%s": a high_scores step needs the cartridge's "high_scores"`, s.key)
+		}
 		*s.into = sc
+	}
+	if c.IdleTitle = f.IdleTitle; c.IdleTitle && c.TitleScreen == nil {
+		return nil, errors.New(`"idle_title" needs a "title_screen"`)
+	}
+	if f.Menu != nil {
+		if err := f.Menu.check(len(f.Levels)); err != nil {
+			return nil, fmt.Errorf(`"menu": %w`, err)
+		}
+		if f.Ending != nil {
+			return nil, errors.New(`a cartridge with a "menu" has no "ending": each of its games has a winning screen ("win")`)
+		}
+		c.Menu = f.Menu
+	}
+	if f.Lives != nil {
+		if err := f.Lives.check(); err != nil {
+			return nil, fmt.Errorf(`"lives": %w`, err)
+		}
+		c.Lives = f.Lives
 	}
 	outfit, err := playerColours(f.PlayerColours)
 	if err != nil {
 		return nil, err
 	}
 	for i, fl := range f.Levels {
-		l, err := fl.level()
+		l, err := fl.read(outfit, c.StartLives())
 		if err != nil {
-			if fl.Name != "" {
-				return nil, fmt.Errorf("level %d (%s): %w", i+1, fl.Name, err)
-			}
-			return nil, fmt.Errorf("level %d: %w", i+1, err)
-		}
-		// The cartridge's outfit goes into the level, so that the level
-		// keeps it played anywhere else.
-		if l.PlayerColours == [2]byte{} {
-			l.PlayerColours = outfit
+			return nil, fmt.Errorf("level %d%w", i+1, err)
 		}
 		c.Levels = append(c.Levels, l)
 	}
 	return c, nil
+}
+
+// read is level, or with variants each of them, with the cartridge's outfit
+// in any that has none, so that it keeps it played anywhere else; lives are
+// those a game starts with, which pick the variant the level is. An error
+// begins with the level's name, if it has one.
+func (fl fileLevel) read(outfit [2]byte, lives int) (Level, error) {
+	if fl.Variants != nil {
+		return fl.variants(outfit, lives)
+	}
+	l, err := fl.level()
+	if err != nil {
+		if fl.Name != "" {
+			return l, fmt.Errorf(" (%s): %w", fl.Name, err)
+		}
+		return l, fmt.Errorf(": %w", err)
+	}
+	if l.PlayerColours == [2]byte{} {
+		l.PlayerColours = outfit
+	}
+	if l.Second != nil {
+		l.Second.PlayerColours = l.PlayerColours
+	}
+	return l, nil
+}
+
+// variants reads a level's variants.
+func (fl fileLevel) variants(outfit [2]byte, lives int) (Level, error) {
+	if !reflect.DeepEqual(fl, fileLevel{Variants: fl.Variants}) {
+		return Level{}, errors.New(`: a level with "variants" has nothing else: its settings are in each variant's "level"`)
+	}
+	if len(fl.Variants) < 2 {
+		return Level{}, fmt.Errorf(`: "variants" has %d: it should have 2 or more`, len(fl.Variants))
+	}
+	var out []Variant
+	below := 0
+	for i, v := range fl.Variants {
+		last := i == len(fl.Variants)-1
+		switch {
+		case v.Level.Variants != nil:
+			return Level{}, fmt.Errorf(": variant %d has variants itself", i+1)
+		case last && v.UpTo != 0:
+			return Level{}, fmt.Errorf(`: variant %d, the last, has "lives_up_to": it should have none, being for all the lives left`, i+1)
+		case !last && (v.UpTo <= below || v.UpTo > 255):
+			return Level{}, fmt.Errorf(`: variant %d's "lives_up_to" is %d: it should be %d-255, more than the one before's`, i+1, v.UpTo, below+1)
+		}
+		below = v.UpTo
+		l, err := v.Level.read(outfit, lives)
+		if err != nil {
+			return Level{}, fmt.Errorf(", variant %d%w", i+1, err)
+		}
+		out = append(out, Variant{UpTo: v.UpTo, Level: l})
+	}
+	l := *(&Level{Variants: out}).For(lives)
+	l.Variants = out
+	return l, nil
 }
 
 // jsonError adds the line to a JSON error that has an offset.
@@ -309,13 +502,17 @@ func (fl fileLevel) level() (l Level, err error) {
 	if err := checkText("name", fl.Name, maxName); err != nil {
 		return l, err
 	}
+	bullets := maxBullets
+	if fl.AtariPlayer != nil {
+		bullets = maxAtari
+	}
 	switch {
 	case fl.Bonus < 0 || fl.Bonus > maxBonus:
 		return l, fmt.Errorf(`"bonus" is %d: it should be 0-%d`, fl.Bonus, maxBonus)
 	case fl.Backdrop < 0 || fl.Backdrop > 15:
 		return l, fmt.Errorf(`"backdrop" is %d: it should be a colour, 0-15`, fl.Backdrop)
-	case fl.Bullets < 0 || fl.Bullets > maxBullets:
-		return l, fmt.Errorf(`"bullets" is %d: it should be 0-%d`, fl.Bullets, maxBullets)
+	case fl.Bullets < 0 || fl.Bullets > bullets:
+		return l, fmt.Errorf(`"bullets" is %d: it should be 0-%d`, fl.Bullets, bullets)
 	case fl.AtariPlayer != nil && (fl.Start.X < 0 || fl.Start.X > 255 || fl.Start.X%3 != 0 || fl.Start.Y < minAtariY || fl.Start.Y > maxStartY):
 		return l, fmt.Errorf(`"start" is x %d, y %d: with "atari_player" x should be 0-255, a whole number of 3-pixel steps, and y %d to %d`,
 			fl.Start.X, fl.Start.Y, minAtariY, maxStartY)
@@ -329,11 +526,21 @@ func (fl fileLevel) level() (l Level, err error) {
 	if fl.Weave && fl.Bullets == 0 {
 		return l, errors.New(`"weave" is set, but the level has no bullets`)
 	}
+	if fl.Weave && fl.AtariPlayer != nil {
+		return l, errors.New(`"weave" can't be used with "atari_player", whose bullets don't`)
+	}
 	switch {
 	case fl.BulletColour != 0 && fl.Bullets == 0:
 		return l, errors.New(`"bullet_colour" is set, but the level has no bullets`)
 	case fl.BulletColour != 0 && (fl.BulletColour < 2 || fl.BulletColour > 15):
 		return l, fmt.Errorf(`"bullet_colour" is %d: it should be 2-15`, fl.BulletColour)
+	}
+	if fl.Points < 0 || fl.Points > maxBonus {
+		return l, fmt.Errorf(`"bomb_points" is %d: it should be 1-%d`, fl.Points, maxBonus)
+	}
+	l.BombPoints = fl.Points
+	if fl.Second != nil && fl.Shapes == nil {
+		return l, errors.New(`"second_screen" takes a level drawn in pixels ("shapes")`)
 	}
 	l.Weave, l.Dark, l.BulletColour = fl.Weave, fl.Dark, byte(fl.BulletColour)
 	if l.PlayerColours, err = playerColours(fl.PlayerColours); err != nil {
@@ -462,6 +669,12 @@ func (fl fileLevel) hazards(l *Level) error {
 			l.LadderColumns = append(l.LadderColumns, ld.LadderColumns()...)
 			l.SpriteLadders = true
 		}
+		if _, ok := h.(hazard.Floor); ok && l.AtariPlayer == nil {
+			return fmt.Errorf(`hazard %d (%s) is something to stand on: that takes "atari_player"`, i+1, c.Kind)
+		}
+		if _, ok := h.(hazard.Carrier); ok && l.AtariPlayer == nil {
+			return fmt.Errorf(`hazard %d (%s) carries the player: that takes "atari_player"`, i+1, c.Kind)
+		}
 	}
 	if err := hazard.CheckSprites(l.Hazards); err != nil {
 		return err
@@ -550,6 +763,12 @@ func (fl fileLevel) shapesLevel(l Level) (Level, error) {
 	if err := fl.Shapes.level(&l); err != nil {
 		return l, fmt.Errorf(`"shapes": %w`, err)
 	}
+	if l.Shapes.Curtain != nil && fl.AtariPlayer == nil {
+		return l, errors.New(`"shapes": "curtain" takes "atari_player", whose moves show what's behind it`)
+	}
+	if l.Shapes.Hide != nil && fl.AtariPlayer == nil {
+		return l, errors.New(`"shapes": "hide" takes "atari_player"`)
+	}
 	if p := fl.AtariPlayer; p != nil {
 		if err := p.check(l.Shapes); err != nil {
 			return l, fmt.Errorf(`"atari_player": %w`, err)
@@ -573,7 +792,53 @@ func (fl fileLevel) shapesLevel(l Level) (Level, error) {
 	}) {
 		return l, errors.New(`"shapes": "bombs" is empty, and no hazard holds bombs: the level could never end`)
 	}
-	return l, nil
+	return l, fl.second(&l)
+}
+
+// second reads the level's second screen, after its hazards: one of them must
+// open it, and it must have the bombs that can be left by then.
+func (fl fileLevel) second(l *Level) error {
+	var opener hazard.Opener
+	for _, c := range l.Hazards {
+		h, _ := c.New(l.HazardLevel())
+		if o, ok := h.(hazard.Opener); ok {
+			opener = o
+			if fl.Second == nil {
+				return fmt.Errorf(`the hazard %s opens the level's "second_screen", which is missing`, c.Kind)
+			}
+		}
+	}
+	s := fl.Second
+	switch {
+	case s == nil:
+		return nil
+	case opener == nil:
+		return errors.New(`"second_screen" is set, but no hazard opens it`)
+	case fl.AtariPlayer == nil || s.AtariPlayer == nil:
+		return errors.New(`"second_screen" takes "atari_player", on both screens`)
+	case fl.Hidden != 0:
+		return errors.New(`"second_screen" can't be used with "hidden_bombs"`)
+	}
+	l2, err := fileLevel{Name: fl.Name, Bonus: fl.Bonus, Backdrop: fl.Backdrop, Start: fl.Start, Bullets: s.Bullets, BulletColour: s.BulletColour,
+		Points: s.Points, AtariPlayer: s.AtariPlayer, Shapes: s.Shapes, Hazards: s.Hazards}.level()
+	if err != nil {
+		return fmt.Errorf(`"second_screen": %w`, err)
+	}
+	left := len(l.Bombs)
+	if l.BombsNeeded != 0 {
+		left = l.BombsNeeded
+	}
+	for _, c := range slices.Concat(l.Hazards, l2.Hazards) {
+		h, _ := c.New(l2.HazardLevel())
+		if _, ok := h.(hazard.BombHolder); ok {
+			return fmt.Errorf(`"second_screen" can't be used with the hazard %s, which holds bombs`, c.Kind)
+		}
+	}
+	if left -= opener.OpensAfter(); left > len(l2.Bombs) {
+		return fmt.Errorf(`"second_screen" has %d bombs, but %d can be left as it opens: the level could never end`, len(l2.Bombs), left)
+	}
+	l.Second = &l2
+	return nil
 }
 
 // isMapChar reports whether c can be in a map: a space, or one of the
@@ -665,12 +930,15 @@ func startY(l Level) int {
 // EncodeCartridge writes c as a cartridge file: its title, its scenes
 // and its levels. Its sound set is written if it isn't the default.
 func EncodeCartridge(c *Cartridge) ([]byte, error) {
-	f := file{Format: Format, Title: c.Title, Rules: c.Rules}
+	f := file{Format: Format, Title: c.Title, Rules: c.Rules, Menu: c.Menu, Lives: c.Lives, HighScores: c.HighScores, IdleTitle: c.IdleTitle}
 	if c.SoundSet != nil && c.SoundSet.Name != soundset.Default {
 		f.Sounds = c.SoundSet.Name
 	}
 	if c.Opening != WalkIn {
 		f.Opening = c.Opening.String()
+	}
+	if c.GameOver != Scores {
+		f.GameOver = c.GameOver.String()
 	}
 	for _, s := range []struct {
 		sc   scene.Scene
@@ -692,72 +960,17 @@ func EncodeCartridge(c *Cartridge) ([]byte, error) {
 	var outfit [2]byte
 	if len(c.Levels) > 0 {
 		outfit = c.Levels[0].PlayerColours
-		for _, l := range c.Levels {
+		c.EachLevel(func(_ string, l *Level) {
 			if l.PlayerColours != outfit {
 				outfit = [2]byte{}
 			}
-		}
+		})
 	}
 	if outfit != [2]byte{} {
 		f.PlayerColours = []int{int(outfit[0]), int(outfit[1])}
 	}
-	for _, l := range c.Levels {
-		fl := fileLevel{
-			Name:         strings.TrimPrefix(l.Name.Chars, nameBlock),
-			Bonus:        l.Bonus,
-			Backdrop:     int(l.Backdrop),
-			Start:        point{X: int(l.StartX), Y: startY(l)},
-			Bullets:      l.Bullets,
-			Weave:        l.Weave,
-			BulletColour: int(l.BulletColour),
-			Dark:         l.Dark,
-			Hidden:       l.HiddenBombs,
-			Needed:       l.BombsNeeded,
-		}
-		if o := l.PlayerColours; o != [2]byte{} && o != outfit {
-			fl.PlayerColours = []int{int(o[0]), int(o[1])}
-		}
-		for _, d := range l.TouchDraws {
-			var fd []stroke
-			for _, s := range d {
-				fd = append(fd, stroke(s))
-			}
-			fl.Touch = append(fl.Touch, fd)
-		}
-		if s := l.Spell; s != nil {
-			fs := &spell{Word: s.Word, Panel: cell{Row: s.Top / 32, Col: s.Top % 32}}
-			for _, b := range l.Bombs {
-				fs.Letters = append(fs.Letters, letter{Bomb: cell{b.Row, b.Col}, Letter: string(s.Letters[b.Pos()])})
-			}
-			fl.Spell = fs
-		}
-		for _, h := range l.Hazards {
-			fl.Hazards = append(fl.Hazards, h.JSON)
-		}
-		if l.Shapes != nil {
-			fl.Shapes, fl.AtariPlayer = encodeShapes(l.Shapes), l.AtariPlayer
-			f.Levels = append(f.Levels, fl)
-			continue
-		}
-		rows := make([][]byte, len(l.Map))
-		for r, row := range l.Map {
-			rows[r] = []byte(row)
-		}
-		for _, b := range l.Bombs {
-			rows[b.Row][b.Col] = bomb
-			if len(b.Event) == 0 {
-				continue
-			}
-			e := event{Bomb: cell{Row: b.Row, Col: b.Col}}
-			for _, s := range b.Event {
-				e.Draw = append(e.Draw, stroke(s))
-			}
-			fl.Events = append(fl.Events, e)
-		}
-		for _, row := range rows {
-			fl.Map = append(fl.Map, string(row))
-		}
-		f.Levels = append(f.Levels, fl)
+	for i := range c.Levels {
+		f.Levels = append(f.Levels, encodeLevel(&c.Levels[i], outfit))
 	}
 	var buf bytes.Buffer
 	e := json.NewEncoder(&buf)
@@ -767,4 +980,77 @@ func EncodeCartridge(c *Cartridge) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// encodeLevel is l as the file has it, its outfit left out if it's outfit, the
+// cartridge's.
+func encodeLevel(l *Level, outfit [2]byte) fileLevel {
+	if l.Variants != nil {
+		var fl fileLevel
+		for i := range l.Variants {
+			v := &l.Variants[i]
+			fl.Variants = append(fl.Variants, fileVariant{UpTo: v.UpTo, Level: encodeLevel(&v.Level, outfit)})
+		}
+		return fl
+	}
+	fl := fileLevel{
+		Name:         strings.TrimPrefix(l.Name.Chars, nameBlock),
+		Bonus:        l.Bonus,
+		Backdrop:     int(l.Backdrop),
+		Start:        point{X: int(l.StartX), Y: startY(*l)},
+		Bullets:      l.Bullets,
+		Weave:        l.Weave,
+		BulletColour: int(l.BulletColour),
+		Dark:         l.Dark,
+		Hidden:       l.HiddenBombs,
+		Needed:       l.BombsNeeded,
+		Points:       l.BombPoints,
+	}
+	if o := l.PlayerColours; o != [2]byte{} && o != outfit {
+		fl.PlayerColours = []int{int(o[0]), int(o[1])}
+	}
+	for _, d := range l.TouchDraws {
+		var fd []stroke
+		for _, s := range d {
+			fd = append(fd, stroke(s))
+		}
+		fl.Touch = append(fl.Touch, fd)
+	}
+	if s := l.Spell; s != nil {
+		fs := &spell{Word: s.Word, Panel: cell{Row: s.Top / 32, Col: s.Top % 32}}
+		for _, b := range l.Bombs {
+			fs.Letters = append(fs.Letters, letter{Bomb: cell{b.Row, b.Col}, Letter: string(s.Letters[b.Pos()])})
+		}
+		fl.Spell = fs
+	}
+	for _, h := range l.Hazards {
+		fl.Hazards = append(fl.Hazards, h.JSON)
+	}
+	if l.Shapes != nil {
+		fl.Shapes, fl.AtariPlayer = encodeShapes(l.Shapes), l.AtariPlayer
+		if l.Second != nil {
+			s := encodeLevel(l.Second, l.Second.PlayerColours)
+			fl.Second = &fileSecond{Bullets: s.Bullets, BulletColour: s.BulletColour, Points: s.Points, AtariPlayer: s.AtariPlayer, Shapes: s.Shapes, Hazards: s.Hazards}
+		}
+		return fl
+	}
+	rows := make([][]byte, len(l.Map))
+	for r, row := range l.Map {
+		rows[r] = []byte(row)
+	}
+	for _, b := range l.Bombs {
+		rows[b.Row][b.Col] = bomb
+		if len(b.Event) == 0 {
+			continue
+		}
+		e := event{Bomb: cell{Row: b.Row, Col: b.Col}}
+		for _, s := range b.Event {
+			e.Draw = append(e.Draw, stroke(s))
+		}
+		fl.Events = append(fl.Events, e)
+	}
+	for _, row := range rows {
+		fl.Map = append(fl.Map, string(row))
+	}
+	return fl
 }

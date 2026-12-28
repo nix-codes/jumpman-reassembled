@@ -26,6 +26,20 @@ type pixelField struct {
 	// has them, instead of pix.
 	atari *cartridge.AtariPlayer
 	touch *pixel.Touch
+	// held and up are a scene's (sceneplayer.go): the Atari's player doesn't
+	// fall for standing on nothing, and what's drawn is shown, and touched, so
+	// many lines higher.
+	held bool
+	up   int
+	// behind and behindTouch are the level behind its curtain, pix and touch
+	// being the curtain with what has been shown of it (reveal); nil without
+	// one. What changes in play changes in both.
+	behind      *pixel.Bitmap
+	behindTouch *pixel.Touch
+	// hides counts the bombs that have hidden one of the level's Hide.
+	hides int
+	// blank shows all of it in the backdrop's colour.
+	blank bool
 }
 
 // paint draws s into what's seen, and what the Atari's player touches.
@@ -34,6 +48,10 @@ func (p *pixelField) paint(s pixel.Stamp) {
 	if p.touch != nil {
 		p.touch.Paint(s)
 	}
+	if p.behind != nil {
+		pixel.Paint(p.behind, s)
+		p.behindTouch.Paint(s)
+	}
 }
 
 func (p *pixelField) build() {
@@ -41,14 +59,45 @@ func (p *pixelField) build() {
 	if p.atari != nil {
 		p.touch = p.shapes.BuildTouch()
 	}
+	if p.shapes.Curtain != nil {
+		p.behind, p.behindTouch = p.pix, p.touch
+		p.pix, p.touch = p.shapes.BuildCurtain()
+	}
 	p.g.BombsLeft = byte(len(p.shapes.Bombs))
 	for c := range p.shown {
-		p.shown[c] = byte(c)
+		p.shown[c] = p.colour(byte(c))
 	}
+	p.step, p.frames, p.hides = -1, 0, 0
+}
+
+// colour is the colour the level shows c in, but for its Cycle and Hide.
+func (p *pixelField) colour(c byte) byte {
 	if p.shapes.Shown != nil {
-		p.shown = *p.shapes.Shown
+		return p.shapes.Shown[c]
 	}
-	p.step, p.frames = -1, 0
+	return c
+}
+
+// hideNext: a bomb taken shows all the level's Hide but the next of it
+// (BombAction1 of JM's level 28).
+func (p *pixelField) hideNext() {
+	if p.shapes.Hide == nil {
+		return
+	}
+	p.unhide()
+	for _, c := range p.shapes.Hide[p.hides%len(p.shapes.Hide)] {
+		p.shown[c] = p.g.cartLevel().Backdrop
+	}
+	p.hides++
+}
+
+// unhide shows all the level's Hide.
+func (p *pixelField) unhide() {
+	for _, group := range p.shapes.Hide {
+		for _, c := range group {
+			p.shown[c] = p.colour(c)
+		}
+	}
 }
 
 // show: the screen shows the pixels themselves, so what changes them
@@ -59,8 +108,17 @@ func (p *pixelField) show() {
 
 // frame: each frame the level is on the screen (cyclePixels), a cycling
 // colour shows the next of its colours when its frames are up. The first
-// frame shows the first.
+// frame shows the first. While the player isn't alive, or the level ends,
+// nothing is hidden (RevealOnDeath of JM's level 28).
 func (p *pixelField) frame() {
+	if j := &p.g.Jumpman; j.Fall.Falling || j.Atari.Dead || j.Atari.EndTick != 0 {
+		p.unhide()
+	}
+	defer func() {
+		if p.blank {
+			p.blankOut()
+		}
+	}()
 	c := p.shapes.Cycle
 	if c == nil {
 		return
@@ -73,6 +131,12 @@ func (p *pixelField) frame() {
 	p.shown[c.Colour] = c.Shown[p.step]
 }
 
+func (p *pixelField) blankOut() {
+	for c := range p.shown {
+		p.shown[c] = p.g.cartLevel().Backdrop
+	}
+}
+
 // look: as FindContact on tiles, without the grid. The player's outline
 // is 10 lines from the line below Y (where the sprite is drawn): 6
 // pixels wide from X+2, the last 2 lines 4 wide from X+3 unless falling.
@@ -83,6 +147,7 @@ func (p *pixelField) frame() {
 func (p *pixelField) look(bool) {
 	if p.atari != nil {
 		p.g.atariLook(p)
+		p.reveal()
 		return
 	}
 	j := &p.g.Jumpman
@@ -112,6 +177,42 @@ func (p *pixelField) look(bool) {
 	if (p.shapes.LadderRails || p.g.Cartridge.Rules.WideWalk) && p.onRails() {
 		j.Contact |= touchLadder
 	}
+}
+
+// The curtain's numbers, in clocks from the playfield's left edge and the
+// lines of the player's Y. What's shown is whole cells, 4 clocks by 2 lines.
+const (
+	revealCells = 4 // across
+	revealRows  = 11
+	revealAbove = 2 // rows, from the one of the player's first line
+	revealFrom  = 4 // left of this clock nothing is
+	revealTo    = 148
+	revealLow   = 0xC0 - 33 // nor lower
+	curtainFrom = 1         // left of this clock the curtain isn't a ladder to them
+	curtainTo   = 152       // nor from this one on
+)
+
+// reveal takes the curtain off around the player, as they are before their
+// move, on each of their ticks, a fall's too (RevealHandler).
+func (p *pixelField) reveal() {
+	j := &p.g.Jumpman
+	c := j.Atari.Clock
+	if p.behind == nil || !(world{p.g}).PlayerMoves() || j.Atari.Dead || c < revealFrom || c > revealTo || j.signedY() > revealLow {
+		return
+	}
+	left, top := (c-revealFrom)&^3, ((j.signedY()+1)>>1-revealAbove)*2
+	for y := max(top, 0); y < min(top+2*revealRows, screen.PlayHeight); y++ {
+		copy(p.touch[y][left:left+4*revealCells], p.behindTouch[y][left:])
+		x := left*3/2 + pixel.TouchLeft
+		copy(p.pix[y][x:x+6*revealCells], p.behind[y][x:])
+	}
+}
+
+// offCurtain: at the playfield's sides, where the curtain stays, neither it nor
+// any other ladder or rope down counts as touched (EdgeHandler).
+func (p *pixelField) offCurtain() bool {
+	c := p.g.Jumpman.Atari.Clock
+	return p.behind != nil && (c < curtainFrom || c >= curtainTo)
 }
 
 // onRails: on a level with LadderRails, or with Rules.WideWalk (a jump
@@ -242,6 +343,7 @@ func (p *pixelField) bombAt(x, y int) int {
 func (p *pixelField) removeBomb(i int) { p.paint(p.shapes.BombStamp(i, true)) }
 
 func (p *pixelField) drawEvent(i int) {
+	p.hideNext()
 	for _, s := range p.shapes.Bombs[i].Event {
 		p.paint(s)
 	}
@@ -256,17 +358,40 @@ func (p *pixelField) drawShape(name string, x, y int) { p.stamp(name, x, y, fals
 func (p *pixelField) eraseShape(name string, x, y int) { p.stamp(name, x, y, true) }
 
 func (p *pixelField) stamp(name string, x, y int, erase bool) {
+	if sh := p.shape(name); sh != nil {
+		p.paint(pixel.Stamp{Shape: sh, X: x, Y: y, Count: 1, Erase: erase})
+	}
+}
+
+// overlay stamps the level's shape name at x, y over the playfield, or
+// takes it off there (a hazard's World.DrawOverlay and EraseOverlay).
+func (p *pixelField) overlay(name string, x, y int, erase bool) {
+	s := &p.g.Screen
+	if s.Overlay == nil {
+		s.Overlay = new(screen.Bitmap)
+	}
+	if sh := p.shape(name); sh != nil {
+		pixel.Paint(s.Overlay, pixel.Stamp{Shape: sh, X: x, Y: y, Count: 1, Erase: erase})
+	}
+}
+
+// shape is the level's shape name, nil if it has none.
+func (p *pixelField) shape(name string) *pixel.Shape {
 	for _, sh := range p.shapes.Shapes {
 		if sh.Name == name {
-			p.paint(pixel.Stamp{Shape: sh, X: x, Y: y, Count: 1, Erase: erase})
-			return
+			return sh
 		}
 	}
+	return nil
 }
 
 // lower moves w pixels by h lines from x, y down by lines (a hazard's
 // World.LowerField), in what's seen and what's touched.
 func (p *pixelField) lower(x, y, w, h, by int) {
+	if p.behind != nil {
+		b := pixelField{pix: p.behind, touch: p.behindTouch}
+		b.lower(x, y, w, h, by)
+	}
 	for line := y + h + by - 1; line >= y; line-- {
 		if line < 0 || line >= screen.PlayHeight {
 			continue

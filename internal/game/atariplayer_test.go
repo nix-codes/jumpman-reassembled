@@ -212,8 +212,8 @@ func atariLevel11(t *testing.T, pads *[2]input.Controller) *Runner {
 }
 
 // TestAtariBullets: a bullet hits what the original's does: any of the
-// body's pixels with its 2 clocks by 2 lines. The map is the original's,
-// facing a ladder, by the bullet's place from the figure's top left.
+// body's pixels with its 2 clocks by 2 lines (World.TouchesPlayer). The map
+// is the original's, facing a ladder, by the bullet's place from the figure's top left.
 func TestAtariBullets(t *testing.T) {
 	const left, top = -4, -2
 	hits := strings.Fields(`
@@ -235,18 +235,12 @@ func TestAtariBullets(t *testing.T) {
 	j := &g.Jumpman
 	g.atariTo(76, 0)
 	j.Y, j.Atari.Picture = 80, atariLadder
-	b := &g.Bullets.list[0]
 	for i, row := range hits {
 		for k := range row {
 			dx, dy := left+k, top+i
-			b.X, b.Y = byte(atariX(j.Atari.Clock+dx-3)), byte(int(j.Y)+dy-5)
-			for _, b.FromLeft = range []bool{false, true} {
-				if b.FromLeft {
-					b.X += 32
-				}
-				if got := g.atariHit(1); got != (row[k] == '#') {
-					t.Errorf("a bullet %d,%d from the figure (from the left %v): hits %v", dx, dy, b.FromLeft, got)
-				}
+			x := (j.Atari.Clock+dx)*3>>1 + pixel.TouchLeft
+			if got := (world{g}).TouchesPlayer([]string{"##", "##"}, x, int(j.Y)+1+dy); got != (row[k] == '#') {
+				t.Errorf("a bullet %d,%d from the figure: hits %v", dx, dy, got)
 			}
 		}
 	}
@@ -474,7 +468,7 @@ func TestAtariBodyTouches(t *testing.T) {
 	j.Atari.Clock, j.Atari.Picture = 76, 1
 	for y := -2; y < 14; y++ {
 		for x := -2; x < 10; x++ {
-			want := x >= 0 && x < 8 && y >= 0 && y < 10 && atariPictures[0][y][x] == '#'
+			want := x >= 0 && x < 8 && y >= 0 && y < 10 && pixel.AtariFigure[0][y][x] == '#'
 			if got := j.atariBodyTouches([]string{".#"}, 76+x-1, 64+y); got != want {
 				t.Errorf("a pixel at %d, %d of the picture touches: %v, want %v", x, y, got, want)
 			}
@@ -535,6 +529,19 @@ func TestAtariLevelEnd(t *testing.T) {
 			// A stone's bounce at its end is waited for too.
 			if n != tune && !(touched && level == 13 && n > tune && n <= tune+4) || !slices.Contains([]int{205, 353, 293, 401, 289, 365}, tune) {
 				t.Errorf("level %d's end is %d frames, the tune %d", level, n, tune)
+			}
+			// Then the next level, with no life bonus (ends.py).
+			score, opens := g.Players.Cur().Score, 0
+			r.At = func(c Checkpoint) {
+				if c == LevelOpens {
+					opens = n
+				}
+			}
+			for n = 1; n < 10 && opens == 0; n++ {
+				frames(t, r, 1)
+			}
+			if want := c.Levels[level-1].Bonus; opens != 2 || score != want || g.Players.Cur().Score != want {
+				t.Errorf("level %d: the next opens %d frames after the tune, the score %d, then %d; want 2 and the bonus, %d", level, opens, score, g.Players.Cur().Score, want)
 			}
 			if g.Jumpman.X != x || g.Jumpman.Y != y || g.Players.Cur().Lives != 4 {
 				t.Errorf("level %d, touched %v: the player went from %d,%d to %d,%d, with %d lives", level, touched, x, y, g.Jumpman.X, g.Jumpman.Y, g.Players.Cur().Lives)

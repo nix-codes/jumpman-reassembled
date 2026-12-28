@@ -99,6 +99,9 @@ func sceneStep(b *strings.Builder, st scene.Step, block func([]byte) int) {
 	}
 	switch {
 	case st.Screen != nil:
+		if st.Screen.Mode == scene.ModePixels {
+			log.Fatal("a scene has a screen of pixels, which the ROM can't show")
+		}
 		var t screen.Table
 		font.LoadASCII(&t)
 		var groups [32]byte
@@ -159,7 +162,9 @@ func sceneStep(b *strings.Builder, st scene.Step, block func([]byte) int) {
 func stepName(st scene.Step) string {
 	for name, set := range map[string]bool{"walk": st.Walk != nil, "birds": st.Birds != nil, "fires": st.Fires != nil,
 		"dance": st.Dance != nil, "art": st.Art != nil, "colours": st.Colours != nil, "slide": st.Slide != nil,
-		"marquee": st.Marquee != nil, "path": st.Path != nil, "demo": st.Demo != nil, "cycle": st.Cycle != nil} {
+		"marquee": st.Marquee != nil, "path": st.Path != nil, "demo": st.Demo != nil, "cycle": st.Cycle != nil,
+		"shapes": st.Shapes != nil, "fill": st.Fill != nil, "print": st.Print != nil, "hues": st.Hues != nil,
+		"player": st.Player != nil, "poses": st.Poses != nil, "jolt": st.Jolt != nil, "lower": st.Lower != nil} {
 		if set {
 			return name
 		}
