@@ -76,8 +76,10 @@ type cue struct {
 	At    int       // how many frames it's into it
 	Fall  float64   // the falling whistle's pitch in Hz, 0 for none
 	Wind  gust
+	Bomb  float64 // a falling bomb's whistle's pitch in Hz, 0 for none (Jumpman's level 3)
 
 	PlayerPan, BulletPan float64
+	BombPan              float64
 	Drone                bool
 	Key                  float64 // the drone's, in semitones up from Junior's
 	Calm                 float64

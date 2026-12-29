@@ -181,8 +181,8 @@ func TestJumpmanLoudness(t *testing.T) {
 			t.Errorf("sound %d is %.3f loud, its loudest sample %.2f", kind, l, peak)
 		}
 	}
-	for _, kind := range []int{jmJump, jmFall, jmThud, jmBullet, jmBomb} {
-		if loud[kind] < loud[jmWalk]*1.5 {
+	for _, kind := range []int{jmJump, jmFall, jmThud, jmBullet, jmBomb, jmRobot, jmExplode, jmSqueak} {
+		if loud[kind] < loud[jmWalk]*1.5 || loud[kind] > loud[jmBomb]*1.05 {
 			t.Errorf("sound %d is %.3f loud, a step %.3f", kind, loud[kind], loud[jmWalk])
 		}
 	}

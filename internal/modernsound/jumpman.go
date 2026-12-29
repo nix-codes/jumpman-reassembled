@@ -19,7 +19,7 @@ import (
 // have modern sound: the others have hazards that don't yet.
 const (
 	jumpmanTitle  = "JM LEVELS FAITHFUL"
-	jumpmanLevels = 1
+	jumpmanLevels = 5
 )
 
 func isJumpman(g *game.Game) bool { return g.Cartridge.Title == jumpmanTitle }
@@ -36,6 +36,9 @@ const (
 	jmThud
 	jmFall
 	jmAppear
+	jmRobot   // level 2: robots set off
+	jmExplode // level 3: a falling bomb explodes
+	jmSqueak  // level 5: a vampire turns on him
 	jmDeath
 )
 
@@ -43,7 +46,8 @@ var jmHits = []struct {
 	Name string
 	Kind int
 }{{"walk", jmWalk}, {"climb", jmClimb}, {"jump", jmJump}, {"bomb", jmBomb}, {"bonus-tick", jmTick}, {"extra-life", jmExtraLife},
-	{"bullet", jmBullet}, {"thud", jmThud}, {"fall", jmFall}}
+	{"bullet", jmBullet}, {"thud", jmThud}, {"fall", jmFall},
+	{"l02-robot", jmRobot}, {"l03-explode", jmExplode}, {"l05-turn", jmSqueak}}
 
 // jmTune is one of its tunes: on the ensemble with chords, or on the analog
 // synth, only its two parts.
@@ -116,7 +120,9 @@ type jmWatcher struct {
 	bombs   int    // the level's
 	left    int    // and how many were left
 	jumping bool
-	bullet  int // the last one fired
+	bullet  int     // the last one fired, or level 4's block
+	foes    []jmFoe // the level's hazards' sprites
+	bombPan float64 // where the bomb is that whistles
 }
 
 func newJMWatcher(g *game.Game) *jmWatcher {
@@ -154,7 +160,7 @@ func (w *jmWatcher) watch(g *game.Game) cue {
 	s := &g.Screen
 	c.Covered = g.Level >= 1 && g.Level <= jumpmanLevels && s.On && s.Mode == screen.Play && !s.UseTextNames
 	for i, p := range now {
-		if _, ok := w.songs[p.song]; p.song != 0 && i != jmTone && !ok {
+		if _, ok := w.songs[p.song]; p.song != 0 && i != jmTone && i != jmWhistle && !ok {
 			c.Covered = false
 		}
 	}
@@ -173,6 +179,7 @@ func (w *jmWatcher) watch(g *game.Game) cue {
 	}
 	c.Drone, c.Key = true, 3 // it's in C
 	c.PlayerPan = pan(float64(g.Jumpman.X) + 5)
+	w.watchFoes(g)
 	hit := func(kind int) { c.Hits = append(c.Hits, hit{Kind: kind, Pan: c.PlayerPan, Calm: c.Calm}) }
 
 	tune, at := "", 0
@@ -190,6 +197,13 @@ func (w *jmWatcher) watch(g *game.Game) cue {
 			}
 			continue
 		}
+		if i == jmWhistle {
+			if b := w.whistling(); b >= 0 {
+				w.bombPan = w.foePan(b)
+			}
+			c.Bomb, c.BombPan = frequency(p.tone), w.bombPan
+			continue
+		}
 		song := w.songs[p.song]
 		if song.Hit == 0 {
 			tune, at = song.Name, max(at, p.frames(notes))
@@ -202,13 +216,28 @@ func (w *jmWatcher) watch(g *game.Game) cue {
 			}
 		} else if started && song.Part == 0 {
 			hit(song.Hit)
-			if song.Hit == jmBullet {
-				w.bullet = firing(g)
-				c.Hits[len(c.Hits)-1].Pan = bulletPan(g, w.bullet)
+			where := &c.Hits[len(c.Hits)-1].Pan
+			switch song.Hit {
+			case jmBullet:
+				if g.Bullets.Count() > 0 {
+					w.bullet = firing(g)
+				} else {
+					w.bullet = w.facing(g)
+				}
+				*where = w.bulletPan(g)
+			case jmRobot:
+				*where = w.setOff()
+			case jmExplode:
+				*where = w.exploding()
+			case jmSqueak:
+				*where = w.foePan(w.facing(g))
 			}
 		}
 	}
-	c.BulletPan = bulletPan(g, w.bullet)
+	if c.Fall > 0 {
+		c.Bomb = 0 // his own fall's is on the same channel, over it
+	}
+	c.BulletPan = w.bulletPan(g)
 	w.setTune(&c, tune, at)
 	jumping := g.Jumpman.Jump.Dir != 0
 	if w.jumping && !jumping && !g.Jumpman.Fall.Falling {
@@ -216,6 +245,15 @@ func (w *jmWatcher) watch(g *game.Game) cue {
 	}
 	w.jumping = jumping
 	return c
+}
+
+// bulletPan is where the last one fired is heard: a bullet, or a block on a
+// level that has those instead.
+func (w *jmWatcher) bulletPan(g *game.Game) float64 {
+	if g.Bullets.Count() > 0 {
+		return bulletPan(g, w.bullet)
+	}
+	return w.foePan(w.bullet)
 }
 
 // setTune puts what a tune needs besides its notes in c.
@@ -266,6 +304,12 @@ func (b *band) jumpman(h hit) bool {
 		b.jmFall(h.Pan)
 	case jmAppear:
 		b.jmAppear(h.Pan)
+	case jmRobot:
+		b.jmRobot(h.Pan)
+	case jmExplode:
+		b.jmExplode(h.Pan)
+	case jmSqueak:
+		b.jmSqueak(h.Pan)
 	case jmDeath:
 		b.hit(hit{Kind: songDeath, Pan: h.Pan})
 	default:
