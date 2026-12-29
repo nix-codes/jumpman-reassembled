@@ -1,7 +1,7 @@
 // Package modern shows the game with modern graphics: lights that cast
 // shadows, glow, particles, a jointed Jumpman who moves smoothly, over a
 // view of Jupiter. It's a prototype, for Jumpman Junior's 12 levels
-// and the first 10 of Jumpman's (JM LEVELS FAITHFUL), each game with a theme of
+// and the first 15 of Jumpman's (JM LEVELS FAITHFUL), each game with a theme of
 // its own (theme.go).
 //
 // It only reads the game, between frames: the game plays as it does with
@@ -95,6 +95,12 @@ type Look struct {
 	foes         []foe
 	foeSprites   []screen.Sprite // as the screen last showed them
 	blasts       []blast
+	gates        []gateBar // level 15's
+	relics       []relic
+	gateSeen     float64
+	bombsLeft    byte // of Jumpman's level, and frames since it was more
+	sinceTaken   int
+	player       point       // his feet, as the game has them now
 	dark         bool        // it's level 9
 	revealed     []revealed  // its tiles that are coming out of the dark
 	bombAt       point       // where a bomb was last taken
@@ -166,6 +172,7 @@ func (k *Look) Update(g *game.Game) {
 		k.stones, k.built, k.letters, k.revealed = [4]stone{}, nil, nil, nil
 		k.portals, k.egg, k.chaser, k.birds = nil, egg{}, chaser{}, nil
 		k.foes, k.foeSprites, k.blasts, k.added = nil, nil, nil, nil
+		k.gates, k.relics, k.gateSeen = nil, nil, 0
 		return
 	}
 	k.theme = themeOf(g)
@@ -261,14 +268,25 @@ func (k *Look) restart() {
 	k.stones, k.letters, k.revealed = [4]stone{}, nil, nil
 	k.portals, k.egg, k.chaser, k.birds = nil, egg{}, chaser{}, nil
 	k.foes, k.foeSprites, k.blasts, k.added = nil, nil, nil, nil
+	k.gates, k.relics, k.gateSeen = nil, nil, 0
 }
 
 // updateJumpman is Update on one of Jumpman's levels.
 func (k *Look) updateJumpman(g *game.Game) {
 	s := &g.Screen
 	k.dark, k.wind = false, point{}
+	k.sinceTaken++
+	if g.BombsLeft < k.bombsLeft {
+		k.sinceTaken = 0
+	}
+	k.bombsLeft = g.BombsLeft
+	y := int(g.Jumpman.Y)
+	if y >= 0xE0 { // above the top
+		y -= 256
+	}
+	k.player = feet(point{float64(g.Jumpman.X), float64(y)})
 	if k.level == nil || !k.shown || *s.Pixels != k.pixels {
-		k.readBitmap(s.Pixels)
+		k.readBitmap(g)
 	}
 	k.shown = true
 	k.power = min(1, k.power+1.0/70)
@@ -279,6 +297,7 @@ func (k *Look) updateJumpman(g *game.Game) {
 	k.updateFigure(g)
 	k.trail = trailLength
 	k.updateBullets(s)
+	k.updateGates(s)
 	k.updateFoes(g)
 	k.updateAdded()
 	k.fx.update(k.level, k.wind)
@@ -325,6 +344,10 @@ func (k *Look) updateFigure(g *game.Game) {
 			foe.Heat = 1
 			k.fx.sparks(f.At.add(point{0, -5}), 30, foe.Colour, 1.3)
 			k.fx.flash(f.At.add(point{0, -5}), foe.Colour, 75, 24)
+		}
+		if k.atGate(f.At) {
+			k.fx.sparks(f.At.add(point{0, -5}), 34, lights[overlayGate], 1.3)
+			k.fx.flash(f.At.add(point{0, -5}), lights[overlayGate], 80, 26)
 		}
 		if k.atBird(f.At) {
 			k.fx.sparks(f.At.add(point{0, -5}), 26, birdGlow, 1.2)

@@ -54,7 +54,7 @@ In the game:
   of them works.
 - **F9** switches Jumpman Junior's 12 levels between the original's
   graphics and modern ones, a prototype (`-modern` starts with them on),
-  and the sound with them. *JM LEVELS FAITHFUL*'s first 10 levels have modern
+  and the sound with them. *JM LEVELS FAITHFUL*'s first 15 levels have modern
   graphics too, in their own colours, with the original's sound: where Junior's
   Substation looks at Jupiter from its far side, Jumpman's Headquarters stands
   in the planet's clouds, as the games' manuals have it.

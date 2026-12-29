@@ -95,7 +95,7 @@ func (k *Look) showPixelChanges(old *level) {
 		for _, n := range now.Bombs {
 			there = there || n == b
 		}
-		if !there {
+		if !there && !k.ranOff(b) {
 			k.bombAt = b
 			k.fx.bombTaken(b)
 		}

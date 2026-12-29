@@ -55,6 +55,31 @@ func playerSprite(s *screen.Screen) (at point, pattern byte, ok bool) {
 	return point{}, 0, false
 }
 
+// playerSeen is how much of the player shows: the game fades him on level 15
+// (the hazard gates) by the colour of his sprites, grey, black and then none.
+func playerSeen(s *screen.Screen, original bool) float64 {
+	if original {
+		return 1
+	}
+	for _, a := range s.Sprites {
+		if a.Y == screen.SpriteListEnd {
+			break
+		}
+		if p := a.Pattern; p >= firstPlayerPattern && p <= lastPlayerPattern && (p-firstPlayerPattern)%8 == 0 {
+			switch a.Colour & 0x0F {
+			case 0:
+				return 0
+			case 1:
+				return 0.25
+			case 14:
+				return 0.6
+			}
+			return 1
+		}
+	}
+	return 1
+}
+
 // poseOf is the pose of a sprite pattern, and which way it faces: -1, 1,
 // or 0 for either.
 func poseOf(pattern byte, j *game.Jumpman) (pose, float64) {
@@ -164,6 +189,7 @@ type figure struct {
 	Coming bool    // he's appearing
 	Scarf  [8]point
 	scarf  [8]point // where it was
+	Seen   float64  // 1, but less as he fades on level 15, to 0
 	Moved  bool     // he has just gone somewhere else at once
 	From   point    // from here
 }
@@ -199,19 +225,21 @@ func follow(at, old, target point, left, since *int) point {
 // landed from a jump. wind is level 12's.
 func (f *figure) update(g *game.Game, t float64, wind point) (landed bool) {
 	sprite, pattern, ok := playerSprite(&g.Screen)
+	seen := playerSeen(&g.Screen, g.Cartridge.Original)
 	if !ok {
 		f.Shown = false
 		return false
 	}
 	target := feet(sprite)
 	if !f.Shown {
-		*f = figure{Shown: true, At: target, target: target, facing: 1, Facing: 1}
+		*f = figure{Shown: true, Seen: seen, At: target, target: target, facing: 1, Facing: 1}
 		f.Joints = jointsOf(standing, 0, t, 0)
 		for i := range f.Scarf {
 			f.Scarf[i] = target.add(point{-float64(i), -7})
 		}
 		f.scarf = f.Scarf
 	}
+	f.Seen += max(-0.05, min(0.12, seen-f.Seen))
 	before := f.At
 	jumped := target.sub(f.target).len() > 10
 	f.At = follow(f.At, f.target, target, &f.left, &f.since)

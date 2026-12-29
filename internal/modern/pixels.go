@@ -4,6 +4,7 @@ import (
 	"math"
 	"slices"
 
+	"jumpman/internal/game"
 	"jumpman/internal/screen"
 )
 
@@ -246,13 +247,15 @@ func pixelRopes(at func(x, y int) byte, c byte, up bool) []rope {
 	return rs
 }
 
+func bombPixel(c byte) bool { return c == pixelBomb || c == pixelSitting }
+
 // pixelBombs are the middles of the bombs.
 func pixelBombs(b *screen.Bitmap) []point {
 	var seen [screen.PlayHeight][screen.Width]bool
 	var at []point
 	for y := range b {
 		for x := range b[y] {
-			if b[y][x] != pixelBomb || seen[y][x] {
+			if !bombPixel(b[y][x]) || seen[y][x] {
 				continue
 			}
 			left, bottom := x, y
@@ -264,7 +267,7 @@ func pixelBombs(b *screen.Bitmap) []point {
 				for dy := -1; dy <= 1; dy++ {
 					for dx := -1; dx <= 1; dx++ {
 						nx, ny := p[0]+dx, p[1]+dy
-						if nx < 0 || nx >= screen.Width || ny < 0 || ny >= screen.PlayHeight || seen[ny][nx] || b[ny][nx] != pixelBomb {
+						if nx < 0 || nx >= screen.Width || ny < 0 || ny >= screen.PlayHeight || seen[ny][nx] || !bombPixel(b[ny][nx]) {
 							continue
 						}
 						seen[ny][nx] = true
@@ -313,7 +316,8 @@ func slid(b, old *screen.Bitmap) bool {
 const newLook = 3000
 
 // readBitmap takes in new pixels, as readTiles does tiles.
-func (k *Look) readBitmap(b *screen.Bitmap) {
+func (k *Look) readBitmap(g *game.Game) {
+	b := g.Screen.Pixels
 	old, was := k.level, k.pixels
 	k.level, k.pixels = readPixels(b), *b
 	sliding := slid(b, &was)

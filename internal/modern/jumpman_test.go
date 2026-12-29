@@ -157,7 +157,7 @@ func TestJumpmanBombs(t *testing.T) {
 func TestJumpmanShows(t *testing.T) {
 	for _, c := range cartridge.Included() {
 		for _, n := range []byte{jumpmanLevels, jumpmanLevels + 1} {
-			if !c.Original && int(n) > len(c.Levels) {
+			if c.Original && n > lastLevel || !c.Original && int(n) > len(c.Levels) {
 				continue
 			}
 			r := startLevel(t, c, n, new([2]input.Controller))

@@ -71,6 +71,19 @@ func hazardKinds() map[string][]*foeKind {
 			update: (*Look).updatePiece, draw: (*Look).drawPiece, light: (*Look).pieceLight}},
 		"flames": {{first: 0xA4, last: 0xB8, middle: point{12, 5}, harmless: true,
 			update: (*Look).updateFlame, draw: (*Look).drawFlame, light: (*Look).flameLight}},
+		"runaways": {{first: 0xA4, last: 0xA4, middle: point{runawayMiddle, runawayMiddle}, harmless: true, gone: (*Look).runawayGone,
+			update: (*Look).updateRunaway, draw: (*Look).drawRunaway, light: (*Look).runawayLight}},
+		"hunters": {{first: 0xA4, last: 0xB8, middle: point{6, 5},
+			update: (*Look).updateHunter, draw: (*Look).drawHunter, light: (*Look).hunterLight}},
+		"hail": {{first: 0xA4, last: 0xA4, middle: point{1.5, 1},
+			update: (*Look).updateHail, draw: (*Look).drawHailstone, light: (*Look).hailLight}},
+		"dragons": {
+			{first: firstDragonPattern, last: firstSwordPattern - 1, middle: point{6, 5}, gone: (*Look).dragonGone,
+				update: (*Look).updateDragon, draw: (*Look).drawDragon, light: (*Look).dragonLight},
+			{first: firstSwordPattern, last: lastSwordPattern, middle: point{6, 3}, harmless: true,
+				update: (*Look).updateSword, draw: (*Look).drawSword, light: (*Look).swordLight},
+		},
+		"gates": {prizeKind(0xA4)}, // the gates themselves aren't sprites (gates.go)
 	}
 }
 

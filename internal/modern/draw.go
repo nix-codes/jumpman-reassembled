@@ -272,12 +272,15 @@ func (k *Look) drawFront() error {
 	k.drawPortals(shine)
 	k.drawHatchling(front, shine)
 	k.drawBirds(front, shine)
+	k.drawGates(front, shine)
 	k.drawFoes(front, shine)
 
 	f := &k.figure
 	if f.Shown && f.At.Y <= screen.PlayHeight+2 {
 		if f.Coming {
 			k.drawArrival(front, shine)
+		} else if f.Seen < 1 {
+			k.drawFaded(front, shine, f.Seen)
 		} else {
 			k.drawFigure(front, shine)
 		}
@@ -450,6 +453,24 @@ func (k *Look) drawFigure(front, shine canvas) {
 	}
 }
 
+// drawFaded draws him so much of him showing. scene and finished are free
+// until the layers are put together.
+func (k *Look) drawFaded(front, shine canvas, seen float64) {
+	if seen <= 0 {
+		return
+	}
+	l := &k.layers
+	l.scene.Clear()
+	l.finished.Clear()
+	k.drawFigure(canvas{l.scene, l.scale}, canvas{l.finished, l.scale})
+	o := &ebiten.DrawImageOptions{}
+	o.ColorScale.ScaleAlpha(float32(seen))
+	front.img.DrawImage(l.scene, o)
+	o = &ebiten.DrawImageOptions{Blend: ebiten.BlendLighter}
+	o.ColorScale.ScaleAlpha(float32(seen))
+	shine.img.DrawImage(l.finished, o)
+}
+
 // tall is a little more than the figure's height, hands up.
 const tall = 11.5
 
@@ -557,7 +578,7 @@ func (k *Look) drawLight() {
 		if k.dark {
 			lamp, radius = 1.15, 74
 		}
-		light(f.At.add(point{0, -7}), rgb{1.0, 0.86, 0.62}.mul(lamp*f.Appear), radius)
+		light(f.At.add(point{0, -7}), rgb{1.0, 0.86, 0.62}.mul(lamp*f.Appear*f.Seen), radius)
 		if f.Coming {
 			light(point{f.At.X, f.scanLine() - 1}, beamGlow.mul(0.5*min(1, f.Appear*7)), 78)
 		}
@@ -581,6 +602,7 @@ func (k *Look) drawLight() {
 	k.hatchlingLights(light)
 	k.birdLights(light)
 	k.foeLights(light)
+	k.gateLights(light)
 	for _, f := range k.fx.flashes {
 		light(f.At, f.Colour.mul(f.Life/f.Total), f.Radius)
 	}
