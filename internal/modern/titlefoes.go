@@ -1,6 +1,8 @@
 package modern
 
 import (
+	"slices"
+
 	"math"
 
 	"jumpman/internal/screen"
@@ -34,7 +36,7 @@ var titleKinds = []*foeKind{
 
 // moveTitleFoes moves them, each in its place in the sprites' order.
 func (k *Look) moveTitleFoes(s *screen.Screen) {
-	k.foeKinds, k.foeSprites = titleKinds, nil
+	k.foeKinds, k.foeSprites = slices.Clone(titleKinds), nil // a level writes over it
 	for _, a := range s.Sprites {
 		if a.Y == screen.SpriteListEnd {
 			break
