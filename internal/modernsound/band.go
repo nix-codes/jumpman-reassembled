@@ -91,6 +91,9 @@ func (b *band) cue(c cue) {
 	b.fall.freq.to, b.fall.on = c.Fall, c.Fall > 0
 	b.fall.pan = c.PlayerPan
 	b.bombs.at(c.Bomb, c.BombPan)
+	if c.Bomb > 0 {
+		b.bombs.spins = c.BombSpins
+	}
 	b.wind.gust(c.Wind)
 	b.drone.level.to = 0
 	if c.Drone {

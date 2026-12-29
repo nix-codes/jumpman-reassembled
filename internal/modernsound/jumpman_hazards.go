@@ -7,13 +7,20 @@ import (
 	"jumpman/internal/screen"
 )
 
-// The sounds of the hazards on Jumpman's levels 2-5: the robots set off by a
-// bomb, the bombs that fall and explode, and the vampires turning on the
-// player. Level 4's blocks have the bullets'.
+// The sounds of the hazards on Jumpman's levels 2-15: where they are, and
+// what plays them. Level 4's blocks have the bullets', and levels 8 and 15's
+// hazards none of their own.
+
+// The levels whose hazards have sounds that others have too.
+const (
+	blocksLevel  = 4
+	saucersLevel = 6
+	dragonsLevel = 14
+)
 
 // The areas of the held sounds, whose notes change all the time, so that
 // they aren't found by them.
-const jmWhistle = 10 // level 3's falling bombs
+const jmWhistle = 10 // level 3's falling bombs, and level 6's saucers
 
 // The falling bombs' sprites: 4 pictures of one falling, then 5 of it
 // exploding.
@@ -22,14 +29,25 @@ const (
 	jmBombExplodes = 0xCC
 )
 
+// The saucers' sprites: 2 pictures of one flying, then 4 of it falling, and
+// the shots at them.
+const (
+	jmSaucerFalls = 0xAC
+	jmSaucerShot  = 0xBC
+)
+
 // jmFoe is a hazard's sprite: where it is, for how many frames it has been,
-// and what it shows.
+// and what it shows. One that's gone is where it was last.
 type jmFoe struct {
 	x, y    int
 	pattern byte
 	shown   bool
 	still   int
-	waited  int // still, the frame before
+	waited  int  // still, the frame before
+	came    bool // it has just come
+	turned  bool // it has just turned, from going down to going up
+	up      bool // it went up last
+	fell    bool // its picture has just become a falling saucer's
 }
 
 // watchFoes takes in where the level's hazards are.
@@ -48,11 +66,22 @@ func (w *jmWatcher) watchFoes(g *game.Game) {
 			y -= 256
 		}
 		f := &w.foes[i]
+		was := *f
 		f.waited = f.still
+		f.shown = y < screen.PlayHeight
+		f.came = f.shown && !was.shown
+		if !f.shown {
+			x, y = f.x, f.y
+		}
+		if y != was.y {
+			f.up = y < was.y
+		}
+		f.turned = f.shown && was.shown && f.up && !was.up
+		f.fell = a.Pattern >= jmSaucerFalls && a.Pattern < jmSaucerShot && was.pattern < jmSaucerFalls
 		if f.still++; f.x != x || f.y != y {
 			f.still = 0
 		}
-		f.x, f.y, f.pattern, f.shown = x, y, a.Pattern, y < screen.PlayHeight
+		f.x, f.y, f.pattern = x, y, a.Pattern
 	}
 }
 
@@ -76,10 +105,15 @@ func (w *jmWatcher) setOff() float64 {
 	return sum / float64(max(n, 1))
 }
 
-// whistling is the bomb that whistles: the last of those falling, or -1.
-func (w *jmWatcher) whistling() int {
+// whistling is the bomb that whistles, or the saucer: the last of those
+// falling, or -1.
+func (w *jmWatcher) whistling(level byte) int {
+	from, to := byte(jmBombFalls), byte(jmBombExplodes)
+	if level == saucersLevel {
+		from, to = jmSaucerFalls, jmSaucerShot
+	}
 	for i := len(w.foes) - 1; i >= 0; i-- {
-		if f := w.foes[i]; f.shown && f.pattern >= jmBombFalls && f.pattern < jmBombExplodes {
+		if f := w.foes[i]; f.shown && f.pattern >= from && f.pattern < to {
 			return i
 		}
 	}
@@ -110,12 +144,112 @@ func (w *jmWatcher) facing(g *game.Game) int {
 		if !f.shown {
 			continue
 		}
-		dx, dy := f.x-int(g.Jumpman.X), f.y-int(g.Jumpman.Y)
+		dx, dy := f.x-int(g.Jumpman.X), f.y-playerY(g)
 		if d := min(max(dx, -dx), max(dy, -dy)); d < off {
 			best, off = i, d
 		}
 	}
 	return best
+}
+
+// between is where the hazards are that are such: between them, or at
+// other if none is.
+func (w *jmWatcher) between(other float64, such func(jmFoe) bool) float64 {
+	sum, n := 0.0, 0
+	for _, f := range w.foes {
+		if such(f) {
+			sum += f.pan()
+			n++
+		}
+	}
+	if n == 0 {
+		return other
+	}
+	return sum / float64(n)
+}
+
+// isLate reports whether a hit is placed by a sprite that's a frame late: it
+// waits for it.
+func isLate(g *game.Game, kind int) bool {
+	switch kind {
+	case jmSaucer, jmScare, jmFork, jmHail:
+		return true
+	}
+	// His own shot, or one of the Atari's bullets.
+	return kind == jmBullet && g.Bullets.Count() == 0 && g.Level != blocksLevel
+}
+
+// place is where a late hit is, now that its sprite is there.
+func (w *jmWatcher) place(g *game.Game, h hit) float64 {
+	switch h.Kind {
+	case jmBullet:
+		if g.Level != saucersLevel {
+			if w.dot = firingDot(g); w.dot != nil {
+				return w.dot.pan()
+			}
+			return h.Pan
+		}
+		for i, f := range w.foes {
+			if f.came && f.pattern == jmSaucerShot {
+				w.bullet = i
+			}
+		}
+		return w.foePan(w.bullet)
+	case jmSaucer:
+		return w.between(h.Pan, func(f jmFoe) bool { return f.fell })
+	case jmScare: // the bomb that runs now
+		return w.between(h.Pan, func(f jmFoe) bool { return f.came })
+	case jmFork: // it stands for a step as it takes it, when the others walk
+		longest := 0
+		for _, f := range w.foes {
+			longest = max(longest, f.still)
+		}
+		return w.between(h.Pan, func(f jmFoe) bool { return f.still == longest })
+	case jmHail:
+		return w.between(h.Pan, func(f jmFoe) bool { return f.turned })
+	}
+	return h.Pan
+}
+
+// dot is a bullet of the Atari's, which are no sprites (hazard.AtariBullets).
+type dot struct{ x, y int }
+
+func (d *dot) pan() float64 { return pan(float64(d.x) + 1.5) }
+
+// playerY is the line the player's top is on, less than 0 above the screen.
+func playerY(g *game.Game) int {
+	if y := int(g.Jumpman.Y); y <= 0xE0 {
+		return y
+	}
+	return int(g.Jumpman.Y) - 256
+}
+
+// firingDot is the one that has just been fired, level with the player, or
+// nil if the level has none.
+func firingDot(g *game.Game) *dot {
+	var best *dot
+	off := 1000
+	for _, d := range g.Screen.Dots {
+		dx, dy := d.X-int(g.Jumpman.X)-4, d.Y-playerY(g)-5
+		if o := min(max(dx, -dx), max(dy, -dy)); o < off {
+			best, off = &dot{d.X, d.Y}, o
+		}
+	}
+	return best
+}
+
+// follow finds d where it has gone on to. Off the screen it's where it was.
+func (d *dot) follow(g *game.Game) {
+	if d == nil {
+		return
+	}
+	const step = 6 // pixels: more than a fired one goes on a tick
+	for _, o := range g.Screen.Dots {
+		if dx, dy := o.X-d.x, o.Y-d.y; max(dx, -dx) <= step && max(dy, -dy) <= step {
+			d.x, d.y = o.X, o.Y
+			return
+		}
+	}
 }
 
 // foePan is where hazard i is heard.
@@ -180,10 +314,176 @@ func (b *band) jmSqueak(pan float64) {
 	})
 }
 
+// burst is how loud the original's most used noise is, t seconds in: its
+// steps, 2 frames each, are 2, 6, 10 and 24 dB under the first.
+func burst(t float64) float64 { return math.Exp(-math.Pow(t/0.105, 1.6)) * min(1, t/0.001) }
+
+// jmSaucer is a saucer hit: the original's burst, sinking as it fades, with
+// its hull struck and its engine going out.
+func (b *band) jmSaucer(pan float64) {
+	b.duck(0.5)
+	var boom, one, two osc
+	var blast, body, engine filter
+	b.play(0.54, pan, 0.40, 0.45, func(t float64) float64 {
+		n := b.noise.next()
+		cut := 700 + 2600*math.Exp(-t/0.08)
+		f := 140 + 1300*math.Exp(-t/0.07)
+		return math.Tanh(1.5*boom.sine(60+90*math.Exp(-t/0.04))*strike(t, 0.002, 0.10))*0.55 +
+			(blast.lowpass(n, cut, 0.8)+body.bandpass(n, cut*0.4, 0.9)*0.6)*burst(t)*0.9 +
+			engine.lowpass(one.saw(f)+two.saw(f*1.013), 900+2*f, 1.5)*strike(t, 0.002, 0.10)*0.30
+	})
+	b.clang(0.22, pan, 1.9)
+}
+
+// jmRung is a rung put in its place: the original's faint rattle, high and
+// low by turns each frame, as a ratchet, and the rung that locks.
+func (b *band) jmRung(pan float64) {
+	const frames = 16
+	var high, low filter
+	var iron osc
+	b.play(0.74, pan, 0.22, (frames+1.0)/60, func(t float64) float64 {
+		n, into := b.noise.next(), math.Mod(t, 1.0/60)
+		v := low.bandpass(n, 1100, 2.5) * 1.3
+		if int(t*60)%2 == 1 {
+			v = high.bandpass(n, 5200, 1.5) * 0.7
+		}
+		return (v + 0.25*iron.sine(784)) * strike(into, 0.0005, 0.006) * max(0, min(1, (frames-t*60)/2))
+	})
+	b.later(frames/60.0, func() {
+		b.clang(0.16, pan, 2.2)
+		b.thud(0.22, pan, 98, 0.05)
+	})
+}
+
+// jmGirder is a piece of girder that falls through another: the original's
+// short, hard clunk, of iron on iron.
+func (b *band) jmGirder(pan float64) {
+	b.duck(0.6)
+	var snap filter
+	b.play(0.42, pan, 0.20, 0.09, func(t float64) float64 {
+		return snap.bandpass(b.noise.next(), 2300, 0.7) * min(1, t/0.0005) * max(0, min(1, (0.05-t)/0.025)) * 1.4
+	})
+	b.thud(0.36, pan, 82.4, 0.07)
+	b.clang(0.20, pan, 1.15)
+}
+
+// jmFlame is the fire that a jump starts: the original's burst, as fuel that
+// catches, and it burns for as long as it's seen.
+func (b *band) jmFlame(pan float64) {
+	b.duck(0.6)
+	var low osc
+	var rush, body, burning, spit filter
+	snap := 0.0
+	b.play(0.78, pan, 0.28, 0.42, func(t float64) float64 {
+		n := b.noise.next()
+		cut := 600 + 2400*math.Exp(-t/0.10)
+		if b.noise.next() > 0.9985 { // a crackle now and then
+			snap = 1
+		}
+		snap *= 0.985
+		burns := min(1, t/0.05) * max(0, min(1, (0.36-t)/0.15))
+		return (rush.lowpass(n, cut, 0.9)+body.bandpass(n, cut*0.45, 0.8)*0.7)*burst(t)*0.95 +
+			math.Tanh(1.3*low.sine(52+60*math.Exp(-t/0.05)))*strike(t, 0.006, 0.09)*0.5 +
+			burning.lowpass(n, 520, 0.7)*burns*0.30 + spit.highpass(n*snap, 2400, 0.8)*burns*0.5
+	})
+}
+
+// jmScare is a bomb that takes fright: the original's squawk, five notes from
+// high to low and up again, rough, as it jumps up and runs.
+func (b *band) jmScare(pan float64) {
+	b.duck(0.6)
+	const frames = 20
+	notes := []float64{625, 211, 211, 127, 127, 127, 127, 211, 211, 625} // 2 frames each
+	var one, two, sub, quiver osc
+	var throat, mouth, breath filter
+	pitch := glide{at: notes[0], k: over(0.010)}
+	b.play(0.42, pan, 0.25, (frames+2.0)/60, func(t float64) float64 {
+		pitch.to = stepped(t, 2, notes)
+		f := pitch.next()
+		q := f * (1 + 0.03*quiver.sine(27))
+		v := one.saw(q) + 0.8*two.saw(q*1.011) + 0.5*sub.saw(q/2)
+		v = throat.lowpass(v, 700+3*f, 1.3)*0.55 + mouth.bandpass(v, 600+1.6*f, 3)*0.7 + breath.bandpass(b.noise.next(), 4*f, 1.5)*0.35
+		return math.Tanh(1.5*v) * 0.7 * min(1, t/0.003) * max(0, min(1, (frames+2-t*60)/4))
+	})
+}
+
+// jmFork is a robot taking a turning: the original's chirp, falling from
+// high to low in twelve frames, as a servo that turns it, and a click.
+func (b *band) jmFork(pan float64) {
+	const frames = 12
+	var one, two, clear osc
+	var soft, gears filter
+	b.play(0.45, pan, 0.30, (frames+2.0)/60, func(t float64) float64 {
+		// The period grows evenly.
+		f := 3579545.0 / 32 / (74 + 70*min(frames, t*60))
+		v := soft.lowpass(0.5*one.saw(f)+0.4*two.saw(f*1.008), 1200+2.4*f, 1.3) + 0.35*clear.sine(2*f)
+		return (math.Tanh(1.4*v)*0.75 + gears.bandpass(b.noise.next(), 3*f, 4)*0.35) *
+			min(1, t/0.002) * max(0, min(1, (frames+2-t*60)/4)) * (0.8 + 2.2*t)
+	})
+	b.later(frames/60.0, func() { b.clang(0.07, pan, 2.6) })
+}
+
+// jmHail is a hailstone that bounces: the original's clatter, three frames
+// long and sinking, and the ring of ice. There are many of them.
+func (b *band) jmHail(pan float64) {
+	var o [3]osc
+	var hard filter
+	off := 1 + 0.12*b.noise.next() // no two are alike
+	b.play(0.58, pan, 0.24, 0.20, func(t float64) float64 {
+		knock := hard.bandpass(b.noise.next(), (700+1300*math.Exp(-t/0.02))*off, 0.8) *
+			min(1, t/0.0005) * math.Exp(-t/0.05) * max(0, min(1, (3.2-t*60)/0.8))
+		ice := 0.0
+		for i, f := range [3]float64{1870, 3110, 4730} {
+			ice += o[i].sine(f*off) * strike(t, 0.0005, 0.035/float64(i+1))
+		}
+		return knock*1.3 + ice*0.13
+	})
+}
+
+// jmSword is the sword he throws: the original's hiss, sinking for 18 frames,
+// as a blade that turns through the air, and goes off with it.
+func (b *band) jmSword(pan float64) {
+	const frames = 18
+	var air, edge filter
+	var turn, ring, ringing osc
+	s := b.play(0.62, pan, 0.25, (frames+4.0)/60, func(t float64) float64 {
+		// The noise's rate goes down to 2/5.
+		k := 1 / (1 + 1.5*min(1, t*60/frames))
+		n := b.noise.next()
+		whirl := 0.62 + 0.38*turn.sine(13)
+		return ((air.bandpass(n, 2300*k, 1.3)*1.25+edge.bandpass(n, 4300*k, 6)*0.7)*whirl +
+			(ring.sine(2637)+0.6*ringing.sine(4186))*strike(t, 0.001, 0.07)*0.16) *
+			min(1, t/0.008) * (1 - 0.7*min(1, t*60/frames)) * max(0, min(1, (frames+4-t*60)/5))
+	})
+	s.follow = true
+}
+
+// jmDragon is a dragon hit: the original's rattle, that of a fall, from one
+// pitch to another and back every two frames, as its roar, and the blade's
+// blow.
+func (b *band) jmDragon(pan float64) {
+	b.duck(0.4)
+	const frames = 24
+	var low, second osc
+	var throat, jaw, breath filter
+	b.play(0.62, pan, 0.38, (frames+4.0)/60, func(t float64) float64 {
+		n, cut, hz := b.noise.next(), 1500.0, 98.0
+		if int(t*60)/2%2 == 1 {
+			cut, hz = 700, 65.4
+		}
+		sink := 1 - 0.35*t*60/frames
+		v := low.saw(hz*sink) + 0.8*second.saw(hz*sink*1.02)
+		return math.Tanh(1.8*(throat.lowpass(v, 900*sink, 1.2)*0.6+jaw.bandpass(v, cut*sink, 2.5)*0.9+breath.bandpass(n, 1.4*cut, 0.9)*0.9)) *
+			min(1, t/0.004) * (1 - 1.1*t) * max(0, min(1, (frames+4-t*60)/6)) * 0.75
+	})
+	b.clang(0.20, pan, 2.4)
+}
+
 // bombWhistle is a falling bomb's whistle, at the original's pitch: from as
 // high as can be heard down to a low hum, as it falls.
 type bombWhistle struct {
 	freq  float64 // 0 for none
+	spins bool    // it's a saucer's: louder, and it warbles as it spins
 	pitch glide
 	level smooth
 	pan   glide
@@ -219,11 +519,15 @@ func (w *bombWhistle) next(n noise) (left, right float64) {
 	if level == 0 {
 		return 0, 0
 	}
-	f := w.pitch.next() * (1 + 0.008*w.shake.sine(9))
+	deep, fast, loud := 0.008, 9.0, 1.0
+	if w.spins {
+		deep, fast, loud = 0.05, 14, 1.4 // the original's is 4 dB louder than the bombs'
+	}
+	f := w.pitch.next() * (1 + deep*w.shake.sine(fast))
 	// High up it's piercing, and low down it's hardly heard.
 	even := min(1, math.Sqrt(1300/f))
 	v := (w.tone.sine(f)*0.5 + w.soft.lowpass(w.saw.saw(f*1.003), min(9000, 300+f*1.5), 0.8)*0.35 +
-		w.air.bandpass(n.next(), min(11000, f*2), 4)*0.9) * even * level
+		w.air.bandpass(n.next(), min(11000, f*2), 4)*0.9) * even * level * loud
 	a := (w.pan.next() + 1) * math.Pi / 4
 	return v * math.Cos(a), v * math.Sin(a)
 }

@@ -83,6 +83,26 @@ func TestJumpmanHits(t *testing.T) {
 	}
 }
 
+// The hazards' faint sounds and those heard all the time stay under the rest.
+func TestJumpmanFaint(t *testing.T) {
+	t.Parallel()
+	level := func(kind int) float64 {
+		l, _ := loudness(Ensemble, 60, func(f int) cue {
+			if f > 0 {
+				return cue{}
+			}
+			return cue{Hits: []hit{{Kind: kind}}}
+		})
+		return l
+	}
+	step, bullet := level(jmWalk), level(jmBullet)
+	for _, kind := range []int{jmRung, jmFork, jmHail, jmSword} {
+		if l := level(kind); l < step*0.8 || l > bullet*0.8 {
+			t.Errorf("sound %d is %.3f loud, a step %.3f and a shot %.3f", kind, l, step, bullet)
+		}
+	}
+}
+
 // The levels with no modern sound have none, all through; nor have the title,
 // its demo level and the menus.
 func TestJumpmanOriginal(t *testing.T) {
@@ -181,7 +201,8 @@ func TestJumpmanLoudness(t *testing.T) {
 			t.Errorf("sound %d is %.3f loud, its loudest sample %.2f", kind, l, peak)
 		}
 	}
-	for _, kind := range []int{jmJump, jmFall, jmThud, jmBullet, jmBomb, jmRobot, jmExplode, jmSqueak} {
+	for _, kind := range []int{jmJump, jmFall, jmThud, jmBullet, jmBomb, jmRobot, jmExplode, jmSqueak,
+		jmSaucer, jmGirder, jmFlame, jmScare, jmDragon} {
 		if loud[kind] < loud[jmWalk]*1.5 || loud[kind] > loud[jmBomb]*1.05 {
 			t.Errorf("sound %d is %.3f loud, a step %.3f", kind, loud[kind], loud[jmWalk])
 		}

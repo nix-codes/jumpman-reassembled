@@ -68,15 +68,16 @@ type cue struct {
 	Reset   bool // it's another game
 	Kind    Kind // what's to play it
 
-	Hits  []hit
-	Parts [2]part
-	Chord *chord    // starts now
-	Mood  mood      // the tune's
-	Synth *[2]patch // the tune's, if it's played on that
-	At    int       // how many frames it's into it
-	Fall  float64   // the falling whistle's pitch in Hz, 0 for none
-	Wind  gust
-	Bomb  float64 // a falling bomb's whistle's pitch in Hz, 0 for none (Jumpman's level 3)
+	Hits      []hit
+	Parts     [2]part
+	Chord     *chord    // starts now
+	Mood      mood      // the tune's
+	Synth     *[2]patch // the tune's, if it's played on that
+	At        int       // how many frames it's into it
+	Fall      float64   // the falling whistle's pitch in Hz, 0 for none
+	Wind      gust
+	Bomb      float64 // a falling bomb's whistle's pitch in Hz, 0 for none (Jumpman's level 3)
+	BombSpins bool    // it's a falling saucer's (level 6)
 
 	PlayerPan, BulletPan float64
 	BombPan              float64
