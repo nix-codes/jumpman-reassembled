@@ -47,8 +47,7 @@ func (b *band) hit(h hit) {
 	case landing:
 		b.thud(0.20, h.Pan, 95, 0.05)
 	case songBounce:
-		b.thud(0.42, h.Pan, 80, 0.10)
-		b.clang(0.10, h.Pan, 1+0.12*b.noise.next())
+		b.bounce(h.Pan)
 	case songDeath:
 		b.thud(0.55, h.Pan, 52, 0.26)
 		b.clang(0.12, h.Pan, 0.6)
@@ -65,17 +64,57 @@ func (b *band) hit(h hit) {
 		b.teleport(h.From, h.Pan, h.Calm)
 	case songChaser:
 		b.chaser(h.Pan)
-	case songBonusTick:
-		b.bell(0.035, 0, midi(93), 0.09, 0.5)
-	case songLifeBonus:
-		for i, n := range []int{69, 76, 81} {
-			b.later(float64(i)*0.05, func() { b.bell(0.10, 0, midi(n), 0.35, 0.5) })
+	case songBonusTick: // the original's note
+		b.bell(0.32, 0, 1331, 0.05, 0.3)
+	case songLifeBonus: // up two octaves, as the original
+		for i, hz := range []float64{440, 880, 1775} {
+			b.later(float64(i)*3/60, func() { b.bell(0.28, 0, hz, 0.12+0.08*float64(i), 0.4) })
 		}
 	case songExtraLife:
-		for i, n := range []int{69, 73, 76, 81, 85, 88} {
-			b.later(float64(i)*0.07, func() { b.bell(0.14, float64(i%2)-0.5, midi(n), 0.7, 0.7) })
-		}
+		b.extraLife()
 	}
+}
+
+// stepped is the pitch t seconds into notes, each frames long.
+func stepped(t float64, frames int, notes []float64) float64 {
+	return notes[min(int(t*60)/frames, len(notes)-1)]
+}
+
+// extraLife falls by octaves, as the original does: bells, over sawtooths.
+func (b *band) extraLife() {
+	notes := []float64{3608, 1775, 880, 440, 220, 110}
+	for i, hz := range notes {
+		b.later(float64(i)*4/60, func() {
+			side, ring := float64(i%2)-0.5, 0.40
+			if i == len(notes)-1 {
+				ring = 0.9
+			}
+			if hz < 2000 { // a bell higher than that is piercing
+				b.bell(0.22, side, hz, ring, 0.7)
+			}
+			var one, two osc
+			var soft filter
+			b.play(0.34, side*0.5, 0.35, ring, func(t float64) float64 {
+				return soft.lowpass(one.saw(hz)+0.7*two.saw(hz*1.006), min(9000, 600+hz*3), 0.9) * strike(t, 0.002, ring/4) * 0.6
+			})
+		})
+	}
+}
+
+// bounce is him hitting a girder as he falls: a thud, under the original's
+// notes, which zigzag between high and low.
+func (b *band) bounce(pan float64) {
+	b.thud(0.26, pan, 80, 0.08)
+	notes := []float64{1775, 880, 1491, 261, 1256, 311, 1055, 370, 880, 440}
+	var one, two osc
+	var soft filter
+	pitch := glide{at: notes[0], k: over(0.0015)}
+	b.play(0.62, pan, 0.22, 20.5/60, func(t float64) float64 {
+		pitch.to = stepped(t, 2, notes)
+		f := pitch.next()
+		v := soft.lowpass(0.5*one.saw(f)+0.4*two.saw(f*1.007), 1400+2*f, 1.2)
+		return math.Tanh(1.5*v) * (1 - 0.5*t) * min(1, t/0.002) * 0.7
+	})
 }
 
 // step is a boot on a girder; every other one a little lower.
@@ -160,8 +199,8 @@ func (b *band) bell(level, pan, freq, decay, wet float64) {
 	})
 }
 
-// bomb is a bomb taken: a deep pulse, the air drawn in, and a bell higher
-// up for each.
+// bomb is a bomb taken: a deep pulse, the air drawn in, a bell higher up for
+// each, and a hint of the original's trill.
 func (b *band) bomb(pan, calm float64) {
 	b.duck(0.35)
 	var low osc
@@ -176,15 +215,23 @@ func (b *band) bomb(pan, calm float64) {
 	b.bell(0.17, pan, midi(n), 0.55, 0.8)
 	b.later(0.07, func() { b.bell(0.13, -pan*0.6, midi(n+7), 0.7, 0.9) })
 	b.later(0.14, func() { b.bell(0.09, pan*0.3, midi(n+12), 0.9, 1.0) })
+	var one, two osc
+	var soft filter
+	trill := []float64{1775, 1331, 1775, 1331, 1775, 1331, 1775, 1331}
+	b.play(0.30, pan, 0.35, 24.5/60, func(t float64) float64 {
+		f := stepped(t, 3, trill)
+		return soft.lowpass(one.saw(f)+0.7*two.saw(f*1.006), 3200, 0.9) * min(1, t/0.002) * (1 - 1.2*t) * 0.6
+	})
 }
 
-// shoot is a bullet fired: a crack, and the bullet going by.
+// shoot is a bullet fired: a crack, a roar that swells as the original's
+// does, and the bullet going by.
 func (b *band) shoot(pan float64) {
 	b.duck(0.6)
 	var crack filter
 	var zap osc
 	var zapped filter
-	b.play(0.75, pan, 0.35, 0.4, func(t float64) float64 {
+	b.play(0.41, pan, 0.35, 0.4, func(t float64) float64 {
 		c := crack.highpass(b.noise.next(), 900, 0.7) * strike(t, 0.0003, 0.012)
 		z := zapped.lowpass(zap.saw(110+1500*math.Exp(-t/0.030)), 2600, 0.9) * strike(t, 0.001, 0.055)
 		return c*0.9 + z*0.65
@@ -195,6 +242,13 @@ func (b *band) shoot(pan float64) {
 		n := b.noise.next()
 		f := 1500*math.Exp(-t/0.45) + 350
 		return (by.bandpass(n, f, 2.2)*1.1 + edge.bandpass(n, f*2.7, 5)*0.5 + hum.sine(f*0.25)*0.22) * swell(t+0.12, 0.97)
+	})
+	s.follow = true
+	var roar, body filter
+	s = b.play(1.5, pan, 0.25, 26.0/60, func(t float64) float64 {
+		n := b.noise.next()
+		loud := min(1, 0.3+t*60/5*0.7) * max(0, min(1, (26-t*60)/12))
+		return (roar.bandpass(n, 750, 0.8)*0.9 + body.lowpass(n, 260, 0.7)*0.9) * loud
 	})
 	s.follow = true
 }

@@ -168,3 +168,43 @@ func TestChaserAlarm(t *testing.T) {
 		}
 	}
 }
+
+// The ensemble's effects keep the original's notes where it's them that tell
+// what happens: the bounce's zigzag, the extra life's fall, the life bonus's
+// climb and the bonus's tick.
+func TestEffectNotes(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name  string
+		kind  int
+		each  int // frames a note
+		notes []float64
+	}{
+		{"bounce", songBounce, 2, []float64{1775, 880, 1491, 261, 1256, 311, 1055, 370, 880, 440}},
+		{"extra life", songExtraLife, 4, []float64{3608, 1775, 880, 440, 220, 110}},
+		{"life bonus", songLifeBonus, 3, []float64{440, 880, 1775}},
+		{"bonus tick", songBonusTick, 4, []float64{1331}},
+	} {
+		l, r := heard(newPlayer(Ensemble), 60, func(f int) cue {
+			if f > 0 {
+				return cue{}
+			}
+			return cue{Hits: []hit{{Kind: c.kind}}}
+		})
+		size := c.each * frameSamples
+		// On the side it's louder: between them they can cancel out.
+		note := func(i int, hz float64) float64 {
+			return max(at(l[i*size:(i+1)*size], hz), at(r[i*size:(i+1)*size], hz))
+		}
+		for i, hz := range c.notes {
+			// Each is louder in its own time than in the one before.
+			in := note(i, hz)
+			if in < 0.02 {
+				t.Errorf("%s: note %d, %.0f Hz, is %.3f loud", c.name, i, hz, in)
+			}
+			if i > 0 && note(i-1, hz) > in/2 {
+				t.Errorf("%s: note %d, %.0f Hz, is heard before its time", c.name, i, hz)
+			}
+		}
+	}
+}
