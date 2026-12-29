@@ -157,3 +157,44 @@ func TestCurtain(t *testing.T) {
 		t.Error("what's uncovered is shown as new")
 	}
 }
+
+// The curtain goes with its level: nothing of it is left on the next one,
+// whether the level is won or left from the debug menu.
+func TestCurtainGoes(t *testing.T) {
+	for _, won := range []bool{true, false} {
+		r := game.Start(jumpman(t), psg.NewPSG(), new([2]input.Controller))
+		t.Cleanup(r.Stop)
+		g := r.Game
+		var k Look
+		play(t, r, &k, 100)
+		r.GoToLevel(25)
+		for f := 0; g.Level != 25 || !k.curtain.hangs() || k.power < 1; f++ {
+			if f > 3000 {
+				t.Fatal("level 25 doesn't start")
+			}
+			play(t, r, &k, 1)
+		}
+		play(t, r, &k, 300)
+		if won {
+			g.BombsLeft = 0
+			for f := 0; g.Level == 25; f++ {
+				if f > 6000 {
+					t.Fatal("level 25 doesn't end")
+				}
+				play(t, r, &k, 1)
+			}
+		} else {
+			r.MoveLevel(1)
+		}
+		play(t, r, &k, 900)
+		if g.Level != 26 || !showsJumpman(g) {
+			t.Fatalf("won %v: on level %d, want 26 in play", won, g.Level)
+		}
+		if k.curtain.hangs() || k.curtain.there != ([curtainRows][curtainCells]float64{}) {
+			t.Errorf("won %v: level 25's curtain hangs on level 26", won)
+		}
+		if g.Screen.Overlay != nil || g.Screen.OverlayBehind || len(k.guards) > 0 {
+			t.Errorf("won %v: level 25's guards are left on level 26", won)
+		}
+	}
+}

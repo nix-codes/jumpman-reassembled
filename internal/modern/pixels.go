@@ -412,6 +412,7 @@ func (k *Look) readBitmap(g *game.Game) {
 	if l := g.ShownLevel(); l.Shapes != nil && l.Shapes.Curtain != nil {
 		k.level = k.curtain.read(b)
 	} else {
+		k.curtain.cells = [curtainRows][curtainCells]bool{} // the level before may have had it
 		k.level = readPixels(b)
 	}
 	sliding := slid(b, &was)
