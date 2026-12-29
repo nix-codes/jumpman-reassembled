@@ -146,6 +146,7 @@ type Game struct {
 	// (gamemenu.go).
 	picked  *cartridge.MenuGame
 	winning *Winning // the winning screen, while it shows
+	over    *Over    // what follows a game, while it shows
 	// keyHeld is the keypad's key when last read for speedKey, and panelShown
 	// is while a turn is played, the status panel on the screen.
 	keyHeld byte

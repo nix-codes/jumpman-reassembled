@@ -93,7 +93,7 @@ func TestWin(t *testing.T) {
 			}
 			play(t, r, &k, 1)
 		}
-		if k.win != nil || Shows(r.Game) {
+		if k.win != nil || k.over == nil || k.over.Tops == nil { // the high scores come next
 			t.Errorf("game %d: it's still shown after its end", n)
 		}
 	}

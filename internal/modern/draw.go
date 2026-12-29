@@ -119,7 +119,9 @@ func (k *Look) Draw(dst *ebiten.Image, g *game.Game) error {
 		"Time": float32(k.time), "Scale": float32(l.scale), "Waves": waves, "Hurt": float32(k.hurt),
 		"Shift": []float32{float32(shake * math.Sin(k.time*71)), float32(shake * math.Sin(k.time*93+1))},
 	}, l.scene)
-	l.finished.DrawImage(k.hud.img, nil)
+	if k.over == nil || k.over.Melt != nil { // the others fill the screen
+		l.finished.DrawImage(k.hud.img, nil)
+	}
 	if k.figure.Shown && k.figure.At.Y > screen.PlayHeight+2 {
 		// Walking in along the bottom, he's in front of the panel.
 		l.shine.Clear()
@@ -244,26 +246,10 @@ func (k *Look) drawFront() error {
 		k.drawWin(front, shine)
 		return nil
 	}
-	l.front.DrawImage(l.girders, nil)
-
-	// The neon flickers on as the level starts.
-	power := k.power
-	if power < 1 {
-		power *= 0.65 + 0.35*math.Sin(k.time*47)*math.Sin(k.time*31)
+	if k.over != nil {
+		return k.drawOver(front, shine)
 	}
-	o := &ebiten.DrawImageOptions{}
-	p := float32(max(0, power))
-	o.ColorScale.Scale(p, p, p, 1)
-	l.shine.DrawImage(l.neon, o)
-
-	for _, r := range k.level.Ropes {
-		k.drawRope(front, shine, r, power)
-	}
-	k.drawLadders(front, shine, power)
-	for i, b := range k.level.Bombs {
-		k.drawBomb(front, shine, b, i)
-	}
-	k.hideRevealed(front, shine)
+	k.drawStill(front, shine)
 	if err := k.drawLetters(front, shine); err != nil {
 		return err
 	}
@@ -328,6 +314,31 @@ func (k *Look) drawFront() error {
 	}
 	k.glows.draw(shine, k.glow)
 	return nil
+}
+
+// drawStill draws the level itself, and what of it glows.
+func (k *Look) drawStill(front, shine canvas) {
+	l := &k.layers
+	front.img.DrawImage(l.girders, nil)
+
+	// The neon flickers on as the level starts.
+	power := k.power
+	if power < 1 {
+		power *= 0.65 + 0.35*math.Sin(k.time*47)*math.Sin(k.time*31)
+	}
+	o := &ebiten.DrawImageOptions{}
+	p := float32(max(0, power))
+	o.ColorScale.Scale(p, p, p, 1)
+	shine.img.DrawImage(l.neon, o)
+
+	for _, r := range k.level.Ropes {
+		k.drawRope(front, shine, r, power)
+	}
+	k.drawLadders(front, shine, power)
+	for i, b := range k.level.Bombs {
+		k.drawBomb(front, shine, b, i)
+	}
+	k.hideRevealed(front, shine)
 }
 
 // drawMotes draws the dust in the air.
@@ -588,6 +599,15 @@ func (k *Look) drawArrival(front, shine canvas) {
 func (k *Look) drawLight() {
 	l := &k.layers
 	l.light.Clear()
+	blocks, down := k.blocks, func(float64) float64 { return 0 }
+	if o := k.over; o != nil && o.Melt != nil {
+		if o.blocks == nil {
+			o.blocks = ebiten.NewImage(k.blocks.Bounds().Dx(), k.blocks.Bounds().Dy())
+		}
+		o.blocks.Clear()
+		o.sag(o.blocks, k.blocks, lightScale, 1, rgb{1, 1, 1}, 1, ebiten.BlendSourceOver)
+		blocks, down = o.blocks, o.down
+	}
 	n := 0
 	light := func(at point, c rgb, radius float64) {
 		n++
@@ -606,12 +626,12 @@ func (k *Look) drawLight() {
 			"Radius": float32(radius * lightScale), "Colour": c.vec(), "Scale": float32(lightScale),
 			"Seed": float32(n) * 0.37,
 		}}
-		o.Images[0] = k.blocks
+		o.Images[0] = blocks
 		l.light.DrawTrianglesShader(vs[:], []uint16{0, 1, 2, 1, 2, 3}, k.shaders["light"], o)
 	}
 
 	for i, b := range k.level.Bombs {
-		light(b.add(point{0, -1}), k.bombLight().mul((0.30+0.55*k.beat(i))*(1-k.theme.Hidden.Bomb)), 50)
+		light(b.add(point{0, down(b.X) - 1}), k.bombLight().mul((0.30+0.55*k.beat(i))*(1-k.theme.Hidden.Bomb)), 50)
 	}
 	if f := &k.figure; f.Shown && f.At.Y <= screen.PlayHeight+2 {
 		lamp, radius := 0.62, 62.0
@@ -645,6 +665,7 @@ func (k *Look) drawLight() {
 	k.gateLights(light)
 	k.guardLights(light)
 	k.winLights(light)
+	k.overLights(light)
 	for _, f := range k.fx.flashes {
 		light(f.At, f.Colour.mul(f.Life/f.Total), f.Radius)
 	}

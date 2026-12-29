@@ -32,8 +32,34 @@ const (
 // each takes its program 4.2 frames.
 func meltFrame(n int) int { return (21*n + 3) / 5 }
 
+// Over is what follows a player's last life or a won game, for what shows the
+// game: one of these.
+type Over struct {
+	Melt  *Melt
+	Final *FinalScores
+	Tops  *TopScores
+}
+
+// Melt is the screen melting: how many lines each column has gone down, and how
+// wide the columns are and where the first starts, in pixels.
+type Melt struct {
+	Down        [meltColumns]int
+	Left, Width int
+}
+
+// FinalScores are a player's, and the colour the numbers have now.
+type FinalScores struct {
+	Score, Bonus int
+	Colour       byte
+}
+
+// Over is what follows a game while it shows, else nil. The high scores that
+// show in a scene are the same.
+func (g *Game) Over() *Over { return g.over }
+
 // meltedOver is a player's game over.
 func (g *Game) meltedOver() {
+	defer func() { g.over = nil }()
 	g.waitFrames(meltPause)
 	g.soundReset()
 	g.meltScreen()
@@ -63,10 +89,15 @@ func (g *Game) meltScreen() {
 	g.spriteListReset()
 	g.updateSprites()
 	pix := g.meltPicture()
+	melt := &Melt{Left: meltLeft, Width: meltWidth}
+	g.over = &Over{Melt: melt}
 	backdrop := g.Screen.Backdrop & 0x0F
 	for frame, step := 0, 0; ; frame++ {
 		if frame == meltFrame(step) {
-			if meltStep(pix, int(g.meltColumn()), backdrop) {
+			c := int(g.meltColumn())
+			over := meltStep(pix, c, backdrop)
+			melt.step(c, over)
+			if over {
 				break
 			}
 			step++
@@ -117,11 +148,26 @@ func (g *Game) meltColumn() byte {
 	}
 }
 
+// meltSteps are the columns that go down a row in a step, from the one picked.
+var meltSteps = [...]int{0, meltColumns - 1, 1, 0}
+
+// step counts what meltStep did.
+func (m *Melt) step(c int, over bool) {
+	for _, dc := range meltSteps {
+		m.Down[(c+dc)%meltColumns] += 2
+	}
+	if !over {
+		for i := range m.Down {
+			m.Down[i] += 2
+		}
+	}
+}
+
 // meltStep is a step of the melt: column c goes down two rows, those beside it
 // one (the first and the last are beside each other, as there). Then, if the
 // rows it looks at near the bottom are empty, it's over; or else all go down one.
 func meltStep(pix *screen.Bitmap, c int, backdrop byte) (over bool) {
-	for _, dc := range []int{0, meltColumns - 1, 1, 0} {
+	for _, dc := range meltSteps {
 		col := (c + dc) % meltColumns
 		from, to := meltLeft+col*meltWidth, meltLeft+(col+1)*meltWidth
 		if col == 0 { // the edges go with the columns next to them
@@ -165,8 +211,11 @@ func (g *Game) finalScores() {
 	wideText(pix, 1, finalBonusY, "TOTAL BONUS:", finalWords)
 	score, bonus := strconv.Itoa(p.Score), strconv.Itoa(p.TotalBonus)
 	g.play(soundset.HighScores)
+	final := &FinalScores{Score: p.Score, Bonus: p.TotalBonus}
+	g.over = &Over{Final: final}
 	for frame := range finalFrames {
 		hue := cycleHues[frame/cycleFrames%len(cycleHues)][0]
+		final.Colour = hue
 		wideText(pix, finalEnd-len(score), finalScoreY, score, hue)
 		wideText(pix, finalEnd-len(bonus), finalBonusY, bonus, hue)
 		g.waitFrames(1)

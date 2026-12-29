@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"jumpman/internal/cartridge"
 	"jumpman/internal/input"
@@ -47,12 +48,27 @@ type tops struct {
 		lines []cartridge.HighScore
 		added int // the new line's index, or -1
 	}
-	frame int
+	frame    int
+	entering int // the initial being entered, or -1
+}
+
+// TopScores is what the high scores' screen shows.
+type TopScores struct {
+	Lists    [2]TopList
+	Colour   byte // the headings' now
+	Entering int  // the initial being entered in the new lines, or -1
+}
+
+// TopList is one of its lists. Its lines are the game's own.
+type TopList struct {
+	Title string
+	Lines []cartridge.HighScore
+	Added int // the new line's index, or -1
 }
 
 // newTops is the screen with no new line.
 func (g *Game) newTops() *tops {
-	t := &tops{g: g}
+	t := &tops{g: g, entering: -1}
 	t.lists[0].title, t.lists[0].lines, t.lists[0].added = `""" TOP SCORES """`, g.Tops.Scores, -1
 	t.lists[1].title, t.lists[1].lines, t.lists[1].added = `""" HIGH BONUS """`, g.Tops.Bonuses, -1
 	return t
@@ -61,6 +77,7 @@ func (g *Game) newTops() *tops {
 // sceneTops shows the high scores in a scene (ShowHighScores $68E0).
 func (g *Game) sceneTops(st *scene.Tops, a *sceneAnims) {
 	g.scenePixels(&scene.Screen{Mode: scene.ModePixels, Backdrop: menuBackdrop}, a)
+	defer func() { g.over = nil }()
 	t := g.newTops()
 	for range st.Frames {
 		t.draw()
@@ -75,6 +92,7 @@ func (g *Game) sceneTops(st *scene.Tops, a *sceneAnims) {
 // high enough, each by itself, shows them, and asks for the initials of what's
 // new.
 func (g *Game) topScores(won bool) {
+	defer func() { g.over = nil }()
 	p := g.Players.Cur()
 	letter := g.topsGame(won)
 	g.soundReset()
@@ -120,7 +138,9 @@ func addTop(list []cartridge.HighScore, points int, letter string) int {
 // 16 frames, and fire goes on. Fire held gives blanks, as there.
 func (t *tops) enterInitials() {
 	in := &t.g.Input[0]
+	defer func() { t.entering = -1 }()
 	for i := range 3 {
+		t.entering = i
 		letter := 0
 		t.setInitial(i, initialLetters[letter])
 		for frame := 1; ; frame++ {
@@ -172,7 +192,9 @@ func (t *tops) show(frames int) {
 func (t *tops) draw() {
 	var pix [screen.Height][screen.Width]byte
 	hue := cycleHues[t.frame/cycleFrames%len(cycleHues)][0]
+	shown := &TopScores{Colour: hue, Entering: t.entering}
 	for i, l := range t.lists {
+		shown.Lists[i] = TopList{Title: strings.Trim(l.title, `" `), Lines: l.lines, Added: l.added}
 		y := topsY + 8*topsList*i
 		wideLine(pix[:], topsHeading, y, 1, l.title, hue)
 		for n, s := range l.lines {
@@ -187,6 +209,7 @@ func (t *tops) draw() {
 			wideLine(pix[:], topsLetter, y, 1, s.Letter, topsWhite)
 		}
 	}
+	t.g.over = &Over{Tops: shown}
 	copy(t.g.Screen.Pixels[:], pix[:screen.PlayHeight])
 	copy(t.g.Screen.Panel[:], pix[screen.PlayHeight:])
 }

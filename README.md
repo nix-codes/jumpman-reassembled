@@ -59,7 +59,9 @@ In the game:
   Substation looks at Jupiter from its far side, Jumpman's Headquarters stands
   in the planet's clouds, as the games' manuals have it.
   Its winning screen is modern too: the three command centers, with the power back
-  on in those of the game that was won. The titles, menus and high scores aren't yet.
+  on in those of the game that was won. So is what follows a game: the level melting
+  away red hot, the final scores, and the high scores, those shown with the title
+  included. The titles and menus aren't yet.
 
 *JM LEVELS FAITHFUL* starts with the Atari 800 Jumpman's title: its tune, and
 Jumpman jumping in, being lifted by the sign as it comes down, and dancing on it
