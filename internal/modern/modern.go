@@ -1,7 +1,7 @@
 // Package modern shows the game with modern graphics: lights that cast
 // shadows, glow, particles, a jointed Jumpman who moves smoothly, over a
 // view of Jupiter. It's a prototype, for Jumpman Junior's 12 levels
-// and the first 20 of Jumpman's (JM LEVELS FAITHFUL), each game with a theme of
+// and the 30 of Jumpman's (JM LEVELS FAITHFUL), each game with a theme of
 // its own (theme.go).
 //
 // It only reads the game, between frames: the game plays as it does with
@@ -23,6 +23,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 
+	"jumpman/internal/cartridge"
 	"jumpman/internal/game"
 	"jumpman/internal/screen"
 )
@@ -98,7 +99,14 @@ type Look struct {
 	gates        []gateBar // level 15's
 	relics       []relic
 	gateSeen     float64
-	bombsLeft    byte // of Jumpman's level, and frames since it was more
+	guards       []guard // level 25's, and what it's all behind
+	guardsBehind bool
+	curtain      curtain
+	ice          ice              // level 22's
+	hues         [16]byte         // what the level's colours are shown in, and
+	hidden       [16]float64      // how much they aren't (updateTheme)
+	cartLevel    *cartridge.Level // Jumpman's level, or its second screen
+	bombsLeft    byte             // of Jumpman's level, and frames since it was more
 	sinceTaken   int
 	player       point       // his feet, as the game has them now
 	dark         bool        // it's level 9
@@ -173,9 +181,10 @@ func (k *Look) Update(g *game.Game) {
 		k.portals, k.egg, k.chaser, k.birds = nil, egg{}, chaser{}, nil
 		k.foes, k.foeSprites, k.blasts, k.added = nil, nil, nil, nil
 		k.gates, k.relics, k.gateSeen = nil, nil, 0
+		k.guards, k.curtain, k.ice, k.cartLevel = nil, curtain{}, ice{}, nil
 		return
 	}
-	k.theme = themeOf(g)
+	k.updateTheme(g)
 	k.fx.theme = &k.theme
 	if k.theme.Headquarters {
 		k.updateJumpman(g)
@@ -269,6 +278,7 @@ func (k *Look) restart() {
 	k.portals, k.egg, k.chaser, k.birds = nil, egg{}, chaser{}, nil
 	k.foes, k.foeSprites, k.blasts, k.added = nil, nil, nil, nil
 	k.gates, k.relics, k.gateSeen = nil, nil, 0
+	k.guards, k.curtain, k.ice = nil, curtain{}, ice{}
 }
 
 // updateJumpman is Update on one of Jumpman's levels.
@@ -285,9 +295,17 @@ func (k *Look) updateJumpman(g *game.Game) {
 		y -= 256
 	}
 	k.player = feet(point{float64(g.Jumpman.X), float64(y)})
+	if l := g.ShownLevel(); l != k.cartLevel {
+		if k.cartLevel != nil && k.shown { // its second screen: the bombs count on
+			defer func(bombs int, calm float64) { k.bombs, k.calm = bombs, calm }(k.bombs, k.calm)
+			k.level = nil // and it starts anew
+		}
+		k.cartLevel = l
+	}
 	if k.level == nil || !k.shown || *s.Pixels != k.pixels {
 		k.readBitmap(g)
 	}
+	k.updateCurtain()
 	k.shown = true
 	k.power = min(1, k.power+1.0/70)
 	k.bombs = max(k.bombs, int(g.BombsLeft)) // not all of level 7's have to be taken
@@ -298,6 +316,8 @@ func (k *Look) updateJumpman(g *game.Game) {
 	k.trail = trailLength
 	k.updateBullets(s)
 	k.updateGates(s)
+	k.updateGuards(s)
+	k.updateIce(s)
 	k.updateFoes(g)
 	k.updateAdded()
 	k.fx.update(k.level, k.wind)
@@ -348,6 +368,11 @@ func (k *Look) updateFigure(g *game.Game) {
 		if k.atGate(f.At) {
 			k.fx.sparks(f.At.add(point{0, -5}), 34, lights[overlayGate], 1.3)
 			k.fx.flash(f.At.add(point{0, -5}), lights[overlayGate], 80, 26)
+		}
+		if d := k.atGuard(f.At); d != nil {
+			d.Heat = 1
+			k.fx.sparks(f.At.add(point{0, -5}), 34, lights[overlayGuard], 1.3)
+			k.fx.flash(f.At.add(point{0, -5}), lights[overlayGuard], 80, 26)
 		}
 		if k.atBird(f.At) {
 			k.fx.sparks(f.At.add(point{0, -5}), 26, birdGlow, 1.2)

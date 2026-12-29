@@ -172,13 +172,11 @@ func TestFoeAt(t *testing.T) {
 
 // The hazards of every level that has the look are ones it can show.
 func TestFoeKinds(t *testing.T) {
-	n := 0
+	// The guards aren't sprites (curtain.go), and fines show nothing.
+	others := map[string]bool{"guards": true, "fines": true}
 	jumpman(t).EachLevel(func(where string, l *cartridge.Level) {
-		if n++; n > jumpmanLevels {
-			return
-		}
 		for _, h := range l.Hazards {
-			if foeKinds[h.Kind] == nil {
+			if foeKinds[h.Kind] == nil && !others[h.Kind] {
 				t.Errorf("%s has %s, which the look doesn't show", where, h.Kind)
 			}
 		}

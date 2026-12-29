@@ -30,9 +30,20 @@ func (c rgb) vec() []float32 { return []float32{float32(c.R), float32(c.G), floa
 type canvas struct {
 	img   *ebiten.Image
 	scale float64
+	fade  float64 // how much of what's drawn on it is left out, 0 to 1
 }
 
 func (c canvas) f(v float64) float32 { return float32(v * c.scale) }
+
+// faded is col as much as c shows of it.
+func (c canvas) faded(col color.Color) color.Color {
+	if c.fade == 0 {
+		return col
+	}
+	r, g, b, a := col.RGBA()
+	ch := func(v uint32) uint16 { return uint16(float64(v) * max(0, 1-c.fade)) }
+	return color.RGBA64{ch(r), ch(g), ch(b), ch(a)}
+}
 
 func (c canvas) line(a, b point, width float64, col color.Color) {
 	c.path([]point{a, b}, width, col)
@@ -46,7 +57,7 @@ func (c canvas) path(ps []point, width float64, col color.Color) {
 		p.LineTo(c.f(q.X), c.f(q.Y))
 	}
 	o := &vector.DrawPathOptions{AntiAlias: true}
-	o.ColorScale.ScaleWithColor(col)
+	o.ColorScale.ScaleWithColor(c.faded(col))
 	vector.StrokePath(c.img, &p, &vector.StrokeOptions{Width: c.f(width), LineCap: vector.LineCapRound, LineJoin: vector.LineJoinRound}, o)
 }
 
@@ -58,16 +69,16 @@ func (c canvas) polygon(ps []point, col color.Color) {
 	}
 	p.Close()
 	o := &vector.DrawPathOptions{AntiAlias: true}
-	o.ColorScale.ScaleWithColor(col)
+	o.ColorScale.ScaleWithColor(c.faded(col))
 	vector.FillPath(c.img, &p, &vector.FillOptions{}, o)
 }
 
 func (c canvas) circle(at point, r float64, col color.Color) {
-	vector.FillCircle(c.img, c.f(at.X), c.f(at.Y), c.f(r), col, true)
+	vector.FillCircle(c.img, c.f(at.X), c.f(at.Y), c.f(r), c.faded(col), true)
 }
 
 func (c canvas) ring(at point, r, width float64, col color.Color) {
-	vector.StrokeCircle(c.img, c.f(at.X), c.f(at.Y), c.f(r), c.f(width), col, true)
+	vector.StrokeCircle(c.img, c.f(at.X), c.f(at.Y), c.f(r), c.f(width), c.faded(col), true)
 }
 
 // glows are soft spots of light, drawn together, adding to what's there.
@@ -98,6 +109,9 @@ func newGlow() *ebiten.Image {
 
 // spot adds a spot at at, reaching along either way and across.
 func (g *glows) spot(c canvas, at, along point, across float64, col rgb) {
+	if c.fade > 0 {
+		col = col.mul(max(0, 1-c.fade))
+	}
 	l := along.len()
 	side := point{0, across}
 	if l > 0 {

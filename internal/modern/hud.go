@@ -83,7 +83,7 @@ func (h *hud) update(names *screen.Names, size image.Point, scale float64, t *th
 	h.img.WritePixels(pic.Pix)
 	h.names, h.size, h.theme = *names, size, *t
 
-	c := canvas{h.img, scale}
+	c := canvas{img: h.img, scale: scale}
 	for i, n := range names {
 		if n == lifeTile && !(t.Headquarters && i < playRows*columns) {
 			at := point{float64(i%columns*8 + 4), float64(i/columns*8 + 1)}

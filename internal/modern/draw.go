@@ -16,7 +16,7 @@ func (k *Look) load() error {
 		return nil
 	}
 	shaders := map[string]*ebiten.Shader{}
-	for _, n := range []string{"background", "light", "blur", "compose", "post", "fire", "headquarters"} {
+	for _, n := range []string{"background", "light", "blur", "compose", "post", "fire", "headquarters", "curtain"} {
 		src, err := shaderFiles.ReadFile("shaders/" + n + ".kage")
 		if err != nil {
 			return err
@@ -83,7 +83,7 @@ func (k *Look) Draw(dst *ebiten.Image, g *game.Game) error {
 		k.drawn = nil
 	}
 	look := k.theme // but for the bombs, whose colour changes on some levels
-	look.Bomb, look.Defused = rgb{}, rgb{}
+	look.Bomb, look.Defused, look.Hidden.Bomb, look.Hidden.Down = rgb{}, rgb{}, 0, 0
 	if k.drawn != k.level || k.drawnTheme != look {
 		k.drawLevel()
 		k.drawn, k.drawnTheme = k.level, look
@@ -123,7 +123,7 @@ func (k *Look) Draw(dst *ebiten.Image, g *game.Game) error {
 	if k.figure.Shown && k.figure.At.Y > screen.PlayHeight+2 {
 		// Walking in along the bottom, he's in front of the panel.
 		l.shine.Clear()
-		k.drawFigure(canvas{l.finished, l.scale}, canvas{l.shine, l.scale})
+		k.drawFigure(canvas{img: l.finished, scale: l.scale}, canvas{img: l.shine, scale: l.scale})
 		l.finished.DrawImage(l.shine, &ebiten.DrawImageOptions{Blend: ebiten.BlendLighter})
 	}
 
@@ -145,13 +145,15 @@ func (k *Look) drawLevel() {
 		k.blocks = ebiten.NewImage(screen.Width*lightScale, screen.Height*lightScale)
 	}
 	k.blocks.Clear()
-	body, neon, blocks := canvas{l.girders, l.scale}, canvas{l.neon, l.scale}, canvas{k.blocks, lightScale}
-
-	for _, d := range k.level.Ladders {
-		drawLadder(body, neon, d, 1, &k.theme)
-	}
+	body, neon, blocks := canvas{img: l.girders, scale: l.scale}, canvas{img: l.neon, scale: l.scale}, canvas{img: k.blocks, scale: lightScale}
 
 	t := &k.theme
+	body.fade, neon.fade = t.Hidden.Ladder, t.Hidden.Ladder
+	for _, d := range k.level.Ladders {
+		drawLadder(body, neon, d, 1, t)
+	}
+
+	body.fade, neon.fade, blocks.fade = t.Hidden.Girder, t.Hidden.Girder, t.Hidden.Girder
 	for _, g := range k.level.Girders {
 		offset := func(dy float64) []point {
 			ps := make([]point, len(g.Top))
@@ -233,7 +235,7 @@ func (k *Look) drawFront() error {
 	l := &k.layers
 	l.front.Clear()
 	l.shine.Clear()
-	front, shine := canvas{l.front, l.scale}, canvas{l.shine, l.scale}
+	front, shine := canvas{img: l.front, scale: l.scale}, canvas{img: l.shine, scale: l.scale}
 	l.front.DrawImage(l.girders, nil)
 
 	// The neon flickers on as the level starts.
@@ -259,6 +261,13 @@ func (k *Look) drawFront() error {
 	}
 	k.drawBuilt(shine)
 	k.drawAdded(shine)
+	if len(k.guards) > 0 && k.guardsBehind {
+		k.drawGuards(front, shine)
+	}
+	k.drawCurtain(front, shine)
+	if !k.guardsBehind {
+		k.drawGuards(front, shine)
+	}
 	for _, c := range k.fx.chunks {
 		sin, cos := math.Sincos(c.Turn)
 		d := point{cos, sin}.mul(c.Size)
@@ -284,6 +293,7 @@ func (k *Look) drawFront() error {
 		} else {
 			k.drawFigure(front, shine)
 		}
+		k.drawIce(front, shine)
 	}
 
 	for _, b := range k.bullet {
@@ -333,6 +343,14 @@ func (k *Look) drawRope(front, shine canvas, r rope, power float64) {
 	if r.Up {
 		c, way = k.theme.Up, -1
 	}
+	hidden := k.theme.Hidden.Down
+	if r.Up {
+		hidden = k.theme.Hidden.Girder // they share a colour
+	}
+	if hidden >= 1 {
+		return
+	}
+	front.fade, shine.fade = hidden, hidden
 	sway := 0.35
 	if f := &k.figure; f.Shown && f.Pose == riding && math.Abs(f.At.X-r.X) < 5 && f.At.Y > r.Top && f.At.Y-10 < r.Bottom {
 		sway = 0.9
@@ -367,6 +385,10 @@ func (k *Look) beat(i int) float64 {
 }
 
 func (k *Look) drawBomb(front, shine canvas, at point, i int) {
+	if k.theme.Hidden.Bomb >= 1 {
+		return
+	}
+	front.fade, shine.fade = k.theme.Hidden.Bomb, k.theme.Hidden.Bomb
 	beat := k.beat(i)
 	bombGlow := k.theme.Bomb
 	if k.theme.Headquarters {
@@ -462,7 +484,7 @@ func (k *Look) drawFaded(front, shine canvas, seen float64) {
 	l := &k.layers
 	l.scene.Clear()
 	l.finished.Clear()
-	k.drawFigure(canvas{l.scene, l.scale}, canvas{l.finished, l.scale})
+	k.drawFigure(canvas{img: l.scene, scale: l.scale}, canvas{img: l.finished, scale: l.scale})
 	o := &ebiten.DrawImageOptions{}
 	o.ColorScale.ScaleAlpha(float32(seen))
 	front.img.DrawImage(l.scene, o)
@@ -489,7 +511,7 @@ func (k *Look) drawArrival(front, shine canvas) {
 	// The whole of him, to take the pieces from: scene is free until the
 	// layers are put together.
 	l.scene.Clear()
-	k.drawFigure(canvas{l.scene, l.scale}, canvas{l.scene, l.scale})
+	k.drawFigure(canvas{img: l.scene, scale: l.scale}, canvas{img: l.scene, scale: l.scale})
 	rows := func(from, to float64) image.Rectangle {
 		return image.Rect(0, int(from*l.scale), size.X, int(to*l.scale)).Intersect(image.Rectangle{Max: size})
 	}
@@ -507,7 +529,7 @@ func (k *Look) drawArrival(front, shine canvas) {
 	// There, and hot where it's new.
 	white := rgb{1, 1, 1}
 	if there := rows(line, screen.PlayHeight); !there.Empty() {
-		clip := func(c canvas) canvas { return canvas{c.img.SubImage(there).(*ebiten.Image), c.scale} }
+		clip := func(c canvas) canvas { return canvas{img: c.img.SubImage(there).(*ebiten.Image), scale: c.scale} }
 		k.drawFigure(clip(front), clip(shine))
 	}
 	const step = 0.5
@@ -571,7 +593,7 @@ func (k *Look) drawLight() {
 	}
 
 	for i, b := range k.level.Bombs {
-		light(b.add(point{0, -1}), k.bombLight().mul(0.30+0.55*k.beat(i)), 50)
+		light(b.add(point{0, -1}), k.bombLight().mul((0.30+0.55*k.beat(i))*(1-k.theme.Hidden.Bomb)), 50)
 	}
 	if f := &k.figure; f.Shown && f.At.Y <= screen.PlayHeight+2 {
 		lamp, radius := 0.62, 62.0
@@ -603,6 +625,7 @@ func (k *Look) drawLight() {
 	k.birdLights(light)
 	k.foeLights(light)
 	k.gateLights(light)
+	k.guardLights(light)
 	for _, f := range k.fx.flashes {
 		light(f.At, f.Colour.mul(f.Life/f.Total), f.Radius)
 	}

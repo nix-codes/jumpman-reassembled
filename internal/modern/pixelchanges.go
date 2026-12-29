@@ -101,6 +101,9 @@ func (k *Look) showPixelChanges(old *level) {
 		}
 	}
 
+	if k.theme.Hidden.Girder >= 1 { // nobody sees it
+		return
+	}
 	lost, come := changedPieces(old, now, 1), changedPieces(now, old, 3)
 	moved := func(p point) bool { // some of it is a few lines away now
 		for _, c := range come {

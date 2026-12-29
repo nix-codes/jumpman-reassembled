@@ -42,11 +42,21 @@ func readPixels(b *screen.Bitmap) *level {
 		return false
 	}
 	runs := make([][]run, screen.Width)
+	girderAt := func(x, y int) bool {
+		c := at(x, y)
+		return (c == pixelGirder || c == pixelGable) && !inRope(x, y)
+	}
+	heaped := 0 // columns
 	for x := range runs {
-		girder := func(y int) bool {
-			c := at(x, y)
-			return (c == pixelGirder || c == pixelGable) && !inRope(x, y)
+		for y := range screen.PlayHeight {
+			if heap(y, func(y int) bool { return girderAt(x, y) }) > 0 {
+				heaped++
+				break
+			}
 		}
+	}
+	for x := range runs {
+		girder := func(y int) bool { return girderAt(x, y) }
 		for y := 0; y < screen.PlayHeight; y++ {
 			if !girder(y) {
 				continue
@@ -63,12 +73,17 @@ func readPixels(b *screen.Bitmap) *level {
 					thick += 4
 				}
 			}
+			if h := heap(y, girder); h > 0 && heaped > leastHeap {
+				thick = h
+			}
 			runs[x] = append(runs[x], run{y, thick})
 			y += thick - 1
 		}
 	}
+	heaps(runs)
 	bridge(runs, at)
 	underRopes(runs, l.Ropes, at)
+	ropeTops(runs, l.Ropes)
 	for x, rs := range runs {
 		for _, r := range rs {
 			for y := r.top; y < min(r.top+r.thick, screen.PlayHeight); y++ {
@@ -78,6 +93,56 @@ func readPixels(b *screen.Bitmap) *level {
 	}
 	l.Girders = joinRuns(runs, 1)
 	return l
+}
+
+// leastHeap is how many columns there are of a heap, at least: a piece knocked
+// into another, on levels 9 and 10, isn't one.
+const leastHeap = 30
+
+// heap is how high the girders heaped up from line y are, one a few lines
+// over the other so that only the lowest one's holes show, as at the bottom of
+// level 22; 0 for a girder by itself.
+func heap(y int, girder func(y int) bool) int {
+	for _, high := range []int{pieceHeight + 2, pieceHeight + 4} {
+		if y == 0 || y+high > screen.PlayHeight || girder(y+high) {
+			continue
+		}
+		all := true
+		for dy := range high {
+			if hole := dy == high-4 || dy == high-3; !hole {
+				all = all && girder(y+dy)
+			}
+		}
+		if all && girder(y+high-4) == girder(y+high-3) {
+			return high
+		}
+	}
+	return 0
+}
+
+// heaps puts back what of a heap is behind a bomb: between two parts of the
+// same height.
+func heaps(runs [][]run) {
+	const widest = pixelBombSize + 1
+	is := func(x int, h run) bool { return x < len(runs) && slices.Contains(runs[x], h) }
+	for x := range runs {
+		for _, h := range runs[x] {
+			if h.thick <= pieceHeight || is(x+1, h) {
+				continue
+			}
+			for to := x + 2; to <= x+widest; to++ {
+				if !is(to, h) {
+					continue
+				}
+				for c := x + 1; c < to; c++ {
+					runs[c] = append(slices.DeleteFunc(runs[c], func(r run) bool {
+						return r.top+r.thick > h.top-pieceHeight && r.top < h.top+h.thick
+					}), h)
+				}
+				break
+			}
+		}
+	}
 }
 
 // bridge puts back the girder behind ladders and bombs: between two whole
@@ -165,6 +230,30 @@ func underRopes(runs [][]run, ropes []rope, at func(x, y int) byte) {
 					runs[x] = append(keep, g)
 				}
 			}
+		}
+	}
+}
+
+// ropeTops gives the ropes up back their first turns, beside a girder's end:
+// they look like a piece of girder, but only as wide as the rope is.
+func ropeTops(runs [][]run, ropes []rope) {
+	const wide = 2
+	for i := range ropes {
+		r := &ropes[i]
+		top := int(r.Top) - pieceHeight
+		from := int(r.X) - 2
+		is := func(x int) bool {
+			return x >= 0 && x < len(runs) && slices.Contains(runs[x], run{top, pieceHeight})
+		}
+		for x := from; r.Up && top > 0 && x <= from+wide; x++ {
+			if is(x-1) || !is(x) || !is(x+1) || is(x+wide) {
+				continue
+			}
+			for c := x; c < x+wide; c++ {
+				runs[c] = slices.DeleteFunc(runs[c], func(o run) bool { return o == run{top, pieceHeight} })
+			}
+			r.Top = float64(top)
+			break
 		}
 	}
 }
@@ -319,7 +408,12 @@ const newLook = 3000
 func (k *Look) readBitmap(g *game.Game) {
 	b := g.Screen.Pixels
 	old, was := k.level, k.pixels
-	k.level, k.pixels = readPixels(b), *b
+	k.pixels = *b
+	if l := g.ShownLevel(); l.Shapes != nil && l.Shapes.Curtain != nil {
+		k.level = k.curtain.read(b)
+	} else {
+		k.level = readPixels(b)
+	}
 	sliding := slid(b, &was)
 	if old != nil && !sliding {
 		k.level.Bombs = steady(k.level.Bombs, old.Bombs)
@@ -333,9 +427,15 @@ func (k *Look) readBitmap(g *game.Game) {
 		}
 	}
 	if old == nil || !k.shown || changed > newLook && !sliding {
+		cells := k.curtain.cells
 		k.restart()
+		k.curtain.cells = cells
 	}
-	if k.power > 0 && !sliding {
+	switch {
+	case k.power == 0 || sliding || old == nil:
+	case k.curtain.hangs():
+		k.showUncovered(old)
+	default:
 		k.showPixelChanges(old)
 	}
 }

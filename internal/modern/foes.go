@@ -4,7 +4,9 @@ import (
 	"math"
 	"slices"
 
+	"jumpman/internal/cartridge"
 	"jumpman/internal/game"
+	"jumpman/internal/hazard"
 	"jumpman/internal/screen"
 )
 
@@ -31,6 +33,7 @@ type foe struct {
 	Awake       float64 // 0 to 1, smoothly
 	Heat        float64 // how much it flares up, 1 to 0
 	Trail       [16]point
+	Joints      joints // of one shaped as the player (puppets.go)
 }
 
 // foeKind is how a kind of hazard shows.
@@ -95,6 +98,18 @@ func hazardKinds() map[string][]*foeKind {
 			{first: slidingRung + 4, last: slidingRung + 4, middle: point{6, 1},
 				update: (*Look).updateMark, draw: (*Look).drawMark, light: (*Look).markLight},
 		},
+		"flakes": {{first: 0xA4, last: 0xC0, middle: point{6, 4}, harmless: true,
+			update: (*Look).updateFlake, draw: (*Look).drawFlake, light: (*Look).flakeLight}},
+		"shadows": {{first: 0xA4, last: 0xFC, middle: point{6, 5}, gone: (*Look).shadowGone,
+			update: (*Look).updateShadow, draw: (*Look).drawShadow, light: (*Look).shadowLight}},
+		"gunmen": {{first: 0xA4, last: 0xB8, middle: point{6, 5}, harmless: true, gone: (*Look).gunmanGone,
+			update: (*Look).updateGunman, draw: (*Look).drawGunman, light: (*Look).gunmanLight}},
+		"seekers": {{first: 0xA4, last: 0xB0, middle: point{6, 6},
+			update: (*Look).updateSeeker, draw: (*Look).drawSeeker, light: (*Look).seekerLight}},
+		"elevators": {{first: 0xA4, last: 0xA8, middle: point{12, 3}, harmless: true,
+			update: (*Look).updatePlatform, draw: (*Look).drawElevator, light: (*Look).platformLight}},
+		"keys": {{first: 0xA4, last: 0xA4, middle: point{6, 4},
+			update: (*Look).updateKey, draw: (*Look).drawKey, light: (*Look).keyLight}},
 		"gates": {prizeKind(0xA4)}, // the gates themselves aren't sprites (gates.go)
 	}
 }
@@ -108,7 +123,7 @@ func init() { // here, as the kinds' functions use the table
 // game's own table, which has them in order, is a step ahead of the screen on
 // some frames; then the screen still shows what it did.
 func (k *Look) readFoes(g *game.Game) {
-	level := g.Cartridge.Levels[g.Level-1]
+	level := g.ShownLevel()
 	k.foeKinds = k.foeKinds[:0]
 	for _, h := range level.Hazards {
 		k.foeKinds = append(k.foeKinds, foeKinds[h.Kind]...)
@@ -132,6 +147,11 @@ func (k *Look) readFoes(g *game.Game) {
 		}
 	}
 	k.foeSprites = append(k.foeSprites[:0], now...)
+}
+
+// hasHazard reports whether l has the hazard called name, with sprites or not.
+func hasHazard(l *cartridge.Level, name string) bool {
+	return slices.ContainsFunc(l.Hazards, func(h hazard.Config) bool { return h.Kind == name })
 }
 
 // kindOf is what a sprite with that pattern is on this level, or nil.

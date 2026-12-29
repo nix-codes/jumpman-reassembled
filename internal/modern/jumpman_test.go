@@ -23,10 +23,9 @@ func jumpman(t *testing.T) *cartridge.Cartridge {
 
 // All of Jumpman's levels, read from their pixels, are what the cartridge
 // draws: its bombs, its ladders and ropes, and its girders, those behind
-// ladders too. The levels in odd have places it doesn't read yet, where
-// shapes overlap or are heaped up: to be seen to as they get the modern look.
+// ladders too. The one in odd has girders under a rope read a line off.
 func TestReadPixels(t *testing.T) {
-	odd := map[string]bool{"13": true, "21": true, "22": true, "24": true, "25": true, "29": true}
+	odd := map[string]bool{"24": true}
 	jumpman(t).EachLevel(func(where string, cl *cartridge.Level) {
 		n, _, _ := strings.Cut(strings.TrimPrefix(where, "level "), ",")
 		if cl.Shapes == nil || odd[n] {
@@ -80,8 +79,17 @@ func TestReadPixels(t *testing.T) {
 							math.Mod(y+5-d.Top-d.Rung, 8) == 0
 					}
 				case "rope-up", "rope-down":
+					// Its first and last lines can be behind a girder.
+					behind := func(y int) bool { return y >= 0 && y < screen.PlayHeight && (l.Solid[y][p[0]+1] || l.Solid[y][p[0]+2]) }
+					top, bottom := p[1], p[1]+8
+					for top < bottom && behind(top) {
+						top++
+					}
+					for top < bottom && behind(bottom-1) {
+						bottom--
+					}
 					for _, r := range l.Ropes {
-						found = found || r.X == x+2 && r.Up == (s.Shape.Name == "rope-up") && r.Top <= max(y, 0) && r.Bottom >= min(y+8, screen.PlayHeight)
+						found = found || r.X == x+2 && r.Up == (s.Shape.Name == "rope-up") && r.Top <= max(float64(top), 0) && r.Bottom >= min(float64(bottom), screen.PlayHeight)
 					}
 				default:
 					continue

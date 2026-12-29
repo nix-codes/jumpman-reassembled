@@ -57,8 +57,8 @@ func playerSprite(s *screen.Screen) (at point, pattern byte, ok bool) {
 
 // playerSeen is how much of the player shows: the game fades him on level 15
 // (the hazard gates) by the colour of his sprites, grey, black and then none.
-func playerSeen(s *screen.Screen, original bool) float64 {
-	if original {
+func playerSeen(s *screen.Screen, fades bool) float64 {
+	if !fades {
 		return 1
 	}
 	for _, a := range s.Sprites {
@@ -225,7 +225,7 @@ func follow(at, old, target point, left, since *int) point {
 // landed from a jump. wind is level 12's.
 func (f *figure) update(g *game.Game, t float64, wind point) (landed bool) {
 	sprite, pattern, ok := playerSprite(&g.Screen)
-	seen := playerSeen(&g.Screen, g.Cartridge.Original)
+	seen := playerSeen(&g.Screen, !g.Cartridge.Original && hasHazard(g.ShownLevel(), "gates"))
 	if !ok {
 		f.Shown = false
 		return false

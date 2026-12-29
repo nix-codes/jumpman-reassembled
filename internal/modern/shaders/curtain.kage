@@ -1,0 +1,53 @@
+//kage:unit pixels
+
+// Level 25's curtain: folds of light that hang over the level, and part
+// around the player. Image 0 says how much of it there is, in its red.
+package main
+
+var Time float
+var Scale float // pixels a game pixel
+var Colour vec3
+var Power float
+var Shine float // 1 for what shines of it, 0 for what stands in the light
+
+func hash(p vec2) float {
+	q := fract(p * vec2(0.1031, 0.1137))
+	q += dot(q, q.yx+33.33)
+	return fract((q.x + q.y) * q.x * 7.13)
+}
+
+func noise(p vec2) float {
+	i := floor(p)
+	f := fract(p)
+	f = f * f * (3 - 2*f)
+	return mix(mix(hash(i), hash(i+vec2(1, 0)), f.x), mix(hash(i+vec2(0, 1)), hash(i+vec2(1, 1)), f.x), f.y)
+}
+
+func Fragment(dst vec4, src vec2, color vec4) vec4 {
+	there := imageSrc0At(src).r
+	if there < 0.004 {
+		return vec4(0)
+	}
+	p := (dst.xy - imageDstOrigin()) / Scale
+	// It hangs in folds, which sway, more at the foot.
+	sway := (noise(vec2(p.x*0.02+3, p.y*0.012-Time*0.22)) - 0.5) * (10 + p.y*0.10)
+	x := p.x + sway
+	fold := 0.5 + 0.5*sin(x*0.42+2.2*noise(vec2(x*0.05, 7)))
+	fine := 0.5 + 0.5*sin(x*1.9+1.3*noise(vec2(x*0.2, Time*0.1)))
+	drift := noise(vec2(x*0.03+Time*0.05, p.y*0.05-Time*0.16))
+	cover := smoothstep(0.22, 0.62, there)
+	// Where it parts, its hem glows.
+	hem := smoothstep(0.15, 0.45, there) * (1 - smoothstep(0.45, 0.75, there))
+	if Shine < 0.5 {
+		c := Colour * (0.14 + 0.36*fold*fold + 0.05*fine)
+		return vec4(c*cover, cover)
+	}
+	c := Colour * (0.012 + 0.035*pow(fold, 3) + 0.045*drift*fold + 0.008*fine)
+	// A pattern woven in: small lights, which come and go.
+	cell := vec2(floor(x/8), floor(p.y/8))
+	at := vec2(fract(x/8), fract(p.y/8)) - 0.5
+	twinkle := pow(0.5+0.5*sin(Time*1.4+hash(cell)*40), 6)
+	c += (Colour*0.7 + 0.2) * twinkle * 0.55 * smoothstep(0.14, 0.03, length(at))
+	c = c*cover + (Colour*0.9+0.05)*hem*(0.26+0.10*sin(Time*3+p.x*0.2+p.y*0.13))
+	return vec4(c*Power, cover)
+}

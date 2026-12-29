@@ -1,6 +1,8 @@
 package modern
 
 import (
+	"math"
+
 	"jumpman/internal/game"
 	"jumpman/internal/screen"
 )
@@ -25,6 +27,10 @@ type theme struct {
 	Motes                          rgb
 	Panel, PanelEdge               rgb
 	Letters, Digits, Lives         rgb
+
+	// Hidden is how much of what's in the level isn't seen, 0 to 1: level 28
+	// hides its bombs and its girders by turns, still there.
+	Hidden struct{ Girder, Ladder, Down, Bomb float64 }
 }
 
 var junior = theme{
@@ -63,11 +69,11 @@ const (
 
 // headquarters is Jumpman's theme for a level that shows its pixels in the
 // colours shown.
-func headquarters(shown *[16]byte) theme {
+func headquarters(shown *[16]byte, hidden *[16]float64) theme {
 	of := func(c int) rgb { return lights[shown[c]&0x0F] }
 	girder, ladder := of(pixelGirder), of(pixelLadder)
 	grey := rgb{0.12, 0.12, 0.14}
-	return theme{
+	t := theme{
 		Headquarters: true,
 		Girder:       girder, Ladder: ladder, Up: girder, Down: of(pixelWavy), Bomb: of(pixelBomb),
 		Beam: grey.mix(girder, 0.34), BeamDark: grey.mul(0.5).mix(girder, 0.12), Web: rgb{0.022, 0.020, 0.030},
@@ -79,21 +85,42 @@ func headquarters(shown *[16]byte) theme {
 		Panel:   rgb{0.035, 0.036, 0.170}, PanelEdge: lights[4],
 		Letters: rgb{0.86, 0.88, 1.0}, Digits: rgb{1, 1, 1}, Lives: lights[10],
 	}
+	h := &t.Hidden
+	h.Girder, h.Ladder, h.Down, h.Bomb = hidden[pixelGirder], hidden[pixelLadder], hidden[pixelWavy], hidden[pixelBomb]
+	return t
 }
 
-// themeOf is the theme of what g shows.
-func themeOf(g *game.Game) theme {
+// updateTheme sees to the theme of what g shows. A colour shown in the
+// backdrop's is hidden: it fades, in the colour it had.
+func (k *Look) updateTheme(g *game.Game) {
 	if g.Cartridge.Original {
-		return junior
+		k.theme = junior
+		return
 	}
-	return headquarters(g.Screen.PixelColours)
+	shown := g.Screen.PixelColours
+	unseen := func(c int) bool { return shown[c] <= 1 }
+	blank := unseen(pixelGirder) && unseen(pixelLadder) // all of it, at once
+	for c := range shown {
+		want := 1.0
+		if !unseen(c) {
+			k.hues[c], want = shown[c], 0
+		}
+		h := &k.hidden[c]
+		switch d := want - *h; {
+		case !k.shown || blank || math.Abs(d) < 0.09:
+			*h = want
+		default:
+			*h += math.Copysign(0.09, d)
+		}
+	}
+	k.theme = headquarters(&k.hues, &k.hidden)
 }
 
 // jumpmanTitle is the title of the cartridge of Jumpman's levels, and
-// jumpmanLevels how many of them have the modern look so far, from the first.
+// jumpmanLevels how many of them have the modern look, from the first: all.
 const (
 	jumpmanTitle  = "JM LEVELS FAITHFUL"
-	jumpmanLevels = 20
+	jumpmanLevels = 30
 )
 
 // showsJumpman reports whether g is at a level of Jumpman's that has the

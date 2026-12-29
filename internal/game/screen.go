@@ -179,5 +179,9 @@ func (g *Game) cartLevel() *cartridge.Level {
 	return l
 }
 
+// ShownLevel is the current level as the cartridge has it, for what shows the
+// game: the variant of it that's played, or its second screen.
+func (g *Game) ShownLevel() *cartridge.Level { return g.cartLevel() }
+
 // lastLevel is the cartridge's last level.
 func (g *Game) lastLevel() byte { return byte(len(g.Cartridge.Levels)) }
