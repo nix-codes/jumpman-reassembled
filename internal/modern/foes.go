@@ -83,6 +83,18 @@ func hazardKinds() map[string][]*foeKind {
 			{first: firstSwordPattern, last: lastSwordPattern, middle: point{6, 3}, harmless: true,
 				update: (*Look).updateSword, draw: (*Look).drawSword, light: (*Look).swordLight},
 		},
+		"platforms": {{first: 0xA4, last: 0xB0, middle: point{12, 3}, harmless: true,
+			update: (*Look).updatePlatform, draw: (*Look).drawPlatform, light: (*Look).platformLight}},
+		"roost": {{first: 0xA4, last: 0xC4, middle: point{6, 4},
+			update: (*Look).updateRoost, draw: (*Look).drawRoost, light: (*Look).roostLight}},
+		"balls": {{first: 0xA4, last: 0xB0, middle: point{6, 3},
+			update: (*Look).updateBall, draw: (*Look).drawBall, light: (*Look).ballLight}},
+		"slideladder": {
+			{first: slidingRungs, last: slidingRung, middle: point{6, 8}, harmless: true,
+				update: (*Look).updateSliding, draw: (*Look).drawSliding, light: (*Look).slidingLight},
+			{first: slidingRung + 4, last: slidingRung + 4, middle: point{6, 1},
+				update: (*Look).updateMark, draw: (*Look).drawMark, light: (*Look).markLight},
+		},
 		"gates": {prizeKind(0xA4)}, // the gates themselves aren't sprites (gates.go)
 	}
 }

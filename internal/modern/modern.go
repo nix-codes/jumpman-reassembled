@@ -1,7 +1,7 @@
 // Package modern shows the game with modern graphics: lights that cast
 // shadows, glow, particles, a jointed Jumpman who moves smoothly, over a
 // view of Jupiter. It's a prototype, for Jumpman Junior's 12 levels
-// and the first 15 of Jumpman's (JM LEVELS FAITHFUL), each game with a theme of
+// and the first 20 of Jumpman's (JM LEVELS FAITHFUL), each game with a theme of
 // its own (theme.go).
 //
 // It only reads the game, between frames: the game plays as it does with
