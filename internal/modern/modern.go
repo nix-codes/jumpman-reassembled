@@ -117,8 +117,10 @@ type Look struct {
 	added        []addedPart // the same, on Jumpman's levels
 	fx           effects
 	motes        []point
-	win          *win  // the winning screen, while it shows
-	over         *over // what follows a game, while it shows
+	win          *win   // the winning screen, while it shows
+	over         *over  // what follows a game, while it shows
+	title        *title // Jumpman's title, while it shows
+	manBehind    bool   // he's behind the title's sign
 	hud          hud
 	glyphs       glyphs
 	texts        glyphs // over.go's, of other sizes
@@ -171,7 +173,7 @@ const lastLevel = 12
 // play screen of one of Junior's levels, or of one of Jumpman's that has it.
 func Shows(g *game.Game) bool {
 	s := &g.Screen
-	return showsJumpman(g) || showsWin(g) || showsOver(g) || g.Cartridge.Original && g.Level >= 1 && g.Level <= lastLevel && s.On && s.Mode == screen.Play && !s.UseTextNames
+	return showsJumpman(g) || showsWin(g) || showsOver(g) || showsTitle(g) || g.Cartridge.Original && g.Level >= 1 && g.Level <= lastLevel && s.On && s.Mode == screen.Play && !s.UseTextNames
 }
 
 // Update moves the look on, after each frame of the game.
@@ -185,11 +187,11 @@ func (k *Look) Update(g *game.Game) {
 		k.foes, k.foeSprites, k.blasts, k.added = nil, nil, nil, nil
 		k.gates, k.relics, k.gateSeen = nil, nil, 0
 		k.guards, k.curtain, k.ice, k.cartLevel = nil, curtain{}, ice{}, nil
-		k.win, k.over = nil, nil
+		k.win, k.over, k.title = nil, nil, nil
 		return
 	}
 	if showsOver(g) {
-		k.win = nil
+		k.win, k.title = nil, nil
 		k.updateOver(g.Over())
 		return
 	}
@@ -197,8 +199,13 @@ func (k *Look) Update(g *game.Game) {
 		k.updateWin(g.Winning())
 		return
 	}
-	if k.win != nil || k.over != nil { // another player's level
-		k.win, k.over, k.shown = nil, nil, false
+	if showsTitle(g) {
+		k.manBehind = g.Screen.SpritesBehind
+		k.updateTitle(g)
+		return
+	}
+	if k.win != nil || k.over != nil || k.title != nil { // another player's level
+		k.win, k.over, k.title, k.shown = nil, nil, nil, false
 	}
 	k.updateTheme(g)
 	k.fx.theme = &k.theme

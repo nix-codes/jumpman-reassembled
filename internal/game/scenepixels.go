@@ -42,6 +42,7 @@ func (g *Game) scenePixels(s *scene.Screen, a *sceneAnims) {
 		g.Screen.PixelColours[c] = byte(c)
 	}
 	a.hues, a.letters = nil, nil
+	g.scene = new(Scene)
 	a.touch = new(pixel.Touch)
 	if s.KeepPlayer {
 		f := *was.(*pixelField)
@@ -63,6 +64,9 @@ func (g *Game) setPixel(x, y int, colour byte) {
 
 // scenePixelStep runs a step of a pixels screen's own.
 func (g *Game) scenePixelStep(st scene.Step, a *sceneAnims) {
+	if st.Print != nil {
+		g.scene.Texts = append(g.scene.Texts, *st.Print)
+	}
 	switch {
 	case st.Shapes != nil:
 		stamps, _ := st.Shapes.Stamps() // checked as the file was read
@@ -70,8 +74,10 @@ func (g *Game) scenePixelStep(st scene.Step, a *sceneAnims) {
 			pixel.Paint(g.Screen.Pixels, s)
 			a.touch.Paint(s)
 		}
+		g.scene.Shapes = append(g.scene.Shapes, stamps...)
 	case st.Fill != nil:
 		f := st.Fill
+		g.scene.Fills = append(g.scene.Fills, *f)
 		for y := f.Y; y < f.Y+f.Height; y++ {
 			for x := f.X; x < f.X+f.Width; x++ {
 				g.setPixel(x, y, byte(f.Colour))
@@ -132,7 +138,10 @@ func (g *Game) sceneTicker(t *scene.Ticker, a *sceneAnims) {
 		chars = append(chars, r.Chars...)
 		colours = append(colours, bytes.Repeat([]byte{byte(r.Colour)}, len(r.Chars))...)
 	}
+	g.scene.startTicker(t, a.letters)
+	defer func() { g.scene.Ticker = nil }()
 	for n := 1; n <= t.Length(a.letters); n++ {
+		g.scene.TickerFrame = n
 		for x := range t.Width {
 			at := t.In(n) - t.Width + x // in the text
 			for y := range h {

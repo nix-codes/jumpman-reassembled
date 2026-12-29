@@ -43,6 +43,7 @@ func (a *sceneAnims) startPlayer(g *Game, p *scene.Player) {
 	}
 	pl := a.player
 	pl.Player, pl.poses, pl.speed = p, nil, p.Speed
+	g.scene.Posed = false
 	pl.entry, pl.ticks = 0, 0
 	up := 0
 	if f := g.atariField(); f != nil { // a jolt goes on
@@ -70,6 +71,7 @@ func (a *sceneAnims) startPlayer(g *Game, p *scene.Player) {
 func (a *sceneAnims) startPoses(g *Game, poses []scene.Pose) {
 	pl := a.player
 	pl.Player, pl.poses = nil, poses
+	g.scene.Posed = true
 	pl.pose(g)
 	a.drawPlayer(g)
 }
@@ -170,6 +172,7 @@ func (a *sceneAnims) playerFrame(g *Game) {
 		up = a.jolt.Lines
 	}
 	a.field(g).up = up
+	g.scene.Jolted = up > 0
 	a.drawPlayer(g)
 }
 
@@ -183,6 +186,7 @@ func (g *Game) sceneLower(l *scene.Lower, a *sceneAnims) {
 			}
 		}
 		f.lower(l.X, l.Y+i*l.By, l.Width, l.Height, l.By)
+		g.scene.lowered(l, i)
 	}
 }
 

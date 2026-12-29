@@ -33,6 +33,7 @@ func (g *Game) runScene(sc scene.Scene) {
 
 // sceneRound runs a scene once.
 func (g *Game) sceneRound(sc scene.Scene, a *sceneAnims) {
+	defer func() { g.scene = nil }()
 	defer func() { // * and # too leave the joystick to the controller
 		if g.forced != nil {
 			a.endDemo(g)
@@ -399,6 +400,7 @@ func (g *Game) sceneScreen(s *scene.Screen, a *sceneAnims) {
 		g.scenePixels(s, a)
 		return
 	}
+	g.scene = nil
 	if s.Mode == scene.ModeTiles {
 		g.sceneTiles()
 		g.textNamesScreen(0) // in player 1's colours

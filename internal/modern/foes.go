@@ -171,6 +171,11 @@ func (k *Look) has(name string) bool {
 
 func (k *Look) updateFoes(g *game.Game) {
 	k.readFoes(g)
+	k.moveFoes()
+}
+
+// moveFoes moves them to where foeSprites are.
+func (k *Look) moveFoes() {
 	k.updateBlasts()
 	if len(k.foes) != len(k.foeSprites) {
 		for i := range k.foes {

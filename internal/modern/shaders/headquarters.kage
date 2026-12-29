@@ -10,6 +10,7 @@ var Scale float // pixels a game pixel
 var Look vec2   // the player's place, -1 to 1
 var Calm float  // 0 to 1: the share of the bombs taken
 var Bare float  // 1: without the command centers
+var Aside float // how far to the right the moons are, out of the title's way
 
 func hash(p vec2) float {
 	q := fract(p * vec2(0.1031, 0.1137))
@@ -139,9 +140,9 @@ func Fragment(dst vec4, src vec2, color vec4) vec4 {
 		tw := 0.6 + 0.4*sin(Time*(0.6+h)+h*200)
 		sky += vec3(0.75, 0.66, 0.6) * tw * (h - 0.92) * 9 * smoothstep(0.5, 0, distance(sp, at)) * smoothstep(80, 10, p.y)
 	}
-	io := moon(p, vec2(126, 30)-Look*1.0, 10, vec3(0.62, 0.50, 0.22))
+	io := moon(p, vec2(126+Aside, 30)-Look*1.0, 10, vec3(0.62, 0.50, 0.22))
 	sky = mix(sky, io.rgb, io.a)
-	europa := moon(p, vec2(160, 20)-Look*0.8, 4.5, vec3(0.50, 0.50, 0.55))
+	europa := moon(p, vec2(160+Aside, 20)-Look*0.8, 4.5, vec3(0.50, 0.50, 0.55))
 	sky = mix(sky, europa.rgb, europa.a)
 
 	a := lightning(1)

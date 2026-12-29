@@ -22,7 +22,8 @@ const (
 	leaping
 	jumpingUp
 	tumbling
-	lying // dead
+	lying   // dead
+	dancing // on the title's sign
 )
 
 // Player sprite patterns (data/tables.go and package game): the first of
@@ -50,7 +51,11 @@ func playerSprite(s *screen.Screen) (at point, pattern byte, ok bool) {
 		if y >= screen.Height {
 			return point{}, 0, false // parked off screen
 		}
-		return point{float64(a.X), float64(y)}, p, true
+		x := float64(a.X)
+		if a.Colour&screen.EarlyClock != 0 {
+			x -= 32
+		}
+		return point{x, float64(y)}, p, true
 	}
 	return point{}, 0, false
 }
@@ -160,6 +165,10 @@ func jointsOf(p pose, phase, t, rising float64) joints {
 		f, g := math.Sincos(t * 13)
 		return joints{Hip: point{0, 4.0}, Chest: point{0, 6.8}, Head: point{0.2, 8.8},
 			Feet: [2]point{{-2.6, 1.0 + f}, {2.6, 1.2 - f}}, Hands: [2]point{{-3.1, 7.8 + g}, {3.1, 7.6 - g}}}
+	case dancing: // to and fro, an arm up by turns
+		return joints{Hip: point{0.8 * sin, 3.7 - 0.3*math.Abs(cos)}, Chest: point{0.2 * sin, 6.8 - 0.3*math.Abs(cos)}, Head: point{0.5*sin + 0.2, 8.9 - 0.3*math.Abs(cos)},
+			Feet:  [2]point{{-2.2, max(0, 1.1*sin)}, {2.2, max(0, -1.1*sin)}},
+			Hands: [2]point{{-3.2, 7.3 + 2.4*sin}, {3.2, 7.3 - 2.4*sin}}}
 	case lying:
 		return joints{Hip: point{0, 4.0}, Chest: point{0.1, 7.0}, Head: point{0.5, 9.0},
 			Feet: [2]point{{-1.2, 0.2}, {1.5, 0.6}}, Hands: [2]point{{-2.2, 8.4}, {2.3, 5.2}}}
@@ -225,7 +234,9 @@ func follow(at, old, target point, left, since *int) point {
 // landed from a jump. wind is level 12's.
 func (f *figure) update(g *game.Game, t float64, wind point) (landed bool) {
 	sprite, pattern, ok := playerSprite(&g.Screen)
-	seen := playerSeen(&g.Screen, !g.Cartridge.Original && hasHazard(g.ShownLevel(), "gates"))
+	title := g.Scene() // or nil
+	seen := playerSeen(&g.Screen, title == nil && !g.Cartridge.Original && hasHazard(g.ShownLevel(), "gates"))
+	posed := title != nil && title.Posed
 	if !ok {
 		f.Shown = false
 		return false
@@ -242,7 +253,11 @@ func (f *figure) update(g *game.Game, t float64, wind point) (landed bool) {
 	f.Seen += max(-0.05, min(0.12, seen-f.Seen))
 	before := f.At
 	jumped := target.sub(f.target).len() > 10
-	f.At = follow(f.At, f.target, target, &f.left, &f.since)
+	if posed && !jumped {
+		f.At = f.At.lerp(target, 0.12) // his steps are few
+	} else {
+		f.At = follow(f.At, f.target, target, &f.left, &f.since)
+	}
 	f.target = target
 	f.Moved, f.From = jumped, before
 	if jumped {
@@ -257,6 +272,9 @@ func (f *figure) update(g *game.Game, t float64, wind point) (landed bool) {
 	f.was = f.Pose
 	var face float64
 	f.Pose, face = poseOf(pattern, &g.Jumpman)
+	if posed && f.Pose == climbing {
+		f.Pose = dancing
+	}
 	if face != 0 {
 		f.facing = face
 	}
@@ -265,6 +283,11 @@ func (f *figure) update(g *game.Game, t float64, wind point) (landed bool) {
 	switch f.Pose {
 	case running:
 		f.Phase -= math.Abs(moved.X) * 2 * math.Pi / stride
+		if posed { // on the spot, nearly
+			f.Phase -= 0.12
+		}
+	case dancing:
+		f.Phase += 0.13
 	case climbing:
 		f.Phase += moved.Y * 2 * math.Pi / 10
 	case riding:
@@ -307,7 +330,7 @@ func (f *figure) update(g *game.Game, t float64, wind point) (landed bool) {
 	// level 2 starts, they go round from 0 to 255: the sum is in a byte.
 	up := byte(g.Jumpman.Y) - 6 - byte(g.SpriteAttrs[8].Y)
 	was := f.Coming
-	f.Coming = (f.Pose == standing || f.Pose == climbing) && up < 10
+	f.Coming = title == nil && (f.Pose == standing || f.Pose == climbing) && up < 10
 	if f.Coming { // a tenth every 6 frames, smoothly
 		if !was {
 			f.Appear = 0

@@ -119,10 +119,10 @@ func (k *Look) Draw(dst *ebiten.Image, g *game.Game) error {
 		"Time": float32(k.time), "Scale": float32(l.scale), "Waves": waves, "Hurt": float32(k.hurt),
 		"Shift": []float32{float32(shake * math.Sin(k.time*71)), float32(shake * math.Sin(k.time*93+1))},
 	}, l.scene)
-	if k.over == nil || k.over.Melt != nil { // the others fill the screen
+	if k.title == nil && (k.over == nil || k.over.Melt != nil) { // the others fill the screen
 		l.finished.DrawImage(k.hud.img, nil)
 	}
-	if k.figure.Shown && k.figure.At.Y > screen.PlayHeight+2 {
+	if k.title == nil && k.figure.Shown && k.figure.At.Y > screen.PlayHeight+2 {
 		// Walking in along the bottom, he's in front of the panel.
 		l.shine.Clear()
 		k.drawFigure(canvas{img: l.finished, scale: l.scale}, canvas{img: l.shine, scale: l.scale})
@@ -217,9 +217,13 @@ func (k *Look) drawBack() {
 		if k.win != nil { // it has them in front
 			bare = 1
 		}
+		aside := float32(0)
+		if k.title != nil {
+			aside = 52
+		}
 		k.shade(k.layers.back, "headquarters", map[string]any{
 			"Time": float32(k.time), "Scale": float32(backScale), "Calm": float32(k.calm),
-			"Look": []float32{float32(at.X), float32(at.Y * 0.4)}, "Bare": bare,
+			"Look": []float32{float32(at.X), float32(at.Y * 0.4)}, "Bare": bare, "Aside": aside,
 		})
 		return
 	}
@@ -248,6 +252,9 @@ func (k *Look) drawFront() error {
 	}
 	if k.over != nil {
 		return k.drawOver(front, shine)
+	}
+	if k.title != nil {
+		return k.drawTitle(front, shine, k.manBehind)
 	}
 	k.drawStill(front, shine)
 	if err := k.drawLetters(front, shine); err != nil {
@@ -666,6 +673,7 @@ func (k *Look) drawLight() {
 	k.guardLights(light)
 	k.winLights(light)
 	k.overLights(light)
+	k.titleLights(light)
 	for _, f := range k.fx.flashes {
 		light(f.At, f.Colour.mul(f.Life/f.Total), f.Radius)
 	}
