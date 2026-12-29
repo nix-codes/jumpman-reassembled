@@ -45,12 +45,39 @@ func (b *bird) middle() point { return b.At.add(birdMiddle) }
 
 // updateStorm takes in the birds, and the wind from how they go.
 func (k *Look) updateStorm(s *screen.Screen, level byte) {
-	for i := range k.birds {
-		k.birds[i].Shown = false
-	}
 	if level != stormLevel {
 		k.birds, k.gust, k.wind = nil, point{}, point{}
 		return
+	}
+	k.moveBirds(s)
+	for i := range k.birds {
+		if k.gust != (point{}) {
+			// The original draws them for a wind that goes two across for
+			// one down. All the way round they'd leave the game's sprites.
+			k.birds[i].Turn += (0.6*(math.Atan2(k.gust.Y, k.gust.X)-math.Atan2(1, 2)) - k.birds[i].Turn) * 0.08
+		}
+	}
+
+	k.wind = k.wind.lerp(k.gust, 0.05)
+	k.blown = k.blown.add(k.wind)
+	if k.wind.len() < 0.3 {
+		return
+	}
+	for range 2 { // the air
+		v := k.wind.mul(between(1.6, 3.2))
+		at := point{between(-60, screen.Width), between(-40, screen.PlayHeight)}
+		k.fx.add(particle{At: at, V: v, Colour: airGlow.mul(between(0.08, 0.30)), Size: between(0.15, 0.35),
+			Life: between(24, 50), Streak: between(4, 9)})
+	}
+	for i := range k.motes {
+		k.motes[i] = k.motes[i].add(k.wind.mul(0.5 + 0.1*float64(i%5)))
+	}
+}
+
+// moveBirds takes in the birds, and how far they go in a step.
+func (k *Look) moveBirds(s *screen.Screen) {
+	for i := range k.birds {
+		k.birds[i].Shown = false
 	}
 	// The game changes the sprites' order on every other frame: a bird is
 	// the nearest to where it was.
@@ -75,11 +102,6 @@ func (k *Look) updateStorm(s *screen.Screen, level byte) {
 		b.target = at
 		b.Wing += (wing - b.Wing) * 0.4
 		b.Age++
-		if k.gust != (point{}) {
-			// The original draws them for a wind that goes two across for
-			// one down. All the way round they'd leave the game's sprites.
-			b.Turn += (0.6*(math.Atan2(k.gust.Y, k.gust.X)-math.Atan2(1, 2)) - b.Turn) * 0.08
-		}
 	}
 	keep := k.birds[:0]
 	for _, b := range k.birds {
@@ -88,21 +110,6 @@ func (k *Look) updateStorm(s *screen.Screen, level byte) {
 		}
 	}
 	k.birds = keep
-
-	k.wind = k.wind.lerp(k.gust, 0.05)
-	k.blown = k.blown.add(k.wind)
-	if k.wind.len() < 0.3 {
-		return
-	}
-	for range 2 { // the air
-		v := k.wind.mul(between(1.6, 3.2))
-		at := point{between(-60, screen.Width), between(-40, screen.PlayHeight)}
-		k.fx.add(particle{At: at, V: v, Colour: airGlow.mul(between(0.08, 0.30)), Size: between(0.15, 0.35),
-			Life: between(24, 50), Streak: between(4, 9)})
-	}
-	for i := range k.motes {
-		k.motes[i] = k.motes[i].add(k.wind.mul(0.5 + 0.1*float64(i%5)))
-	}
 }
 
 // atBird reports whether a player whose feet are at p is at a bird.

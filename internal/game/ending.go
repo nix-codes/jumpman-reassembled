@@ -93,6 +93,7 @@ func (g *Game) congratulations() {
 	g.clearNames()
 	g.displayOn()
 	g.printTexts(data.EndingText)
+	g.page = &Page{Kind: EndingPage}
 	g.drawCommands(data.EndingScene)
 	g.play(soundset.Ending)
 	s := g.ending()

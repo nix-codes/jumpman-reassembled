@@ -10,6 +10,7 @@ import (
 // ignored.
 func (g *Game) menu() {
 	g.textScreen()
+	g.page = &Page{Kind: MenuPage}
 	g.fill(g.names()[17*32:18*32], '_')
 	g.printTexts(data.MenuHelp)
 	g.printTexts(data.KeysHelp) // MENU_HELP runs on into KEYS_HELP

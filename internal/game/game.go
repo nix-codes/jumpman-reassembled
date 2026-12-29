@@ -148,6 +148,7 @@ type Game struct {
 	winning *Winning // the winning screen, while it shows
 	over    *Over    // what follows a game, while it shows
 	scene   *Scene   // a scene's pixels screen, while it shows
+	page    *Page    // the title, a menu or the like, while it shows (page.go)
 	// keyHeld is the keypad's key when last read for speedKey, and panelShown
 	// is while a turn is played, the status panel on the screen.
 	keyHeld byte

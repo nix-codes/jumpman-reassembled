@@ -94,8 +94,8 @@ func TestOver(t *testing.T) {
 	if len(entered) != 4 || !entered[-1] || !entered[2] {
 		t.Errorf("initials entered: %v", entered)
 	}
-	if k.over != nil || Shows(g) {
-		t.Error("it's still shown after its end")
+	if k.over != nil || k.page == nil {
+		t.Error("the menu doesn't take its place")
 	}
 }
 

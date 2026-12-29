@@ -266,7 +266,14 @@ func (k *Look) write(c canvas, s string, x, y, cell, size float64, col rgb) erro
 		if s[i] == ' ' {
 			continue
 		}
-		img, err := k.texts.get(s[i], c.scale*size/glyphSize)
+		scale := c.scale * size / glyphSize
+		if k.texts[scale] == nil {
+			if k.texts == nil {
+				k.texts = map[float64]*glyphs{}
+			}
+			k.texts[scale] = new(glyphs)
+		}
+		img, err := k.texts[scale].get(s[i], scale)
 		if err != nil {
 			return err
 		}

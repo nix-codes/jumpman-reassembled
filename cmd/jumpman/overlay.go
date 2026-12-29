@@ -6,6 +6,7 @@ import (
 
 	"jumpman/internal/cartridge"
 	"jumpman/internal/font"
+	"jumpman/internal/modern"
 	"jumpman/internal/screen"
 )
 
@@ -100,6 +101,28 @@ var (
 	selectedColour = screen.Palette[11] // light yellow
 )
 
+const overlayTitle = "DEBUG"
+
+var overlayHelp = [2]string{"N, P: NEXT, PREVIOUS", "F10: CLOSE"}
+
+func (o *overlay) items() [numItems]string {
+	lives := "OFF"
+	if o.infinite {
+		lives = "ON"
+	}
+	return [numItems]string{
+		itemLevel:  "LEVEL   < " + levelText(o.level) + " >",
+		itemLives:  "INFINITE LIVES " + lives,
+		itemResume: "RESUME",
+	}
+}
+
+// modern is the overlay for the modern graphics.
+func (o *overlay) modern() *modern.Box {
+	items := o.items()
+	return &modern.Box{Title: overlayTitle, Items: items[:], Picked: o.item, Help: overlayHelp[:]}
+}
+
 // draw paints the overlay onto the screen's pixels (RGBA, screen.Width
 // wide): the screen dimmed, and the menu in a box over it.
 func (o *overlay) draw(pix []byte) {
@@ -117,25 +140,16 @@ func (o *overlay) draw(pix []byte) {
 			setPixel(pix, x, y, c)
 		}
 	}
-	text(pix, boxCol+9, boxRow+1, "DEBUG", textColour)
-	lives := "OFF"
-	if o.infinite {
-		lives = "ON"
-	}
-	items := [numItems]string{
-		itemLevel:  "LEVEL   < " + levelText(o.level) + " >",
-		itemLives:  "INFINITE LIVES " + lives,
-		itemResume: "RESUME",
-	}
-	for i, s := range items {
+	text(pix, boxCol+9, boxRow+1, overlayTitle, textColour)
+	for i, s := range o.items() {
 		c, mark := textColour, "  "
 		if i == o.item {
 			c, mark = selectedColour, "> "
 		}
 		text(pix, boxCol+1, boxRow+3+i, mark+s, c)
 	}
-	text(pix, boxCol+1, boxRow+7, "N, P: NEXT, PREVIOUS", textColour)
-	text(pix, boxCol+1, boxRow+8, "F10: CLOSE", textColour)
+	text(pix, boxCol+1, boxRow+7, overlayHelp[0], textColour)
+	text(pix, boxCol+1, boxRow+8, overlayHelp[1], textColour)
 }
 
 func levelText(n byte) string { return fmt.Sprintf("%2d", n) }

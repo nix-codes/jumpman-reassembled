@@ -330,7 +330,7 @@ func (f *figure) update(g *game.Game, t float64, wind point) (landed bool) {
 	// level 2 starts, they go round from 0 to 255: the sum is in a byte.
 	up := byte(g.Jumpman.Y) - 6 - byte(g.SpriteAttrs[8].Y)
 	was := f.Coming
-	f.Coming = title == nil && (f.Pose == standing || f.Pose == climbing) && up < 10
+	f.Coming = title == nil && g.Page() == nil && (f.Pose == standing || f.Pose == climbing) && up < 10
 	if f.Coming { // a tenth every 6 frames, smoothly
 		if !was {
 			f.Appear = 0

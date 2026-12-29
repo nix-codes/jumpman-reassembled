@@ -120,10 +120,13 @@ type Look struct {
 	win          *win   // the winning screen, while it shows
 	over         *over  // what follows a game, while it shows
 	title        *title // Jumpman's title, while it shows
+	page         *page  // another screen that isn't a level, while it shows
+	carts        *carts // the cartridge menu, while it shows
+	box          *Box   // over everything, while it's drawn
 	manBehind    bool   // he's behind the title's sign
 	hud          hud
 	glyphs       glyphs
-	texts        glyphs // over.go's, of other sizes
+	texts        map[float64]*glyphs // those of write, by their scale
 
 	shaders    map[string]*ebiten.Shader
 	glow       *ebiten.Image
@@ -160,6 +163,7 @@ type layers struct {
 	size                          image.Point
 	scale                         float64
 	back, light                   *ebiten.Image // small
+	backWas                       *ebiten.Image // the backdrop that goes, if any
 	backFull, lightFull           *ebiten.Image
 	girders, neon                 *ebiten.Image // the level itself, drawn once
 	front, shine, scene, finished *ebiten.Image
@@ -170,10 +174,11 @@ type layers struct {
 const lastLevel = 12
 
 // Shows reports whether g is at what the modern look is made for: the
-// play screen of one of Junior's levels, or of one of Jumpman's that has it.
+// play screen of one of Junior's levels, or of one of Jumpman's that has it, and
+// the screens around them.
 func Shows(g *game.Game) bool {
 	s := &g.Screen
-	return showsJumpman(g) || showsWin(g) || showsOver(g) || showsTitle(g) || g.Cartridge.Original && g.Level >= 1 && g.Level <= lastLevel && s.On && s.Mode == screen.Play && !s.UseTextNames
+	return showsPage(g) || showsJumpman(g) || showsWin(g) || showsOver(g) || showsTitle(g) || g.Cartridge.Original && g.Level >= 1 && g.Level <= lastLevel && s.On && s.Mode == screen.Play && !s.UseTextNames
 }
 
 // Update moves the look on, after each frame of the game.
@@ -187,8 +192,15 @@ func (k *Look) Update(g *game.Game) {
 		k.foes, k.foeSprites, k.blasts, k.added = nil, nil, nil, nil
 		k.gates, k.relics, k.gateSeen = nil, nil, 0
 		k.guards, k.curtain, k.ice, k.cartLevel = nil, curtain{}, ice{}, nil
-		k.win, k.over, k.title = nil, nil, nil
+		k.win, k.over, k.title, k.page, k.carts = nil, nil, nil, nil, nil
 		return
+	}
+	if showsPage(g) {
+		k.updatePage(g)
+		return
+	}
+	if k.page != nil || k.carts != nil { // a level, or what follows one
+		k.page, k.carts, k.shown = nil, nil, false
 	}
 	if showsOver(g) {
 		k.win, k.title = nil, nil

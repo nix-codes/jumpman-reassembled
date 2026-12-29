@@ -86,6 +86,7 @@ func (g *Game) titleScreen() {
 	g.textScreen()
 	copy(g.Screen.Patterns[0][0x80*8:], data.TitleTileBytes()[:0x40*8])
 	g.printTexts(data.TitleStrings)
+	g.page = &Page{Kind: TitlePage}
 }
 
 // PRINT_STRINGS: writes texts to the name table.
@@ -108,7 +109,7 @@ const (
 // BIOS font, white text and yellow graphics on dark blue.
 func (g *Game) textScreen() {
 	g.clearScreen()
-	g.field = nil
+	g.field, g.page = nil, nil
 	g.Screen.Reset()
 	font.LoadASCII(&g.Screen.Patterns[0])
 	colours := g.Screen.Colours[0][:] // a byte for each 8 characters

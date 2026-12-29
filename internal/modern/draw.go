@@ -34,7 +34,7 @@ func (l *layers) resize(scale float64) {
 	if l.size == size {
 		return
 	}
-	for _, i := range append(append([]*ebiten.Image{l.back, l.light, l.backFull, l.lightFull, l.girders, l.neon,
+	for _, i := range append(append([]*ebiten.Image{l.back, l.backWas, l.light, l.backFull, l.lightFull, l.girders, l.neon,
 		l.front, l.shine, l.scene, l.finished}, l.bloom...), l.bloomTmp...) {
 		if i != nil {
 			i.Deallocate()
@@ -71,7 +71,10 @@ func (k *Look) shade(dst *ebiten.Image, shader string, uniforms map[string]any, 
 
 // Draw draws the game's screen into dst, as large as fits, in the middle.
 // The game must be at something the look Shows, after an Update.
-func (k *Look) Draw(dst *ebiten.Image, g *game.Game) error {
+func (k *Look) Draw(dst *ebiten.Image, g *game.Game) error { return k.draw(dst, g.Screen.Names()) }
+
+// draw is Draw, with what's written on the play screen.
+func (k *Look) draw(dst *ebiten.Image, names *screen.Names) error {
 	if err := k.load(); err != nil {
 		return err
 	}
@@ -81,6 +84,10 @@ func (k *Look) Draw(dst *ebiten.Image, g *game.Game) error {
 	old := l.size
 	if l.resize(max(1, min(fit, maxScale))); l.size != old {
 		k.drawn = nil
+		for _, t := range k.texts {
+			t.free()
+		}
+		k.texts = nil
 	}
 	look := k.theme // but for the bombs, whose colour changes on some levels
 	look.Bomb, look.Defused, look.Hidden.Bomb, look.Hidden.Down = rgb{}, rgb{}, 0, 0
@@ -88,7 +95,7 @@ func (k *Look) Draw(dst *ebiten.Image, g *game.Game) error {
 		k.drawLevel()
 		k.drawn, k.drawnTheme = k.level, look
 	}
-	if err := k.hud.update(g.Screen.Names(), l.size, l.scale, &k.theme); err != nil {
+	if err := k.hud.update(names, l.size, l.scale, &k.theme); err != nil {
 		return err
 	}
 
@@ -119,14 +126,19 @@ func (k *Look) Draw(dst *ebiten.Image, g *game.Game) error {
 		"Time": float32(k.time), "Scale": float32(l.scale), "Waves": waves, "Hurt": float32(k.hurt),
 		"Shift": []float32{float32(shake * math.Sin(k.time*71)), float32(shake * math.Sin(k.time*93+1))},
 	}, l.scene)
-	if k.title == nil && (k.over == nil || k.over.Melt != nil) { // the others fill the screen
+	bare := k.title != nil || k.page != nil || k.carts != nil // without the panel
+	if !bare && (k.over == nil || k.over.Melt != nil) {       // the others fill the screen
 		l.finished.DrawImage(k.hud.img, nil)
 	}
-	if k.title == nil && k.figure.Shown && k.figure.At.Y > screen.PlayHeight+2 {
+	if !bare && k.figure.Shown && k.figure.At.Y > screen.PlayHeight+2 {
 		// Walking in along the bottom, he's in front of the panel.
 		l.shine.Clear()
 		k.drawFigure(canvas{img: l.finished, scale: l.scale}, canvas{img: l.shine, scale: l.scale})
 		l.finished.DrawImage(l.shine, &ebiten.DrawImageOptions{Blend: ebiten.BlendLighter})
+	}
+
+	if err := k.drawBox(canvas{img: l.finished, scale: l.scale}); err != nil {
+		return err
 	}
 
 	dst.Clear()
@@ -208,11 +220,30 @@ func (k *Look) drawLevel() {
 }
 
 func (k *Look) drawBack() {
+	l := &k.layers
+	c := k.carts
+	if c == nil || c.Turn == 0 {
+		k.shadeBack(l.back, k.theme.Headquarters)
+		return
+	}
+	// The cartridge menu's goes over into another.
+	if l.backWas == nil {
+		l.backWas = ebiten.NewImage(l.back.Bounds().Dx(), l.back.Bounds().Dy())
+	}
+	k.shadeBack(l.back, k.theme.Headquarters)
+	k.shadeBack(l.backWas, c.last)
+	o := &ebiten.DrawImageOptions{}
+	o.ColorScale.ScaleAlpha(float32(c.Turn))
+	l.back.DrawImage(l.backWas, o)
+}
+
+// shadeBack draws a game's backdrop: Headquarters, or the Substation.
+func (k *Look) shadeBack(dst *ebiten.Image, headquarters bool) {
 	at := point{}
 	if k.figure.Shown {
 		at = point{k.figure.At.X/screen.Width*2 - 1, k.figure.At.Y/screen.PlayHeight*2 - 1}
 	}
-	if k.theme.Headquarters {
+	if headquarters {
 		bare := float32(0)
 		if k.win != nil { // it has them in front
 			bare = 1
@@ -220,8 +251,10 @@ func (k *Look) drawBack() {
 		aside := float32(0)
 		if k.title != nil {
 			aside = 52
+		} else if k.page != nil && k.page.Kind == game.GameMenuPage || k.carts != nil { // their headings are wider
+			aside = 104
 		}
-		k.shade(k.layers.back, "headquarters", map[string]any{
+		k.shade(dst, "headquarters", map[string]any{
 			"Time": float32(k.time), "Scale": float32(backScale), "Calm": float32(k.calm),
 			"Look": []float32{float32(at.X), float32(at.Y * 0.4)}, "Bare": bare, "Aside": aside,
 		})
@@ -231,7 +264,7 @@ func (k *Look) drawBack() {
 	if k.dark { // the lights come back as the bombs are taken
 		powered = 0.45 * k.calm * k.calm
 	}
-	k.shade(k.layers.back, "background", map[string]any{
+	k.shade(dst, "background", map[string]any{
 		"Powered": float32(powered),
 		"Storm":   float32(min(1, k.wind.len())), "Blown": []float32{float32(k.blown.X), float32(k.blown.Y)},
 		"Time": float32(k.time), "Scale": float32(backScale), "Calm": float32(k.calm),
@@ -246,6 +279,12 @@ func (k *Look) drawFront() error {
 	l.front.Clear()
 	l.shine.Clear()
 	front, shine := canvas{img: l.front, scale: l.scale}, canvas{img: l.shine, scale: l.scale}
+	if k.page != nil {
+		return k.drawPage(front, shine)
+	}
+	if k.carts != nil {
+		return k.drawCarts(front, shine)
+	}
 	if k.win != nil {
 		k.drawWin(front, shine)
 		return nil
@@ -674,6 +713,8 @@ func (k *Look) drawLight() {
 	k.winLights(light)
 	k.overLights(light)
 	k.titleLights(light)
+	k.pageLights(light)
+	k.cartLights(light)
 	for _, f := range k.fx.flashes {
 		light(f.At, f.Colour.mul(f.Life/f.Total), f.Radius)
 	}

@@ -117,7 +117,7 @@ func TestTitleLeft(t *testing.T) {
 		play(t, r, &k, frame)
 		in[0].FireLeft = true
 		play(t, r, &k, 10)
-		if r.Game.Scene() != nil || k.title != nil || Shows(r.Game) {
+		if r.Game.Scene() != nil || k.title != nil || k.page == nil {
 			t.Errorf("after frame %d the title is still there", frame)
 		}
 	}

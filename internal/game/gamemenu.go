@@ -40,6 +40,7 @@ func (g *Game) pixelScreen() *screen.Bitmap {
 	g.updateSprites()
 	g.Screen.Reset()
 	g.Screen.Mode = screen.Play
+	g.page = nil
 	g.setBackdrop(menuBackdrop)
 	g.clearNames()
 	pix := new(screen.Bitmap)
@@ -72,12 +73,15 @@ func (g *Game) gameMenu() {
 	m := g.Cartridge.Menu
 	g.clearScreen()
 	pix := g.pixelScreen()
+	page := &Page{Kind: GameMenuPage, Games: m, Picked: -1}
+	g.page = page
 	g.play(soundset.MenuOpen)
 	picked := -1 // as there, none until one is asked for
 	stick, fire := byte(0xFF), byte(0xFF)
 	waitUp := true // the key that came here is still down
 	for tick := 0; ; tick++ {
-		drawGameMenu(pix, m, picked, cycleHues[tick/cycleFrames%len(cycleHues)][0])
+		page.Picked, page.Hue = picked, cycleHues[tick/cycleFrames%len(cycleHues)][0]
+		drawGameMenu(pix, m, picked, page.Hue)
 		g.waitFrames(1)
 		g.idleTick()
 		g.Rand.Next()
@@ -112,6 +116,7 @@ func (g *Game) gameMenu() {
 
 	const question = "NUMBER OF PLAYERS?"
 	tallText(g.pixelScreen(), centred(len(question)), menuPlayersLine, question, menuPlayers)
+	g.page = &Page{Kind: PlayersPage}
 	var players byte
 	for players == 0 || players >= 5 {
 		players = g.waitNewKey()

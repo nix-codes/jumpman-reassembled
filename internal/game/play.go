@@ -32,6 +32,7 @@ func (g *Game) playAgain() {
 // the tiles and sprites loaded, the flags cleared but DrawLevel.
 func (g *Game) setUpPlay() {
 	g.clearScreen()
+	g.page = nil
 	g.MuxSprites = true
 	// GAME_FLAGS: all clear but DrawLevel.
 	g.Flags = flags{DrawLevel: true}

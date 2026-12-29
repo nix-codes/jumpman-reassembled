@@ -30,6 +30,7 @@ func (g *Game) highScores() {
 	g.clearNames()
 	g.displayOn()
 	g.printTexts(data.TotalScoreText)
+	g.page = &Page{Kind: TotalScorePage}
 	g.drawScoreAt(11*32 + 20)
 	g.play(soundset.HighScores)
 	g.waitFrames(280)
@@ -38,6 +39,7 @@ func (g *Game) highScores() {
 	g.Screen.ColourSet = 3 // player 4's
 	g.clearNames()
 	g.printTexts(data.HighScoresText)
+	g.page = &Page{Kind: HighScoresPage}
 
 	// Find the score's place: before the first entry that is unused or
 	// lower. An equal score goes after.

@@ -85,6 +85,7 @@ func (g *Game) getReady() {
 	g.clearNames()
 	copy(g.names()[11*32+6:], data.GetReadyText)
 	g.names()[11*32+14] = '1' + p
+	g.page = &Page{Kind: GetReadyPage}
 	g.displayOn()
 	g.delayFrames(180)
 	g.levelScreen()
@@ -95,12 +96,14 @@ func (g *Game) getReady() {
 func (g *Game) textNamesScreen(p int) {
 	g.Screen.Reset()
 	g.Screen.UseTextNames = true
+	g.page = nil
 	g.Screen.ColourSet = p
 }
 
 // LEVEL_SCREEN: sets up the play screen: Graphics II, and the level's
 // backdrop colour.
 func (g *Game) levelScreen() {
+	g.page = nil
 	g.Screen.Reset()
 	g.Screen.Mode = screen.Play
 	if g.Level == 0 {

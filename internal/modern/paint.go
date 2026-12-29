@@ -73,6 +73,21 @@ func (c canvas) polygon(ps []point, col color.Color) {
 	vector.FillPath(c.img, &p, &vector.FillOptions{}, o)
 }
 
+// shape fills outlines, but the holes among them.
+func (c canvas) shape(outlines [][]point, col color.Color) {
+	var p vector.Path
+	for _, ps := range outlines {
+		p.MoveTo(c.f(ps[0].X), c.f(ps[0].Y))
+		for _, q := range ps[1:] {
+			p.LineTo(c.f(q.X), c.f(q.Y))
+		}
+		p.Close()
+	}
+	o := &vector.DrawPathOptions{AntiAlias: true}
+	o.ColorScale.ScaleWithColor(c.faded(col))
+	vector.FillPath(c.img, &p, &vector.FillOptions{FillRule: vector.FillRuleEvenOdd}, o)
+}
+
 func (c canvas) circle(at point, r float64, col color.Color) {
 	vector.FillCircle(c.img, c.f(at.X), c.f(at.Y), c.f(r), c.faded(col), true)
 }

@@ -23,9 +23,9 @@
 // or off, Enter (or Z, X) chooses, F10 or Escape closes it. N and P go to
 // the next level and the one before, with the lives and score as they are.
 //
-// -modern shows Jumpman Junior's 12 levels with modern graphics
-// (package modern) and modern sound (package
-// modernsound), and the 30 of JM LEVELS FAITHFUL with modern graphics;
+// -modern shows Jumpman Junior with modern graphics (package modern), and its
+// 12 levels with modern sound (package modernsound), and JM LEVELS FAITHFUL
+// with modern graphics, the menus included;
 // F9 fades between them and the original's at any time.
 // The game itself is the same. With -headless too, a window opens for a
 // moment: the graphics need the graphics card.
@@ -71,7 +71,7 @@ func main() {
 	speed := flag.Int("speed", 3, "with -level, the player's speed, 1-8 (frames between game-speed ticks)")
 	lives := flag.Int("lives", 0, "with -level, the lives the player starts with, 1-9 (default the cartridge's: 4, or 7 for JM LEVELS FAITHFUL), which choose among a level's variants")
 	report := flag.Bool("report", false, "with -cartridge, print how its levels drawn in pixels fit the ColecoVision, and exit")
-	modernLook := flag.Bool("modern", false, "show Jumpman Junior's 12 levels with modern graphics and sound, and JM LEVELS FAITHFUL's 30 with modern graphics (F9 toggles)")
+	modernLook := flag.Bool("modern", false, "show Jumpman Junior and JM LEVELS FAITHFUL with modern graphics, and Junior's 12 levels with modern sound (F9 toggles)")
 	flag.Parse()
 
 	m := newMachine()
@@ -208,7 +208,7 @@ type machine struct {
 // showsModern reports whether the screen shows the modern graphics now, if
 // only faintly.
 func (m *machine) showsModern() bool {
-	return m.fade.at > 0 && !m.picking && !m.menu.open && modern.Shows(m.game.Game)
+	return m.fade.at > 0 && (m.picking || modern.Shows(m.game.Game))
 }
 
 func newMachine() *machine {
@@ -293,6 +293,7 @@ func (m *machine) Update() error {
 				}
 			}
 		}
+		m.look.UpdateCarts(m.pick.modern())
 		return nil
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) && !m.menu.open {
@@ -357,10 +358,10 @@ var menuKeys = map[ebiten.Key]menuKey{
 func (m *machine) Draw(dst *ebiten.Image) {
 	m.fade.drawn = true
 	if m.showsModern() && m.large { // else Layout enlarges it on the next frame
-		err := m.look.Draw(dst, m.game.Game)
+		err := m.drawModern(dst)
 		if err == nil {
 			if over := m.fade.classic(); over > 0 {
-				m.game.Game.Screen.Render(m.pixels)
+				m.renderClassic()
 				m.drawClassic(dst, over)
 			}
 			return
@@ -369,14 +370,7 @@ func (m *machine) Draw(dst *ebiten.Image) {
 		m.modern = false
 		m.fade.set(false)
 	}
-	if m.picking {
-		m.pick.draw(m.pixels)
-	} else {
-		m.game.Game.Screen.Render(m.pixels)
-		if m.menu.open {
-			m.menu.draw(m.pixels)
-		}
-	}
+	m.renderClassic()
 	if dst.Bounds().Dx() == screen.Width && dst.Bounds().Dy() == screen.Height {
 		dst.WritePixels(m.pixels)
 		return
@@ -384,6 +378,29 @@ func (m *machine) Draw(dst *ebiten.Image) {
 	// The screen is still as large as the modern graphics had it: Layout
 	// changes it on the next frame.
 	m.drawClassic(dst, 1)
+}
+
+// drawModern draws what shows, the menus too, with the modern graphics.
+func (m *machine) drawModern(dst *ebiten.Image) error {
+	switch {
+	case m.picking:
+		return m.look.DrawCarts(dst)
+	case m.menu.open:
+		return m.look.DrawBox(dst, m.game.Game, m.menu.modern())
+	}
+	return m.look.Draw(dst, m.game.Game)
+}
+
+// renderClassic draws the same as the original's screen, into m.pixels.
+func (m *machine) renderClassic() {
+	if m.picking {
+		m.pick.draw(m.pixels)
+		return
+	}
+	m.game.Game.Screen.Render(m.pixels)
+	if m.menu.open {
+		m.menu.draw(m.pixels)
+	}
 }
 
 // drawClassic draws m.pixels over dst, a larger screen, as Ebitengine scales

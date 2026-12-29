@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"jumpman/internal/cartridge"
+	"jumpman/internal/modern"
 	"jumpman/internal/screen"
 )
 
@@ -95,6 +96,31 @@ func (c *cartMenu) press(k menuKey) *cartridge.Cartridge {
 	return nil
 }
 
+const cartTitle = "CHOOSE A CARTRIDGE"
+
+var cartHelp = [2]string{"ARROWS CHOOSE, ENTER PLAYS", "ESCAPE COMES BACK HERE"}
+
+// levelsText is how many levels cart has.
+func levelsText(cart *cartridge.Cartridge) string {
+	if len(cart.Levels) == 1 {
+		return "1 LEVEL"
+	}
+	return fmt.Sprintf("%d LEVELS", len(cart.Levels))
+}
+
+// modern is the menu for the modern graphics.
+func (c *cartMenu) modern() modern.Carts {
+	end := min(len(c.carts), c.top+cartShown)
+	show := modern.Carts{Heading: cartTitle, Picked: c.item - c.top, Above: c.top > 0, Below: end < len(c.carts), Help: cartHelp[:]}
+	if c.problem != "" {
+		show.Problem = problemLines(c.problem)
+	}
+	for _, cart := range c.carts[c.top:end] {
+		show.Items = append(show.Items, modern.CartItem{Cart: cart, Name: cart.Title, Notes: levelsText(cart)})
+	}
+	return show
+}
+
 // draw paints the menu over the whole screen.
 func (c *cartMenu) draw(pix []byte) {
 	for i := 0; i < len(pix); i += 4 {
@@ -105,7 +131,7 @@ func (c *cartMenu) draw(pix []byte) {
 			text(pix, 0, i, line, problemColour)
 		}
 	}
-	centre(pix, cartTitleRow, "CHOOSE A CARTRIDGE", textColour)
+	centre(pix, cartTitleRow, cartTitle, textColour)
 	for i := c.top; i < min(len(c.carts), c.top+cartShown); i++ {
 		row := cartListRow + 3*(i-c.top)
 		colour, mark := textColour, "  "
@@ -114,11 +140,7 @@ func (c *cartMenu) draw(pix []byte) {
 		}
 		cart := c.carts[i]
 		text(pix, 1, row, mark+cart.Title, colour)
-		levels := fmt.Sprintf("%d LEVELS", len(cart.Levels))
-		if len(cart.Levels) == 1 {
-			levels = "1 LEVEL"
-		}
-		text(pix, 3, row+1, levels, dimColour)
+		text(pix, 3, row+1, levelsText(cart), dimColour)
 	}
 	if c.top > 0 {
 		text(pix, 30, cartListRow, "^", dimColour)
@@ -126,8 +148,8 @@ func (c *cartMenu) draw(pix []byte) {
 	if c.top+cartShown < len(c.carts) {
 		text(pix, 30, cartListRow+3*cartShown-3, "v", dimColour)
 	}
-	centre(pix, cartHelpRow, "ARROWS CHOOSE, ENTER PLAYS", textColour)
-	centre(pix, cartHelpRow+1, "ESCAPE COMES BACK HERE", dimColour)
+	centre(pix, cartHelpRow, cartHelp[0], textColour)
+	centre(pix, cartHelpRow+1, cartHelp[1], dimColour)
 }
 
 // centre writes s centred on row.

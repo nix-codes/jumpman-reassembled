@@ -104,14 +104,19 @@ const (
 	glyphSize = 9
 )
 
+// free lets go of them.
+func (g *glyphs) free() {
+	for _, i := range g.imgs {
+		i.Deallocate()
+	}
+	if g.face != nil {
+		g.face.Close()
+	}
+}
+
 func (g *glyphs) get(n byte, scale float64) (*ebiten.Image, error) {
 	if g.scale != scale {
-		for _, i := range g.imgs {
-			i.Deallocate()
-		}
-		if g.face != nil {
-			g.face.Close()
-		}
+		g.free()
 		face, err := opentype.NewFace(hudFont(), &opentype.FaceOptions{Size: glyphSize * scale, DPI: 72, Hinting: font.HintingNone})
 		if err != nil {
 			return nil, err
