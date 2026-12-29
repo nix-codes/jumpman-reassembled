@@ -95,6 +95,7 @@ func (b *band) cue(c cue) {
 		b.drone.level.to = 1
 	}
 	b.drone.calm.to = c.Calm
+	b.drone.key = math.Exp2(c.Key / 12)
 }
 
 // drum is a big drum, tuned to the chord.
@@ -368,6 +369,7 @@ func (w *wind) next(n noise) (left, right float64) {
 type drone struct {
 	level smooth
 	calm  glide
+	key   float64 // what its pitches are multiplied by
 	low   [4]osc
 	over  [3]osc
 	slow  [3]osc
@@ -385,15 +387,15 @@ func (d *drone) next(n noise) (left, right float64) {
 		return 0, 0
 	}
 	calm := d.calm.next()
-	a := d.low[0].saw(55*0.9985) + d.low[1].saw(82.41)*0.55
-	b := d.low[2].saw(55*1.0018) + d.low[3].saw(82.41*1.0021)*0.55
+	a := d.low[0].saw(55*d.key*0.9985) + d.low[1].saw(82.41*d.key)*0.55
+	b := d.low[2].saw(55*d.key*1.0018) + d.low[3].saw(82.41*d.key*1.0021)*0.55
 	cut := 130 + 45*d.slow[0].sine(0.07) + 520*calm
 	left = d.left.lowpass(a, cut, 0.9)
 	right = d.right.lowpass(b, cut*1.07, 0.9)
 	wind := d.wind.bandpass(n.next(), 420+190*d.slow[1].sine(0.11), 1.6) * (0.35 + 0.2*d.slow[2].sine(0.17))
 	air := 0.0
 	for i, m := range [3]int{61, 64, 71} {
-		air += d.over[i].sine(midi(m))
+		air += d.over[i].sine(midi(m) * d.key)
 	}
 	air *= calm * 0.09
 	return (left + wind*0.5 + air) * 0.042 * level, (right + wind*0.4 + air) * 0.042 * level

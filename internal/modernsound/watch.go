@@ -79,6 +79,7 @@ type cue struct {
 
 	PlayerPan, BulletPan float64
 	Drone                bool
+	Key                  float64 // the drone's, in semitones up from Junior's
 	Calm                 float64
 }
 
@@ -140,13 +141,23 @@ type watcher struct {
 	bullet  int     // the last one fired
 	player  float64 // where he was heard the frame before
 	stones  [stoneCount]stone
+	jumpman *jmWatcher // instead, if it's Jumpman
 }
 
 func (w *watcher) watch(g *game.Game) cue {
 	var c cue
 	if g != w.game {
 		*w = watcher{game: g}
+		if isJumpman(g) {
+			w.jumpman = newJMWatcher(g)
+		}
 		c.Reset = true
+	}
+	if w.jumpman != nil {
+		reset := c.Reset
+		c = w.jumpman.watch(g)
+		c.Reset = reset
+		return c
 	}
 	now := areas(g)
 	was := w.was
@@ -311,18 +322,17 @@ func (w *watcher) landed() float64 {
 }
 
 // areas is what each of the driver's sound areas plays, as the BIOS would
-// have them in RAM: a byte with the sound in bits 0-5, or $FF for none;
+// have them in RAM: the sound, whose number there is cut short (Driver.Song isn't);
 // where its next note is; the note's tone; and its frames left.
 func areas(g *game.Game) []playing {
-	const none = 0xFF
 	// With every song at address 0, a note's address is how far it is into
 	// its song.
 	ram, _ := g.Sound.RAM(sound.Layout{Songs: make([]uint16, len(g.Sounds))})
 	ps := make([]playing, len(ram)/sound.AreaSize)
 	for i := range ps {
 		a := ram[i*sound.AreaSize:]
-		if a[0] != none {
-			ps[i] = playing{int(a[0] & 0x3F), int(a[1]) | int(a[2])<<8, uint16(a[3]) | uint16(a[4])<<8, int(a[5])}
+		if song := g.Sound.Song(i); song != 0 {
+			ps[i] = playing{song, int(a[1]) | int(a[2])<<8, uint16(a[3]) | uint16(a[4])<<8, int(a[5])}
 		}
 	}
 	return ps

@@ -37,6 +37,9 @@ func bellFor(calm float64) int {
 
 // hit starts an effect.
 func (b *band) hit(h hit) {
+	if b.jumpman(h) {
+		return
+	}
 	switch h.Kind {
 	case songWalk:
 		b.step(h.Pan)

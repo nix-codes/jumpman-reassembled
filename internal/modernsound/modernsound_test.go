@@ -211,7 +211,11 @@ func TestOriginal(t *testing.T) {
 		if c.Original {
 			continue
 		}
-		if want, got := listenOn(t, c, 1, 700, always); !bytes.Equal(got, want) {
+		level := byte(1)
+		if c.Title == jumpmanTitle {
+			level += jumpmanLevels
+		}
+		if want, got := listenOn(t, c, level, 700, always); !bytes.Equal(got, want) {
 			t.Errorf("%s doesn't sound as it does without modern sound", c.Title)
 		}
 	}

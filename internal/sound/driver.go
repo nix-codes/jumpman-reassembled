@@ -173,6 +173,15 @@ func (s *Driver) Play(song int) {
 	s.assignChannels()
 }
 
+// Song is the sound area i is playing, 0 for none. Its byte in RAM has only
+// the lowest 6 bits of it, which is all a console's table goes to.
+func (s *Driver) Song(i int) int {
+	if i >= len(s.areas) || !s.areas[i].playing {
+		return 0
+	}
+	return s.areas[i].sound
+}
+
 // Playing reports whether any sound is playing (not in the BIOS).
 func (s *Driver) Playing() bool {
 	for _, a := range s.areas {

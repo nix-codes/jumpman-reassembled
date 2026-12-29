@@ -1,0 +1,208 @@
+package modernsound
+
+import (
+	"bytes"
+	"math"
+	"strings"
+	"testing"
+
+	"jumpman/internal/cartridge"
+	"jumpman/internal/game"
+	"jumpman/internal/input"
+	"jumpman/internal/psg"
+	"jumpman/internal/session"
+	"jumpman/internal/sound"
+	"jumpman/internal/soundset"
+)
+
+func jumpman(t *testing.T) *cartridge.Cartridge {
+	t.Helper()
+	for _, c := range cartridge.Included() {
+		if c.Title == jumpmanTitle {
+			return c
+		}
+	}
+	t.Fatalf("no cartridge %q", jumpmanTitle)
+	return nil
+}
+
+// playJumpman plays a level of Jumpman's: a walk, a
+// jump and a fall, and up a ladder's foot if he's on it by then.
+func playJumpman(t *testing.T, level byte, frames int, each func(f int, g *game.Game)) {
+	t.Helper()
+	s, err := session.Parse("499-559:right,529-532:fire,599-659:left,629-632:fire,660-899:left,1105-1124:up")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in [2]input.Controller
+	r, err := game.StartLevel(jumpman(t), psg.NewPSG(), &in, game.LevelPlay{Level: level, Speed: 3, Lives: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Stop()
+	for f := range frames {
+		in[0] = s.At(f)
+		if err := r.Frame(); err != nil {
+			t.Fatal(err)
+		}
+		each(f, r.Game)
+	}
+}
+
+// Jumpman's level 1 has modern sound all through, and each of the original's
+// is heard once each time.
+func TestJumpmanHits(t *testing.T) {
+	t.Parallel()
+	var w watcher
+	hits := map[int]int{}
+	whistled := false
+	playJumpman(t, 1, 1300, func(f int, g *game.Game) {
+		if f == 1100 { // on a ladder's foot, to climb a little
+			g.Jumpman.X, g.Jumpman.Y = 147, 111
+		}
+		c := w.watch(g)
+		if !c.Covered {
+			t.Fatalf("frame %d has no modern sound: %v", f, areas(g))
+		}
+		whistled = whistled || c.Fall > 0
+		for _, h := range c.Hits {
+			hits[h.Kind]++
+			if math.Abs(h.Pan) > 1 {
+				t.Errorf("frame %d: sound %d is at %v", f, h.Kind, h.Pan)
+			}
+		}
+	})
+	want := map[int]int{jmAppear: 2, jmJump: 1, landing: 1, jmFall: 1, jmDeath: 1, jmTick: 2}
+	for kind, n := range want {
+		if hits[kind] != n {
+			t.Errorf("sound %d was heard %d times, want %d", kind, hits[kind], n)
+		}
+	}
+	if hits[jmWalk] < 5 || hits[jmClimb] < 2 || hits[jmBullet] == 0 || hits[jmThud] < 2 || !whistled {
+		t.Errorf("%d steps, %d rungs, %d shots, %d thuds, whistled %v", hits[jmWalk], hits[jmClimb], hits[jmBullet], hits[jmThud], whistled)
+	}
+}
+
+// The levels with no modern sound have none, all through; nor have the title,
+// its demo level and the menus.
+func TestJumpmanOriginal(t *testing.T) {
+	t.Parallel()
+	for level := byte(jumpmanLevels + 1); level <= jumpmanLevels+3; level++ {
+		var w watcher
+		playJumpman(t, level, 900, func(f int, g *game.Game) {
+			if w.watch(g).Covered {
+				t.Fatalf("frame %d of level %d has modern sound", f, level)
+			}
+		})
+	}
+	var in [2]input.Controller
+	r := game.Start(jumpman(t), psg.NewPSG(), &in)
+	defer r.Stop()
+	var w watcher
+	for f := range 4000 {
+		if err := r.Frame(); err != nil {
+			t.Fatal(err)
+		}
+		if w.watch(r.Game).Covered {
+			t.Fatalf("frame %d of the title has modern sound", f)
+		}
+	}
+}
+
+// Its tunes have the original's notes, to the nearest true one, and their
+// chords come in order, and start and end with them.
+func TestJumpmanTunes(t *testing.T) {
+	t.Parallel()
+	for name, tune := range jmTunes {
+		songs := soundset.JMSound(name)
+		if len(songs) != 2 {
+			t.Fatalf("%s has %d parts", name, len(songs))
+		}
+		var first, end int
+		var mean [2]float64
+		for i, s := range songs {
+			at, n := 0, 0
+			for _, note := range s.Notes {
+				if f := frequency(note.Tone); note.Kind == sound.Plain && f > 0 {
+					if off := math.Abs(12 * math.Log2(inTune(f)/f)); off > 0.16 {
+						t.Errorf("%s: %.1f Hz is %.2f semitones off", name, f, off)
+					}
+					if n == 0 && i == 0 {
+						first = at
+					}
+					mean[i] += math.Log2(f) * float64(note.Length)
+					n += int(note.Length)
+				}
+				at += int(note.Length)
+			}
+			mean[i] /= float64(n)
+			end = max(end, at)
+		}
+		if name == "level-start" || strings.HasPrefix(name, "level-end") {
+			if mean[tune.High] < mean[1-tune.High] {
+				t.Errorf("%s: the melody is the lower part", name)
+			}
+		}
+		if tune.Synth != nil {
+			if tune.Beat == 0 || len(tune.Chords) > 0 {
+				t.Errorf("%s: %+v", name, tune)
+			}
+			continue
+		}
+		last := -1
+		for i, c := range tune.Chords {
+			if c.At <= last || (len(c.Notes) == 0) != (i == len(tune.Chords)-1) {
+				t.Errorf("%s: chord %d is at %d, after one at %d, with notes %v", name, i, c.At, last, c.Notes)
+			}
+			last = c.At
+		}
+		if at := tune.Chords[0].At; at != first {
+			t.Errorf("%s: the first chord is at %d, the tune starts at %d", name, at, first)
+		}
+		if last < end-2 || last > end+4 {
+			t.Errorf("%s: the last chord goes at %d, the tune ends at %d", name, last, end)
+		}
+	}
+}
+
+// Its effects are as loud next to each other as they should be, and end.
+func TestJumpmanLoudness(t *testing.T) {
+	t.Parallel()
+	loud := map[int]float64{}
+	for kind := jmWalk; kind <= jmDeath; kind++ {
+		l, peak := loudness(Ensemble, 60, func(f int) cue {
+			if f > 0 {
+				return cue{}
+			}
+			return cue{Hits: []hit{{Kind: kind, Pan: 0.5}}}
+		})
+		loud[kind] = l
+		if !(peak <= 0.95) || l < 0.01 { // nor NaN
+			t.Errorf("sound %d is %.3f loud, its loudest sample %.2f", kind, l, peak)
+		}
+	}
+	for _, kind := range []int{jmJump, jmFall, jmThud, jmBullet, jmBomb} {
+		if loud[kind] < loud[jmWalk]*1.5 {
+			t.Errorf("sound %d is %.3f loud, a step %.3f", kind, loud[kind], loud[jmWalk])
+		}
+	}
+}
+
+// Whichever of Junior's sounds is picked, Jumpman's is the ensemble's.
+func TestJumpmanKind(t *testing.T) {
+	t.Parallel()
+	play := func(k Kind) (heard []byte) {
+		s := New(psg.Stream{PSG: psg.NewPSG(), Rate: Rate})
+		s.Choose(k)
+		playJumpman(t, 1, 600, func(f int, g *game.Game) {
+			s.Update(g, true)
+			buf := make([]byte, frameSamples*4)
+			s.Read(buf)
+			heard = append(heard, buf...)
+		})
+		return heard
+	}
+	if !bytes.Equal(play(Ensemble), play(SID)) {
+		t.Error("it's another with sid")
+	}
+}

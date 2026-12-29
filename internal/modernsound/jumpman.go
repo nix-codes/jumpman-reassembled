@@ -1,0 +1,397 @@
+package modernsound
+
+import (
+	"math"
+	"reflect"
+
+	"jumpman/internal/game"
+	"jumpman/internal/screen"
+	"jumpman/internal/sound"
+	"jumpman/internal/soundset"
+)
+
+// Jumpman's sounds (soundset.JM), on the ensemble, for the levels of JM LEVELS
+// FAITHFUL that have them. They keep the original's shapes, as Junior's do.
+// Its songs are found by their notes in the game's table: which numbers they
+// have there depends on the cartridge.
+
+// jumpmanTitle is its cartridge, and jumpmanLevels how many of its levels
+// have modern sound: the others have hazards that don't yet.
+const (
+	jumpmanTitle  = "JM LEVELS FAITHFUL"
+	jumpmanLevels = 1
+)
+
+func isJumpman(g *game.Game) bool { return g.Cartridge.Title == jumpmanTitle }
+
+// The hits of Jumpman's own, after the numbers of Junior's songs.
+const (
+	jmWalk = 100 + iota
+	jmClimb
+	jmJump
+	jmBomb
+	jmTick
+	jmExtraLife
+	jmBullet
+	jmThud
+	jmFall
+	jmAppear
+	jmDeath
+)
+
+var jmHits = []struct {
+	Name string
+	Kind int
+}{{"walk", jmWalk}, {"climb", jmClimb}, {"jump", jmJump}, {"bomb", jmBomb}, {"bonus-tick", jmTick}, {"extra-life", jmExtraLife},
+	{"bullet", jmBullet}, {"thud", jmThud}, {"fall", jmFall}}
+
+// jmTune is one of its tunes: on the ensemble with chords, or on the analog
+// synth, only its two parts.
+type jmTune struct {
+	Chords []chord
+	High   int       // which of its two parts is the melody
+	Synth  *[2]patch // if not nil, plays it
+	Beat   int       // and its beat in frames
+}
+
+// Chords in Jumpman's keys, voiced close to each other.
+var (
+	cMajor = []int{55, 60, 64, 67}
+	cOpen  = []int{55, 60, 67}
+	gMajor = []int{55, 59, 62, 67}
+	gMinor = []int{55, 58, 62, 67}
+	dMin   = []int{57, 62, 65, 69}
+	fMaj   = []int{57, 60, 65, 69}
+	fMin   = []int{56, 60, 65, 68}
+	aFlat  = []int{56, 60, 63, 68}
+	aFlatM = []int{56, 59, 63, 68}
+	dFlat7 = []int{56, 59, 61, 65}
+)
+
+// heavy are the voices of the level's start and the death: dark and
+// overdriven, the low one held.
+var heavy = &[2]patch{
+	{Saws: []float64{1, 1.006, 0.5}, Levels: []float64{0.55, 0.45, 0.40}, Cut: 700, Key: 2.6, Env: 2.6, Decay: 0.13, Res: 1.7, Drive: 1.7,
+		Sustain: 0.55, Fall: 0.12, Level: 0.26},
+	{Saws: []float64{0.5, 0.5025, 1.003}, Levels: []float64{0.6, 0.55, 0.3}, Cut: 220, Key: 1.8, Env: 3.0, Decay: 0.16, Res: 2.0, Drive: 2.0,
+		Sustain: 0.5, Fall: 0.15, Level: 0.33},
+}
+
+var jmTunes = map[string]jmTune{
+	"level-start": {Synth: heavy, Beat: 24},
+	"death":       {Synth: heavy, Beat: 32},
+	"level-end-1": {Chords: []chord{
+		{32, 36, cOpen, 1}, {72, 36, cOpen, 0.6}, {112, 36, cOpen, 0.7}, {152, 41, fMaj, 1}, {172, 0, nil, 0}}},
+	"level-end-2": {High: 1, Chords: []chord{
+		{32, 36, cOpen, 1}, {112, 36, cOpen, 0.6}, {192, 36, cOpen, 0.9}, {272, 36, cOpen, 0.7}, {332, 36, cMajor, 1}, {352, 0, nil, 0}}},
+	"level-end-3": {Chords: []chord{
+		{32, 36, cMajor, 1}, {82, 36, cMajor, 0.6}, {152, 41, fMaj, 0.8}, {232, 36, cMajor, 0.5}, {240, 43, gMajor, 0.6}, {260, 36, cMajor, 1}, {292, 0, nil, 0}}},
+	"level-end-4": {High: 1, Chords: []chord{
+		{32, 36, cMajor, 1}, {80, 36, cMajor, 0.6}, {144, 43, gMinor, 0.6}, {160, 43, gMajor, 0.7}, {208, 38, dMin, 0.7}, {240, 43, gMajor, 0.7}, {288, 36, cMajor, 1}, {400, 0, nil, 0}}},
+	"level-end-5": {High: 1, Chords: []chord{
+		{32, 36, cMajor, 1}, {96, 38, dMin, 0.7}, {160, 36, cMajor, 0.6}, {192, 43, gMajor, 0.6}, {224, 36, cMajor, 1}, {288, 0, nil, 0}}},
+	"level-end-6": {Chords: []chord{
+		{32, 41, fMin, 1}, {64, 41, fMin, 0.6}, {112, 44, aFlat, 0.7}, {185, 37, dFlat7, 0.8}, {233, 44, aFlatM, 0.6}, {292, 41, fMin, 1}, {364, 0, nil, 0}}},
+}
+
+// inTune is the note nearest to freq: the Atari's are up to a seventh of a
+// semitone off, which against chords is sour.
+func inTune(freq float64) float64 {
+	return 440 * math.Exp2(math.Round(12*math.Log2(freq/440))/12)
+}
+
+// jmSong is which of its sounds a song is, and which part of it.
+type jmSong struct {
+	Name string
+	Part int
+	Hit  int // 0 for a tune
+}
+
+// jmWatcher finds what's to be heard in a game of Jumpman.
+type jmWatcher struct {
+	songs   map[int]jmSong // the game's, by their numbers
+	was     []playing
+	tune    string // the tune playing, "" for none
+	chord   *chord // and its chord
+	bombs   int    // the level's
+	left    int    // and how many were left
+	jumping bool
+	bullet  int // the last one fired
+}
+
+func newJMWatcher(g *game.Game) *jmWatcher {
+	w := &jmWatcher{songs: map[int]jmSong{}}
+	find := func(name string, hit int) {
+		for part, song := range soundset.JMSound(name) {
+			for i, s := range g.Sounds { // the first not taken yet: the steps' and the climbing's are alike, in that order
+				if _, taken := w.songs[i+1]; !taken && len(s.Notes) > 1 && reflect.DeepEqual(s.Notes, song.Notes) {
+					w.songs[i+1] = jmSong{name, part, hit}
+					break
+				}
+			}
+		}
+	}
+	for name := range jmTunes { // no two are alike
+		find(name, 0)
+	}
+	for _, h := range jmHits {
+		find(h.Name, h.Kind)
+	}
+	return w
+}
+
+// jmTone is the area of the tone at his height as he falls, and as he appears.
+const jmTone = 11
+
+func (w *jmWatcher) watch(g *game.Game) cue {
+	var c cue
+	now := areas(g)
+	was := w.was
+	w.was = now
+	if len(was) != len(now) {
+		was = make([]playing, len(now))
+	}
+	s := &g.Screen
+	c.Covered = g.Level >= 1 && g.Level <= jumpmanLevels && s.On && s.Mode == screen.Play && !s.UseTextNames
+	for i, p := range now {
+		if _, ok := w.songs[p.song]; p.song != 0 && i != jmTone && !ok {
+			c.Covered = false
+		}
+	}
+	if !c.Covered {
+		w.tune, w.chord, w.jumping, w.bombs, w.left = "", nil, false, 0, 0
+		return c
+	}
+	if left := int(g.BombsLeft); left != w.left {
+		if left > w.left {
+			w.bombs = left
+		}
+		w.left = left
+	}
+	if w.bombs > 0 {
+		c.Calm = 1 - float64(w.left)/float64(w.bombs)
+	}
+	c.Drone, c.Key = true, 3 // it's in C
+	c.PlayerPan = pan(float64(g.Jumpman.X) + 5)
+	hit := func(kind int) { c.Hits = append(c.Hits, hit{Kind: kind, Pan: c.PlayerPan, Calm: c.Calm}) }
+
+	tune, at := "", 0
+	for i, p := range now {
+		if p.song == 0 {
+			continue
+		}
+		notes := g.Sounds[p.song-1].Notes
+		started := p.song != was[i].song || p.next < was[i].next
+		if i == jmTone {
+			if notes[0].Kind != sound.FreqSwept {
+				c.Fall = frequency(p.tone)
+			} else if started {
+				hit(jmAppear)
+			}
+			continue
+		}
+		song := w.songs[p.song]
+		if song.Hit == 0 {
+			tune, at = song.Name, max(at, p.frames(notes))
+			part := &c.Parts[song.Part^jmTunes[song.Name].High]
+			if freq := frequency(p.tone); freq > 0 {
+				part.Freq, part.Start = inTune(freq), started || p.next != was[i].next
+			}
+			if started && song.Name == "death" && song.Part == 0 {
+				hit(jmDeath)
+			}
+		} else if started && song.Part == 0 {
+			hit(song.Hit)
+			if song.Hit == jmBullet {
+				w.bullet = firing(g)
+				c.Hits[len(c.Hits)-1].Pan = bulletPan(g, w.bullet)
+			}
+		}
+	}
+	c.BulletPan = bulletPan(g, w.bullet)
+	w.setTune(&c, tune, at)
+	jumping := g.Jumpman.Jump.Dir != 0
+	if w.jumping && !jumping && !g.Jumpman.Fall.Falling {
+		hit(landing)
+	}
+	w.jumping = jumping
+	return c
+}
+
+// setTune puts what a tune needs besides its notes in c.
+func (w *jmWatcher) setTune(c *cue, tune string, at int) {
+	if tune != w.tune {
+		w.tune, w.chord = tune, nil
+	}
+	if tune == "" {
+		return
+	}
+	t := jmTunes[tune]
+	if t.Synth != nil {
+		c.Synth, c.At, c.Drone = t.Synth, at*32/t.Beat, false // the synth's beat is 32 frames
+		return
+	}
+	var now *chord
+	for i := range t.Chords {
+		if t.Chords[i].At <= at {
+			now = &t.Chords[i]
+		}
+	}
+	if now != w.chord {
+		w.chord, c.Chord = now, now
+	}
+}
+
+// jumpman starts one of Jumpman's effects, if h is one.
+func (b *band) jumpman(h hit) bool {
+	switch h.Kind {
+	case jmWalk, jmClimb: // the original's are the same faint tick
+		b.step(h.Pan)
+		s := b.shots[len(b.shots)-1]
+		s.left, s.right = s.left*0.6, s.right*0.6
+	case jmJump:
+		b.jmJump(h.Pan)
+	case jmBomb:
+		b.jmBomb(h.Pan, h.Calm)
+	case jmTick:
+		b.bell(0.30, 0, midi(84), 0.05, 0.3)
+	case jmExtraLife:
+		b.jmExtraLife()
+	case jmBullet:
+		b.jmBullet(h.Pan)
+	case jmThud: // a burst of noise, as loud as anything
+		b.thud(0.50, h.Pan, 72, 0.09)
+		b.clang(0.13, h.Pan, 0.8+0.1*b.noise.next())
+	case jmFall:
+		b.jmFall(h.Pan)
+	case jmAppear:
+		b.jmAppear(h.Pan)
+	case jmDeath:
+		b.hit(hit{Kind: songDeath, Pan: h.Pan})
+	default:
+		return false
+	}
+	return true
+}
+
+// jmJump is the original's seven notes, up an octave and down, C to C, with
+// the thrusters behind them.
+func (b *band) jmJump(pan float64) {
+	var air, soft, clear filter
+	var a, c, one, two osc
+	notes := []float64{midi(60), midi(64), midi(67), midi(72), midi(67), midi(64), midi(60)}
+	pitch := glide{at: notes[0], k: over(0.002)}
+	b.play(0.50, pan, 0.18, 0.55, func(t float64) float64 {
+		arc := math.Sin(math.Pi * min(1, t/0.47))
+		puff := air.bandpass(b.noise.next(), 420+1400*arc, 0.9) * strike(t, 0.015, 0.14)
+		f := midi(48) * (1 + arc)
+		v := puff*0.9 + soft.lowpass(a.saw(f)+c.saw(f*1.006), 450+800*arc, 0.8)*0.20*strike(t, 0.02, 0.20)
+		pitch.to = stepped(t, 4, notes)
+		n := pitch.next()
+		into := math.Mod(t, 4.0/60)
+		return v*0.6 + clear.lowpass(0.5*one.saw(n)+0.4*two.saw(n*1.005), 700+n*2.4+1500*math.Exp(-into/0.02), 0.9)*
+			(0.75+0.25*math.Exp(-into/0.03))*min(1, t/0.002)*max(0, min(1, (28.0/60-t)/0.01))*0.55
+	})
+}
+
+// jmBomb is a bomb taken: a deep pulse, the original's trill, and a bell
+// higher up for each.
+func (b *band) jmBomb(pan, calm float64) {
+	b.duck(0.35)
+	var low, one, two osc
+	var air, soft filter
+	b.play(0.55, pan*0.4, 0.10, 1.1, func(t float64) float64 {
+		return math.Tanh(1.6*low.sine(44+80*math.Exp(-t/0.045))) * strike(t, 0.003, 0.22) * 0.8
+	})
+	b.play(0.22, pan, 0.4, 0.5, func(t float64) float64 {
+		return air.bandpass(b.noise.next(), 3200*math.Exp(-t/0.16)+250, 1.4) * strike(t, 0.004, 0.10)
+	})
+	trill := []float64{midi(84), midi(79), midi(84), midi(79), midi(84), midi(79), midi(84), midi(79)}
+	b.play(0.36, pan, 0.35, 24.5/60, func(t float64) float64 {
+		f := stepped(t, 3, trill)
+		return soft.lowpass(one.saw(f)+0.7*two.saw(f*1.006), 3000, 0.9) * min(1, t/0.002) * (1 - 1.2*t) * 0.6
+	})
+	scale := []int{67, 72, 74, 76, 79, 84}
+	n := scale[min(int(calm*float64(len(scale))), len(scale)-1)]
+	b.bell(0.17, pan, midi(n), 0.55, 0.8)
+	b.later(0.07, func() { b.bell(0.13, -pan*0.6, midi(n+7), 0.7, 0.9) })
+	b.later(0.14, func() { b.bell(0.09, pan*0.3, midi(n+12), 0.9, 1.0) })
+}
+
+// jmExtraLife tumbles down from very high, two steps down and one up.
+func (b *band) jmExtraLife() {
+	notes := []float64{5327, 1998, 2868, 1512, 1998, 1229, 1512, 1026}
+	for i, hz := range notes {
+		b.later(float64(i)*2/60, func() {
+			side, ring := float64(i%2)-0.5, 0.22
+			if i == len(notes)-1 {
+				hz, ring = midi(84), 0.8
+			}
+			if hz < 2000 {
+				b.bell(0.18, side, hz, ring, 0.7)
+			}
+			var one, two osc
+			var soft filter
+			b.play(0.32, side*0.5, 0.35, ring, func(t float64) float64 {
+				return soft.lowpass(one.saw(hz)+0.7*two.saw(hz*1.006), min(9000, 600+hz*2.4), 0.9) * strike(t, 0.002, ring/4) * 0.6
+			})
+		})
+	}
+}
+
+// jmBullet is a shot: loudest as it starts, and dying down for half a second
+// as it goes by.
+func (b *band) jmBullet(pan float64) {
+	b.duck(0.5)
+	var crack, zapped, roar, body, by filter
+	var zap osc
+	b.play(0.62, pan, 0.35, 0.4, func(t float64) float64 {
+		return crack.highpass(b.noise.next(), 900, 0.7)*strike(t, 0.0003, 0.014)*0.9 +
+			zapped.lowpass(zap.saw(100+1400*math.Exp(-t/0.030)), 2600, 0.9)*strike(t, 0.001, 0.055)*0.65
+	})
+	s := b.play(1.1, pan, 0.28, 34.0/60, func(t float64) float64 {
+		n := b.noise.next()
+		return (roar.bandpass(n, 900-700*t, 0.8)*0.8 + body.lowpass(n, 260, 0.7)*0.8 + by.bandpass(n, 2600-2400*t, 2)*0.35) *
+			min(1, t/0.004) * math.Exp(-t/0.20) * max(0, min(1, (34-t*60)/6))
+	})
+	s.follow = true
+}
+
+// jmFall is him losing his footing: a loud rattle, from one pitch to another
+// and back every two frames, for as long as the original's.
+func (b *band) jmFall(pan float64) {
+	b.duck(0.4)
+	var rough, body filter
+	var low osc
+	b.play(0.95, pan, 0.22, 24.0/60, func(t float64) float64 {
+		n, cut, hz := b.noise.next(), 1700.0, 98.0
+		if int(t*60)/2%2 == 1 {
+			cut, hz = 750, 65.4
+		}
+		return (rough.bandpass(n, cut, 1.1)*0.75 + body.lowpass(low.saw(hz), 520, 1)*0.42) *
+			min(1, t/0.002) * (1 - 0.9*t) * max(0, min(1, (24-t*60)/3))
+	})
+}
+
+// jmAppear is him set down: the original's tone, from as high as can be heard
+// down to his feet, a shimmer going down with it, and his boots on the girder.
+func (b *band) jmAppear(pan float64) {
+	const frames = 43
+	var one, two, wobble osc
+	var o [3]osc
+	var soft, air filter
+	b.play(0.40, pan, 0.45, (frames+2.0)/60, func(t float64) float64 {
+		// The period grows evenly.
+		f := min(9000, 3579545.0/32/(7+21*min(frames, t*60)))
+		v := soft.lowpass(one.saw(f)+0.8*two.saw(f*1.006), 900+f*1.8, 1.0) * 0.36
+		for i, m := range [3]float64{2, 3, 4} {
+			v += o[i].sine(min(10000, f*m*(1+0.004*wobble.sine(9)))) * 0.13
+		}
+		v += air.bandpass(b.noise.next(), min(9000, 500+f*2), 2.5) * 0.45
+		return v * min(1, t/0.01) * max(0, min(1, (frames+2-t*60)/3))
+	})
+	b.later(frames/60.0, func() {
+		b.thud(0.30, pan, 65.4, 0.10)
+		b.bell(0.13, pan, midi(72), 0.5, 0.9)
+	})
+}
