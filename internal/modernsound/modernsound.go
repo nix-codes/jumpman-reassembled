@@ -53,17 +53,26 @@ type Sound struct {
 	band      *band
 	classic   smooth // the original's level
 	modern    smooth // the modern sound's
+	off       bool   // it was switched off at the last cue
 	idle      int    // frames there's been no modern sound for
 }
 
 // ringing is how many frames what's sounding gets to ring out.
 const ringing = 8 * 60
 
+// How fast the two sounds change places, a sample: at once where a level
+// starts or ends, and as the graphics do (a third of a second) when the
+// player switches.
+const (
+	cutRate    = 1.0 / 200
+	switchRate = 1.0 / (20 * frameSamples)
+)
+
 // New is the sound of a game whose own sound is original: 16-bit
 // little-endian stereo at Rate.
 func New(original io.Reader) *Sound {
 	return &Sound{original: original, buffering: true, band: newBand(),
-		classic: smooth{at: 1, to: 1, rate: 1.0 / 200}, modern: smooth{rate: 1.0 / 200}}
+		classic: smooth{at: 1, to: 1, rate: cutRate}, modern: smooth{rate: cutRate}}
 }
 
 // Update takes in a frame of the game. on is whether to play the modern
@@ -141,6 +150,12 @@ func (s *Sound) Read(buf []byte) (int, error) {
 }
 
 func (s *Sound) cue(c cue) {
+	if c.Off != s.off {
+		s.off = c.Off
+		s.classic.rate, s.modern.rate = switchRate, switchRate
+	} else if s.classic.at == s.classic.to && s.modern.at == s.modern.to {
+		s.classic.rate, s.modern.rate = cutRate, cutRate
+	}
 	if c.On {
 		if s.modern.to == 0 && s.modern.at == 0 {
 			s.band = newBand() // nothing left over from before

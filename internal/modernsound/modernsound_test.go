@@ -221,7 +221,7 @@ func TestOriginal(t *testing.T) {
 func TestSwitchOff(t *testing.T) {
 	t.Parallel()
 	want, got := listen(t, 1, 300, func(f int) bool { return f < 100 })
-	from := 110 * frameSamples * 4
+	from := 130 * frameSamples * 4
 	if bytes.Equal(got[:from], want[:from]) {
 		t.Error("switched on, it sounds as the original")
 	}

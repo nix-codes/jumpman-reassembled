@@ -52,7 +52,7 @@ In the game:
 - **#** opens the selection menu.
 - **0** pauses. Any of 1-9 resumes. The screen says to press 8, but any
   of them works.
-- **F9** switches Jumpman Junior's 12 levels between the original's
+- **F9** fades Jumpman Junior's 12 levels between the original's
   graphics and modern ones, a prototype (`-modern` starts with them on),
   and the sound with them. *JM LEVELS FAITHFUL*'s 30 levels have modern
   graphics too, in their own colours, with the original's sound: where Junior's

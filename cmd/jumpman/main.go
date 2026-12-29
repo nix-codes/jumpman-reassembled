@@ -26,7 +26,7 @@
 // -modern shows Jumpman Junior's 12 levels with modern graphics
 // (package modern) and modern sound (package
 // modernsound), and the 30 of JM LEVELS FAITHFUL with modern graphics;
-// F9 switches between them and the original's at any time.
+// F9 fades between them and the original's at any time.
 // The game itself is the same. With -headless too, a window opens for a
 // moment: the graphics need the graphics card.
 package main
@@ -77,6 +77,7 @@ func main() {
 	m := newMachine()
 	m.debug = *debug
 	m.modern = *modernLook
+	m.fade.set(m.modern)
 	m.keepScores = !*headless && *play == ""
 	m.pick.carts = cartridge.Included()
 	var cart *cartridge.Cartridge
@@ -199,12 +200,15 @@ type machine struct {
 	sound   *modernsound.Sound // the original's sound, or the modern one
 	modern  bool               // the modern graphics and sound are on, for the levels they're for
 	look    modern.Look        // kept up to date even when they're off
+	fade    fade               // from the original's picture to the modern one, when F9 is pressed
+	large   bool               // the screen is as large as the window, for the modern graphics
 	classic *ebiten.Image      // the original's picture, when the screen is larger
 }
 
-// showsModern reports whether the screen shows the modern graphics now.
+// showsModern reports whether the screen shows the modern graphics now, if
+// only faintly.
 func (m *machine) showsModern() bool {
-	return m.modern && !m.picking && !m.menu.open && modern.Shows(m.game.Game)
+	return m.fade.at > 0 && !m.picking && !m.menu.open && modern.Shows(m.game.Game)
 }
 
 func newMachine() *machine {
@@ -279,6 +283,7 @@ func (m *machine) Update() error {
 	if inpututil.IsKeyJustPressed(ebiten.KeyF9) {
 		m.modern = !m.modern
 	}
+	m.fade.step(m.modern)
 	if m.picking {
 		m.muted.Store(true)
 		for key, k := range menuKeys {
@@ -350,13 +355,19 @@ var menuKeys = map[ebiten.Key]menuKey{
 }
 
 func (m *machine) Draw(dst *ebiten.Image) {
-	if m.showsModern() {
+	m.fade.drawn = true
+	if m.showsModern() && m.large { // else Layout enlarges it on the next frame
 		err := m.look.Draw(dst, m.game.Game)
 		if err == nil {
+			if over := m.fade.classic(); over > 0 {
+				m.game.Game.Screen.Render(m.pixels)
+				m.drawClassic(dst, over)
+			}
 			return
 		}
 		log.Printf("modern graphics: %v", err)
 		m.modern = false
+		m.fade.set(false)
 	}
 	if m.picking {
 		m.pick.draw(m.pixels)
@@ -372,13 +383,20 @@ func (m *machine) Draw(dst *ebiten.Image) {
 	}
 	// The screen is still as large as the modern graphics had it: Layout
 	// changes it on the next frame.
+	m.drawClassic(dst, 1)
+}
+
+// drawClassic draws m.pixels over dst, a larger screen, as Ebitengine scales
+// them up when they're the screen. alpha is how much they cover it.
+func (m *machine) drawClassic(dst *ebiten.Image, alpha float32) {
 	if m.classic == nil {
 		m.classic = ebiten.NewImage(screen.Width, screen.Height)
 	}
 	m.classic.WritePixels(m.pixels)
 	w, h := float64(dst.Bounds().Dx()), float64(dst.Bounds().Dy())
 	scale := min(w/screen.Width, h/screen.Height)
-	o := &ebiten.DrawImageOptions{}
+	o := &ebiten.DrawImageOptions{Filter: ebiten.FilterPixelated}
+	o.ColorScale.ScaleAlpha(alpha)
 	o.GeoM.Scale(scale, scale)
 	o.GeoM.Translate((w-scale*screen.Width)/2, (h-scale*screen.Height)/2)
 	dst.DrawImage(m.classic, o)
@@ -387,7 +405,8 @@ func (m *machine) Draw(dst *ebiten.Image) {
 // Layout: the original's screen, which Ebitengine scales up, or for the
 // modern graphics every pixel of the window.
 func (m *machine) Layout(w, h int) (int, int) {
-	if m.showsModern() {
+	m.large = m.showsModern()
+	if m.large {
 		scale := ebiten.Monitor().DeviceScaleFactor()
 		return max(1, int(float64(w)*scale)), max(1, int(float64(h)*scale))
 	}
