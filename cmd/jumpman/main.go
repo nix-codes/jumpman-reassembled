@@ -8,7 +8,7 @@
 // numpad * = *, equals or numpad / = #. Jumping is a direction plus Z.
 // On the title screen * starts a game and # opens the selection menu.
 //
-//	jumpman [-scale N] [-fullscreen] [-cartridge file.json] [-level N [-speed N]] [-play session.txt] [-debug] [-modern]
+//	jumpman [-scale N] [-fullscreen] [-cartridge file.json] [-level N [-speed N]] [-play session.txt] [-debug] [-modern [-sound sid]]
 //	jumpman -headless -frames 600 [-cartridge file.json] [-screenshot out.png] [-wav out.wav]
 //
 // -level plays one level of the cartridge (the original's, without
@@ -26,7 +26,8 @@
 // -modern shows Jumpman Junior with modern graphics (package modern), and its
 // 12 levels with modern sound (package modernsound), and JM LEVELS FAITHFUL
 // with modern graphics, the menus included;
-// F9 fades between them and the original's at any time.
+// F9 fades between them and the original's at any time. -sound picks one of
+// the modern sounds, and F8 goes to the next, its name in the window's title.
 // The game itself is the same. With -headless too, a window opens for a
 // moment: the graphics need the graphics card.
 package main
@@ -72,12 +73,18 @@ func main() {
 	lives := flag.Int("lives", 0, "with -level, the lives the player starts with, 1-9 (default the cartridge's: 4, or 7 for JM LEVELS FAITHFUL), which choose among a level's variants")
 	report := flag.Bool("report", false, "with -cartridge, print how its levels drawn in pixels fit the ColecoVision, and exit")
 	modernLook := flag.Bool("modern", false, "show Jumpman Junior and JM LEVELS FAITHFUL with modern graphics, and Junior's 12 levels with modern sound (F9 toggles)")
+	soundKind := flag.String("sound", "ensemble", "Junior's modern sound: ensemble, or sid, saws or sync, after the Commodore 64's (F8 goes to the next)")
 	flag.Parse()
 
 	m := newMachine()
 	m.debug = *debug
 	m.modern = *modernLook
 	m.fade.set(m.modern)
+	kind, ok := modernsound.KindNamed(*soundKind)
+	if !ok {
+		log.Fatalf("-sound: there's no sound %q", *soundKind)
+	}
+	m.choose(kind)
 	m.keepScores = !*headless && *play == ""
 	m.pick.carts = cartridge.Included()
 	var cart *cartridge.Cartridge
@@ -162,10 +169,18 @@ func main() {
 	ebiten.SetWindowSize(screen.Width**scale, screen.Height**scale)
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	ebiten.SetFullscreen(*fullscreen)
-	ebiten.SetWindowTitle("Jumpman Junior")
+	ebiten.SetWindowTitle(windowTitle)
 	if err := ebiten.RunGame(m); err != nil {
 		log.Fatal(err)
 	}
+}
+
+const windowTitle = "Jumpman Junior"
+
+// choose has the modern sound be of kind k.
+func (m *machine) choose(k modernsound.Kind) {
+	m.soundKind = k
+	m.sound.Choose(k)
 }
 
 // fitScale is the largest whole scale at which the window fits the
@@ -197,12 +212,13 @@ type machine struct {
 
 	keepScores bool // high scores are kept in a file: not with -headless or -play
 
-	sound   *modernsound.Sound // the original's sound, or the modern one
-	modern  bool               // the modern graphics and sound are on, for the levels they're for
-	look    modern.Look        // kept up to date even when they're off
-	fade    fade               // from the original's picture to the modern one, when F9 is pressed
-	large   bool               // the screen is as large as the window, for the modern graphics
-	classic *ebiten.Image      // the original's picture, when the screen is larger
+	sound     *modernsound.Sound // the original's sound, or the modern one
+	soundKind modernsound.Kind   // which modern one
+	modern    bool               // the modern graphics and sound are on, for the levels they're for
+	look      modern.Look        // kept up to date even when they're off
+	fade      fade               // from the original's picture to the modern one, when F9 is pressed
+	large     bool               // the screen is as large as the window, for the modern graphics
+	classic   *ebiten.Image      // the original's picture, when the screen is larger
 }
 
 // showsModern reports whether the screen shows the modern graphics now, if
@@ -282,6 +298,10 @@ func (m *machine) Update() error {
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyF9) {
 		m.modern = !m.modern
+	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyF8) {
+		m.choose(m.soundKind.Next())
+		ebiten.SetWindowTitle(windowTitle + " - sound: " + m.soundKind.String())
 	}
 	m.fade.step(m.modern)
 	if m.picking {

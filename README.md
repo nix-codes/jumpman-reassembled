@@ -52,6 +52,11 @@ In the game:
 - **#** opens the selection menu.
 - **0** pauses. Any of 1-9 resumes. The screen says to press 8, but any
   of them works.
+- **F8** goes to the next of Jumpman Junior's modern sounds (`-sound` picks the
+  one to start with), its name in the window's title: *ensemble*, with harmony
+  and a hall; and three after the Commodore 64's SID, which play only the
+  original's notes, dry: *sid*, *saws* (wider) and *sync* (rougher).
+  `go run ./cmd/sound-kinds` records them all, with a page to compare them.
 - **F9** fades Jumpman Junior between the original's
   graphics and modern ones, a prototype (`-modern` starts with them on),
   and its levels' sound with them. *JM LEVELS FAITHFUL*'s 30 levels have modern
