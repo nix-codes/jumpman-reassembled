@@ -267,22 +267,26 @@ func (b *band) teleport(from, to, calm float64) {
 	})
 }
 
-// chaser is a step of the hatchling's: a chirp that turns up at its end,
-// and the click of its feet. Every other one is lower.
+// chaserPitch is the original's pitch t seconds into a step of the chaser's:
+// it holds, then climbs faster and faster.
+func chaserPitch(t float64) float64 {
+	const clock = 3579545.0 / 32
+	return clock / (220 - 10*max(0, min(9, t*60-4)))
+}
+
+// chaser is a step of the hatchling's: a siren's whoop, as the original's:
+// on one note, then up, faster and faster, and nearly as long as it is to the
+// next, so that it never lets up. Each is the same.
 func (b *band) chaser(pan float64) {
-	b.claw = !b.claw
-	pitch := 1 + 0.02*b.noise.next()
-	if b.claw {
-		pitch *= 0.84
-	}
-	var tone, growl osc
-	var feet, throat filter
-	b.play(0.30, pan, 0.20, 0.24, func(t float64) float64 {
-		up := min(1, t/0.15)
-		f := (430 + 520*up*up) * pitch
-		// One sine bends another: rough at first, then clear.
-		v := math.Sin(2*math.Pi*tone.step(f) + 2.2*(1-0.7*up)*growl.sine(f*0.5))
-		return throat.bandpass(v, f*1.8, 0.8)*strike(t, 0.006, 0.075)*1.1 +
-			feet.bandpass(b.noise.next(), 2600*pitch, 2)*strike(t, 0.0005, 0.007)*0.9
+	const length = 13.5 / 60
+	b.duck(0.4)
+	var one, two, low osc
+	var throat, feet filter
+	b.play(0.42, pan, 0.10, length, func(t float64) float64 {
+		f := chaserPitch(t)
+		// It opens as it climbs, and is a little overdriven.
+		v := throat.lowpass(0.5*one.saw(f)+0.4*two.saw(f*1.007)+0.2*low.saw(f/2), 1800+5100*(f/508-1), 1.6)
+		return math.Tanh(1.6*v)*(1-0.35*t/length)*min(1, t/0.002)*0.8 +
+			feet.bandpass(b.noise.next(), 2600, 2)*strike(t, 0.0005, 0.007)*0.6
 	})
 }

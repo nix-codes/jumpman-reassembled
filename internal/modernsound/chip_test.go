@@ -144,3 +144,27 @@ func TestChoose(t *testing.T) {
 		}
 	})
 }
+
+// The ensemble's chaser sounds an alarm: each step holds the original's note,
+// climbs as it does, and is still loud when the next is due, 15 frames on.
+func TestChaserAlarm(t *testing.T) {
+	t.Parallel()
+	l, _ := heard(newPlayer(Ensemble), 60, func(f int) cue {
+		if f%15 > 0 {
+			return cue{}
+		}
+		return cue{Hits: []hit{{Kind: songChaser}}}
+	})
+	frame := func(n int) []float64 { return l[n*frameSamples : (n+1)*frameSamples] }
+	for step := 0; step < 60; step += 15 {
+		if hold, off := at(l[step*frameSamples:(step+4)*frameSamples], 508), at(l[step*frameSamples:(step+4)*frameSamples], 427); hold < 0.05 || hold < off*4 {
+			t.Errorf("the step on frame %d starts with %.3f of its note, %.3f of the one below", step, hold, off)
+		}
+		if up := at(frame(step+12), 830); up < 0.04 || up < at(frame(step+12), 508)*2 {
+			t.Errorf("the step on frame %d hasn't climbed: %.3f of the top", step, up)
+		}
+		if first, last := rms(frame(step+1)), rms(frame(step+12)); last < first/2 {
+			t.Errorf("the step on frame %d falls from %.3f loud to %.3f", step, first, last)
+		}
+	}
+}

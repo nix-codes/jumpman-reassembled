@@ -11,7 +11,6 @@ type band struct {
 	shots  []*shot
 	soon   []soon
 	foot   bool
-	claw   bool // the chaser's
 	lead   voice
 	low    voice
 	chords []*pads
