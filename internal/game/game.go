@@ -144,7 +144,8 @@ type Game struct {
 	InfiniteLives bool
 	// picked is the game picked from the cartridge's own menu, if it has one
 	// (gamemenu.go).
-	picked *cartridge.MenuGame
+	picked  *cartridge.MenuGame
+	winning *Winning // the winning screen, while it shows
 	// keyHeld is the keypad's key when last read for speedKey, and panelShown
 	// is while a turn is played, the status panel on the screen.
 	keyHeld byte

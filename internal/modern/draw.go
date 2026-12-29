@@ -211,9 +211,13 @@ func (k *Look) drawBack() {
 		at = point{k.figure.At.X/screen.Width*2 - 1, k.figure.At.Y/screen.PlayHeight*2 - 1}
 	}
 	if k.theme.Headquarters {
+		bare := float32(0)
+		if k.win != nil { // it has them in front
+			bare = 1
+		}
 		k.shade(k.layers.back, "headquarters", map[string]any{
 			"Time": float32(k.time), "Scale": float32(backScale), "Calm": float32(k.calm),
-			"Look": []float32{float32(at.X), float32(at.Y * 0.4)},
+			"Look": []float32{float32(at.X), float32(at.Y * 0.4)}, "Bare": bare,
 		})
 		return
 	}
@@ -236,6 +240,10 @@ func (k *Look) drawFront() error {
 	l.front.Clear()
 	l.shine.Clear()
 	front, shine := canvas{img: l.front, scale: l.scale}, canvas{img: l.shine, scale: l.scale}
+	if k.win != nil {
+		k.drawWin(front, shine)
+		return nil
+	}
 	l.front.DrawImage(l.girders, nil)
 
 	// The neon flickers on as the level starts.
@@ -312,10 +320,26 @@ func (k *Look) drawFront() error {
 		k.glows.round(shine, b.At, 2.2, rgb{1, 1, 1})
 		shine.circle(b.At, 0.95, rgb{1, 1, 1}.opaque())
 	}
+	k.drawMotes(shine)
+	k.drawParticles(shine)
+	for _, w := range k.fx.waves {
+		age := w.Age / waveLife
+		shine.ring(w.At, 4+80*math.Sqrt(age), 0.9*(1-age)+0.1, rgb{0.4, 0.95, 1}.mul(0.32*(1-age)*(1-age)).opaque())
+	}
+	k.glows.draw(shine, k.glow)
+	return nil
+}
+
+// drawMotes draws the dust in the air.
+func (k *Look) drawMotes(shine canvas) {
 	for i, m := range k.motes {
 		b := 0.10 + 0.09*math.Sin(k.time*1.3+float64(i)*2.1)
 		k.glows.round(shine, m, 0.5+0.15*float64(i%4), k.theme.Motes.mul(b))
 	}
+}
+
+// drawParticles draws the sparks and the dust that flies.
+func (k *Look) drawParticles(shine canvas) {
 	for _, p := range k.fx.particles {
 		c := p.Colour.mul(min(1, 1.6*p.Life/p.Total))
 		if p.Streak > 0 {
@@ -328,12 +352,6 @@ func (k *Look) drawFront() error {
 			k.glows.round(shine, p.At, p.Size*(1.6-0.6*p.Life/p.Total)*1.5, c)
 		}
 	}
-	for _, w := range k.fx.waves {
-		age := w.Age / waveLife
-		shine.ring(w.At, 4+80*math.Sqrt(age), 0.9*(1-age)+0.1, rgb{0.4, 0.95, 1}.mul(0.32*(1-age)*(1-age)).opaque())
-	}
-	k.glows.draw(shine, k.glow)
-	return nil
 }
 
 // drawRope draws a rope as two strands of light twisted together, which
@@ -626,6 +644,7 @@ func (k *Look) drawLight() {
 	k.foeLights(light)
 	k.gateLights(light)
 	k.guardLights(light)
+	k.winLights(light)
 	for _, f := range k.fx.flashes {
 		light(f.At, f.Colour.mul(f.Life/f.Total), f.Radius)
 	}

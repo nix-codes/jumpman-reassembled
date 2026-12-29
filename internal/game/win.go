@@ -69,6 +69,21 @@ func (g *Game) winLives(each int) {
 	p.TotalBonus += bonus
 }
 
+// Winning is what the winning screen shows, for what shows the game.
+type Winning struct {
+	Win    *cartridge.Win
+	Bursts []Burst // the fireworks that went off in this frame
+}
+
+// Burst is a firework going off: where, in pixels, and its colour then.
+type Burst struct {
+	X, Y   int
+	Colour byte
+}
+
+// Winning is the winning screen while it shows, else nil.
+func (g *Game) Winning() *Winning { return g.winning }
+
 // winScreen: the final score, and the fireworks until the tune is over
 // (EndScreen).
 func (g *Game) winScreen(w *cartridge.Win) {
@@ -79,10 +94,15 @@ func (g *Game) winScreen(w *cartridge.Win) {
 	g.drawNumber(23*32+25, g.Players.Cur().TotalBonus, 6)
 	g.play(soundset.Ending)
 	var f fireworks
+	g.winning = &Winning{Win: w}
+	defer func() { g.winning = nil }()
 	for tick := 0; g.Sound.Playing(); tick++ {
 		hues := cycleHues[tick/cycleFrames%len(cycleHues)]
+		g.winning.Bursts = g.winning.Bursts[:0]
 		if tick%4 == 0 {
-			f.tick(g.random7)
+			f.tick(g.random7, func(s spark) {
+				g.winning.Bursts = append(g.winning.Bursts, Burst{X: s.left() + 3, Y: 2*int(s.y) + 2, Colour: hues[s.colour-1]})
+			})
 		}
 		*pix = screen.Bitmap{}
 		f.draw(pix, hues)
@@ -133,11 +153,12 @@ var sparkPaths = [4][10][2]int8{
 }
 
 // tick is 4 frames': 1 time in 8 a burst, then the sparks move on, and 1 in
-// 4 there's another burst and they move on again (FwTick).
-func (f *fireworks) tick(random func() byte) {
+// 4 there's another burst and they move on again (FwTick). Each burst goes to
+// seen, by its first spark.
+func (f *fireworks) tick(random func() byte, seen func(spark)) {
 	for burst := random() < 0x20; ; {
 		if burst {
-			f.burst(random)
+			seen(f.burst(random))
 		}
 		f.move()
 		if burst = random() < 0x40; !burst {
@@ -146,8 +167,8 @@ func (f *fireworks) tick(random func() byte) {
 	}
 }
 
-// burst is four sparks round a place (FwPickX).
-func (f *fireworks) burst(random func() byte) {
+// burst is four sparks round a place (FwPickX). It gives the first.
+func (f *fireworks) burst(random func() byte) spark {
 	pick := func(from, to byte) byte {
 		for {
 			if n := random(); n >= from && n < to {
@@ -160,10 +181,12 @@ func (f *fireworks) burst(random func() byte) {
 	for colour == 0 {
 		colour = random() & 3
 	}
-	f.add(spark{x: x, y: y, path: 1, colour: colour})
+	first := spark{x: x, y: y, path: 1, colour: colour}
+	f.add(first)
 	f.add(spark{x: x + 2, y: y, path: 0, colour: colour})
 	f.add(spark{x: x + 2, y: y + 1, path: 2, colour: colour})
 	f.add(spark{x: x, y: y + 1, path: 3, colour: colour})
+	return first
 }
 
 func (f *fireworks) add(s spark) {
@@ -192,6 +215,9 @@ func (f *fireworks) move() {
 	}
 }
 
+// left is the left of a spark's 3 pixels on the screen.
+func (s spark) left() int { return int(s.x)*3/2 + 8 }
+
 // draw draws the sparks, 2 of the Atari's pixels wide each.
 func (f *fireworks) draw(pix *screen.Bitmap, hues [3]byte) {
 	for _, s := range f {
@@ -199,7 +225,7 @@ func (f *fireworks) draw(pix *screen.Bitmap, hues [3]byte) {
 			continue
 		}
 		for y := 2 * int(s.y); y < min(2*int(s.y)+2, screen.PlayHeight); y++ {
-			for x := int(s.x)*3/2 + 8; x < min(int(s.x)*3/2+11, screen.Width); x++ {
+			for x := s.left(); x < min(s.left()+3, screen.Width); x++ {
 				pix[y][x] = hues[s.colour-1]
 			}
 		}

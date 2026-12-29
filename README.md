@@ -58,6 +58,8 @@ In the game:
   graphics too, in their own colours, with the original's sound: where Junior's
   Substation looks at Jupiter from its far side, Jumpman's Headquarters stands
   in the planet's clouds, as the games' manuals have it.
+  Its winning screen is modern too: the three command centers, with the power back
+  on in those of the game that was won. The titles, menus and high scores aren't yet.
 
 *JM LEVELS FAITHFUL* starts with the Atari 800 Jumpman's title: its tune, and
 Jumpman jumping in, being lifted by the sign as it comes down, and dancing on it

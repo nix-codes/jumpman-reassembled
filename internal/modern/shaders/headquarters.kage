@@ -9,6 +9,7 @@ var Time float
 var Scale float // pixels a game pixel
 var Look vec2   // the player's place, -1 to 1
 var Calm float  // 0 to 1: the share of the bombs taken
+var Bare float  // 1: without the command centers
 
 func hash(p vec2) float {
 	q := fract(p * vec2(0.1031, 0.1137))
@@ -177,10 +178,10 @@ func Fragment(dst vec4, src vec2, color vec4) vec4 {
 				s := fbm(vec2(drift*0.055, p.y*0.045+Time*0.16))
 				w := 9 + up*0.42
 				s *= smoothstep(w, 0, abs(drift)) * smoothstep(-8, 10, up) * (1 - 0.75*Calm)
-				sky = mix(sky, vec3(0.050, 0.036, 0.040), clamp(s*1.7, 0, 0.85))
+				sky = mix(sky, vec3(0.050, 0.036, 0.040), clamp(s*1.7, 0, 0.85)*(1-Bare))
 			}
 		}
-		sky = mix(sky, tower.rgb, tower.a)
+		sky = mix(sky, tower.rgb, tower.a*(1-Bare))
 
 		// The bank's top, in billows, lit along its edge.
 		x := p.x + move*1.4 + f*83
