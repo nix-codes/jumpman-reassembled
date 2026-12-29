@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"jumpman/internal/cartridge"
+	"jumpman/internal/game"
 	"jumpman/internal/input"
 	"jumpman/internal/screen"
 )
@@ -174,6 +175,53 @@ func TestJumpmanShows(t *testing.T) {
 			if got, want := Shows(r.Game), c.Original || c.Title == jumpmanTitle && n <= jumpmanLevels; got != want {
 				t.Errorf("%s's level %d: shows %v", c.Title, n, got)
 			}
+		}
+	}
+}
+
+// Falling to his death, Jumpman shakes the screen once at each girder he
+// hits, where he hits it, on levels with Junior's player (1) and with the
+// Atari's (11 and 12), whose bounces the original's screen jolts at.
+func TestJumpmanBounces(t *testing.T) {
+	const strength = 0.8 // of a bounce's wave, and of no other here
+	for _, n := range []byte{1, 11, 12} {
+		hits, shakes, jolts, y, rising, up := 0, 0, 0, 0, false, false
+		playWith(t, n, 1100, 0, new([2]input.Controller), func(f int, g *game.Game, k *Look) {
+			j := &g.Jumpman
+			if f == 500 {
+				j.X, j.Y = 60, map[byte]byte{1: 40, 11: 16, 12: 16}[n] // in the air
+			}
+			if j.Fall.Falling && f > 500 {
+				if up := y - int(j.Y); up > 0 && up < 8 && !rising { // a bounce, and not his next life
+					hits++
+				}
+				if int(j.Y) != y {
+					rising = int(j.Y) < y
+				}
+			}
+			y = int(j.Y)
+			if g.Screen.Up > 0 && !up {
+				jolts++
+			}
+			up = g.Screen.Up > 0
+			for _, w := range k.fx.waves {
+				if w.Strength != strength || w.Age > 1 {
+					continue
+				}
+				shakes++
+				if d := w.At.sub(k.figure.At).len(); d > 3 {
+					t.Errorf("level %d, frame %d: he bounces %.1f pixels from where he is", n, f, d)
+				}
+				if k.fx.shake < 1.4 {
+					t.Errorf("level %d, frame %d: the screen shakes by %.2f", n, f, k.fx.shake)
+				}
+			}
+		})
+		if hits < 2 || shakes != hits {
+			t.Errorf("level %d: he hits %d girders, and the screen shakes %d times, want as many and at least 2", n, hits, shakes)
+		}
+		if n > 10 && jolts != hits || n <= 10 && jolts != 0 {
+			t.Errorf("level %d: the original's screen jolts %d times, he hits %d girders", n, jolts, hits)
 		}
 	}
 }

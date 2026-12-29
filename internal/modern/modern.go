@@ -76,7 +76,8 @@ type Look struct {
 	power        float64 // the neon coming on, 0 to 1
 	hurt         float64
 	figure       figure
-	step         int // half steps taken, for the dust
+	step         int  // half steps taken, for the dust
+	hitGirder    bool // he has just hit a girder, falling to his death
 	bullet       bullets
 	trail        int // how much of their trails shows
 	fires        []fire
@@ -348,6 +349,11 @@ func (k *Look) updateJumpman(g *game.Game) {
 		k.calm += (1 - float64(g.BombsLeft)/float64(k.bombs) - k.calm) * 0.03
 	}
 	k.updateFigure(g)
+	hit := s.Up > 0 || bouncing(g)
+	if hit && !k.hitGirder {
+		k.bounced(k.figure.At)
+	}
+	k.hitGirder = hit
 	k.trail = trailLength
 	k.updateBullets(s)
 	k.updateGates(s)
@@ -357,6 +363,23 @@ func (k *Look) updateJumpman(g *game.Game) {
 	k.updateAdded()
 	k.fx.update(k.level, k.wind)
 	k.updateMotes()
+}
+
+// bouncing reports whether the player is on the first step of a bounce, as he
+// falls to his death, on a level with Junior's player: the screen doesn't
+// jolt there, as it does with the Atari's.
+func bouncing(g *game.Game) bool {
+	f := &g.Jumpman.Fall
+	return f.Falling && f.BounceDir != 0 && f.ArcStep == 1
+}
+
+// bounced is Jumpman hitting a girder with his feet at at as he falls to his
+// death: less than when he lands.
+func (k *Look) bounced(at point) {
+	k.fx.shake = max(k.fx.shake, 1.6)
+	k.fx.wave(at, 0.8)
+	k.fx.dust(at, 10)
+	k.fx.sparks(at, 8, k.theme.Girder, 0.8)
 }
 
 func (k *Look) updateFigure(g *game.Game) {
