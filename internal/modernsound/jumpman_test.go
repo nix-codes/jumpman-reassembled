@@ -96,25 +96,16 @@ func TestJumpmanFaint(t *testing.T) {
 		return l
 	}
 	step, bullet := level(jmWalk), level(jmBullet)
-	for _, kind := range []int{jmRung, jmFork, jmHail, jmSword} {
+	for _, kind := range []int{jmRung, jmFork, jmHail, jmSword, jmSwoop, jmRoll, jmHome, jmLeave, jmBleep, jmBleep + 1} {
 		if l := level(kind); l < step*0.8 || l > bullet*0.8 {
 			t.Errorf("sound %d is %.3f loud, a step %.3f and a shot %.3f", kind, l, step, bullet)
 		}
 	}
 }
 
-// The levels with no modern sound have none, all through; nor have the title,
-// its demo level and the menus.
+// The title, its demo level and the menus have no modern sound.
 func TestJumpmanOriginal(t *testing.T) {
 	t.Parallel()
-	for level := byte(jumpmanLevels + 1); level <= jumpmanLevels+3; level++ {
-		var w watcher
-		playJumpman(t, level, 900, func(f int, g *game.Game) {
-			if w.watch(g).Covered {
-				t.Fatalf("frame %d of level %d has modern sound", f, level)
-			}
-		})
-	}
 	var in [2]input.Controller
 	r := game.Start(jumpman(t), psg.NewPSG(), &in)
 	defer r.Stop()
@@ -126,6 +117,38 @@ func TestJumpmanOriginal(t *testing.T) {
 		if w.watch(r.Game).Covered {
 			t.Fatalf("frame %d of the title has modern sound", f)
 		}
+	}
+}
+
+// A game over has the original's sound from the screen's melting to the next
+// game, its silences too.
+func TestJumpmanOver(t *testing.T) {
+	t.Parallel()
+	var in [2]input.Controller
+	r, err := game.StartLevel(jumpman(t), psg.NewPSG(), &in, game.LevelPlay{Level: 17, Speed: 3, Lives: 1, Game: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Stop()
+	var w watcher
+	over, again := 0, 0
+	for f := 0; f < 6000 && again == 0; f++ {
+		if err := r.Frame(); err != nil {
+			t.Fatal(err)
+		}
+		c := w.watch(r.Game)
+		switch {
+		case !c.Covered:
+			over++
+		case over > 0:
+			again = f
+			if w.jumpman.tune != "level-start" {
+				t.Errorf("frame %d has modern sound, %d after the game's over: %v", f, over, areas(r.Game))
+			}
+		}
+	}
+	if over < 300 || again == 0 {
+		t.Errorf("the game was over for %d frames, the next started on %d", over, again)
 	}
 }
 
@@ -202,7 +225,7 @@ func TestJumpmanLoudness(t *testing.T) {
 		}
 	}
 	for _, kind := range []int{jmJump, jmFall, jmThud, jmBullet, jmBomb, jmRobot, jmExplode, jmSqueak,
-		jmSaucer, jmGirder, jmFlame, jmScare, jmDragon} {
+		jmSaucer, jmGirder, jmFlame, jmScare, jmDragon, jmFreeze, jmGunman} {
 		if loud[kind] < loud[jmWalk]*1.5 || loud[kind] > loud[jmBomb]*1.05 {
 			t.Errorf("sound %d is %.3f loud, a step %.3f", kind, loud[kind], loud[jmWalk])
 		}

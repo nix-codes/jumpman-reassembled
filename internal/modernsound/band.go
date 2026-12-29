@@ -16,6 +16,7 @@ type band struct {
 	chords []*pads
 	fall   whistle
 	bombs  bombWhistle
+	draw   scramble
 	wind   wind
 	drone  drone
 	analog analog
@@ -94,6 +95,7 @@ func (b *band) cue(c cue) {
 	if c.Bomb > 0 {
 		b.bombs.spins = c.BombSpins
 	}
+	b.draw.at(c.Draw)
 	b.wind.gust(c.Wind)
 	b.drone.level.to = 0
 	if c.Drone {
@@ -177,6 +179,11 @@ func (b *band) next() (left, right float64) {
 	left += fl * 0.12
 	right += fr * 0.12
 	hall += (fl + fr) * 0.04
+
+	dl, dr := b.draw.next()
+	left += dl * 0.15
+	right += dr * 0.15
+	hall += (dl + dr) * 0.05
 
 	wl, wr := b.wind.next(b.noise)
 	left += wl

@@ -11,15 +11,15 @@ import (
 )
 
 // Jumpman's sounds (soundset.JM), on the ensemble, for the levels of JM LEVELS
-// FAITHFUL that have them. They keep the original's shapes, as Junior's do.
+// FAITHFUL. They keep the original's shapes, as Junior's do.
 // Its songs are found by their notes in the game's table: which numbers they
 // have there depends on the cartridge.
 
-// jumpmanTitle is its cartridge, and jumpmanLevels how many of its levels
-// have modern sound: the others have hazards that don't yet.
+// jumpmanTitle is its cartridge, and jumpmanLevels how many levels it has: all
+// have modern sound.
 const (
 	jumpmanTitle  = "JM LEVELS FAITHFUL"
-	jumpmanLevels = 15
+	jumpmanLevels = 30
 )
 
 func isJumpman(g *game.Game) bool { return g.Cartridge.Title == jumpmanTitle }
@@ -48,7 +48,15 @@ const (
 	jmHail    // level 13: a hailstone bounces
 	jmSword   // level 14: he throws the sword
 	jmDragon  // level 14: and it hits a dragon
-	jmDeath
+	jmFlap    // level 17: birds rise
+	jmSwoop   // level 17: one flies at him
+	jmRoll    // level 18: a ball turns
+	jmHome    // level 22: a flake homes in on him
+	jmLeave   // level 22: one flies off
+	jmFreeze  // level 22: one freezes him
+	jmGunman  // level 26: a gunman is hit
+	jmBleep   // level 27: a robot touches something: the first of its 8 bleeps
+	jmDeath   = jmBleep + len(jmBleeps)
 )
 
 var jmHits = []struct {
@@ -58,7 +66,10 @@ var jmHits = []struct {
 	{"bullet", jmBullet}, {"thud", jmThud}, {"fall", jmFall},
 	{"l02-robot", jmRobot}, {"l03-explode", jmExplode}, {"l05-turn", jmSqueak},
 	{"l06-saucer-hit", jmSaucer}, {"l07-rung", jmRung}, {"l09-girder", jmGirder}, {"l10-flame", jmFlame}, {"l11-scare", jmScare},
-	{"l12-branch", jmFork}, {"l13-bounce", jmHail}, {"l14-sword", jmSword}} // a dragon hit has the fall's
+	{"l12-branch", jmFork}, {"l13-bounce", jmHail}, {"l14-sword", jmSword}, // a dragon hit has the fall's
+	{"l18-turn", jmRoll}, {"l22-homing", jmHome}, {"l22-fly-off", jmLeave}, {"l22-freeze", jmFreeze}, {"l26-hit", jmGunman},
+	{"l27-bleep-1", jmBleep}, {"l27-bleep-2", jmBleep + 1}, {"l27-bleep-3", jmBleep + 2}, {"l27-bleep-4", jmBleep + 3},
+	{"l27-bleep-5", jmBleep + 4}, {"l27-bleep-6", jmBleep + 5}, {"l27-bleep-7", jmBleep + 6}, {"l27-bleep-8", jmBleep + 7}}
 
 // jmTune is one of its tunes: on the ensemble with chords, or on the analog
 // synth, only its two parts.
@@ -136,6 +147,8 @@ type jmWatcher struct {
 	bombPan float64 // where the bomb is that whistles
 	late    []hit   // those to be heard on the next frame, when the sprites show where
 	dot     *dot    // the last one fired, on a level with the Atari's bullets
+	dots    []dot   // where they all were the frame before
+	over    bool    // the game is, or it's won: from the first sound of that until a level starts
 }
 
 func newJMWatcher(g *game.Game) *jmWatcher {
@@ -156,6 +169,7 @@ func newJMWatcher(g *game.Game) *jmWatcher {
 	for _, h := range jmHits {
 		find(h.Name, h.Kind)
 	}
+	w.findHiss(g)
 	return w
 }
 
@@ -173,13 +187,18 @@ func (w *jmWatcher) watch(g *game.Game) cue {
 	s := &g.Screen
 	c.Covered = g.Level >= 1 && g.Level <= jumpmanLevels && s.On && s.Mode == screen.Play && !s.UseTextNames
 	for i, p := range now {
-		if _, ok := w.songs[p.song]; p.song != 0 && i != jmTone && i != jmWhistle && !ok {
-			c.Covered = false
+		song, ok := w.songs[p.song]
+		if p.song != 0 && i != jmTone && i != jmWhistle && !ok && !(i == jmDraws && g.Level == drawnLevel) {
+			w.over = true
+		}
+		if song.Name == "level-start" {
+			w.over = false
 		}
 	}
+	c.Covered = c.Covered && !w.over
 	if !c.Covered {
 		w.tune, w.chord, w.jumping, w.bombs, w.left = "", nil, false, 0, 0
-		w.late, w.dot = nil, nil
+		w.late, w.dot, w.dots = nil, nil, nil
 		return c
 	}
 	if left := int(g.BombsLeft); left != w.left {
@@ -218,6 +237,10 @@ func (w *jmWatcher) watch(g *game.Game) cue {
 			}
 			continue
 		}
+		if g.Level == drawnLevel && (i == jmWhistle || i == jmDraws) { // its second screen is drawn
+			c.Draw[min(1, i-jmDraws)] = frequency(p.tone)
+			continue
+		}
 		if i == jmWhistle {
 			c.BombSpins = g.Level == saucersLevel
 			if b := w.whistling(g.Level); b >= 0 {
@@ -250,6 +273,8 @@ func (w *jmWatcher) watch(g *game.Game) cue {
 			}
 			where := &c.Hits[len(c.Hits)-1].Pan
 			switch kind {
+			case jmBleep, jmBleep + 1, jmBleep + 2, jmBleep + 3, jmBleep + 4, jmBleep + 5, jmBleep + 6, jmBleep + 7:
+				*where = w.meeting(g)
 			case jmBullet:
 				if g.Bullets.Count() > 0 {
 					w.bullet = firing(g)
@@ -276,6 +301,10 @@ func (w *jmWatcher) watch(g *game.Game) cue {
 		c.Bomb = 0 // his own fall's is on the same channel, over it
 	}
 	c.BulletPan = w.bulletPan(g)
+	w.dots = w.dots[:0]
+	for _, d := range g.Screen.Dots {
+		w.dots = append(w.dots, dot{d.X, d.Y})
+	}
 	w.setTune(&c, tune, at)
 	jumping := g.Jumpman.Jump.Dir != 0
 	if w.jumping && !jumping && !g.Jumpman.Fall.Falling && !g.Jumpman.Atari.Dead {
@@ -369,10 +398,27 @@ func (b *band) jumpman(h hit) bool {
 		b.jmSword(h.Pan)
 	case jmDragon:
 		b.jmDragon(h.Pan)
+	case jmFlap:
+		b.jmFlap(h.Pan)
+	case jmSwoop:
+		b.jmSwoop(h.Pan)
+	case jmRoll:
+		b.jmRoll(h.Pan)
+	case jmHome:
+		b.jmHome(h.Pan)
+	case jmLeave:
+		b.jmLeave(h.Pan)
+	case jmFreeze:
+		b.jmFreeze(h.Pan)
+	case jmGunman:
+		b.jmGunman(h.Pan)
 	case jmDeath:
 		b.hit(hit{Kind: songDeath, Pan: h.Pan})
 	default:
-		return false
+		if h.Kind < jmBleep || h.Kind >= jmDeath {
+			return false
+		}
+		b.jmBleep(h.Pan, jmBleeps[h.Kind-jmBleep])
 	}
 	return true
 }

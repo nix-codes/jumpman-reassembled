@@ -2,7 +2,7 @@
 // synth ensemble with harmony and reverb, but for the level's start, on an
 // analog synth; designed effects placed where they happen on the screen;
 // and a drone under the level. It's a
-// prototype, for Jumpman Junior's 12 levels and the first 15 of JM LEVELS
+// prototype, for Jumpman Junior's 12 levels and the 30 of JM LEVELS
 // FAITHFUL (jumpman.go, jumpman_hazards.go), with the original's graphics or modern ones;
 // everything is synthesized here.
 //

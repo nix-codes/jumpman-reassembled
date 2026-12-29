@@ -79,6 +79,8 @@ type cue struct {
 	Bomb      float64 // a falling bomb's whistle's pitch in Hz, 0 for none (Jumpman's level 3)
 	BombSpins bool    // it's a falling saucer's (level 6)
 
+	Draw [2]float64 // a screen being drawn's two tones in Hz, 0 for none (level 30)
+
 	PlayerPan, BulletPan float64
 	BombPan              float64
 	Drone                bool
