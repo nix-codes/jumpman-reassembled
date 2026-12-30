@@ -49,7 +49,8 @@ To jump, press a direction and Z together.
 In the game:
 
 - **Enter** starts a game from Jumpman Junior's title screen, by way of the
-  selection menu, as **#** does.
+  selection menu, and plays again once a game is over. In play it does nothing.
+- **Backspace** opens the selection menu at any time, as **#** does.
 - **\*** starts a game from the title screen, or plays again.
 - **#** opens the selection menu.
 - **0** pauses. Any of 1-9 resumes. The screen says to press 8, but any

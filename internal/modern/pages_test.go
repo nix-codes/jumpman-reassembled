@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"jumpman/internal/cartridge"
+	"jumpman/internal/data"
 	"jumpman/internal/game"
 	"jumpman/internal/input"
 	"jumpman/internal/psg"
@@ -32,6 +33,27 @@ func until(t *testing.T, r *game.Runner, k *Look, kind game.PageKind, frames int
 		}
 	}
 	t.Fatalf("no page %d", kind)
+}
+
+// A pause's line names the keyboard's key, and nothing else on the panel changes.
+func TestPauseHelp(t *testing.T) {
+	r := startLevel(t, nil, 1, new([2]input.Controller))
+	var k Look
+	play(t, r, &k, 500)
+	names := r.Game.Screen.Names()
+	if withPauseHelp(names) != names {
+		t.Error("it's paused before it is")
+	}
+	r.Game.PauseKey()
+	play(t, r, &k, 20)
+	names = r.Game.Screen.Names()
+	got := withPauseHelp(names)
+	if s := string(got[23*columns+2:][:len(pauseHelp)]); s != pauseHelp || len(pauseHelp) != len(data.PauseText[0].Chars) {
+		t.Errorf("the panel says %q", s)
+	}
+	if string(got[:23*columns+2]) != string(names[:23*columns+2]) || got == names {
+		t.Error("more than that changes")
+	}
 }
 
 // Junior's screens, from its title to the high scores, show what the original's

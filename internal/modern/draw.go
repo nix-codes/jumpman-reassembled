@@ -71,7 +71,9 @@ func (k *Look) shade(dst *ebiten.Image, shader string, uniforms map[string]any, 
 
 // Draw draws the game's screen into dst, as large as fits, in the middle.
 // The game must be at something the look Shows, after an Update.
-func (k *Look) Draw(dst *ebiten.Image, g *game.Game) error { return k.draw(dst, g.Screen.Names()) }
+func (k *Look) Draw(dst *ebiten.Image, g *game.Game) error {
+	return k.draw(dst, withPauseHelp(g.Screen.Names()))
+}
 
 // draw is Draw, with what's written on the play screen.
 func (k *Look) draw(dst *ebiten.Image, names *screen.Names) error {

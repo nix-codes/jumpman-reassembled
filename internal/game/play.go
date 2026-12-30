@@ -233,6 +233,7 @@ func (g *Game) outOfLives() {
 		}
 	}
 	g.printTexts(data.KeysHelp)
+	g.page.Over = true
 	for {
 		g.waitKey()
 	}

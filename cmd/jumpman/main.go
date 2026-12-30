@@ -206,7 +206,7 @@ type machine struct {
 	menu  overlay     // the debug menu
 	muted atomic.Bool // the sound is off (while a menu is open)
 
-	starting bool // Enter was pressed at the title (enterStarts)
+	enterKey, enterLeft int // the keypad key Enter holds now, and for how many frames more (enterStarts)
 
 	pick    cartMenu // the cartridge menu
 	picking bool     // the cartridge menu is open, and no game is running
@@ -357,14 +357,30 @@ func (m *machine) Update() error {
 	return nil
 }
 
-// enterStarts is c, with the keypad's # held too once Enter has been pressed at
-// Junior's title, until the game has seen it and the title goes: # starts a game there,
-// but no keyboard has it where one would look.
+// enterHeld is how many frames a press of Enter holds a keypad key: the game
+// looks at the keypad every 6 while it waits.
+const enterHeld = 8
+
+// enterStarts is c, with a keypad key held too for a moment once Enter has been
+// pressed: at Junior's title #, which starts a game there, and once a game is
+// over *, which plays again. No keyboard has them where one would look. In play,
+// where * starts again too, Enter does nothing.
 func (m *machine) enterStarts(c input.Controller, enter bool) input.Controller {
-	p := m.game.Game.Page()
-	m.starting = p != nil && p.Kind == game.TitlePage && (m.starting || enter)
-	if m.starting {
-		c.Keys[input.KeyHash] = true
+	key := -1
+	if p := m.game.Game.Page(); p != nil && p.Kind == game.TitlePage {
+		key = input.KeyHash
+	} else if p != nil && p.Over {
+		key = input.KeyStar
+	}
+	if key != m.enterKey {
+		m.enterKey, m.enterLeft = key, 0
+	}
+	if enter && key >= 0 {
+		m.enterLeft = enterHeld
+	}
+	if m.enterLeft > 0 {
+		m.enterLeft--
+		c.Keys[key] = true
 	}
 	return c
 }
@@ -478,6 +494,7 @@ var keypadKeys = map[ebiten.Key]int{
 	ebiten.KeyNumpad8: 8, ebiten.KeyNumpad9: 9,
 	ebiten.KeyMinus: input.KeyStar, ebiten.KeyNumpadMultiply: input.KeyStar,
 	ebiten.KeyEqual: input.KeyHash, ebiten.KeyNumpadDivide: input.KeyHash,
+	ebiten.KeyBackspace: input.KeyHash,
 }
 
 // keyboard reads the keyboard as controller 1.

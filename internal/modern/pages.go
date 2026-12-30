@@ -40,6 +40,32 @@ var (
 // titlePrompt is what Junior's title asks for.
 const titlePrompt = "PRESS ENTER TO START"
 
+// keysHelp is what the menu says of the keys during play, in place of the
+// original's 0, * and #, its keypad's (cmd/jumpman has them all).
+var keysHelp = [...]struct{ Key, Does string }{
+	{"PAUSE", "PAUSE ACTION"},
+	{"BACKSPACE", "SELECTION MENU"},
+	{"ESCAPE", "CHOOSE A GAME"},
+}
+
+// overHelp is what the high scores say once the game is over, as well.
+var overHelp = [2]string{"PRESS ENTER TO PLAY AGAIN", "BACKSPACE FOR SELECTION MENU"}
+
+// pauseHelp is the panel's line in a pause, as long as the original's, which asks
+// for an 8.
+const pauseHelp = "PAUSED: PRESS PAUSE TO GO ON"
+
+// withPauseHelp is names, with pauseHelp in the place of the original's line.
+func withPauseHelp(names *screen.Names) *screen.Names {
+	t := data.PauseText[0]
+	if at := t.Pos(); string(names[at:][:len(t.Chars)]) == t.Chars {
+		n := *names
+		copy(n[at:], pauseHelp)
+		return &n
+	}
+	return names
+}
+
 // The title's sign, which he runs along.
 const (
 	juniorSignLeft, juniorSignTop      = 57, 96
@@ -355,19 +381,6 @@ func (k *Look) drawJuniorTitle(front, shine canvas) error {
 	return k.text(shine, titlePrompt, point{128, 182}, 7.4, 8.2, pageAnswer.mul(pulse*on))
 }
 
-// withKey writes s, its middle at at, the first of 0, * and # in it as a key.
-func (k *Look) withKey(front, shine canvas, s string, at point, cell, size float64, c rgb, bright float64) error {
-	x := at.X - cell*float64(len(s))/2
-	n := strings.IndexAny(s, "0*#")
-	if n < 0 {
-		return k.textFrom(shine, s, point{x, at.Y}, cell, size, c)
-	}
-	if err := k.textFrom(shine, s[:n]+" "+s[n+1:], point{x, at.Y}, cell, size, c); err != nil {
-		return err
-	}
-	return k.key(front, shine, s[n:n+1], point{x + cell*(float64(n)+0.5), at.Y}, cell*0.72, pageAnswer, bright)
-}
-
 // The menu's lines: the number of players, then each one's speed.
 var menuRows = [...]int{3, 6, 8, 10, 12}
 
@@ -460,10 +473,12 @@ func (k *Look) drawMenu(front, shine canvas) error {
 	if err := k.textFrom(shine, strings.TrimSpace(p.row(19, 0)), point{26, 141}, 7.1, 7.8, hudLetters.mul(on)); err != nil {
 		return err
 	}
-	for i, row := range []int{21, 22, 23} {
-		s := strings.TrimSpace(p.row(row, 0))
-		at := point{38 + 7.1*float64(len(s))/2, 154 + 12.2*float64(i)}
-		if err := k.withKey(front, shine, s, at, 7.1, 7.6, pageText.mul(0.8*on), on); err != nil {
+	for i, h := range keysHelp {
+		y := 154 + 12.2*float64(i)
+		if err := k.textFrom(shine, h.Key, point{38, y}, 7.1, 7.6, pageAnswer.mul(0.9*on)); err != nil {
+			return err
+		}
+		if err := k.textFrom(shine, h.Does, point{112, y}, 7.1, 7.6, pageText.mul(0.8*on)); err != nil {
 			return err
 		}
 	}
@@ -627,6 +642,9 @@ func (k *Look) drawScores(front, shine canvas) error {
 	}
 	for i, row := range []int{22, 23} {
 		s := strings.TrimSpace(p.row(row, 0))
+		if p.Over {
+			s = overHelp[i]
+		}
 		if err := k.text(shine, s, point{128, 182.6 + 6.6*float64(i)}, 5.6, 6.2, hudLetters.mul(0.85*on)); err != nil {
 			return err
 		}

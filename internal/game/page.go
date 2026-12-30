@@ -21,6 +21,9 @@ const (
 // original's is the screen's.
 type Page struct {
 	Kind PageKind
+	// Over is set on the high scores once the game is over for everyone, and it
+	// waits for * or #.
+	Over bool
 	// Games is the cartridge's menu, on its page, Picked the game picked, or
 	// -1, and Hue the colour it has now.
 	Games  *cartridge.Menu
