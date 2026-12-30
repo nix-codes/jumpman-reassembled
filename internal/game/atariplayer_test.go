@@ -537,11 +537,11 @@ func TestAtariLevelEnd(t *testing.T) {
 					opens = n
 				}
 			}
-			for n = 1; n < 10 && opens == 0; n++ {
+			for n = 1; n < 100 && opens == 0; n++ {
 				frames(t, r, 1)
 			}
-			if want := c.Levels[level-1].Bonus; opens != 2 || score != want || g.Players.Cur().Score != want {
-				t.Errorf("level %d: the next opens %d frames after the tune, the score %d, then %d; want 2 and the bonus, %d", level, opens, score, g.Players.Cur().Score, want)
+			if want := c.Levels[level-1].Bonus; opens != atariNextFrames+atariDiskFrames || score != want || g.Players.Cur().Score != want {
+				t.Errorf("level %d: the next opens %d frames after the tune, the score %d, then %d; want %d and the bonus, %d", level, opens, score, g.Players.Cur().Score, atariNextFrames+atariDiskFrames, want)
 			}
 			if g.Jumpman.X != x || g.Jumpman.Y != y || g.Players.Cur().Lives != 4 {
 				t.Errorf("level %d, touched %v: the player went from %d,%d to %d,%d, with %d lives", level, touched, x, y, g.Jumpman.X, g.Jumpman.Y, g.Players.Cur().Lives)

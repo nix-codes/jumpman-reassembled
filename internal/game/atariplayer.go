@@ -683,6 +683,12 @@ func (g *Game) atariDying() (last bool) {
 const (
 	atariEndTicks   = 9 // frames a tick of the player's as a level ends (PlayerDelay 8)
 	atariNextFrames = 2 // from the end of its tune to the next level's screen, the disk's time aside
+
+	// atariDiskFrames is that time: LoadLevel ($4400) reads the next level's
+	// 16 sectors, the sprites gone and the old picture still there. Measured
+	// in atari800 with the disk's real serial speed (-nopatchall). A real
+	// drive takes longer still, for its motor and the disk's turning.
+	atariDiskFrames = 72
 )
 
 // atariLevelEnd is a level's end until its tune is over (EndLevelSequence).

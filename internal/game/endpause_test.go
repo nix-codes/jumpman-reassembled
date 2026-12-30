@@ -11,7 +11,7 @@ import (
 
 // TestNoEndPause: in the faithful cartridge levels 1-10, with Jumpman Junior's
 // player, start the end tune in the frame that finds no bomb left and go on 2
-// frames after its last, as Jumpman; the other cartridges wait 30 frames before
+// frames after its last and the time of Jumpman's disk; the other cartridges wait 30 frames before
 // it, and take 390 from its start at least. The lengths are those
 // measured in Jumpman for its six tunes.
 func TestNoEndPause(t *testing.T) {
@@ -55,8 +55,8 @@ func TestNoEndPause(t *testing.T) {
 					}
 					continue
 				}
-				if !tunes[n-atariNextFrames] {
-					t.Errorf("%s: level %d goes on after %d frames, no tune's length and 2", c.Title, level, n)
+				if !tunes[n-atariNextFrames-atariDiskFrames] {
+					t.Errorf("%s: level %d goes on after %d frames, no tune's length and %d", c.Title, level, n, atariNextFrames+atariDiskFrames)
 				}
 				heard[n] = true
 			}
@@ -97,6 +97,32 @@ func TestEndWhistles(t *testing.T) {
 		}
 		if !opened {
 			t.Errorf("level %d: %s keeps it from going on", level, whistle)
+		}
+	}
+}
+
+// TestLastTurn: only a new level is read from the disk, not the same one for
+// the next player with lives left.
+func TestLastTurn(t *testing.T) {
+	var g Game
+	g.Players.Count = 3
+	for _, c := range []struct {
+		current byte
+		lives   [3]byte
+		want    bool
+	}{
+		{0, [3]byte{1, 1, 1}, false},
+		{0, [3]byte{1, 0, 1}, false},
+		{0, [3]byte{1, 0, 0}, true},
+		{1, [3]byte{1, 1, 0}, true},
+		{2, [3]byte{1, 1, 1}, true},
+	} {
+		g.Players.Current = c.current
+		for i, n := range c.lives {
+			g.Players.All[i].Lives = n
+		}
+		if got := g.lastTurn(); got != c.want {
+			t.Errorf("player %d of lives %v: %v", c.current, c.lives, got)
 		}
 	}
 }
