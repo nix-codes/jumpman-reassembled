@@ -28,6 +28,7 @@ type Carts struct {
 type CartItem struct {
 	Cart        *cartridge.Cartridge
 	Name, Notes string
+	Year        string // after the name, or ""
 }
 
 type carts struct {
@@ -116,6 +117,10 @@ func (k *Look) drawCarts(front, shine canvas) error {
 		k.board(front, shine, 42, y-10.5, 236, y+10.5, colour.mul(on*(0.8+0.8*near)))
 		k.glows.spot(shine, point{139, y}, point{100, 0}, 14, glow.mul(0.20*near*on))
 		if err := k.textFrom(shine, item.Name, point{50, y - 3.2}, 7.5, 9, pageText.mul(0.75).mix(white, near).mul(on)); err != nil {
+			return err
+		}
+		year := point{50 + 7.5*float64(len(item.Name)+1), y - 3.2}
+		if err := k.textFrom(shine, item.Year, year, 7.5, 9, hudLetters.mul(0.65).mix(glow, near).mul(on)); err != nil {
 			return err
 		}
 		if err := k.textFrom(shine, item.Notes, point{50, y + 5.2}, 5.6, 6.2, hudLetters.mul(0.65).mix(glow, near).mul(on)); err != nil {

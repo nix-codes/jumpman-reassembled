@@ -42,6 +42,9 @@ type Cartridge struct {
 	// Rules are how the player moves where Jumpman's and Jumpman
 	// Junior's differ.
 	Rules Rules
+	// Year is when the game its levels are from came out, or 0: the cartridge
+	// menu shows it next to the title.
+	Year int
 	// TitleScreen and Ending are the cartridge's own title screen and
 	// ending, or nil for none: the game starts at the selection menu,
 	// and after the last level goes straight on. (The original, the
@@ -465,8 +468,8 @@ const (
 
 // JumpmanJunior is the original game, with its own routines for its levels. The
 // player isn't offered it: Jumpman Junior Remade, the same as a file, is what's
-// played (Default). It's the reference the tests compare that and the engine with.
-var JumpmanJunior = &Cartridge{Title: "JUMPMAN JUNIOR", Levels: Levels(data.Levels[:]), SoundSet: soundset.JMJ, Original: true}
+// played (Default), under the same title. It's the reference the tests compare that and the engine with.
+var JumpmanJunior = &Cartridge{Title: "JUMPMAN JUNIOR", Year: 1984, Levels: Levels(data.Levels[:]), SoundSet: soundset.JMJ, Original: true}
 
 // Levels are levels without hazards.
 func Levels(ls []data.Level) []Level {

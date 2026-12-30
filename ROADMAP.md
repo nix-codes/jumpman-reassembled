@@ -27,7 +27,8 @@ in play before an editor is built on them.
   mouse and test-played with a key.
 
 Since 2026-12-30 only the remade cartridge is played: the built-in one isn't in the
-menu any more, and stays as the reference the tests compare with.
+menu any more, and stays as the reference the tests compare with. The remade one
+has the title *Jumpman Junior* now.
 
 ## Decisions
 

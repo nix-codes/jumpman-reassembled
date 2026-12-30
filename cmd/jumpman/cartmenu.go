@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"image/color"
+	"strconv"
 	"strings"
 
 	"jumpman/internal/cartridge"
@@ -108,6 +109,14 @@ func levelsText(cart *cartridge.Cartridge) string {
 	return fmt.Sprintf("%d LEVELS", len(cart.Levels))
 }
 
+// yearText is the year of cart's game, or "".
+func yearText(cart *cartridge.Cartridge) string {
+	if cart.Year == 0 {
+		return ""
+	}
+	return strconv.Itoa(cart.Year)
+}
+
 // modern is the menu for the modern graphics.
 func (c *cartMenu) modern() modern.Carts {
 	end := min(len(c.carts), c.top+cartShown)
@@ -116,7 +125,7 @@ func (c *cartMenu) modern() modern.Carts {
 		show.Problem = problemLines(c.problem)
 	}
 	for _, cart := range c.carts[c.top:end] {
-		show.Items = append(show.Items, modern.CartItem{Cart: cart, Name: cart.Title, Notes: levelsText(cart)})
+		show.Items = append(show.Items, modern.CartItem{Cart: cart, Name: cart.Title, Year: yearText(cart), Notes: levelsText(cart)})
 	}
 	return show
 }
@@ -140,6 +149,7 @@ func (c *cartMenu) draw(pix []byte) {
 		}
 		cart := c.carts[i]
 		text(pix, 1, row, mark+cart.Title, colour)
+		text(pix, 1+len(mark)+len(cart.Title)+1, row, yearText(cart), dimColour)
 		text(pix, 3, row+1, levelsText(cart), dimColour)
 	}
 	if c.top > 0 {

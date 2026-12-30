@@ -22,6 +22,7 @@ import (
 //	{
 //	  "format": 1,
 //	  "title": "MY CARTRIDGE",
+//	  "year": 1984,
 //	  "levels": [
 //	    {
 //	      "name": "NOTHING TO IT",
@@ -55,6 +56,9 @@ import (
 // "stones", "teleporter" and "wind": a level with any other keeps the
 // original's. So does its title screen, unless it has the tiles of Junior's, and its
 // ending, unless it has the drawing of Junior's.
+//
+// "year", which can be left out, is when the game came out, 1950-2999. The
+// cartridge menu shows it next to the title, which has 5 characters fewer then.
 //
 // "high_scores", with "melt", are the Atari 800 Jumpman's two lists, shown
 // before the menu, as they are until someone plays: the best scores and the
@@ -183,6 +187,7 @@ const Format = 1
 type file struct {
 	Format   int    `json:"format"`
 	Title    string `json:"title"`
+	Year     int    `json:"year,omitempty"`
 	Sounds   string `json:"sounds,omitempty"`
 	Opening  string `json:"opening,omitempty"`
 	GameOver string `json:"game_over,omitempty"`
@@ -312,7 +317,14 @@ func Parse(b []byte) (*Cartridge, error) {
 		}
 		return nil, fmt.Errorf(`"format" is %d: this game reads format %d`, f.Format, Format)
 	}
-	if err := checkText("title", f.Title, maxTitle); err != nil {
+	most := maxTitle
+	if f.Year != 0 {
+		if f.Year < 1950 || f.Year > 2999 {
+			return nil, fmt.Errorf(`"year" is %d: it should be 1950-2999`, f.Year)
+		}
+		most -= len(" 1984")
+	}
+	if err := checkText("title", f.Title, most); err != nil {
 		return nil, err
 	}
 	if len(f.Levels) == 0 || len(f.Levels) > MaxLevels {
@@ -326,7 +338,7 @@ func Parse(b []byte) (*Cartridge, error) {
 	if err != nil {
 		return nil, fmt.Errorf(`"sounds": %w`, err)
 	}
-	c := &Cartridge{Title: f.Title, SoundSet: set, Rules: f.Rules}
+	c := &Cartridge{Title: f.Title, Year: f.Year, SoundSet: set, Rules: f.Rules}
 	if f.Opening != "" {
 		o, ok := openings[f.Opening]
 		if !ok {
@@ -944,7 +956,7 @@ func startY(l Level) int {
 // EncodeCartridge writes c as a cartridge file: its title, its scenes
 // and its levels. Its sound set is written if it isn't the default.
 func EncodeCartridge(c *Cartridge) ([]byte, error) {
-	f := file{Format: Format, Title: c.Title, Rules: c.Rules, Menu: c.Menu, Lives: c.Lives, HighScores: c.HighScores, IdleTitle: c.IdleTitle, Modern: c.Modern.String()}
+	f := file{Format: Format, Title: c.Title, Year: c.Year, Rules: c.Rules, Menu: c.Menu, Lives: c.Lives, HighScores: c.HighScores, IdleTitle: c.IdleTitle, Modern: c.Modern.String()}
 	if c.SoundSet != nil && c.SoundSet.Name != soundset.Default {
 		f.Sounds = c.SoundSet.Name
 	}

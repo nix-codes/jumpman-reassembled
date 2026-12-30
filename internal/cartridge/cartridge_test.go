@@ -2,6 +2,7 @@ package cartridge
 
 import (
 	"bytes"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -68,12 +69,39 @@ func TestRoundTrip(t *testing.T) {
 // original isn't among them.
 func TestIncluded(t *testing.T) {
 	cs := Included()
-	if cs[0].Title != "JUMPMAN JUNIOR REMADE" || len(cs) != 2 || Default().Title != cs[0].Title {
+	if cs[0].Title != "JUMPMAN JUNIOR" || len(cs) != 2 || Default().Title != cs[0].Title {
 		t.Fatalf("got %d cartridges, the first %q", len(cs), cs[0].Title)
 	}
 	for _, c := range cs {
 		if c.Original {
 			t.Errorf("%s is marked as the original", c.Title)
+		}
+	}
+}
+
+// TestYears: the included cartridges have their games' years, which survive writing
+// and reading; a year that can't be is an error, and so is a title too long for it.
+func TestYears(t *testing.T) {
+	years := map[string]int{"JUMPMAN JUNIOR": 1984, "JM LEVELS FAITHFUL": 1983}
+	for _, c := range append(Included(), JumpmanJunior) {
+		if c.Year == 0 || c.Year != years[c.Title] {
+			t.Errorf("%s is of %d", c.Title, c.Year)
+		}
+		b, err := EncodeCartridge(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if again, err := Parse(b); err != nil || again.Year != c.Year {
+			t.Errorf("%s written and read: %v", c.Title, err)
+		}
+		for from, want := range map[string]string{`"year": 84`: `"year" is 84`, `"title": "A TITLE OF 24 CHARACTERS"`: "24 characters long: the most is 23"} {
+			old := fmt.Sprintf(`"year": %d`, c.Year)
+			if from[1] == 't' {
+				old = fmt.Sprintf(`"title": %q`, c.Title)
+			}
+			if _, err := Parse(bytes.Replace(b, []byte(old), []byte(from), 1)); err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("%s with %s: %v", c.Title, from, err)
+			}
 		}
 	}
 }
@@ -138,7 +166,7 @@ func TestModern(t *testing.T) {
 		if c.Title == "JM LEVELS FAITHFUL" {
 			want = ModernJumpman
 		}
-		if c.Title == "JUMPMAN JUNIOR REMADE" {
+		if c.Title == "JUMPMAN JUNIOR" && !c.Original {
 			want = ModernJunior
 		}
 		b, err := EncodeCartridge(c)

@@ -20,7 +20,7 @@ import (
 func remade(t *testing.T) *cartridge.Cartridge {
 	t.Helper()
 	for _, c := range cartridge.Included() {
-		if c.Title == "JUMPMAN JUNIOR REMADE" {
+		if c.Title == "JUMPMAN JUNIOR" {
 			return c
 		}
 	}

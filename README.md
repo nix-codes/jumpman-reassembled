@@ -10,9 +10,9 @@ how it's built.
     make linux               # build/jumpman
     make windows             # build/jumpman.exe
 
-The game starts with a menu of cartridges: *Jumpman Junior Remade*, the
-original's 12 levels as a cartridge file (see `ROADMAP.md`), and *JM LEVELS
-FAITHFUL*. The remade levels play as the original's, except that level 12's
+The game starts with a menu of cartridges: *Jumpman Junior* (1984, on the
+ColecoVision), its 12 levels remade as a cartridge file (see `ROADMAP.md`), and
+*JM LEVELS FAITHFUL*, those of the Atari 800's Jumpman (1983). The remade levels play as the original's, except that level 12's
 birds fly their own way. The original itself, with its own routines, isn't in
 the menu: the tests compare the remade cartridge with it. Escape during play goes back to the menu;
 in a game it asks first.
@@ -68,7 +68,7 @@ In the game:
   and a hall; and three after the Commodore 64's SID, which play only the
   original's notes, dry: *sid*, *saws* (wider) and *sync* (rougher).
   `go run ./cmd/sound-kinds` records them all, with a page to compare them.
-- **F9** fades Jumpman Junior Remade between the original's
+- **F9** fades Jumpman Junior between the original's
   graphics and modern ones, a prototype (`-modern` starts with them on),
   and its levels' sound with them. *JM LEVELS FAITHFUL*'s 30 levels have modern
   graphics too, in their own colours, with modern sound on all of them: where Junior's

@@ -53,7 +53,7 @@ func (p *portRun) frame() error {
 func remadeLevel(t *testing.T, n int) cartridge.Level {
 	t.Helper()
 	for _, c := range cartridge.Included() {
-		if c.Title != "JUMPMAN JUNIOR REMADE" {
+		if c.Title != "JUMPMAN JUNIOR" {
 			continue
 		}
 		for _, l := range c.Levels {
@@ -71,7 +71,7 @@ func remadeLevel(t *testing.T, n int) cartridge.Level {
 func remadeScenes(t *testing.T) (title, ending scene.Scene) {
 	t.Helper()
 	for _, c := range cartridge.Included() {
-		if c.Title == "JUMPMAN JUNIOR REMADE" {
+		if c.Title == "JUMPMAN JUNIOR" {
 			if c.TitleScreen == nil || c.Ending == nil {
 				t.Fatal("Jumpman Junior Remade has no title screen or no ending")
 			}
@@ -91,7 +91,7 @@ func remadeAs(t *testing.T, n int) *cartridge.Cartridge {
 	levels[n-1] = remadeLevel(t, n)
 	title, _ := remadeScenes(t)
 	for _, c := range cartridge.Included() {
-		if c.Title != "JUMPMAN JUNIOR REMADE" {
+		if c.Title != "JUMPMAN JUNIOR" {
 			continue
 		}
 		for _, l := range c.Levels {

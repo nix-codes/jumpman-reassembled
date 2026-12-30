@@ -16,8 +16,12 @@ import (
 	"jumpman/internal/soundset"
 )
 
-// Title is the cartridge's title.
-const Title = "JUMPMAN JUNIOR REMADE"
+// Title is the cartridge's title, the original's, which isn't in the menu.
+const Title = "JUMPMAN JUNIOR"
+
+// Year is when the ColecoVision's came out, as its title screen has it. (On the
+// Atari 800 and the Commodore 64 Jumpman Junior came out in 1983.)
+const Year = 1984
 
 // Path is where the file goes, from the project's root.
 const Path = "internal/cartridge/cartridges/jumpman-junior-remade.json"
@@ -77,7 +81,7 @@ func File() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return cartridge.EncodeCartridge(&cartridge.Cartridge{Title: Title, Levels: ls, TitleScreen: TitleScreen(), Ending: Ending(), Modern: cartridge.ModernJunior})
+	return cartridge.EncodeCartridge(&cartridge.Cartridge{Title: Title, Year: Year, Levels: ls, TitleScreen: TitleScreen(), Ending: Ending(), Modern: cartridge.ModernJunior})
 }
 
 // Ending is the original's ending as a scene (CONGRATULATIONS): its

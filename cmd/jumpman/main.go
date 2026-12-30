@@ -1,4 +1,4 @@
-// Command jumpman plays Jumpman Junior Remade, or another cartridge of levels.
+// Command jumpman plays Jumpman Junior, or another cartridge of levels.
 //
 // It starts with a menu of the cartridges that come with the game. -cartridge plays a cartridge file
 // instead, without the menu. Escape during play goes back to the menu; in a
@@ -11,7 +11,7 @@
 //	jumpman [-scale N] [-fullscreen] [-cartridge file.json] [-level N [-speed N]] [-play session.txt] [-debug] [-modern [-sound sid]]
 //	jumpman -headless -frames 600 [-cartridge file.json] [-screenshot out.png] [-wav out.wav]
 //
-// -level plays one level of the cartridge (Jumpman Junior Remade's, without
+// -level plays one level of the cartridge (Jumpman Junior's, without
 // -cartridge), for one player at -speed, without the title or the menus,
 // as an editor tries a level out: when the last bomb is taken or the
 // last life lost, * (or #) plays it again.
@@ -23,7 +23,7 @@
 // or off, Enter (or Z, X) chooses, F10 or Escape closes it. N and P go to
 // the next level and the one before, with the lives and score as they are.
 //
-// -modern shows Jumpman Junior Remade with modern graphics
+// -modern shows Jumpman Junior with modern graphics
 // (package modern), and its
 // 12 levels with modern sound (package modernsound), and JM LEVELS FAITHFUL
 // with modern graphics, the menus included, and modern sound on its levels;
@@ -73,7 +73,7 @@ func main() {
 	speed := flag.Int("speed", 3, "with -level, the player's speed, 1-8 (frames between game-speed ticks)")
 	lives := flag.Int("lives", 0, "with -level, the lives the player starts with, 1-9 (default the cartridge's: 4, or 7 for JM LEVELS FAITHFUL), which choose among a level's variants")
 	report := flag.Bool("report", false, "with -cartridge, print how its levels drawn in pixels fit the ColecoVision, and exit")
-	modernLook := flag.Bool("modern", false, "show Jumpman Junior Remade and JM LEVELS FAITHFUL with modern graphics, and Junior's 12 levels and Jumpman's 30 with modern sound (F9 toggles)")
+	modernLook := flag.Bool("modern", false, "show Jumpman Junior and JM LEVELS FAITHFUL with modern graphics, and Junior's 12 levels and Jumpman's 30 with modern sound (F9 toggles)")
 	soundKind := flag.String("sound", "ensemble", "Junior's modern sound: ensemble, or sid, saws or sync, after the Commodore 64's (F8 goes to the next)")
 	flag.Parse()
 
