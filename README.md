@@ -6,6 +6,8 @@ in readable Go for Linux and Windows. No ROM or BIOS needed.
 Play with the classic graphics and sound or with modern ones: **F9** fades
 between them at any time.
 
+![Junior's level 1, fading from classic to modern and back](docs/screenshots/junior-f9.gif)
+
 | | Classic | Modern |
 |---|---|---|
 | **Jumpman** | ![Jumpman's title, classic](docs/screenshots/jumpman-title-classic.png) | ![Jumpman's title, modern](docs/screenshots/jumpman-title-modern.png) |
