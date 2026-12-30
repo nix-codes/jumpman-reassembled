@@ -242,7 +242,11 @@ func TestCarts(t *testing.T) {
 // The other cartridges' screens stay the original's, as their levels do.
 func TestPagesNotShown(t *testing.T) {
 	t.Parallel()
-	for _, c := range cartridge.Included() {
+	plain, err := cartridge.Load("../cartridge/testdata/jm-levels-tiles.json") // has no modern look
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range append(cartridge.Included(), plain) {
 		if c.ModernJunior() || c.Modern == cartridge.ModernJumpman {
 			continue
 		}

@@ -73,7 +73,7 @@ func TestScenePixels(t *testing.T) {
 // hue every 8 frames from 5 on. It stays, and a fire button goes to the menu.
 func TestFaithfulTitle(t *testing.T) {
 	found := false
-	for _, c := range cartridge.Included() {
+	for _, c := range append(cartridge.Included(), cartridge.JumpmanJunior) {
 		if c.Title != "JM LEVELS FAITHFUL" {
 			for _, sc := range append(c.TitleScreen, c.Ending...) {
 				if sc.Screen != nil && sc.Screen.Mode == "pixels" {

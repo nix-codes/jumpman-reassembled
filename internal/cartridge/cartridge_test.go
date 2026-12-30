@@ -64,13 +64,14 @@ func TestRoundTrip(t *testing.T) {
 	}
 }
 
-// TestIncluded: the included cartridges read, the original first.
+// TestIncluded: the included cartridges read, Jumpman Junior Remade first, and the
+// original isn't among them.
 func TestIncluded(t *testing.T) {
 	cs := Included()
-	if cs[0] != JumpmanJunior || len(cs) < 2 {
+	if cs[0].Title != "JUMPMAN JUNIOR REMADE" || len(cs) != 2 || Default().Title != cs[0].Title {
 		t.Fatalf("got %d cartridges, the first %q", len(cs), cs[0].Title)
 	}
-	for _, c := range cs[1:] {
+	for _, c := range cs {
 		if c.Original {
 			t.Errorf("%s is marked as the original", c.Title)
 		}
@@ -81,7 +82,7 @@ func TestIncluded(t *testing.T) {
 // walk; Jumpman Junior and the others keep Jumpman Junior's.
 func TestWideWalkOnlyFaithful(t *testing.T) {
 	found := false
-	for _, c := range Included() {
+	for _, c := range append(Included(), JumpmanJunior) {
 		faithful := c.Title == "JM LEVELS FAITHFUL"
 		found = found || faithful
 		if c.Rules.WideWalk != faithful {
@@ -100,7 +101,7 @@ func TestWideWalkOnlyFaithful(t *testing.T) {
 // JMJ's; and the events JM's set changes are events of the game or of a
 // kind of hazard, so that none is misspelt.
 func TestSoundSets(t *testing.T) {
-	for _, c := range Included() {
+	for _, c := range append(Included(), JumpmanJunior) {
 		want := soundset.JMJ
 		if c.Title == "JM LEVELS FAITHFUL" {
 			want = soundset.JM
@@ -132,7 +133,7 @@ func TestSoundSets(t *testing.T) {
 // Junior Remade for Junior's, the other for none; it survives
 // writing and reading, and a misspelt one is an error.
 func TestModern(t *testing.T) {
-	for _, c := range Included() {
+	for _, c := range append(Included(), JumpmanJunior) {
 		want := NoModern
 		if c.Title == "JM LEVELS FAITHFUL" {
 			want = ModernJumpman
@@ -162,7 +163,7 @@ func TestModern(t *testing.T) {
 // 800 Jumpman does, the others with the walk-in; "opening" survives
 // writing and reading, and a misspelt one is an error. So does "game_over".
 func TestOpenings(t *testing.T) {
-	for _, c := range Included() {
+	for _, c := range append(Included(), JumpmanJunior) {
 		want := WalkIn
 		if c.Title == "JM LEVELS FAITHFUL" {
 			want = Wipe

@@ -207,7 +207,11 @@ func TestOriginal(t *testing.T) {
 			t.Errorf("switched off, level %d doesn't sound as the original", level)
 		}
 	}
-	for _, c := range cartridge.Included() {
+	plain, err := cartridge.Load("../cartridge/testdata/jm-levels-tiles.json") // has no modern look
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range append(cartridge.Included(), plain) {
 		if c.ModernJunior() || c.Modern == cartridge.ModernJumpman { // which have modern sound on all their levels
 			continue
 		}

@@ -14,7 +14,7 @@ import (
 // other cartridges give 25 x the level's number for each life.
 func TestNoLifeBonus(t *testing.T) {
 	found := false
-	for _, c := range cartridge.Included() {
+	for _, c := range append(cartridge.Included(), cartridge.JumpmanJunior) {
 		faithful := c.Title == "JM LEVELS FAITHFUL"
 		found = found || faithful
 		if c.Rules.NoLifeBonus != faithful {

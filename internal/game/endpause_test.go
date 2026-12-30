@@ -17,7 +17,7 @@ import (
 func TestNoEndPause(t *testing.T) {
 	tunes := map[int]bool{205: true, 353: true, 293: true, 401: true, 289: true, 365: true}
 	heard := map[int]bool{}
-	for _, c := range cartridge.Included() {
+	for _, c := range append(cartridge.Included(), cartridge.JumpmanJunior) {
 		faithful := c.Title == "JM LEVELS FAITHFUL"
 		if c.Rules.NoEndPause != faithful {
 			t.Errorf("%s: NoEndPause is %v", c.Title, c.Rules.NoEndPause)

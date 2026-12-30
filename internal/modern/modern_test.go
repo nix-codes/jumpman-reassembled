@@ -228,7 +228,11 @@ func TestShows(t *testing.T) {
 			t.Errorf("level %d isn't shown", n)
 		}
 	}
-	for _, c := range cartridge.Included() {
+	plain, err := cartridge.Load("../cartridge/testdata/jm-levels-tiles.json") // has no modern look
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range append(cartridge.Included(), plain) {
 		if got, want := shows(c, 1), c.ModernJunior() || c.Modern == cartridge.ModernJumpman; got != want {
 			t.Errorf("%s's level 1: shown %v, want %v", c.Title, got, want)
 		}

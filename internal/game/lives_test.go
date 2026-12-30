@@ -14,7 +14,7 @@ import (
 // 7,500.
 func TestCartridgeLives(t *testing.T) {
 	found := false
-	for _, c := range cartridge.Included() {
+	for _, c := range append(cartridge.Included(), cartridge.JumpmanJunior) {
 		start, every := byte(4), 7500
 		if c.Title == "JM LEVELS FAITHFUL" {
 			start, every, found = 7, 10000, true
@@ -48,7 +48,7 @@ func TestCartridgeLives(t *testing.T) {
 // TestLifeIcons: the faithful cartridge's status panel shows up to 6 spare
 // lives and a "+" for more, as Jumpman's; the others' up to 12.
 func TestLifeIcons(t *testing.T) {
-	for _, c := range cartridge.Included() {
+	for _, c := range append(cartridge.Included(), cartridge.JumpmanJunior) {
 		most, more := 12, ""
 		if c.Title == "JM LEVELS FAITHFUL" {
 			most, more = 6, "+"

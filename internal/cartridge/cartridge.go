@@ -463,7 +463,9 @@ const (
 	HazardSprites     = 20
 )
 
-// JumpmanJunior is the built-in cartridge: the original game.
+// JumpmanJunior is the original game, with its own routines for its levels. The
+// player isn't offered it: Jumpman Junior Remade, the same as a file, is what's
+// played (Default). It's the reference the tests compare that and the engine with.
 var JumpmanJunior = &Cartridge{Title: "JUMPMAN JUNIOR", Levels: Levels(data.Levels[:]), SoundSet: soundset.JMJ, Original: true}
 
 // Levels are levels without hazards.
@@ -480,10 +482,16 @@ func Levels(ls []data.Level) []Level {
 //go:embed cartridges/*.json
 var included embed.FS
 
-// Included are the cartridges that come with the game: JumpmanJunior
-// first, then those in cartridges/, by file name.
+// defaultFile is Default's file: Jumpman Junior Remade.
+const defaultFile = "cartridges/jumpman-junior-remade.json"
+
+// Default is the cartridge played when none is chosen, the first of Included.
+func Default() *Cartridge { return Included()[0] }
+
+// Included are the cartridges that come with the game, those in cartridges/:
+// Default first, then by file name.
 func Included() []*Cartridge {
-	cs := []*Cartridge{JumpmanJunior}
+	var cs []*Cartridge
 	names, err := fs.Glob(included, "cartridges/*.json")
 	if err != nil {
 		panic(err)
@@ -497,7 +505,11 @@ func Included() []*Cartridge {
 		if err != nil {
 			panic(fmt.Sprintf("cartridge: the included %s: %v", path.Base(name), err))
 		}
-		cs = append(cs, c)
+		if name == defaultFile {
+			cs = slices.Insert(cs, 0, c)
+		} else {
+			cs = append(cs, c)
+		}
 	}
 	return cs
 }

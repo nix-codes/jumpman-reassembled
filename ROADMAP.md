@@ -26,6 +26,9 @@ in play before an editor is built on them.
 - Last, a **visual editor** makes cartridges: levels are drawn with the
   mouse and test-played with a key.
 
+Since 2026-12-30 only the remade cartridge is played: the built-in one isn't in the
+menu any more, and stays as the reference the tests compare with.
+
 ## Decisions
 
 - **The built-in cartridge stays as it is.** It keeps running the
