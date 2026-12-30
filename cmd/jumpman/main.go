@@ -206,6 +206,8 @@ type machine struct {
 	menu  overlay     // the debug menu
 	muted atomic.Bool // the sound is off (while a menu is open)
 
+	starting bool // Enter was pressed at the title (enterStarts)
+
 	pick    cartMenu // the cartridge menu
 	picking bool     // the cartridge menu is open, and no game is running
 
@@ -350,8 +352,21 @@ func (m *machine) Update() error {
 	if inpututil.IsKeyJustPressed(ebiten.KeyPause) {
 		m.game.Game.PauseKey()
 	}
-	m.play(keyboard)
+	enter := inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyNumpadEnter)
+	m.play(func() input.Controller { return m.enterStarts(keyboard(), enter) })
 	return nil
+}
+
+// enterStarts is c, with the keypad's # held too once Enter has been pressed at
+// Junior's title, until the game has seen it and the title goes: # starts a game there,
+// but no keyboard has it where one would look.
+func (m *machine) enterStarts(c input.Controller, enter bool) input.Controller {
+	p := m.game.Game.Page()
+	m.starting = p != nil && p.Kind == game.TitlePage && (m.starting || enter)
+	if m.starting {
+		c.Keys[input.KeyHash] = true
+	}
+	return c
 }
 
 // play runs a frame of the game with live's input. If the game has

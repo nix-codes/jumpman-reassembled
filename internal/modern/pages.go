@@ -37,6 +37,9 @@ var (
 	playerGlow = [4]rgb{{0.32, 0.50, 1.0}, {0.18, 0.95, 0.36}, {1.0, 0.30, 0.20}, {0.96, 0.32, 0.86}}
 )
 
+// titlePrompt is what Junior's title asks for.
+const titlePrompt = "PRESS ENTER TO START"
+
 // The title's sign, which he runs along.
 const (
 	juniorSignLeft, juniorSignTop      = 57, 96
@@ -346,10 +349,10 @@ func (k *Look) drawJuniorTitle(front, shine canvas) error {
 	if err := k.text(shine, strings.TrimSpace(p.row(21, 0)), point{128, 167}, 6.2, 6.8, hudLetters.mul(0.65*on)); err != nil {
 		return err
 	}
-	// PRESS # TO START GAME, with the # as the key it is.
-	s := strings.TrimSpace(p.row(23, 0))
+	// The original says PRESS # TO START GAME, a key of its keypad's. On a
+	// keyboard it's Enter (cmd/jumpman).
 	pulse := 0.72 + 0.28*math.Sin(k.time*3.4)
-	return k.withKey(front, shine, s, point{128, 182}, 7.4, 8.2, pageAnswer.mul(pulse*on), pulse*on)
+	return k.text(shine, titlePrompt, point{128, 182}, 7.4, 8.2, pageAnswer.mul(pulse*on))
 }
 
 // withKey writes s, its middle at at, the first of 0, * and # in it as a key.
