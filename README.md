@@ -1,6 +1,8 @@
-# Jumpman Junior in Go
+# Jumpman Reassembled
 
-A readable Go port of the ColecoVision game Jumpman Junior. It runs on
+*Jumpman* (Atari 800, 1983) and *Jumpman Junior* (ColecoVision, 1984) rebuilt
+in readable Go, with their original graphics and sound or modern ones: **F9**
+changes between them at any time. It runs on
 Linux and Windows and doesn't need the ROM or the BIOS. See `PLAN.md` for
 how it's built.
 

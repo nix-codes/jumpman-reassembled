@@ -1,4 +1,5 @@
-// Command jumpman plays Jumpman Junior, or another cartridge of levels.
+// Command jumpman is Jumpman Reassembled: it plays Jumpman, Jumpman Junior, or
+// another cartridge of levels.
 //
 // It starts with a menu of the cartridges that come with the game. -cartridge plays a cartridge file
 // instead, without the menu. Escape during play goes back to the menu; in a
@@ -168,13 +169,11 @@ func main() {
 	ebiten.SetWindowSize(screen.Width**scale, screen.Height**scale)
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	ebiten.SetFullscreen(*fullscreen)
-	ebiten.SetWindowTitle(windowTitle)
+	ebiten.SetWindowTitle(projectName)
 	if err := ebiten.RunGame(m); err != nil {
 		log.Fatal(err)
 	}
 }
-
-const windowTitle = "Jumpman Junior"
 
 // choose has the modern sound be of kind k.
 func (m *machine) choose(k modernsound.Kind) {
@@ -304,7 +303,7 @@ func (m *machine) Update() error {
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyF8) {
 		m.choose(m.soundKind.Next())
-		ebiten.SetWindowTitle(windowTitle + " - sound: " + m.soundKind.String())
+		ebiten.SetWindowTitle(projectName + " - sound: " + m.soundKind.String())
 	}
 	m.fade.step(m.modern)
 	if m.picking {
@@ -592,7 +591,7 @@ const modernShotScale = 5
 func (m *machine) saveModernPNG(path string) error {
 	s := &shot{m: m}
 	ebiten.SetWindowSize(screen.Width, screen.Height)
-	ebiten.SetWindowTitle("Jumpman Junior: screenshot")
+	ebiten.SetWindowTitle(projectName + ": screenshot")
 	if err := ebiten.RunGameWithOptions(s, &ebiten.RunGameOptions{InitUnfocused: true}); err != nil {
 		return err
 	}

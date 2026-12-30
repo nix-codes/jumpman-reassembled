@@ -16,12 +16,13 @@ import (
 // Carts is what the cartridge menu shows.
 type Carts struct {
 	Heading string
+	About   string     // a line under it
 	Items   []CartItem // those shown
 	Picked  int        // its place in Items
 	Above   bool       // there are more above them, or below
 	Below   bool
 	Help    []string
-	Problem []string // why the last game stopped, if it did
+	Problem []string // why the last game stopped, if it did: in place of the heading
 }
 
 // CartItem is a cartridge there.
@@ -105,9 +106,14 @@ func (k *Look) drawCarts(front, shine canvas) error {
 			return err
 		}
 	}
-	const head = 32
-	k.glows.spot(shine, point{128, head}, point{110, 0}, 15, glow.mul(0.18*on))
-	if err := k.text(shine, c.Heading, point{128, head}, 10, 13.5, glow.mix(white, 0.45).mul(on)); err != nil {
+	if len(c.Problem) == 0 {
+		const head = 17
+		k.glows.spot(shine, point{128, head}, point{110, 0}, 15, glow.mul(0.18*on))
+		if err := k.text(shine, c.Heading, point{128, head}, 11.6, 15.5, glow.mix(white, 0.45).mul(on)); err != nil {
+			return err
+		}
+	}
+	if err := k.text(shine, c.About, point{128, 32}, 6.4, 7.2, pageText.mul(0.85*on)); err != nil {
 		return err
 	}
 	for i, item := range c.Items {
@@ -142,7 +148,11 @@ func (k *Look) drawCarts(front, shine canvas) error {
 	shine.line(at.add(point{-8, 0.5}), at.add(point{8, 0.5}), 0.6, glow.mul(0.9*on).opaque())
 	k.drawMan(front, shine, c.Man, 1)
 	for i, line := range c.Help {
-		if err := k.text(shine, line, point{128, 175 + 9*float64(i)}, 6.4, 7.2, pageText.mul((0.85-0.3*float64(i))*on)); err != nil {
+		bright := 0.55
+		if i == 0 {
+			bright = 0.95
+		}
+		if err := k.text(shine, line, point{128, 168 + 9*float64(i)}, 6.4, 7.2, pageText.mul(bright*on)); err != nil {
 			return err
 		}
 	}

@@ -20,14 +20,15 @@ type cartMenu struct {
 	top   int // the first cartridge shown, when they don't all fit
 
 	// problem is why the last game stopped, if it stopped on an error:
-	// shown above the menu until a cartridge is picked.
+	// shown in place of the project's name until a cartridge is picked.
 	problem string
 }
 
 // The menu's layout, in 8x8 character cells: each cartridge takes three
 // rows, its title, its number of levels and a gap.
 const (
-	cartTitleRow = 3
+	cartTitleRow = 1 // or the problem's rows, 0-2
+	cartAboutRow = 3
 	cartListRow  = 6
 	cartShown    = 5 // cartridges shown at once
 	cartHelpRow  = 21
@@ -97,9 +98,22 @@ func (c *cartMenu) press(k menuKey) *cartridge.Cartridge {
 	return nil
 }
 
-const cartTitle = "CHOOSE A CARTRIDGE"
+// projectName is the name of the whole, whose cartridges are the games:
+// the window's title, and in capitals the menu's.
+const projectName = "Jumpman Reassembled"
 
-var cartHelp = [2]string{"ARROWS CHOOSE, ENTER PLAYS", "ESCAPE COMES BACK HERE"}
+// cartAbout says what it is, under the name.
+const cartAbout = "2 CLASSICS, 42 LEVELS, REBUILT"
+
+// cartHelp is the menu's help, whose first line says what F9 changes to: the
+// modern graphics, or the original's if those show.
+func cartHelp(modern bool) []string {
+	f9 := "F9: MODERN GRAPHICS AND SOUND"
+	if modern {
+		f9 = "F9: ORIGINAL GRAPHICS AND SOUND"
+	}
+	return []string{f9, "ARROWS CHOOSE, ENTER PLAYS", "ESCAPE COMES BACK HERE"}
+}
 
 // levelsText is how many levels cart has.
 func levelsText(cart *cartridge.Cartridge) string {
@@ -120,7 +134,7 @@ func yearText(cart *cartridge.Cartridge) string {
 // modern is the menu for the modern graphics.
 func (c *cartMenu) modern() modern.Carts {
 	end := min(len(c.carts), c.top+cartShown)
-	show := modern.Carts{Heading: cartTitle, Picked: c.item - c.top, Above: c.top > 0, Below: end < len(c.carts), Help: cartHelp[:]}
+	show := modern.Carts{Heading: strings.ToUpper(projectName), About: cartAbout, Picked: c.item - c.top, Above: c.top > 0, Below: end < len(c.carts), Help: cartHelp(true)}
 	if c.problem != "" {
 		show.Problem = problemLines(c.problem)
 	}
@@ -139,8 +153,10 @@ func (c *cartMenu) draw(pix []byte) {
 		for i, line := range problemLines(c.problem) {
 			text(pix, 0, i, line, problemColour)
 		}
+	} else {
+		centre(pix, cartTitleRow, strings.ToUpper(projectName), selectedColour)
 	}
-	centre(pix, cartTitleRow, cartTitle, textColour)
+	centre(pix, cartAboutRow, cartAbout, textColour)
 	for i := c.top; i < min(len(c.carts), c.top+cartShown); i++ {
 		row := cartListRow + 3*(i-c.top)
 		colour, mark := textColour, "  "
@@ -158,8 +174,13 @@ func (c *cartMenu) draw(pix []byte) {
 	if c.top+cartShown < len(c.carts) {
 		text(pix, 30, cartListRow+3*cartShown-3, "v", dimColour)
 	}
-	centre(pix, cartHelpRow, cartHelp[0], textColour)
-	centre(pix, cartHelpRow+1, cartHelp[1], dimColour)
+	for i, line := range cartHelp(false) {
+		colour := dimColour
+		if i == 0 {
+			colour = textColour
+		}
+		centre(pix, cartHelpRow+i, line, colour)
+	}
 }
 
 // centre writes s centred on row.
