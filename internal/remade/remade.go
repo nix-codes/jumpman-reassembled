@@ -77,7 +77,7 @@ func File() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return cartridge.EncodeCartridge(&cartridge.Cartridge{Title: Title, Levels: ls, TitleScreen: TitleScreen(), Ending: Ending()})
+	return cartridge.EncodeCartridge(&cartridge.Cartridge{Title: Title, Levels: ls, TitleScreen: TitleScreen(), Ending: Ending(), Modern: cartridge.ModernJunior})
 }
 
 // Ending is the original's ending as a scene (CONGRATULATIONS): its

@@ -208,7 +208,7 @@ func TestOriginal(t *testing.T) {
 		}
 	}
 	for _, c := range cartridge.Included() {
-		if c.Original || c.Modern == cartridge.ModernJumpman { // which have modern sound on all their levels
+		if c.ModernJunior() || c.Modern == cartridge.ModernJumpman { // which have modern sound on all their levels
 			continue
 		}
 		if want, got := listenOn(t, c, 1, 700, always); !bytes.Equal(got, want) {

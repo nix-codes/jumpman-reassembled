@@ -74,15 +74,15 @@ func TestStoneLands(t *testing.T) {
 	heard, sounds := 0, 0
 	type landing struct {
 		pan float64
-		y   [stoneCount]byte
-		x   [stoneCount]byte
+		y   [4]byte
+		x   [4]byte
 	}
 	var last *landing
 	run(t, 4, 760, psg.NewPSG(), func(f int, g *game.Game) {
 		moved := false
 		if last != nil {
 			for i := range last.x {
-				a := g.SpriteAttrs[firstStoneSprite+i]
+				a := g.SpriteAttrs[g.Junior().Stones[i]]
 				// It goes up from where it was heard.
 				if a.Y < last.y[i] && pan(float64(last.x[i])+5) == last.pan {
 					moved = true
@@ -107,7 +107,7 @@ func TestStoneLands(t *testing.T) {
 			heard++
 			last = &landing{pan: h.Pan}
 			for i := range last.x {
-				a := g.SpriteAttrs[firstStoneSprite+i]
+				a := g.SpriteAttrs[g.Junior().Stones[i]]
 				last.x[i], last.y[i] = a.X, a.Y
 			}
 		}
@@ -164,7 +164,7 @@ func TestChaser(t *testing.T) {
 			}
 			was = f
 			n++
-			if a := g.SpriteAttrs[chaserSprite]; h.Pan != pan(float64(a.X)+5) || a.Y > 0xC0 {
+			if a := g.SpriteAttrs[g.Junior().Chaser]; h.Pan != pan(float64(a.X)+5) || a.Y > 0xC0 {
 				t.Errorf("frame %d: it's heard at %.2f, but it's at %d,%d", f, h.Pan, a.X, a.Y)
 			}
 		}

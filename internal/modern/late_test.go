@@ -134,7 +134,7 @@ func TestHatchling(t *testing.T) {
 // and glide; the wind blows as they go, right and never up. No other level
 // has either.
 func TestHurricane(t *testing.T) {
-	for n := byte(1); n < stormLevel; n++ {
+	for n := byte(1); n < 12; n++ {
 		var k Look
 		play(t, startLevel(t, nil, n, new([2]input.Controller)), &k, 700)
 		if len(k.birds) != 0 || k.wind != (point{}) {
@@ -146,7 +146,7 @@ func TestHurricane(t *testing.T) {
 		t.Fatal(err)
 	}
 	var in [2]input.Controller
-	r := startLevel(t, nil, stormLevel, &in)
+	r := startLevel(t, nil, 12, &in)
 	var k Look
 	gusts, came, up, down := map[point]bool{}, 0, false, false
 	for f := range 2500 {

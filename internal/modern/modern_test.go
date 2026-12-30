@@ -2,6 +2,7 @@ package modern
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"jumpman/internal/cartridge"
@@ -214,7 +215,7 @@ func TestScarfRests(t *testing.T) {
 	}
 }
 
-// Only Junior's levels, up to lastLevel, have the modern look, and Jumpman's.
+// Junior's levels have the modern look, the original's and the remade, and Jumpman's.
 func TestShows(t *testing.T) {
 	shows := func(cart *cartridge.Cartridge, n byte) bool {
 		var k Look
@@ -223,12 +224,12 @@ func TestShows(t *testing.T) {
 		return Shows(r.Game)
 	}
 	for n := byte(1); n <= 12; n++ {
-		if got, want := shows(nil, n), n <= lastLevel; got != want {
-			t.Errorf("level %d: shown %v, want %v", n, got, want)
+		if !shows(nil, n) {
+			t.Errorf("level %d isn't shown", n)
 		}
 	}
 	for _, c := range cartridge.Included() {
-		if got, want := shows(c, 1), c.Original || c.Modern == cartridge.ModernJumpman; got != want {
+		if got, want := shows(c, 1), c.ModernJunior() || c.Modern == cartridge.ModernJumpman; got != want {
 			t.Errorf("%s's level 1: shown %v, want %v", c.Title, got, want)
 		}
 	}
@@ -397,7 +398,7 @@ func TestStones(t *testing.T) {
 	var k Look
 	landed, dropped := 0, 0
 	for f := range 1500 {
-		was := k.stones
+		was := slices.Clone(k.stones)
 		play(t, r, &k, 1)
 		if !Shows(r.Game) {
 			continue
@@ -421,7 +422,7 @@ func TestStones(t *testing.T) {
 			if d := s.At.sub(s.target).len(); d > 2.9 {
 				t.Fatalf("frame %d: stone %d is drawn %.1f pixels from the game's", f, i, d)
 			}
-			if !was[i].Shown {
+			if i >= len(was) || !was[i].Shown {
 				continue
 			}
 			switch d := s.At.sub(was[i].At).len(); {
@@ -496,7 +497,7 @@ func TestStoneBurns(t *testing.T) {
 // Level 7's bullets weave, a step behind the game's at most, and their
 // trails with them.
 func TestWeave(t *testing.T) {
-	r := startLevel(t, nil, weaveLevel, new([2]input.Controller))
+	r := startLevel(t, nil, 7, new([2]input.Controller))
 	var k Look
 	wove := 0.0
 	for f := range 1500 {

@@ -1,6 +1,8 @@
 package game
 
 import (
+	"bytes"
+	"reflect"
 	"slices"
 
 	"jumpman/internal/data"
@@ -62,6 +64,9 @@ func (g *Game) sceneSteps(sc scene.Scene, a *sceneAnims) {
 				b, _ := scene.PatternBytes(p) // checked as the file was read
 				copy(g.Screen.Patterns[0][(st.Tiles.First+i)*8:], b)
 			}
+			if t := data.TitleTileBytes(); bytes.Equal(g.Screen.Patterns[0][0x80*8:][:len(t)], t) {
+				g.page = &Page{Kind: TitlePage} // the original's lettering
+			}
 		case st.Text != nil:
 			chars, _ := scene.Chars(st.Text.Chars)
 			copy(g.names()[st.Text.Row*scene.Cols+st.Text.Col:], chars)
@@ -71,6 +76,9 @@ func (g *Game) sceneSteps(sc scene.Scene, a *sceneAnims) {
 				d[i] = data.Stroke(s)
 			}
 			g.drawCommands(d)
+			if reflect.DeepEqual(d, data.EndingScene) {
+				g.page = &Page{Kind: EndingPage}
+			}
 		case st.Sound != "":
 			e, _ := soundset.Named(st.Sound)
 			g.play(e)

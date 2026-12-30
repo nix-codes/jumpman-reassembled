@@ -3,6 +3,7 @@ package modern
 import (
 	"math"
 
+	"jumpman/internal/game"
 	"jumpman/internal/screen"
 )
 
@@ -11,8 +12,6 @@ import (
 // shows: streaks of air, racing clouds, and a scarf and sparks that are
 // blown along. The birds beat their wings as the original's do, their heads
 // into the wind.
-
-const stormLevel = 12
 
 // The birds' sprite patterns: their wings from right up to right down.
 const (
@@ -43,13 +42,17 @@ var birdMiddle = point{8, 9}
 
 func (b *bird) middle() point { return b.At.add(birdMiddle) }
 
-// updateStorm takes in the birds, and the wind from how they go.
-func (k *Look) updateStorm(s *screen.Screen, level byte) {
-	if level != stormLevel {
+// updateStorm takes in the birds, and the wind from how they go, or without
+// any from how it pushes the player.
+func (k *Look) updateStorm(s *screen.Screen, l *game.JuniorLevel) {
+	if !l.Birds && !l.Wind {
 		k.birds, k.gust, k.wind = nil, point{}, point{}
 		return
 	}
 	k.moveBirds(s)
+	if !l.Birds {
+		k.gust = point{2, 0}
+	}
 	for i := range k.birds {
 		if k.gust != (point{}) {
 			// The original draws them for a wind that goes two across for

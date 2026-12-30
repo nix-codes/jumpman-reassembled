@@ -48,9 +48,13 @@ import (
 // level sliding down in from the top. "game_over" is what a player's last
 // life ends with: "scores" (left out), Jumpman Junior's total score and high
 // scores, or "melt", the Atari 800 Jumpman's melting screen and final score,
-// then the menu. "modern", "jumpman", gives the cartridge the modern graphics
-// and sound made for Jumpman's levels, for when they're switched on: it's for
-// levels in "shapes", with "sounds" "jm". Left out, it has none.
+// then the menu. "modern" gives the cartridge modern graphics and sound, for
+// when they're switched on: "junior", those made for Jumpman Junior's levels, or
+// "jumpman", for Jumpman's, in "shapes", with "sounds" "jm". Left out, it has
+// none. Junior's know the hazards "bars", "birds", "fires", "hatchlings", "lifts",
+// "stones", "teleporter" and "wind": a level with any other keeps the
+// original's. So does its title screen, unless it has the tiles of Junior's, and its
+// ending, unless it has the drawing of Junior's.
 //
 // "high_scores", with "melt", are the Atari 800 Jumpman's two lists, shown
 // before the menu, as they are until someone plays: the best scores and the
@@ -340,7 +344,7 @@ func Parse(b []byte) (*Cartridge, error) {
 	if f.Modern != "" {
 		m, ok := moderns[f.Modern]
 		if !ok {
-			return nil, fmt.Errorf(`"modern" is %q: it should be "jumpman"`, f.Modern)
+			return nil, fmt.Errorf(`"modern" is %q: it should be "junior" or "jumpman"`, f.Modern)
 		}
 		c.Modern = m
 	}

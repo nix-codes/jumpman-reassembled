@@ -107,12 +107,17 @@ func TestPages(t *testing.T) {
 	}
 }
 
-// The ending has its building, fires, birds and dancer where the game has them.
+// The ending, the original's and the remade, has its building, fires, birds and dancer where the game has them.
 func TestEnding(t *testing.T) {
 	t.Parallel()
+	t.Run("original", func(t *testing.T) { t.Parallel(); testEnding(t, nil) })
+	t.Run("remade", func(t *testing.T) { t.Parallel(); testEnding(t, remade(t)) })
+}
+
+func testEnding(t *testing.T, cart *cartridge.Cartridge) {
 	var k Look
 	in := new([2]input.Controller)
-	r := game.Start(nil, psg.NewPSG(), in)
+	r := game.Start(cart, psg.NewPSG(), in)
 	t.Cleanup(r.Stop)
 	r.Game.DebugLevel = 12
 	until(t, r, &k, game.MenuPage, 1200)
@@ -216,7 +221,7 @@ func TestCarts(t *testing.T) {
 func TestPagesNotShown(t *testing.T) {
 	t.Parallel()
 	for _, c := range cartridge.Included() {
-		if c.Original || c.Modern == cartridge.ModernJumpman {
+		if c.ModernJunior() || c.Modern == cartridge.ModernJumpman {
 			continue
 		}
 		var k Look

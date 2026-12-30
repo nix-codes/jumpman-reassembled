@@ -7,6 +7,9 @@ import (
 	"jumpman/internal/session"
 )
 
+// darkBombs are on level 9's map; the game says 16 until the first is touched.
+const darkBombs = 8
+
 // On level 9 the level comes out of the dark where the player goes, and is
 // neither built nor broken up by it; a bomb goes out only when it's taken.
 func TestBlackout(t *testing.T) {
@@ -15,7 +18,7 @@ func TestBlackout(t *testing.T) {
 		t.Fatal(err)
 	}
 	var in [2]input.Controller
-	r := startLevel(t, nil, darkLevel, &in)
+	r := startLevel(t, nil, 9, &in)
 	var k Look
 	play(t, r, &k, 540)
 	came, tiles := 0, func() (n int) {

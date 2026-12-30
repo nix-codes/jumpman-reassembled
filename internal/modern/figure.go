@@ -235,7 +235,7 @@ func follow(at, old, target point, left, since *int) point {
 func (f *figure) update(g *game.Game, t float64, wind point) (landed bool) {
 	sprite, pattern, ok := playerSprite(&g.Screen)
 	title := g.Scene() // or nil
-	seen := playerSeen(&g.Screen, title == nil && !g.Cartridge.Original && hasHazard(g.ShownLevel(), "gates"))
+	seen := playerSeen(&g.Screen, title == nil && isJumpman(g.Cartridge) && hasHazard(g.ShownLevel(), "gates"))
 	posed := title != nil && title.Posed
 	if !ok {
 		f.Shown = false

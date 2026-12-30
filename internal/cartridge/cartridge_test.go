@@ -128,13 +128,17 @@ func TestSoundSets(t *testing.T) {
 	}
 }
 
-// TestModern: only the faithful cartridge asks for a modern look; it survives
+// TestModern: the faithful cartridge asks for Jumpman's modern look and Jumpman
+// Junior Remade for Junior's, the other for none; it survives
 // writing and reading, and a misspelt one is an error.
 func TestModern(t *testing.T) {
 	for _, c := range Included() {
 		want := NoModern
 		if c.Title == "JM LEVELS FAITHFUL" {
 			want = ModernJumpman
+		}
+		if c.Title == "JUMPMAN JUNIOR REMADE" {
+			want = ModernJunior
 		}
 		b, err := EncodeCartridge(c)
 		if err != nil {

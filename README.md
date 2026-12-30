@@ -59,7 +59,7 @@ In the game:
   and a hall; and three after the Commodore 64's SID, which play only the
   original's notes, dry: *sid*, *saws* (wider) and *sync* (rougher).
   `go run ./cmd/sound-kinds` records them all, with a page to compare them.
-- **F9** fades Jumpman Junior between the original's
+- **F9** fades Jumpman Junior, the original and the remade, between the original's
   graphics and modern ones, a prototype (`-modern` starts with them on),
   and its levels' sound with them. *JM LEVELS FAITHFUL*'s 30 levels have modern
   graphics too, in their own colours, with modern sound on all of them: where Junior's
@@ -71,7 +71,8 @@ In the game:
   included. And so is its title: the lettering in neon, the sign with its bulbs, and
   the demo level with what flies and climbs in it. The menus are modern as well, the
   cartridge menu and the debug menu included, and so are Junior's title, its GET READY
-  and high scores, and its ending. The two other cartridges keep the original's.
+  and high scores, and its ending. A cartridge asks for either look with
+  `"modern"`, `"junior"` or `"jumpman"`. *JM LEVELS TILES* has none.
 
 *JM LEVELS FAITHFUL* starts with the Atari 800 Jumpman's title: its tune, and
 Jumpman jumping in, being lifted by the sign as it comes down, and dancing on it

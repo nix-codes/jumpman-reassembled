@@ -94,7 +94,7 @@ func headquarters(shown *[16]byte, hidden *[16]float64) theme {
 // updateTheme sees to the theme of what g shows. A colour shown in the
 // backdrop's is hidden: it fades, in the colour it had.
 func (k *Look) updateTheme(g *game.Game) {
-	if g.Cartridge.Original {
+	if g.Cartridge.ModernJunior() {
 		k.theme = junior
 		return
 	}

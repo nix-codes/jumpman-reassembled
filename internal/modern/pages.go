@@ -50,7 +50,7 @@ const (
 // showsPage reports whether g is at one of those screens, of a cartridge that
 // has the modern look.
 func showsPage(g *game.Game) bool {
-	return g.Page() != nil && g.Screen.On && (g.Cartridge.Original || isJumpman(g.Cartridge))
+	return g.Page() != nil && g.Screen.On && (g.Cartridge.ModernJunior() || isJumpman(g.Cartridge))
 }
 
 // plainHeadquarters is Jumpman's theme with every colour as it is.
@@ -78,7 +78,7 @@ func (k *Look) updatePage(g *game.Game) {
 	p := k.page
 	if p == nil || p.Page != g.Page() {
 		t := junior
-		if !g.Cartridge.Original {
+		if !g.Cartridge.ModernJunior() {
 			t = plainHeadquarters()
 		}
 		k.startPage(t)

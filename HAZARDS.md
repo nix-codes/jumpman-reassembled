@@ -243,6 +243,11 @@ Hooks get a `World`: what a hazard can see and do of the game.
   height, as JM's. A kind whose held sound must stop as the player dies
   is a `Quieter`.
 
+- **The modern look** (`"modern": "junior"`) knows only the kinds modelled on
+  Jumpman Junior's (`juniorHazards` in `internal/game/junior.go`). A level
+  with any other keeps the original's graphics and sound: its sprites wouldn't
+  be seen. Teach packages `modern` and `modernsound` a kind before adding it there.
+
 ## Testing
 
 In `internal/hazard/hazard_test.go`, `fakeWorld` is a `World` you can

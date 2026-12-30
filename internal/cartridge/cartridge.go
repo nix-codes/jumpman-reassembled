@@ -33,7 +33,7 @@ type Cartridge struct {
 	// Junior's, unless the cartridge picks another.
 	GameOver GameOver
 	// Modern is which modern look and sound the cartridge has, if any: none
-	// unless it picks one. (The original has its own.) It's only for what
+	// unless it picks one. (The original has Junior's.) It's only for what
 	// shows the game: the game plays the same.
 	Modern Modern
 	// HighScores are the lists shown after the game over Melt, and after a
@@ -135,13 +135,16 @@ type Modern int
 
 const (
 	NoModern Modern = iota
+	// ModernJunior is Jumpman Junior's own, for levels with a map and its kinds
+	// of hazard. JumpmanJunior has it without asking.
+	ModernJunior
 	// ModernJumpman is Jumpman's Headquarters, for levels in pixels, with the
 	// sound set "jm" on the ensemble.
 	ModernJumpman
 )
 
 // moderns are their names in a cartridge file.
-var moderns = map[string]Modern{"jumpman": ModernJumpman}
+var moderns = map[string]Modern{"junior": ModernJunior, "jumpman": ModernJumpman}
 
 // String is its name in a cartridge file, "" for none.
 func (m Modern) String() string {
@@ -152,6 +155,10 @@ func (m Modern) String() string {
 	}
 	return ""
 }
+
+// ModernJunior reports whether c has the modern look and sound of Jumpman
+// Junior's, as the original does.
+func (c *Cartridge) ModernJunior() bool { return c.Original || c.Modern == ModernJunior }
 
 // GameOver is what comes when a player has lost their last life.
 type GameOver int

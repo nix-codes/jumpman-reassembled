@@ -172,7 +172,7 @@ func TestJumpmanShows(t *testing.T) {
 			r := startLevel(t, c, n, new([2]input.Controller))
 			var k Look
 			play(t, r, &k, 450)
-			if got, want := Shows(r.Game), c.Original || c.Modern == cartridge.ModernJumpman; got != want {
+			if got, want := Shows(r.Game), c.ModernJunior() || c.Modern == cartridge.ModernJumpman; got != want {
 				t.Errorf("%s's level %d: shows %v", c.Title, n, got)
 			}
 		}

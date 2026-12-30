@@ -7,7 +7,7 @@
 // It only reads the game, between frames: the game plays as it does with
 // the original's graphics, to the frame. What it shows it finds in the
 // video chip's tables (tiles and sprites), a level's pixels and the player's
-// state; level 4's stones it tells apart by the game's own sprite table.
+// state; the stones it tells apart by the game's own sprite table.
 //
 // A frame is drawn in layers: the backdrop; the light, at a lower
 // resolution; the front, what stands in the light; and the glow, what
@@ -83,14 +83,14 @@ type Look struct {
 	fires        []fire
 	ladders      []movingLadder
 	bars         []bar
-	stones       [4]stone
-	stoneSprites [4]screen.Sprite // the stones' sprites on the screen
+	stones       []stone
+	stoneSprites []screen.Sprite // the stones' sprites on the screen
 	letters      []letter
 	portals      []portal
 	egg          egg
 	chaser       chaser
 	birds        []bird
-	gust         point      // level 12's wind: how far the birds go in a step
+	gust         point      // the wind, as level 12's: how far the birds go in a step
 	wind         point      // and veering smoothly
 	blown        point      // how far it has blown
 	foeKinds     []*foeKind // the hazards on Jumpman's levels (foes.go)
@@ -110,7 +110,7 @@ type Look struct {
 	bombsLeft    byte             // of Jumpman's level, and frames since it was more
 	sinceTaken   int
 	player       point       // his feet, as the game has them now
-	dark         bool        // it's level 9
+	dark         bool        // the level's in the dark, as level 9
 	revealed     []revealed  // its tiles that are coming out of the dark
 	bombAt       point       // where a bomb was last taken
 	burn         int         // frames the player still burns for
@@ -155,7 +155,6 @@ type bullets [3]struct {
 const (
 	trailLength = 14
 	weaveTrail  = 40
-	weaveLevel  = 7
 )
 
 // layers are the images a frame is made in, all of one size but the
@@ -171,15 +170,12 @@ type layers struct {
 	bloom, bloomTmp               []*ebiten.Image
 }
 
-// lastLevel is the last level with the modern look, the original's last.
-const lastLevel = 12
-
 // Shows reports whether g is at what the modern look is made for: the
 // play screen of one of Junior's levels, or of Jumpman's, and
 // the screens around them.
 func Shows(g *game.Game) bool {
 	s := &g.Screen
-	return showsPage(g) || showsJumpman(g) || showsWin(g) || showsOver(g) || showsTitle(g) || g.Cartridge.Original && g.Level >= 1 && g.Level <= lastLevel && s.On && s.Mode == screen.Play && !s.UseTextNames
+	return showsPage(g) || showsJumpman(g) || showsWin(g) || showsOver(g) || showsTitle(g) || s.On && s.Mode == screen.Play && !s.UseTextNames && g.Junior() != nil
 }
 
 // Update moves the look on, after each frame of the game.
@@ -188,7 +184,7 @@ func (k *Look) Update(g *game.Game) {
 	if !Shows(g) {
 		k.shown = false
 		k.fires, k.ladders, k.bars, k.burn = nil, nil, nil, 0
-		k.stones, k.built, k.letters, k.revealed = [4]stone{}, nil, nil, nil
+		k.stones, k.built, k.letters, k.revealed = nil, nil, nil, nil
 		k.portals, k.egg, k.chaser, k.birds = nil, egg{}, chaser{}, nil
 		k.foes, k.foeSprites, k.blasts, k.added = nil, nil, nil, nil
 		k.gates, k.relics, k.gateSeen = nil, nil, 0
@@ -226,7 +222,8 @@ func (k *Look) Update(g *game.Game) {
 		k.updateJumpman(g)
 		return
 	}
-	k.dark = g.Level == darkLevel
+	l := g.Junior()
+	k.dark = l.Dark
 	var names playNames
 	copy(names[:], g.Screen.Names()[:])
 	if k.level == nil || !k.shown || names != k.names {
@@ -235,24 +232,24 @@ func (k *Look) Update(g *game.Game) {
 	k.shown = true
 	k.power = min(1, k.power+1.0/70)
 	if k.dark { // not all the bombs left are on the screen
-		k.calm += (1 - min(1, float64(g.BombsLeft)/darkBombs) - k.calm) * 0.03
+		k.calm += (1 - min(1, float64(g.BombsLeft)/float64(max(1, l.Bombs))) - k.calm) * 0.03
 	} else if k.bombs > 0 {
 		k.calm += (1 - float64(len(k.level.Bombs))/float64(k.bombs) - k.calm) * 0.03
 	}
 
 	k.updateFires(&g.Screen)
 	k.updateLadders(&g.Screen)
-	k.updateStones(g)
+	k.updateStones(g, l)
 	k.updatePortals(&g.Screen)
-	k.updateStorm(&g.Screen, g.Level)
+	k.updateStorm(&g.Screen, l)
 	k.updateFigure(g)
 	k.updateHatchling(&g.Screen)
 	k.updateBars(&g.Screen)
 	k.trail = trailLength
-	if g.Level == weaveLevel {
+	if l.Weave {
 		k.trail = weaveTrail
 	}
-	if g.Level != stoneLevel {
+	if l.Bullets {
 		k.updateBullets(&g.Screen)
 	} else {
 		k.bullet = bullets{}
@@ -310,7 +307,7 @@ func (k *Look) restart() {
 	k.power = 0
 	k.fx, k.built = effects{theme: &k.theme}, nil
 	k.fires, k.ladders, k.bars, k.burn = nil, nil, nil, 0
-	k.stones, k.letters, k.revealed = [4]stone{}, nil, nil
+	k.stones, k.letters, k.revealed = nil, nil, nil
 	k.portals, k.egg, k.chaser, k.birds = nil, egg{}, chaser{}, nil
 	k.foes, k.foeSprites, k.blasts, k.added = nil, nil, nil, nil
 	k.gates, k.relics, k.gateSeen = nil, nil, 0
@@ -473,12 +470,20 @@ func (k *Look) readBullets(s *screen.Screen) (seen [3]struct {
 	At     point
 	Colour byte
 }) {
+	stones := map[screen.Sprite]int{} // they have the bullets' pattern
+	for _, a := range k.stoneSprites {
+		stones[a]++
+	}
 	n := 0
 	for _, a := range s.Sprites {
 		if a.Y == screen.SpriteListEnd || n == len(seen) {
 			break
 		}
 		if a.Pattern != bulletPattern {
+			continue
+		}
+		if stones[a] > 0 {
+			stones[a]--
 			continue
 		}
 		if at, _ := spriteAt(a); at.Y < screen.PlayHeight { // one above the screen still lights it

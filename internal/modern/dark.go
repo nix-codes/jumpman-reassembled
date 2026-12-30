@@ -12,11 +12,6 @@ import (
 // the player's lamp, in which the level comes out of the dark tile by tile.
 // Nothing hints at what the game hasn't shown yet.
 
-const (
-	darkLevel = 9
-	darkBombs = 8 // on its map; it says 16 until the first is touched
-)
-
 // revealTime is how many frames a tile takes to come out of the dark.
 const revealTime = 28
 

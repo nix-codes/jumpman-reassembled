@@ -23,7 +23,8 @@
 // or off, Enter (or Z, X) chooses, F10 or Escape closes it. N and P go to
 // the next level and the one before, with the lives and score as they are.
 //
-// -modern shows Jumpman Junior with modern graphics (package modern), and its
+// -modern shows Jumpman Junior, the original and the remade, with modern graphics
+// (package modern), and its
 // 12 levels with modern sound (package modernsound), and JM LEVELS FAITHFUL
 // with modern graphics, the menus included, and modern sound on its levels;
 // F9 fades between them and the original's at any time. -sound picks one of
@@ -72,7 +73,7 @@ func main() {
 	speed := flag.Int("speed", 3, "with -level, the player's speed, 1-8 (frames between game-speed ticks)")
 	lives := flag.Int("lives", 0, "with -level, the lives the player starts with, 1-9 (default the cartridge's: 4, or 7 for JM LEVELS FAITHFUL), which choose among a level's variants")
 	report := flag.Bool("report", false, "with -cartridge, print how its levels drawn in pixels fit the ColecoVision, and exit")
-	modernLook := flag.Bool("modern", false, "show Jumpman Junior and JM LEVELS FAITHFUL with modern graphics, and Junior's 12 levels and Jumpman's 30 with modern sound (F9 toggles)")
+	modernLook := flag.Bool("modern", false, "show Jumpman Junior, the original and the remade, and JM LEVELS FAITHFUL with modern graphics, and Junior's 12 levels and Jumpman's 30 with modern sound (F9 toggles)")
 	soundKind := flag.String("sound", "ensemble", "Junior's modern sound: ensemble, or sid, saws or sync, after the Commodore 64's (F8 goes to the next)")
 	flag.Parse()
 

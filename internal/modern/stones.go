@@ -12,13 +12,6 @@ import (
 // burning rocks, which roll the way they go, trail fire, and strike sparks
 // where they land.
 
-// stoneLevel is the level with the stones. They have the bullets' sprite
-// pattern, and it has no bullets.
-const stoneLevel = 4
-
-// firstStoneSprite is the first stone's place in the game's sprite table.
-const firstStoneSprite = 4
-
 // stoneSize is a stone's radius. The game lets its dot sink into what it
 // lands on: a stone is drawn stoneLift higher, to land on top.
 const (
@@ -46,10 +39,13 @@ type stone struct {
 // readStones takes in the stones the screen shows. There their order changes
 // on every frame, and they're all alike: which is which the game's own
 // sprite table says. That's a step ahead of the screen on some frames; then
-// the screen still shows what it did.
-func (k *Look) readStones(g *game.Game) {
-	if g.Level != stoneLevel {
-		k.stoneSprites = [4]screen.Sprite{}
+// the screen still shows what it did. places are the stones' there.
+func (k *Look) readStones(g *game.Game, places []int) {
+	if len(k.stones) != len(places) {
+		k.stones, k.stoneSprites = make([]stone, len(places)), nil
+	}
+	if len(places) == 0 {
+		k.stoneSprites = nil
 		return
 	}
 	left := map[screen.Sprite]int{}
@@ -62,11 +58,13 @@ func (k *Look) readStones(g *game.Game) {
 		}
 	}
 	if len(left) == 0 {
-		k.stoneSprites = [4]screen.Sprite{}
+		k.stoneSprites = nil
 		return
 	}
-	now := [4]screen.Sprite(g.SpriteAttrs[firstStoneSprite:])
-	for _, a := range now {
+	var now []screen.Sprite
+	for _, i := range places {
+		a := g.SpriteAttrs[i]
+		now = append(now, a)
 		if left[a]--; left[a] < 0 {
 			return
 		}
@@ -84,11 +82,15 @@ func stoneAt(a screen.Sprite) (at point, shown bool) {
 	return point{float64(a.X) + 5, float64(y) + 5}, a.Pattern == bulletPattern && y < screen.PlayHeight
 }
 
-func (k *Look) updateStones(g *game.Game) {
-	k.readStones(g)
+func (k *Look) updateStones(g *game.Game, l *game.JuniorLevel) {
+	k.readStones(g, l.Stones)
 	for i := range k.stones {
 		s := &k.stones[i]
-		at, shown := stoneAt(k.stoneSprites[i])
+		var at point
+		shown := false
+		if k.stoneSprites != nil {
+			at, shown = stoneAt(k.stoneSprites[i])
+		}
 		if !shown {
 			s.Shown = false
 			continue

@@ -145,7 +145,7 @@ type watcher struct {
 	jumping bool
 	bullet  int     // the last one fired
 	player  float64 // where he was heard the frame before
-	stones  [stoneCount]stone
+	stones  []stone
 	jumpman *jmWatcher // instead, if it's Jumpman
 }
 
@@ -171,7 +171,8 @@ func (w *watcher) watch(g *game.Game) cue {
 		was = make([]playing, len(now))
 	}
 
-	c.Covered = covers(g)
+	level := covers(g)
+	c.Covered = level != nil
 	for _, p := range now {
 		if p.song != 0 && !known(p.song) {
 			c.Covered = false
@@ -190,7 +191,7 @@ func (w *watcher) watch(g *game.Game) cue {
 	c.PlayerPan = pan(float64(g.Jumpman.X) + 5)
 	from := w.player
 	w.player = c.PlayerPan
-	w.watchStones(g)
+	w.watchStones(g, level.Stones)
 
 	tune, frames := 0, 0
 	for i, p := range now {
@@ -237,7 +238,9 @@ func (w *watcher) watch(g *game.Game) cue {
 		case songTeleport:
 			h.From = from
 		case songChaser:
-			h.Pan = pan(float64(g.SpriteAttrs[chaserSprite].X) + 5)
+			if level.Chaser >= 0 {
+				h.Pan = pan(float64(g.SpriteTable()[level.Chaser].X) + 5)
+			}
 		}
 		c.Hits = append(c.Hits, h)
 	}
@@ -268,11 +271,13 @@ func (w *watcher) watch(g *game.Game) cue {
 	return c
 }
 
-// covers reports whether there's modern sound for what g shows: the play
-// screen, on any of the original's levels.
-func covers(g *game.Game) bool {
-	s := &g.Screen
-	return g.Cartridge.Original && g.Level >= 1 && s.On && s.Mode == screen.Play && !s.UseTextNames
+// covers is the level g shows, if there's modern sound for it, else nil: the
+// play screen, on any of Junior's levels, the original's or a cartridge's.
+func covers(g *game.Game) *game.JuniorLevel {
+	if s := &g.Screen; !s.On || s.Mode != screen.Play || s.UseTextNames {
+		return nil
+	}
+	return g.Junior()
 }
 
 // countBombs takes in how many bombs are left. More than there were are
@@ -287,13 +292,6 @@ func (w *watcher) countBombs(left int) {
 	w.left = left
 }
 
-// The game's sprites that make sounds.
-const (
-	firstStoneSprite = 4 // level 4's hellstones
-	stoneCount       = 4
-	chaserSprite     = 27 // level 11's chaser
-)
-
 // windFrames is how long the wind's sound is before it repeats.
 const windFrames = 128
 
@@ -303,9 +301,14 @@ type stone struct {
 	still int
 }
 
-func (w *watcher) watchStones(g *game.Game) {
-	for i := range w.stones {
-		s, a := &w.stones[i], g.SpriteAttrs[firstStoneSprite+i]
+// watchStones takes in the hellstones, places being theirs among the sprites.
+func (w *watcher) watchStones(g *game.Game, places []int) {
+	if len(w.stones) != len(places) {
+		w.stones = make([]stone, len(places))
+	}
+	now := g.SpriteTable() // SpriteAttrs has a cartridge's a frame later
+	for i, at := range places {
+		s, a := &w.stones[i], now[at]
 		if a.X != s.x || a.Y != s.y {
 			*s = stone{a.X, a.Y, 0}
 		} else {
@@ -317,6 +320,9 @@ func (w *watcher) watchStones(g *game.Game) {
 // landed is where the hellstone is that has just landed: on that tick it's
 // the one that doesn't move.
 func (w *watcher) landed() float64 {
+	if len(w.stones) == 0 {
+		return 0
+	}
 	s := w.stones[0]
 	for _, o := range w.stones[1:] {
 		if o.still > s.still {
