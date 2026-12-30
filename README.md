@@ -67,7 +67,7 @@ In the game:
   as soon as he can move.
 - **F9** fades Jumpman Junior between the original's
   graphics and modern ones,
-  and its levels' sound with them. The game starts with the modern ones the
+  and its sound with them. The game starts with the modern ones the
   first time, then with those that were on last time (`-modern` or
   `-modern=false` picks for one run); that's kept in `jumpman/settings.json`,
   next to the high scores. *Jumpman*'s 30 levels have modern

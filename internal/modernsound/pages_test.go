@@ -46,13 +46,14 @@ func playPages(t *testing.T, each func(f int, g *game.Game) bool) {
 	t.Fatalf("it goes on for ever: level %d, page %+v, bombs %d, x %d y %d", g.Level, g.Page(), g.BombsLeft, g.Jumpman.X, g.Jumpman.Y)
 }
 
-// Junior's own screens have modern sound but for the title's tune: every note of
-// theirs, in order, and no drone.
+// Junior's own screens have modern sound: every note of theirs, in order, and no
+// drone. The title's opening is held.
 func TestPages(t *testing.T) {
 	t.Parallel()
 	var w watcher
 	var heard []int
-	notes := map[int]*[2]int{}
+	notes := map[int]*[analogVoices]int{}
+	held := 0
 	last := 0
 	playPages(t, func(f int, g *game.Game) bool {
 		c := w.watch(g)
@@ -60,9 +61,11 @@ func TestPages(t *testing.T) {
 			last = 0
 			return !slices.Contains(heard, 17)
 		}
-		title := slices.ContainsFunc(areas(g), func(p playing) bool { return p.song >= 19 && p.song <= 21 })
-		if c.Covered == title || c.Drone {
+		if !c.Covered || c.Drone {
 			t.Fatalf("frame %d: covered %v, drone %v: %v", f, c.Covered, c.Drone, areas(g))
+		}
+		if len(c.Synth) > 0 && &c.Synth[0] == &opening[0] {
+			held++
 		}
 		if w.tune != last && w.tune != 0 {
 			heard = append(heard, w.tune)
@@ -71,20 +74,24 @@ func TestPages(t *testing.T) {
 			return !slices.Contains(heard, 17)
 		}
 		if notes[last] == nil {
-			notes[last] = new([2]int)
+			notes[last] = new([analogVoices]int)
 		}
-		for i, p := range c.Parts[:2] {
+		for i, p := range c.Parts {
 			if p.Start {
 				notes[last][i]++
 			}
 		}
 		return true
 	})
-	if want := []int{25, 25, 13, 25, 25, 25, 17}; !slices.Equal(heard, want) {
+	if want := []int{titleTune, 25, 25, 13, 25, 25, 25, 17}; !slices.Equal(heard, want) {
 		t.Errorf("the sounds are %v, want %v", heard, want)
 	}
-	for _, n := range []int{13, 17} {
-		for i, got := range *notes[n] {
+	if held < openingEnds-2 || held > openingEnds {
+		t.Errorf("the opening is held for %d frames, want %d", held, openingEnds)
+	}
+	for _, n := range []int{titleTune, 13, 17} {
+		for i := range pageTunes[n].Synth {
+			got := notes[n][i]
 			want := 0
 			for _, x := range data.Sounds[n+i-1].Notes {
 				if x.Kind == sound.Plain {
@@ -150,5 +157,44 @@ func TestPageChords(t *testing.T) {
 			}
 			last = c.At
 		}
+	}
+}
+
+// The title's opening builds up: each of its three notes is there from when it
+// joins, about as strong as the others, and each step is louder.
+func TestOpening(t *testing.T) {
+	t.Parallel()
+	freqs := []float64{440, 554.37, 659.26}
+	joins := []int{4, 68, 132, openingEnds}
+	b := newBand()
+	left, right := heard(b, openingEnds, func(f int) cue {
+		c := cue{Synth: opening, At: f}
+		for i := range freqs {
+			if f >= joins[i] {
+				c.Parts[i] = part{freqs[i], f == joins[i]}
+			}
+		}
+		return c
+	})
+	was := 0.0
+	for step := range freqs {
+		from, to := (joins[step]+4)*frameSamples, (joins[step+1]-2)*frameSamples
+		l, r := left[from:to], right[from:to]
+		for i, f := range freqs {
+			// In stretches: its sawtooths, a little apart, cancel out over a longer one.
+			const stretch = 12 * frameSamples
+			most := 0.0
+			for from := 0; from+stretch <= len(l); from += stretch {
+				most = max(most, at(l[from:from+stretch], f), at(r[from:from+stretch], f))
+			}
+			if i <= step && most < 0.04 || i > step && most > 0.015 {
+				t.Errorf("step %d: note %d is %.3f strong", step+1, i+1, most)
+			}
+		}
+		loud := rms(l) + rms(r)
+		if loud < was*1.2 {
+			t.Errorf("step %d is %.3f loud, the one before %.3f", step+1, loud, was)
+		}
+		was = loud
 	}
 }

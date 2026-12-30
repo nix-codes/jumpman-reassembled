@@ -1,10 +1,27 @@
 package modernsound
 
-import "jumpman/internal/game"
+import (
+	"slices"
+
+	"jumpman/internal/game"
+)
 
 // What's heard on Junior's own screens, those that aren't a level: tunes, and
-// the short sound of a key in the menu or an initial. There's no drone. The
-// title's tune is still the original's.
+// the short sound of a key in the menu or an initial. There's no drone.
+
+// Junior's title's tune: its opening is a chord built of three notes, each held
+// as the next joins it, as loud and at its own pitch, until frame openingEnds.
+// Then it's on the bouncy synth, with a voice between its two.
+const (
+	titleTune   = 19
+	openingEnds = 227
+)
+
+var opening = slices.Repeat([]patch{{Saws: []float64{1, 1.006, 2.004}, Levels: []float64{0.6, 0.5, 0.2}, Cut: 1300, Key: 2.6, Env: 1.6, Decay: 0.16,
+	Res: 1.0, Drive: 1.4, Sustain: 0.80, Fall: 0.25, Level: 0.24}}, 3)
+
+var bouncyTitle = append(slices.Clone(bouncy), patch{Saws: []float64{1, 1.007}, Levels: []float64{0.55, 0.5}, Cut: 800, Key: 2.0, Env: 1.8,
+	Decay: 0.08, Res: 0.9, Drive: 1.2, Sustain: 0.35, Fall: 0.09, Level: 0.20})
 
 // pageTunes are the tunes there, by the song of their first part, as tunes has
 // the levels'. All are on the analog synth, a patch for each part.
@@ -17,7 +34,8 @@ var pageTunes = map[int]tune{
 	17: {Synth: bouncy, Chords: []chord{ // the high scores
 		{0, 33, aMajor, 1}, {48, 33, aMajor, 0.6}, {96, 33, aMajor, 0.7}, {160, 40, eSeven, 0.7}, {192, 33, aMajor, 1}, {256, 0, nil, 0},
 	}},
-	25: {Synth: pluck}, // a key, or an initial
+	titleTune: {Synth: bouncyTitle},
+	25:        {Synth: pluck}, // a key, or an initial
 }
 
 // pageTuneOf is the tune song n belongs to, and which part of it it is.
@@ -62,6 +80,9 @@ func (w *watcher) watchPage(g *game.Game, now, was []playing) cue {
 		return c
 	}
 	c.Synth, c.At = pageTunes[tune].Synth, frames
+	if tune == titleTune && frames < openingEnds {
+		c.Synth = opening
+	}
 	if now := chordAt(pageTunes[tune].Chords, frames); now != w.chord {
 		w.chord, c.Chord = now, now
 	}
