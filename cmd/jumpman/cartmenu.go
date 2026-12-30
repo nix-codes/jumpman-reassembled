@@ -31,7 +31,7 @@ const (
 	cartAboutRow = 3
 	cartListRow  = 6
 	cartShown    = 3 // cartridges shown at once
-	cartByRow    = 17
+	cartByRow    = 16
 	cartHelpRow  = 21
 )
 
@@ -107,7 +107,7 @@ const projectName = "Jumpman Reassembled"
 const cartAbout = "2 CLASSICS, 42 LEVELS, REBUILT"
 
 // cartCredit says whose work it is, above the help.
-var cartCredit = []string{"PORTED AND ENHANCED BY", "NICKY RAMONE, 2026"}
+var cartCredit = []string{"ORIGINAL GAMES BY RANDY GLOVER", "PORTED TO PC AND ENHANCED BY", "NICKY RAMONE, 2026"}
 
 // cartHelp is the menu's help, whose first line says what F9 changes to: the
 // modern graphics, or the original's if those show.
