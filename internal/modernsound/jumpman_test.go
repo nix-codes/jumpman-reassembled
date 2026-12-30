@@ -1,7 +1,6 @@
 package modernsound
 
 import (
-	"bytes"
 	"math"
 	"strings"
 	"testing"
@@ -87,7 +86,7 @@ func TestJumpmanHits(t *testing.T) {
 func TestJumpmanFaint(t *testing.T) {
 	t.Parallel()
 	level := func(kind int) float64 {
-		l, _ := loudness(Ensemble, 60, func(f int) cue {
+		l, _ := loudness(60, func(f int) cue {
 			if f > 0 {
 				return cue{}
 			}
@@ -213,7 +212,7 @@ func TestJumpmanLoudness(t *testing.T) {
 	t.Parallel()
 	loud := map[int]float64{}
 	for kind := jmWalk; kind <= jmDeath; kind++ {
-		l, peak := loudness(Ensemble, 60, func(f int) cue {
+		l, peak := loudness(60, func(f int) cue {
 			if f > 0 {
 				return cue{}
 			}
@@ -229,24 +228,5 @@ func TestJumpmanLoudness(t *testing.T) {
 		if loud[kind] < loud[jmWalk]*1.5 || loud[kind] > loud[jmBomb]*1.05 {
 			t.Errorf("sound %d is %.3f loud, a step %.3f", kind, loud[kind], loud[jmWalk])
 		}
-	}
-}
-
-// Whichever of Junior's sounds is picked, Jumpman's is the ensemble's.
-func TestJumpmanKind(t *testing.T) {
-	t.Parallel()
-	play := func(k Kind) (heard []byte) {
-		s := New(psg.Stream{PSG: psg.NewPSG(), Rate: Rate})
-		s.Choose(k)
-		playJumpman(t, 1, 600, func(f int, g *game.Game) {
-			s.Update(g, true)
-			buf := make([]byte, frameSamples*4)
-			s.Read(buf)
-			heard = append(heard, buf...)
-		})
-		return heard
-	}
-	if !bytes.Equal(play(Ensemble), play(SID)) {
-		t.Error("it's another with sid")
 	}
 }

@@ -9,13 +9,9 @@
 // sounds the game plays, and which notes, it finds in the sound driver's
 // state (Driver.RAM), so the tunes keep the original's notes and timing.
 //
-// There's more than one kind of it to choose from (kinds.go): that one, and
-// others after the Commodore 64's SID, hard and clear.
-//
 // watch.go turns the game into a cue for each frame. band.go, analog.go
-// and effects.go turn cues into voices, made of the parts in synth.go; so,
-// for the other kinds, do chip.go and chipeffects.go. This file plays them,
-// or lets the original's sound through where there's no modern sound.
+// and effects.go turn cues into voices, made of the parts in synth.go. This
+// file plays them, or lets the original's sound through where there's no modern sound.
 package modernsound
 
 import (
@@ -49,15 +45,11 @@ type Sound struct {
 
 	mu     sync.Mutex
 	frames []cue // not yet heard
-	kind   Kind  // what's to play them
 
 	reading   sync.Mutex // held by Read: what follows is its own
 	frameLeft int
 	buffering bool
-	playing   Kind
-	band      player
-	last      player // what played before, as it fades out
-	fading    smooth // its level
+	band      *band
 	classic   smooth // the original's level
 	modern    smooth // the modern sound's
 	off       bool   // it was switched off at the last cue
@@ -78,15 +70,8 @@ const (
 // New is the sound of a game whose own sound is original: 16-bit
 // little-endian stereo at Rate.
 func New(original io.Reader) *Sound {
-	return &Sound{original: original, buffering: true, band: newPlayer(Ensemble),
+	return &Sound{original: original, buffering: true, band: newBand(),
 		classic: smooth{at: 1, to: 1, rate: cutRate}, modern: smooth{rate: cutRate}}
-}
-
-// Choose has the modern sound be of kind k, from the next frame on.
-func (s *Sound) Choose(k Kind) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.kind = k
 }
 
 // Update takes in a frame of the game. on is whether to play the modern
@@ -97,9 +82,6 @@ func (s *Sound) Update(g *game.Game, on bool) {
 	c.Off = !on
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if c.Kind = s.kind; isJumpman(g) {
-		c.Kind = Ensemble // the only one with its sounds
-	}
 	s.frames = append(s.frames, c)
 	if n := len(s.frames); n > maxFrames { // nobody listens, or not fast enough
 		s.frames[1].skip(s.frames[0])
@@ -153,14 +135,6 @@ func (s *Sound) Read(buf []byte) (int, error) {
 		if is > 0 {
 			l, r = s.band.next()
 		}
-		if s.last != nil {
-			f := s.fading.next()
-			ll, lr := s.last.next()
-			l, r = l+ll*f, r+lr*f
-			if f == 0 {
-				s.last = nil
-			}
-		}
 		if is == 0 && was == 1 {
 			continue // the original's, as it is
 		}
@@ -175,10 +149,6 @@ func (s *Sound) Read(buf []byte) (int, error) {
 }
 
 func (s *Sound) cue(c cue) {
-	if c.Kind != s.playing {
-		s.last, s.fading = s.band, smooth{at: 1, rate: dt / 0.05}
-		s.playing, s.band = c.Kind, newPlayer(c.Kind)
-	}
 	if c.Off != s.off {
 		s.off = c.Off
 		s.classic.rate, s.modern.rate = switchRate, switchRate
@@ -187,7 +157,7 @@ func (s *Sound) cue(c cue) {
 	}
 	if c.On {
 		if s.modern.to == 0 && s.modern.at == 0 {
-			s.band = newPlayer(s.playing) // nothing left over from before
+			s.band = newBand() // nothing left over from before
 		}
 		s.classic.to, s.modern.to = 0, 1
 		s.idle = 0

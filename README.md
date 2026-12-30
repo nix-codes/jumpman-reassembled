@@ -65,11 +65,6 @@ In the game:
   of them works.
 - **Pause** pauses too, and resumes. Pressed while Jumpman walks in, it pauses
   as soon as he can move.
-- **F8** goes to the next of Jumpman Junior's modern sounds (`-sound` picks the
-  one to start with), its name in the window's title: *ensemble*, with harmony
-  and a hall; and three after the Commodore 64's SID, which play only the
-  original's notes, dry: *sid*, *saws* (wider) and *sync* (rougher).
-  `go run ./cmd/sound-kinds` records them all, with a page to compare them.
 - **F9** fades Jumpman Junior between the original's
   graphics and modern ones,
   and its levels' sound with them. The game starts with the modern ones the

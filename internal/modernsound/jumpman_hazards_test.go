@@ -723,13 +723,13 @@ func TestJumpmanScreenDrawn(t *testing.T) {
 // The screen's tones are as loud as other sounds, on the scale, and end.
 func TestScramble(t *testing.T) {
 	t.Parallel()
-	step, _ := loudness(Ensemble, 60, func(f int) cue {
+	step, _ := loudness(60, func(f int) cue {
 		if f > 0 {
 			return cue{}
 		}
 		return cue{Hits: []hit{{Kind: jmWalk}}}
 	})
-	l, peak := loudness(Ensemble, 40, func(f int) cue {
+	l, peak := loudness(40, func(f int) cue {
 		if f >= 30 {
 			return cue{}
 		}
@@ -762,11 +762,11 @@ func TestScramble(t *testing.T) {
 func TestBombWhistle(t *testing.T) {
 	t.Parallel()
 	level := func(freq float64) float64 {
-		l, _ := loudness(Ensemble, 40, func(int) cue { return cue{Bomb: freq, BombPan: 0.3} })
+		l, _ := loudness(40, func(int) cue { return cue{Bomb: freq, BombPan: 0.3} })
 		return l
 	}
 	high, middle, low := level(5000), level(1000), level(170)
-	step, _ := loudness(Ensemble, 60, func(f int) cue {
+	step, _ := loudness(60, func(f int) cue {
 		if f > 0 {
 			return cue{}
 		}

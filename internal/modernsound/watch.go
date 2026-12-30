@@ -66,7 +66,6 @@ type cue struct {
 	On      bool // and it's to be heard
 	Off     bool // it's switched off
 	Reset   bool // it's another game
-	Kind    Kind // what's to play it
 
 	Hits      []hit
 	Parts     [2]part

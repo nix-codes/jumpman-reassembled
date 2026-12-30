@@ -222,10 +222,10 @@ func TestCountBombs(t *testing.T) {
 	}
 }
 
-// loudness is the loudest 50 ms of what a kind of sound plays, and its
+// loudness is the loudest 50 ms of what the band plays, and its
 // highest sample.
-func loudness(k Kind, frames int, c func(f int) cue) (loud, peak float64) {
-	b := newPlayer(k)
+func loudness(frames int, c func(f int) cue) (loud, peak float64) {
+	b := newBand()
 	const window = 3
 	var sums []float64
 	for f := range frames {
@@ -251,15 +251,9 @@ func loudness(k Kind, frames int, c func(f int) cue) (loud, peak float64) {
 // The hazards' sounds are about as loud as the player's: louder than a
 // step, no louder than a bomb, which matters more. None is distorted.
 func TestLoudness(t *testing.T) {
-	for k := range kinds {
-		t.Run(k.String(), func(t *testing.T) { testLoudness(t, k) })
-	}
-}
-
-func testLoudness(t *testing.T, k Kind) {
 	t.Parallel()
 	one := func(kind int) (float64, float64) {
-		return loudness(k, 60, func(f int) cue {
+		return loudness(60, func(f int) cue {
 			if f > 0 {
 				return cue{}
 			}
@@ -277,7 +271,7 @@ func testLoudness(t *testing.T, k Kind) {
 			t.Errorf("%s: the loudest sample is %.2f", name, peak)
 		}
 	}
-	loud, peak := loudness(k, 300, func(f int) cue {
+	loud, peak := loudness(300, func(f int) cue {
 		at := float64(f%windFrames) / windFrames
 		return cue{Wind: gust{Level: min(1, 0.25+at*3), Freq: 3000, Pan: at - 0.5}}
 	})

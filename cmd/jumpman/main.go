@@ -9,7 +9,7 @@
 // numpad * = *, equals or numpad / = #. Jumping is a direction plus Z.
 // On the title screen * starts a game and # opens the selection menu.
 //
-//	jumpman [-scale N] [-fullscreen] [-cartridge file.json] [-level N [-speed N]] [-play session.txt] [-debug] [-modern=false] [-sound sid]
+//	jumpman [-scale N] [-fullscreen] [-cartridge file.json] [-level N [-speed N]] [-play session.txt] [-debug] [-modern=false]
 //	jumpman -headless -frames 600 [-cartridge file.json] [-screenshot out.png] [-wav out.wav]
 //
 // -level plays one level of the cartridge (Jumpman Junior's, without
@@ -31,8 +31,7 @@
 // (package modern), and its
 // 12 levels with modern sound (package modernsound), and Jumpman
 // with modern graphics, the menus included, and modern sound on its levels;
-// F9 fades between them and the original's at any time. -sound picks one of
-// the modern sounds, and F8 goes to the next, its name in the window's title.
+// F9 fades between them and the original's at any time.
 // The game itself is the same. With -headless too, a window opens for a
 // moment: the graphics need the graphics card.
 package main
@@ -78,7 +77,6 @@ func main() {
 	lives := flag.Int("lives", 0, "with -level, the lives the player starts with, 1-9 (default the cartridge's: 4, or 7 for Jumpman), which choose among a level's variants")
 	report := flag.Bool("report", false, "with -cartridge, print how its levels drawn in pixels fit the ColecoVision, and exit")
 	modernLook := flag.Bool("modern", false, "start with modern graphics and sound, or with -modern=false the original's (F9 toggles; default what was on last time, modern the first; with -headless the original's)")
-	soundKind := flag.String("sound", "ensemble", "Junior's modern sound: ensemble, or sid, saws or sync, after the Commodore 64's (F8 goes to the next)")
 	flag.Parse()
 
 	m := newMachine()
@@ -90,11 +88,6 @@ func main() {
 		m.modern = lastModern()
 	}
 	m.fade.set(m.modern)
-	kind, ok := modernsound.KindNamed(*soundKind)
-	if !ok {
-		log.Fatalf("-sound: there's no sound %q", *soundKind)
-	}
-	m.choose(kind)
 	m.keepScores = !*headless && *play == ""
 	m.pick.carts = cartridge.Included()
 	var cart *cartridge.Cartridge
@@ -183,12 +176,6 @@ func main() {
 	}
 }
 
-// choose has the modern sound be of kind k.
-func (m *machine) choose(k modernsound.Kind) {
-	m.soundKind = k
-	m.sound.Choose(k)
-}
-
 // fitScale is the largest whole scale at which the window fits the
 // monitor, leaving room for the title bar and the taskbar.
 func fitScale() int {
@@ -221,13 +208,12 @@ type machine struct {
 
 	keepScores bool // high scores are kept in a file: not with -headless or -play
 
-	sound     *modernsound.Sound // the original's sound, or the modern one
-	soundKind modernsound.Kind   // which modern one
-	modern    bool               // the modern graphics and sound are on, for the levels they're for
-	look      modern.Look        // kept up to date even when they're off
-	fade      fade               // from the original's picture to the modern one, when F9 is pressed
-	large     bool               // the screen is as large as the window, for the modern graphics
-	classic   *ebiten.Image      // the original's picture, when the screen is larger
+	sound   *modernsound.Sound // the original's sound, or the modern one
+	modern  bool               // the modern graphics and sound are on, for the levels they're for
+	look    modern.Look        // kept up to date even when they're off
+	fade    fade               // from the original's picture to the modern one, when F9 is pressed
+	large   bool               // the screen is as large as the window, for the modern graphics
+	classic *ebiten.Image      // the original's picture, when the screen is larger
 }
 
 // showsModern reports whether the screen shows the modern graphics now, if
@@ -311,10 +297,6 @@ func (m *machine) Update() error {
 		if err := saveModern(m.modern); err != nil {
 			log.Printf("the graphics chosen won't be remembered: %v", err)
 		}
-	}
-	if inpututil.IsKeyJustPressed(ebiten.KeyF8) {
-		m.choose(m.soundKind.Next())
-		ebiten.SetWindowTitle(projectName + " - sound: " + m.soundKind.String())
 	}
 	m.fade.step(m.modern)
 	if m.picking {
