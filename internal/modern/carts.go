@@ -21,6 +21,7 @@ type Carts struct {
 	Picked  int        // its place in Items
 	Above   bool       // there are more above them, or below
 	Below   bool
+	Credit  []string // whose work it is, above the help
 	Help    []string
 	Problem []string // why the last game stopped, if it did: in place of the heading
 }
@@ -147,6 +148,11 @@ func (k *Look) drawCarts(front, shine canvas) error {
 	k.glows.spot(shine, at, point{11, 0}, 2.2, glow.mul(0.5*on))
 	shine.line(at.add(point{-8, 0.5}), at.add(point{8, 0.5}), 0.6, glow.mul(0.9*on).opaque())
 	k.drawMan(front, shine, c.Man, 1)
+	for i, line := range c.Credit {
+		if err := k.text(shine, line, point{128, 139 + 9*float64(i)}, 6.4, 7.2, glow.mix(white, 0.45).mul(0.8*on)); err != nil {
+			return err
+		}
+	}
 	for i, line := range c.Help {
 		bright := 0.55
 		if i == 0 {

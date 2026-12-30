@@ -13,6 +13,7 @@ import (
 // changes to.
 func TestCartMenuTexts(t *testing.T) {
 	lines := append([]string{strings.ToUpper(projectName), cartAbout}, cartHelp(false)...)
+	lines = append(lines, cartCredit...)
 	for _, s := range append(lines, cartHelp(true)...) {
 		if len(s) > 32 {
 			t.Errorf("%q has %d characters", s, len(s))

@@ -30,7 +30,8 @@ const (
 	cartTitleRow = 1 // or the problem's rows, 0-2
 	cartAboutRow = 3
 	cartListRow  = 6
-	cartShown    = 5 // cartridges shown at once
+	cartShown    = 3 // cartridges shown at once
+	cartByRow    = 17
 	cartHelpRow  = 21
 )
 
@@ -105,6 +106,9 @@ const projectName = "Jumpman Reassembled"
 // cartAbout says what it is, under the name.
 const cartAbout = "2 CLASSICS, 42 LEVELS, REBUILT"
 
+// cartCredit says whose work it is, above the help.
+var cartCredit = []string{"PORTED AND ENHANCED BY", "NICKY RAMONE, 2026"}
+
 // cartHelp is the menu's help, whose first line says what F9 changes to: the
 // modern graphics, or the original's if those show.
 func cartHelp(modern bool) []string {
@@ -134,7 +138,7 @@ func yearText(cart *cartridge.Cartridge) string {
 // modern is the menu for the modern graphics.
 func (c *cartMenu) modern() modern.Carts {
 	end := min(len(c.carts), c.top+cartShown)
-	show := modern.Carts{Heading: strings.ToUpper(projectName), About: cartAbout, Picked: c.item - c.top, Above: c.top > 0, Below: end < len(c.carts), Help: cartHelp(true)}
+	show := modern.Carts{Heading: strings.ToUpper(projectName), About: cartAbout, Picked: c.item - c.top, Above: c.top > 0, Below: end < len(c.carts), Credit: cartCredit, Help: cartHelp(true)}
 	if c.problem != "" {
 		show.Problem = problemLines(c.problem)
 	}
@@ -173,6 +177,9 @@ func (c *cartMenu) draw(pix []byte) {
 	}
 	if c.top+cartShown < len(c.carts) {
 		text(pix, 30, cartListRow+3*cartShown-3, "v", dimColour)
+	}
+	for i, line := range cartCredit {
+		centre(pix, cartByRow+i, line, textColour)
 	}
 	for i, line := range cartHelp(false) {
 		colour := dimColour
