@@ -71,7 +71,8 @@ In the game:
   first time, then with those that were on last time (`-modern` or
   `-modern=false` picks for one run); that's kept in `jumpman/settings.json`,
   next to the high scores. *Jumpman*'s 30 levels have modern
-  graphics too, in their own colours, with modern sound on all of them: where Junior's
+  graphics too, in their own colours, with modern sound on all of them, and on its
+  title and menu (what follows a game still has the original's): where Junior's
   Substation looks at Jupiter from its far side, Jumpman's Headquarters stands
   in the planet's clouds, as the games' manuals have it.
   Its winning screen is modern too: the three command centers, with the power back

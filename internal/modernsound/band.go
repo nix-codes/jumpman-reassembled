@@ -64,7 +64,7 @@ func (b *band) cue(c cue) {
 	}
 	for i := range b.analog.voices {
 		v := &b.analog.voices[i]
-		if c.Synth == nil {
+		if i >= len(c.Synth) {
 			v.note(nil, part{}, 0, b.noise)
 			continue
 		}
@@ -84,7 +84,7 @@ func (b *band) cue(c cue) {
 			b.drum(c.Chord.Drum, midi(c.Chord.Root))
 		}
 		b.duck(0.45)
-	} else if c.Parts == ([2]part{}) {
+	} else if c.Parts == ([analogVoices]part{}) {
 		for _, p := range b.chords { // no tune, or it was cut short
 			p.let = true
 		}

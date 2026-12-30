@@ -23,8 +23,8 @@ type chord struct {
 
 type tune struct {
 	Mood   mood
-	Chords []chord   // the last has no notes: the pads let go
-	Synth  *[2]patch // if not nil, plays both parts, with no harmony or drone
+	Chords []chord // the last has no notes: the pads let go
+	Synth  []patch // if not nil, plays both parts, with no harmony or drone
 }
 
 // Chords, voiced close to each other.

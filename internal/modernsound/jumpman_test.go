@@ -1,6 +1,7 @@
 package modernsound
 
 import (
+	"maps"
 	"math"
 	"strings"
 	"testing"
@@ -102,20 +103,63 @@ func TestJumpmanFaint(t *testing.T) {
 	}
 }
 
-// The title, its demo level and the menus have no modern sound.
-func TestJumpmanOriginal(t *testing.T) {
+// The title has modern sound, tune and demo level, but for the demo's hum and
+// warble; so has the menu a button goes to, and nothing of the title goes on
+// there. There's no drone, and each sound is heard as often as it's played.
+func TestJumpmanTitle(t *testing.T) {
 	t.Parallel()
 	var in [2]input.Controller
 	r := game.Start(jumpman(t), psg.NewPSG(), &in)
 	defer r.Stop()
 	var w watcher
-	for f := range 4000 {
+	hits, notes, tunes := map[int]int{}, [analogVoices]int{}, map[string]int{}
+	bare := 0
+	const press = 3500 // while the tune plays again
+	for f := range press + 100 {
+		in[0] = input.Controller{FireLeft: f >= press && f < press+8, Down: f >= press+40 && f < press+46}
 		if err := r.Frame(); err != nil {
 			t.Fatal(err)
 		}
-		if w.watch(r.Game).Covered {
-			t.Fatalf("frame %d of the title has modern sound", f)
+		c := w.watch(r.Game)
+		if !c.Covered {
+			bare++
+			continue
 		}
+		if c.Drone || c.Chord != nil {
+			t.Fatalf("frame %d has a drone or a chord", f)
+		}
+		tunes[w.jumpman.tune]++
+		for _, h := range c.Hits {
+			hits[h.Kind]++
+		}
+		for i, p := range c.Parts {
+			if p.Start && f < 700 {
+				notes[i]++
+			}
+			if p.Freq > 0 && i > 0 && r.Game.Page() != nil {
+				t.Errorf("frame %d: the tune goes on in the menu", f)
+			}
+		}
+	}
+	if bare < 200 || bare > 230 { // the hum's 190 and the warble's 32
+		t.Errorf("%d frames have the original's sound", bare)
+	}
+	if want := (map[int]int{jmJump: 7, jmFall: 1, jmBullet: 2}); !maps.Equal(hits, want) {
+		t.Errorf("the demo's sounds are %v, want %v", hits, want)
+	}
+	for i, s := range soundset.JMSound("title") {
+		want := 0
+		for _, n := range s.Notes {
+			if n.Kind == sound.Plain {
+				want++
+			}
+		}
+		if notes[i] != want {
+			t.Errorf("part %d of the tune has %d notes, want %d", i, notes[i], want)
+		}
+	}
+	if tunes["title"] < 1300 || tunes["menu"] < 15 || tunes["variant"] < 4 {
+		t.Errorf("frames of each tune: %v", tunes)
 	}
 }
 
@@ -157,16 +201,24 @@ func TestJumpmanTunes(t *testing.T) {
 	t.Parallel()
 	for name, tune := range jmTunes {
 		songs := soundset.JMSound(name)
-		if len(songs) != 2 {
+		parts := 2
+		if tune.Synth != nil {
+			parts = len(tune.Synth)
+		}
+		if len(songs) != parts {
 			t.Fatalf("%s has %d parts", name, len(songs))
 		}
+		most := 0.16
+		if name == "menu" || name == "variant" { // high up, where the Atari's are further off
+			most = 0.32
+		}
 		var first, end int
-		var mean [2]float64
+		mean := make([]float64, parts)
 		for i, s := range songs {
 			at, n := 0, 0
 			for _, note := range s.Notes {
 				if f := frequency(note.Tone); note.Kind == sound.Plain && f > 0 {
-					if off := math.Abs(12 * math.Log2(inTune(f)/f)); off > 0.16 {
+					if off := math.Abs(12 * math.Log2(inTune(f)/f)); off > most {
 						t.Errorf("%s: %.1f Hz is %.2f semitones off", name, f, off)
 					}
 					if n == 0 && i == 0 {

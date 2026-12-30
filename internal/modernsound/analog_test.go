@@ -9,7 +9,7 @@ import (
 func TestAnalog(t *testing.T) {
 	t.Parallel()
 	b := newBand()
-	loud := func(frames int, parts func(f int) [2]part, synth *[2]patch) (left, right float64) {
+	loud := func(frames int, parts func(f int) [analogVoices]part, synth []patch) (left, right float64) {
 		for f := range frames {
 			b.cue(cue{Synth: synth, At: f, Parts: parts(f)})
 			for range frameSamples {
@@ -23,8 +23,8 @@ func TestAnalog(t *testing.T) {
 		n := float64(frames * frameSamples)
 		return math.Sqrt(left / n), math.Sqrt(right / n)
 	}
-	notes := func(f int) [2]part { return [2]part{{440, f%16 == 0}, {330, f%32 == 0}} }
-	none := func(int) [2]part { return [2]part{} }
+	notes := func(f int) [analogVoices]part { return [analogVoices]part{{440, f%16 == 0}, {330, f%32 == 0}} }
+	none := func(int) [analogVoices]part { return [analogVoices]part{} }
 	if l, r := loud(60, notes, bouncy); l < 0.04 || r < 0.04 || l > 0.3 || r > 0.3 {
 		t.Errorf("it's %.3f loud on the left, %.3f on the right", l, r)
 	}

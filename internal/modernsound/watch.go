@@ -54,7 +54,7 @@ type hit struct {
 // landing is the hit of a jump's end, which the original has no sound for.
 const landing = -1
 
-// part is one of a tune's two parts on a frame.
+// part is one of a tune's parts on a frame.
 type part struct {
 	Freq  float64 // Hz, 0 for a rest
 	Start bool    // a note starts
@@ -68,12 +68,12 @@ type cue struct {
 	Reset   bool // it's another game
 
 	Hits      []hit
-	Parts     [2]part
-	Chord     *chord    // starts now
-	Mood      mood      // the tune's
-	Synth     *[2]patch // the tune's, if it's played on that
-	At        int       // how many frames it's into it
-	Fall      float64   // the falling whistle's pitch in Hz, 0 for none
+	Parts     [analogVoices]part // the ensemble plays the first two
+	Chord     *chord             // starts now
+	Mood      mood               // the tune's
+	Synth     []patch            // a patch for each of the tune's parts, if it's played on that
+	At        int                // how many frames it's into it
+	Fall      float64            // the falling whistle's pitch in Hz, 0 for none
 	Wind      gust
 	Bomb      float64 // a falling bomb's whistle's pitch in Hz, 0 for none (Jumpman's level 3)
 	BombSpins bool    // it's a falling saucer's (level 6)

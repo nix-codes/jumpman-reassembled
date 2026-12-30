@@ -67,12 +67,12 @@ var jmHits = []struct {
 	{"l27-bleep-5", jmBleep + 4}, {"l27-bleep-6", jmBleep + 5}, {"l27-bleep-7", jmBleep + 6}, {"l27-bleep-8", jmBleep + 7}}
 
 // jmTune is one of its tunes: on the ensemble with chords, or on the analog
-// synth, only its two parts.
+// synth, only its parts.
 type jmTune struct {
 	Chords []chord
-	High   int       // which of its two parts is the melody
-	Synth  *[2]patch // if not nil, plays it
-	Beat   int       // and its beat in frames
+	High   int     // which of its two parts is the melody
+	Synth  []patch // if not nil, plays it, a patch for each part
+	Beat   int     // and its beat in frames
 }
 
 // Chords in Jumpman's keys, voiced close to each other.
@@ -91,14 +91,32 @@ var (
 
 // heavy are the voices of the level's start and the death: dark and
 // overdriven, the low one held.
-var heavy = &[2]patch{
+var heavy = []patch{
 	{Saws: []float64{1, 1.006, 0.5}, Levels: []float64{0.55, 0.45, 0.40}, Cut: 700, Key: 2.6, Env: 2.6, Decay: 0.13, Res: 1.7, Drive: 1.7,
 		Sustain: 0.55, Fall: 0.12, Level: 0.26},
 	{Saws: []float64{0.5, 0.5025, 1.003}, Levels: []float64{0.6, 0.55, 0.3}, Cut: 220, Key: 1.8, Env: 3.0, Decay: 0.16, Res: 2.0, Drive: 2.0,
 		Sustain: 0.5, Fall: 0.15, Level: 0.33},
 }
 
+// wave are the title's: a bright, hard lead, a bass that hops in octaves, and
+// the voice between them.
+var wave = []patch{
+	{Saws: []float64{1, 1.006, 2.004}, Levels: []float64{0.6, 0.5, 0.3}, Cut: 1900, Key: 3.2, Env: 1.8, Decay: 0.14, Res: 1.1, Drive: 1.6,
+		Sustain: 0.6, Fall: 0.16, Level: 0.27},
+	{Saws: []float64{0.5, 0.503, 1}, Levels: []float64{0.6, 0.5, 0.3}, Cut: 420, Key: 1.8, Env: 3.0, Decay: 0.055, Res: 1.9, Drive: 1.8,
+		Sustain: 0.3, Fall: 0.07, Level: 0.40, Bounce: 8},
+	{Saws: []float64{1, 1.008}, Levels: []float64{0.55, 0.5}, Cut: 900, Key: 2.2, Env: 2.2, Decay: 0.07, Res: 1.2, Drive: 1.3,
+		Sustain: 0.35, Fall: 0.10, Level: 0.17},
+}
+
+// pluck is the menu's few short notes.
+var pluck = []patch{{Saws: []float64{1, 1.005, 2}, Levels: []float64{0.6, 0.45, 0.2}, Cut: 1300, Key: 2.5, Env: 2.2, Decay: 0.05, Res: 1.2, Drive: 1.4,
+	Sustain: 0.5, Fall: 0.05, Level: 0.4}}
+
 var jmTunes = map[string]jmTune{
+	"title":       {Synth: wave, Beat: 32},
+	"menu":        {Synth: pluck, Beat: 32},
+	"variant":     {Synth: pluck, Beat: 32},
 	"level-start": {Synth: heavy, Beat: 24},
 	"death":       {Synth: heavy, Beat: 32},
 	"level-end-1": {Chords: []chord{
@@ -179,6 +197,9 @@ func (w *jmWatcher) watch(g *game.Game) cue {
 	if len(was) != len(now) {
 		was = make([]playing, len(now))
 	}
+	if isTitle(g) {
+		return w.watchTitle(g, now, was)
+	}
 	s := &g.Screen
 	c.Covered = g.Level >= 1 && int(g.Level) <= len(g.Cartridge.Levels) && s.On && s.Mode == screen.Play && !s.UseTextNames
 	for i, p := range now {
@@ -247,10 +268,7 @@ func (w *jmWatcher) watch(g *game.Game) cue {
 		song := w.songs[p.song]
 		if song.Hit == 0 {
 			tune, at = song.Name, max(at, p.frames(notes))
-			part := &c.Parts[song.Part^jmTunes[song.Name].High]
-			if freq := frequency(p.tone); freq > 0 {
-				part.Freq, part.Start = inTune(freq), started || p.next != was[i].next
-			}
+			c.play(song, p, was[i])
 			if started && song.Name == "death" && song.Part == 0 {
 				hit(jmDeath)
 			}
@@ -306,6 +324,50 @@ func (w *jmWatcher) watch(g *game.Game) cue {
 		hit(landing)
 	}
 	w.jumping = jumping
+	return c
+}
+
+// play puts what p plays of a tune's song in its part.
+func (c *cue) play(song jmSong, p, was playing) {
+	if freq := frequency(p.tone); freq > 0 {
+		c.Parts[song.Part^jmTunes[song.Name].High] = part{inTune(freq), p.song != was.song || p.next != was.next}
+	}
+}
+
+// isTitle reports whether the title shows, its demo level included, or the
+// menu: not what follows a game, whose sounds are the original's.
+func isTitle(g *game.Game) bool {
+	p := g.Page()
+	return g.Scene() != nil || p != nil && (p.Kind == game.GameMenuPage || p.Kind == game.PlayersPage)
+}
+
+// watchTitle is watch on those screens: tunes, and the demo's jumps, fall and
+// shots, which sound as on the levels. A sound that's none of those, the demo's
+// hum and warble, is the original's, as all is for as long as it lasts.
+func (w *jmWatcher) watchTitle(g *game.Game, now, was []playing) cue {
+	c := cue{PlayerPan: pan(float64(g.Jumpman.X) + 5)}
+	c.BulletPan = c.PlayerPan
+	w.over = true // no level has started
+	w.bombs, w.left, w.jumping, w.late, w.dot, w.dots = 0, 0, false, nil, nil, nil
+	tune, at := "", 0
+	for i, p := range now {
+		if p.song == 0 {
+			continue
+		}
+		song, ok := w.songs[p.song]
+		switch {
+		case !ok:
+			w.tune, w.chord = "", nil
+			return cue{}
+		case song.Hit == 0:
+			tune, at = song.Name, max(at, p.frames(g.Sounds[p.song-1].Notes))
+			c.play(song, p, was[i])
+		case song.Part == 0 && (p.song != was[i].song || p.next < was[i].next):
+			c.Hits = append(c.Hits, hit{Kind: song.Hit, Pan: c.PlayerPan})
+		}
+	}
+	c.Covered = true
+	w.setTune(&c, tune, at)
 	return c
 }
 

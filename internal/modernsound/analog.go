@@ -2,9 +2,9 @@ package modernsound
 
 import "math"
 
-// An analog synth of around 1980, for the level-start tune: sawtooths that
+// An analog synth of around 1980, for the level-start tune and others: sawtooths that
 // drift out of tune, into an overdriven four-pole filter that snaps open on
-// every note, no two notes quite alike. It plays the original's two voices
+// every note, no two notes quite alike. It plays the original's voices
 // and nothing else, dry and quick, as the tune is.
 
 // patch is how a voice of the synth is set.
@@ -27,7 +27,7 @@ type patch struct {
 
 // bouncy are the level-start tune's two voices: bright, brassy and short,
 // over one that hops in octaves.
-var bouncy = &[2]patch{
+var bouncy = []patch{
 	{Saws: []float64{1, 1.007, 2.003}, Levels: []float64{0.55, 0.5, 0.35}, Cut: 1100, Key: 2.4, Env: 2.0, Decay: 0.09, Res: 0.9, Drive: 1.3,
 		Sustain: 0.38, Fall: 0.075, Level: 0.35},
 	{Saws: []float64{0.5, 0.5025, 1}, Levels: []float64{0.6, 0.5, 0.25}, Cut: 350, Key: 1.6, Env: 2.8, Decay: 0.06, Res: 1.7, Drive: 1.6,
@@ -137,17 +137,20 @@ func (c *chorus) next(v float64) (left, right float64) {
 	return tap(9 + 1.8*w), tap(11 - 1.8*w)
 }
 
-// analog is the two voices, through a chorus, in a small room.
+// analogVoices is how many it has: a tune has a patch for each it uses.
+const analogVoices = 3
+
+// analog is its voices, through a chorus, in a small room.
 type analog struct {
-	voices [2]analogVoice
+	voices [analogVoices]analogVoice
 	chorus chorus
 	room   *reverb
 }
 
 func (a *analog) next() (left, right float64) {
-	one, two := a.voices[0].next(), a.voices[1].next()
-	sum := one + two*0.6
+	one, two, three := a.voices[0].next(), a.voices[1].next(), a.voices[2].next()
+	sum := one + two*0.6 + three
 	cl, cr := a.chorus.next(sum)
 	rl, rr := a.room.next(sum * 0.3)
-	return one*0.72 + two*0.60 + cl*0.6 + rl*0.8, one*0.60 + two*0.72 + cr*0.6 + rr*0.8
+	return one*0.72 + two*0.60 + cl*0.6 + rl*0.8 + three*0.52, one*0.60 + two*0.72 + cr*0.6 + rr*0.8 + three*0.85
 }
