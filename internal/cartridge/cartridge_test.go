@@ -128,6 +128,32 @@ func TestSoundSets(t *testing.T) {
 	}
 }
 
+// TestModern: only the faithful cartridge asks for a modern look; it survives
+// writing and reading, and a misspelt one is an error.
+func TestModern(t *testing.T) {
+	for _, c := range Included() {
+		want := NoModern
+		if c.Title == "JM LEVELS FAITHFUL" {
+			want = ModernJumpman
+		}
+		b, err := EncodeCartridge(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		again, err := Parse(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Modern != want || again.Modern != want {
+			t.Errorf("%s has the modern look %q, written and read %q, want %q", c.Title, c.Modern, again.Modern, want)
+		}
+	}
+	_, err := Parse([]byte(strings.Replace(level1(t), `"title":`, `"modern": "jumpmen", "title":`, 1)))
+	if want := `"modern" is "jumpmen"`; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("got %v, want an error with %q", err, want)
+	}
+}
+
 // TestOpenings: the faithful cartridge opens its levels as the Atari
 // 800 Jumpman does, the others with the walk-in; "opening" survives
 // writing and reading, and a misspelt one is an error. So does "game_over".

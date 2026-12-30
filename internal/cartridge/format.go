@@ -48,7 +48,9 @@ import (
 // level sliding down in from the top. "game_over" is what a player's last
 // life ends with: "scores" (left out), Jumpman Junior's total score and high
 // scores, or "melt", the Atari 800 Jumpman's melting screen and final score,
-// then the menu.
+// then the menu. "modern", "jumpman", gives the cartridge the modern graphics
+// and sound made for Jumpman's levels, for when they're switched on: it's for
+// levels in "shapes", with "sounds" "jm". Left out, it has none.
 //
 // "high_scores", with "melt", are the Atari 800 Jumpman's two lists, shown
 // before the menu, as they are until someone plays: the best scores and the
@@ -180,6 +182,7 @@ type file struct {
 	Sounds   string `json:"sounds,omitempty"`
 	Opening  string `json:"opening,omitempty"`
 	GameOver string `json:"game_over,omitempty"`
+	Modern   string `json:"modern,omitempty"`
 	Rules
 	// PlayerColours are the levels' "player_colours" where a level has
 	// none of its own.
@@ -333,6 +336,13 @@ func Parse(b []byte) (*Cartridge, error) {
 			return nil, fmt.Errorf(`"game_over" is %q: it should be "scores" or "melt"`, f.GameOver)
 		}
 		c.GameOver = o
+	}
+	if f.Modern != "" {
+		m, ok := moderns[f.Modern]
+		if !ok {
+			return nil, fmt.Errorf(`"modern" is %q: it should be "jumpman"`, f.Modern)
+		}
+		c.Modern = m
 	}
 	c.HighScores = f.HighScores
 	if err := c.checkHighScores(); err != nil {
@@ -930,7 +940,7 @@ func startY(l Level) int {
 // EncodeCartridge writes c as a cartridge file: its title, its scenes
 // and its levels. Its sound set is written if it isn't the default.
 func EncodeCartridge(c *Cartridge) ([]byte, error) {
-	f := file{Format: Format, Title: c.Title, Rules: c.Rules, Menu: c.Menu, Lives: c.Lives, HighScores: c.HighScores, IdleTitle: c.IdleTitle}
+	f := file{Format: Format, Title: c.Title, Rules: c.Rules, Menu: c.Menu, Lives: c.Lives, HighScores: c.HighScores, IdleTitle: c.IdleTitle, Modern: c.Modern.String()}
 	if c.SoundSet != nil && c.SoundSet.Name != soundset.Default {
 		f.Sounds = c.SoundSet.Name
 	}

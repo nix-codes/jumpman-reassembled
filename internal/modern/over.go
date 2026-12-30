@@ -40,7 +40,7 @@ var (
 // showsOver reports whether g is at what follows one of Jumpman's games, or at
 // the high scores that show with its title.
 func showsOver(g *game.Game) bool {
-	return g.Cartridge.Title == jumpmanTitle && g.Over() != nil && g.Screen.On
+	return isJumpman(g.Cartridge) && g.Over() != nil && g.Screen.On
 }
 
 // updateOver is Update there.

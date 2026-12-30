@@ -2,8 +2,11 @@ package modernsound
 
 import (
 	"math"
+	"slices"
 
+	"jumpman/internal/cartridge"
 	"jumpman/internal/game"
+	"jumpman/internal/hazard"
 	"jumpman/internal/screen"
 	"jumpman/internal/sound"
 )
@@ -12,15 +15,29 @@ import (
 // what plays them. Level 4's blocks and level 26's gunmen fire with the
 // bullets', and the levels not named here have none of their own.
 
-// The levels whose hazards have sounds that others have too.
+// The hazards whose sounds others have too, by their kinds in the cartridge.
+// What a level has is told by them, never by its number.
 const (
-	blocksLevel  = 4
-	saucersLevel = 6
-	dragonsLevel = 14
-	roostLevel   = 17
-	gunmenLevel  = 26
-	drawnLevel   = 30 // its second screen is heard being drawn
+	blocks  = "blocks"
+	saucers = "saucers"
+	dragons = "dragons"
+	gunmen  = "gunmen"
 )
+
+// has reports whether the level being played has a hazard of a kind.
+func has(g *game.Game, kind string) bool {
+	return slices.ContainsFunc(g.ShownLevel().Hazards, func(h hazard.Config) bool { return h.Kind == kind })
+}
+
+// isDrawn reports whether the level has a second screen, which is heard being
+// drawn. It may be asked outside a level.
+func isDrawn(g *game.Game) bool {
+	if g.Level < 1 || int(g.Level) > len(g.Cartridge.Levels) {
+		return false
+	}
+	l := &g.Cartridge.Levels[g.Level-1]
+	return l.Second != nil || slices.ContainsFunc(l.Variants, func(v cartridge.Variant) bool { return v.Level.Second != nil })
+}
 
 // The areas of the held sounds, whose notes change all the time, so that
 // they aren't found by them.
@@ -133,9 +150,9 @@ func (w *jmWatcher) setOff() float64 {
 
 // whistling is the bomb that whistles, or the saucer: the last of those
 // falling, or -1.
-func (w *jmWatcher) whistling(level byte) int {
+func (w *jmWatcher) whistling(saucer bool) int {
 	from, to := byte(jmBombFalls), byte(jmBombExplodes)
-	if level == saucersLevel {
+	if saucer {
 		from, to = jmSaucerFalls, jmSaucerShot
 	}
 	for i := len(w.foes) - 1; i >= 0; i-- {
@@ -202,14 +219,14 @@ func isLate(g *game.Game, kind int) bool {
 		return true
 	}
 	// His own shot, or one of the Atari's bullets.
-	return kind == jmBullet && g.Bullets.Count() == 0 && g.Level != blocksLevel
+	return kind == jmBullet && g.Bullets.Count() == 0 && !has(g, blocks)
 }
 
 // place is where a late hit is, now that its sprite is there.
 func (w *jmWatcher) place(g *game.Game, h hit) float64 {
 	switch h.Kind {
 	case jmBullet:
-		if g.Level != saucersLevel {
+		if !has(g, saucers) {
 			if w.dot = w.newDot(g); w.dot == nil {
 				w.dot = firingDot(g)
 			}
@@ -291,7 +308,7 @@ func firingDot(g *game.Game) *dot {
 // newDot is one that wasn't there the frame before, as level 26's shots are
 // only from when they're fired, or nil.
 func (w *jmWatcher) newDot(g *game.Game) *dot {
-	if g.Level != gunmenLevel {
+	if !has(g, gunmen) {
 		return nil
 	}
 	const step = 8 // pixels: more than a shot goes on a tick

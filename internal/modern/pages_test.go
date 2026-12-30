@@ -183,7 +183,7 @@ func TestCarts(t *testing.T) {
 	show := Carts{Heading: "CHOOSE"}
 	for _, c := range cartridge.Included() {
 		show.Items = append(show.Items, CartItem{Cart: c, Name: c.Title})
-		if c.Title == jumpmanTitle {
+		if c.Modern == cartridge.ModernJumpman {
 			show.Picked = len(show.Items) - 1
 		}
 	}
@@ -216,7 +216,7 @@ func TestCarts(t *testing.T) {
 func TestPagesNotShown(t *testing.T) {
 	t.Parallel()
 	for _, c := range cartridge.Included() {
-		if c.Original || c.Title == jumpmanTitle {
+		if c.Original || c.Modern == cartridge.ModernJumpman {
 			continue
 		}
 		var k Look

@@ -3,6 +3,7 @@ package modern
 import (
 	"math"
 
+	"jumpman/internal/cartridge"
 	"jumpman/internal/game"
 	"jumpman/internal/screen"
 )
@@ -116,17 +117,12 @@ func (k *Look) updateTheme(g *game.Game) {
 	k.theme = headquarters(&k.hues, &k.hidden)
 }
 
-// jumpmanTitle is the title of the cartridge of Jumpman's levels, and
-// jumpmanLevels how many of them have the modern look, from the first: all.
-const (
-	jumpmanTitle  = "JM LEVELS FAITHFUL"
-	jumpmanLevels = 30
-)
+// isJumpman reports whether c asks for the modern look of Jumpman's levels.
+func isJumpman(c *cartridge.Cartridge) bool { return c.Modern == cartridge.ModernJumpman }
 
-// showsJumpman reports whether g is at a level of Jumpman's that has the
-// modern look, on the play screen (the level sliding in included).
+// showsJumpman reports whether g is at a level of Jumpman's, on the play screen (the level sliding in included).
 func showsJumpman(g *game.Game) bool {
 	s := &g.Screen
-	return g.Cartridge.Title == jumpmanTitle && g.Level >= 1 && g.Level <= jumpmanLevels &&
+	return isJumpman(g.Cartridge) && g.Level >= 1 && int(g.Level) <= len(g.Cartridge.Levels) &&
 		s.On && s.Mode == screen.Play && !s.UseTextNames && s.Pixels != nil && s.PixelColours != nil && s.Panel == nil
 }

@@ -175,7 +175,7 @@ type layers struct {
 const lastLevel = 12
 
 // Shows reports whether g is at what the modern look is made for: the
-// play screen of one of Junior's levels, or of one of Jumpman's that has it, and
+// play screen of one of Junior's levels, or of Jumpman's, and
 // the screens around them.
 func Shows(g *game.Game) bool {
 	s := &g.Screen

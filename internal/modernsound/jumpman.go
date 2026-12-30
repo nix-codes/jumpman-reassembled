@@ -4,25 +4,20 @@ import (
 	"math"
 	"reflect"
 
+	"jumpman/internal/cartridge"
 	"jumpman/internal/game"
 	"jumpman/internal/screen"
 	"jumpman/internal/sound"
 	"jumpman/internal/soundset"
 )
 
-// Jumpman's sounds (soundset.JM), on the ensemble, for the levels of JM LEVELS
-// FAITHFUL. They keep the original's shapes, as Junior's do.
+// Jumpman's sounds (soundset.JM), on the ensemble, for the cartridges with
+// cartridge.ModernJumpman: JM LEVELS FAITHFUL. They keep the original's shapes, as Junior's do.
 // Its songs are found by their notes in the game's table: which numbers they
 // have there depends on the cartridge.
 
-// jumpmanTitle is its cartridge, and jumpmanLevels how many levels it has: all
-// have modern sound.
-const (
-	jumpmanTitle  = "JM LEVELS FAITHFUL"
-	jumpmanLevels = 30
-)
-
-func isJumpman(g *game.Game) bool { return g.Cartridge.Title == jumpmanTitle }
+// isJumpman reports whether g's cartridge asks for them.
+func isJumpman(g *game.Game) bool { return g.Cartridge.Modern == cartridge.ModernJumpman }
 
 // The hits of Jumpman's own, after the numbers of Junior's songs.
 const (
@@ -185,10 +180,10 @@ func (w *jmWatcher) watch(g *game.Game) cue {
 		was = make([]playing, len(now))
 	}
 	s := &g.Screen
-	c.Covered = g.Level >= 1 && g.Level <= jumpmanLevels && s.On && s.Mode == screen.Play && !s.UseTextNames
+	c.Covered = g.Level >= 1 && int(g.Level) <= len(g.Cartridge.Levels) && s.On && s.Mode == screen.Play && !s.UseTextNames
 	for i, p := range now {
 		song, ok := w.songs[p.song]
-		if p.song != 0 && i != jmTone && i != jmWhistle && !ok && !(i == jmDraws && g.Level == drawnLevel) {
+		if p.song != 0 && i != jmTone && i != jmWhistle && !ok && !(i == jmDraws && isDrawn(g)) {
 			w.over = true
 		}
 		if song.Name == "level-start" {
@@ -237,13 +232,13 @@ func (w *jmWatcher) watch(g *game.Game) cue {
 			}
 			continue
 		}
-		if g.Level == drawnLevel && (i == jmWhistle || i == jmDraws) { // its second screen is drawn
+		if isDrawn(g) && (i == jmWhistle || i == jmDraws) { // its second screen is drawn
 			c.Draw[min(1, i-jmDraws)] = frequency(p.tone)
 			continue
 		}
 		if i == jmWhistle {
-			c.BombSpins = g.Level == saucersLevel
-			if b := w.whistling(g.Level); b >= 0 {
+			c.BombSpins = has(g, saucers)
+			if b := w.whistling(c.BombSpins); b >= 0 {
 				w.bombPan = w.foePan(b)
 			}
 			c.Bomb, c.BombPan = frequency(p.tone), w.bombPan
@@ -261,7 +256,7 @@ func (w *jmWatcher) watch(g *game.Game) cue {
 			}
 		} else if started && song.Part == 0 {
 			kind := song.Hit
-			if kind == jmFall && g.Level == dragonsLevel && !falls {
+			if kind == jmFall && has(g, dragons) && !falls {
 				kind = jmDragon
 			}
 			hit(kind)

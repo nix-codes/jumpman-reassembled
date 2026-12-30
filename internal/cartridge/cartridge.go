@@ -32,6 +32,10 @@ type Cartridge struct {
 	// GameOver is what a player's last life ends with: Scores, Jumpman
 	// Junior's, unless the cartridge picks another.
 	GameOver GameOver
+	// Modern is which modern look and sound the cartridge has, if any: none
+	// unless it picks one. (The original has its own.) It's only for what
+	// shows the game: the game plays the same.
+	Modern Modern
 	// HighScores are the lists shown after the game over Melt, and after a
 	// won game, as they are before anyone has played, or nil for none.
 	HighScores *HighScores
@@ -124,6 +128,29 @@ func (o Opening) String() string {
 		}
 	}
 	return fmt.Sprintf("Opening(%d)", int(o))
+}
+
+// Modern is a modern look and sound, made for some cartridge's levels.
+type Modern int
+
+const (
+	NoModern Modern = iota
+	// ModernJumpman is Jumpman's Headquarters, for levels in pixels, with the
+	// sound set "jm" on the ensemble.
+	ModernJumpman
+)
+
+// moderns are their names in a cartridge file.
+var moderns = map[string]Modern{"jumpman": ModernJumpman}
+
+// String is its name in a cartridge file, "" for none.
+func (m Modern) String() string {
+	for name, v := range moderns {
+		if v == m {
+			return name
+		}
+	}
+	return ""
 }
 
 // GameOver is what comes when a player has lost their last life.

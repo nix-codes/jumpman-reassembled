@@ -102,7 +102,7 @@ func init() {
 
 // showsTitle reports whether g is at Jumpman's title or its demo.
 func showsTitle(g *game.Game) bool {
-	return g.Cartridge.Title == jumpmanTitle && g.Scene() != nil && g.Over() == nil && g.Screen.On && g.Screen.PixelColours != nil
+	return isJumpman(g.Cartridge) && g.Scene() != nil && g.Over() == nil && g.Screen.On && g.Screen.PixelColours != nil
 }
 
 // updateTitle is Update there.

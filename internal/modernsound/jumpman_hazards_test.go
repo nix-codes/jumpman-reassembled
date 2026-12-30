@@ -51,7 +51,7 @@ func playTaking(t *testing.T, level byte, frames, every int, each func(f int, g 
 // deaths, with their bombs taken, to the last life.
 func TestJumpmanCovers(t *testing.T) {
 	t.Parallel()
-	for level := byte(1); level <= jumpmanLevels; level++ {
+	for level := byte(1); int(level) <= len(jumpman(t).Levels); level++ {
 		var idle, taking watcher
 		playJumpman(t, level, 4000, func(f int, g *game.Game) {
 			if !idle.watch(g).Covered && g.Screen.On && g.Screen.Mode == screen.Play && g.Level == level {
@@ -126,7 +126,7 @@ func TestJumpmanBombsAway(t *testing.T) {
 			} else if c.Bomb > freq && c.BombPan == at {
 				t.Errorf("frame %d: the whistle goes up from %.0f to %.0f", f, freq, c.Bomb)
 			}
-			if i := w.jumpman.whistling(3); i >= 0 && w.jumpman.foePan(i) != c.BombPan {
+			if i := w.jumpman.whistling(false); i >= 0 && w.jumpman.foePan(i) != c.BombPan {
 				t.Errorf("frame %d: the whistle isn't where its bomb is", f)
 			}
 		}
@@ -677,6 +677,8 @@ func TestJumpmanBleeps(t *testing.T) {
 		}
 	}
 }
+
+const drawnLevel = 30
 
 // Level 30's second screen is heard being drawn, two tones at a time, for as
 // long as that takes, and only then.

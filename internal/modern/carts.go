@@ -45,7 +45,7 @@ const cartTurn = 24
 func cartY(i float64) float64 { return 55 + 24*i }
 
 // atHeadquarters reports whether the picked one is played there.
-func (c *Carts) atHeadquarters() bool { return c.Items[c.Picked].Cart.Title == jumpmanTitle }
+func (c *Carts) atHeadquarters() bool { return isJumpman(c.Items[c.Picked].Cart) }
 
 // UpdateCarts moves the look on by a frame of the cartridge menu, in place of
 // Update.

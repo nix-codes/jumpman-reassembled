@@ -214,8 +214,7 @@ func TestScarfRests(t *testing.T) {
 	}
 }
 
-// Only Junior's levels, up to lastLevel, have the modern look, and Jumpman's,
-// up to jumpmanLevels.
+// Only Junior's levels, up to lastLevel, have the modern look, and Jumpman's.
 func TestShows(t *testing.T) {
 	shows := func(cart *cartridge.Cartridge, n byte) bool {
 		var k Look
@@ -229,7 +228,7 @@ func TestShows(t *testing.T) {
 		}
 	}
 	for _, c := range cartridge.Included() {
-		if got, want := shows(c, 1), c.Original || c.Title == jumpmanTitle; got != want {
+		if got, want := shows(c, 1), c.Original || c.Modern == cartridge.ModernJumpman; got != want {
 			t.Errorf("%s's level 1: shown %v, want %v", c.Title, got, want)
 		}
 	}

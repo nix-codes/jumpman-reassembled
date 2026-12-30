@@ -2,6 +2,8 @@ package modern
 
 import (
 	"math"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,11 +16,11 @@ import (
 func jumpman(t *testing.T) *cartridge.Cartridge {
 	t.Helper()
 	for _, c := range cartridge.Included() {
-		if c.Title == jumpmanTitle {
+		if c.Modern == cartridge.ModernJumpman {
 			return c
 		}
 	}
-	t.Fatalf("no cartridge %q", jumpmanTitle)
+	t.Fatal("no cartridge has Jumpman's modern look")
 	return nil
 }
 
@@ -162,19 +164,42 @@ func TestJumpmanBombs(t *testing.T) {
 	}
 }
 
-// Only the levels done have the modern look, and the other cartridges none.
+// The first level and the last have the modern look, and the other cartridges
+// none.
 func TestJumpmanShows(t *testing.T) {
 	for _, c := range cartridge.Included() {
-		for _, n := range []byte{jumpmanLevels, jumpmanLevels + 1} {
-			if c.Original && n > lastLevel || !c.Original && int(n) > len(c.Levels) {
-				continue
-			}
+		for _, n := range []byte{1, byte(len(c.Levels))} {
 			r := startLevel(t, c, n, new([2]input.Controller))
 			var k Look
 			play(t, r, &k, 450)
-			if got, want := Shows(r.Game), c.Original || c.Title == jumpmanTitle && n <= jumpmanLevels; got != want {
+			if got, want := Shows(r.Game), c.Original || c.Modern == cartridge.ModernJumpman; got != want {
 				t.Errorf("%s's level %d: shows %v", c.Title, n, got)
 			}
+		}
+	}
+}
+
+// The look goes by what's in a level, not by its number or the cartridge's
+// title: with the levels the other way round and another title each is the same.
+func TestJumpmanShuffled(t *testing.T) {
+	cart := jumpman(t)
+	other := *cart
+	other.Title = "SHUFFLED"
+	other.Levels = slices.Clone(cart.Levels)
+	slices.Reverse(other.Levels)
+	for i := range cart.Levels {
+		var looks [2]Look
+		for n, r := range []*game.Runner{
+			startLevel(t, cart, byte(i+1), new([2]input.Controller)),
+			startLevel(t, &other, byte(len(cart.Levels)-i), new([2]input.Controller)),
+		} {
+			play(t, r, &looks[n], 450)
+			if !Shows(r.Game) {
+				t.Errorf("level %d isn't shown", i+1)
+			}
+		}
+		if a, b := &looks[0], &looks[1]; !reflect.DeepEqual(a.theme, b.theme) || !reflect.DeepEqual(a.level, b.level) {
+			t.Errorf("level %d looks different in another place", i+1)
 		}
 	}
 }

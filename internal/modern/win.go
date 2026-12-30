@@ -32,7 +32,7 @@ var (
 // showsWin reports whether g is at the winning screen of one of Jumpman's
 // games.
 func showsWin(g *game.Game) bool {
-	return g.Cartridge.Title == jumpmanTitle && g.Winning() != nil && g.Screen.On
+	return isJumpman(g.Cartridge) && g.Winning() != nil && g.Screen.On
 }
 
 // updateWin is Update on the winning screen.

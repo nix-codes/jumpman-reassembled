@@ -18,11 +18,11 @@ import (
 func jumpman(t *testing.T) *cartridge.Cartridge {
 	t.Helper()
 	for _, c := range cartridge.Included() {
-		if c.Title == jumpmanTitle {
+		if c.Modern == cartridge.ModernJumpman {
 			return c
 		}
 	}
-	t.Fatalf("no cartridge %q", jumpmanTitle)
+	t.Fatal("no cartridge has Jumpman's modern look")
 	return nil
 }
 
