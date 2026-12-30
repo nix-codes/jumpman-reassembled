@@ -85,8 +85,7 @@ func (g *Game) playOneLevel() {
 	if p.Game {
 		g.playLevel() // doesn't return
 	}
-	g.levelSetup()
-	if g.playTurn() {
+	if g.turn() {
 		g.outcome = Completed
 	} else {
 		g.outcome = OutOfLives

@@ -174,6 +174,53 @@ func TestIdlePause(t *testing.T) {
 	}
 }
 
+// TestPauseKey: the Pause key pauses and resumes, waits for the walk-in's end,
+// and does nothing outside a turn.
+func TestPauseKey(t *testing.T) {
+	m := faithfulGame(t, 1, 1)
+	defer m.Stop()
+	paused := func(want bool, when string) {
+		t.Helper()
+		m.run(20)
+		if m.Game.stillOff != want {
+			t.Fatalf("%s: paused is %v", when, m.Game.stillOff)
+		}
+	}
+	m.Game.PauseKey()
+	paused(true, "Pause")
+	m.Game.PauseKey()
+	paused(false, "Pause again")
+	m.key(0)
+	paused(true, "0")
+	m.Game.PauseKey()
+	paused(false, "Pause after 0")
+	m.Game.PauseKey()
+	paused(true, "Pause")
+	m.key(0)
+	paused(true, "Pause, then 0")
+	m.key(8)
+	paused(false, "8 after Pause")
+
+	m.Game.PauseKey()
+	paused(true, "Pause")
+	m.press(func(c *input.Controller) { c.Keys[input.KeyHash] = true })
+	m.Game.PauseKey()
+	paused(false, "Pause in the menu")
+	m.key(1)
+	m.key(1)
+	m.until("the level", func() bool { return m.Game.inTurn })
+	if m.Game.pauseAsked {
+		t.Error("Pause in the menu pauses the game")
+	}
+	m.Game.PauseKey()
+	m.until("the pause", func() bool { return m.Game.stillOff })
+	if !m.Game.panelShown {
+		t.Error("paused before the turn")
+	}
+	m.Game.PauseKey()
+	paused(false, "Pause again")
+}
+
 // TestTitleHash: # in the title gives the player the joystick back.
 func TestTitleHash(t *testing.T) {
 	m := startMenuGame(t, faithful(t))

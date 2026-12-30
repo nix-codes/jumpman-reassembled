@@ -70,8 +70,7 @@ func (g *Game) newGame() {
 // has lives left, OutOfLives waits for * or # and never returns.)
 func (g *Game) playLevel() {
 	for {
-		g.levelSetup()
-		completed := g.playTurn()
+		completed := g.turn()
 		g.endLives = g.Players.Cur().Lives
 		if completed {
 			g.levelComplete()
@@ -80,6 +79,14 @@ func (g *Game) playLevel() {
 		}
 		g.nextPlayer()
 	}
+}
+
+// turn sets the level up and plays a turn of it. PauseKey works throughout.
+func (g *Game) turn() (completed bool) {
+	g.inTurn, g.pauseAsked = true, false
+	defer func() { g.inTurn, g.pauseAsked = false, false }() // * and # leave from there too
+	g.levelSetup()
+	return g.playTurn()
 }
 
 // PLAY_LEVEL.main_loop: one pass per frame. It returns true when the
@@ -92,7 +99,7 @@ func (g *Game) playTurn() (completed bool) {
 		if g.rules.secondScreen() {
 			g.secondScreen()
 		}
-		if g.keypadCommands() == 0 {
+		if g.keypadCommands() == 0 || g.pauseAsked {
 			g.pause()
 			g.keyHeld = g.readKeypad() // the key that ended it isn't a speed
 		}
@@ -407,17 +414,37 @@ func (g *Game) buildSpriteList() {
 }
 
 // PAUSE: keypad 0. The screen says *PAUSE*: PRESS 8 TO CONTINUE, but any
-// of 1-9 resumes (* and # still work). Returns the key.
-func (g *Game) pause() byte {
+// of 1-9 resumes (* and # still work), as does PauseKey.
+func (g *Game) pause() {
 	g.soundReset()
 	g.printTexts(data.PauseText)
-	var key byte
+	g.pauseAsked = false
 	g.withoutStill(func() {
-		for key == 0 {
-			key = g.waitNewKey()
+		// WAIT_NEW_KEY until it isn't 0: a key counts once the keypad was let go.
+		for letGo := false; !g.pauseAsked; {
+			g.delay6()
+			key := g.readKeypadRand()
+			if key >= numKeys {
+				letGo = true
+			} else if letGo {
+				if g.starHash(key) != 0 {
+					break
+				}
+				letGo = false
+			}
 		}
 	})
+	g.pauseAsked = false
 	g.idleReset()
 	g.drawStatus()
-	return key
+}
+
+// PauseKey is the keyboard's Pause key, which the original doesn't have: it
+// pauses the game, and resumes it. Pressed where the game can't pause yet, as
+// Jumpman walks in, it pauses once it can, unless it's pressed again; outside a
+// turn it does nothing.
+func (g *Game) PauseKey() {
+	if g.inTurn {
+		g.pauseAsked = !g.pauseAsked
+	}
 }

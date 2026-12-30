@@ -34,7 +34,7 @@ func (g *Game) secondScreen() {
 	a.Feet = a.Picture
 	g.stopTicks()
 	for i := range screenFrames {
-		if g.keypadCommands() == 0 {
+		if g.keypadCommands() == 0 || g.pauseAsked {
 			g.pause()
 		}
 		g.waitFrame()

@@ -157,6 +157,9 @@ type Game struct {
 	still      int
 	stillOff   bool
 	panelShown bool
+	// inTurn is from a turn's level setup to its end, and pauseAsked is when
+	// PauseKey asks for a pause, or in one for its end.
+	inTurn, pauseAsked bool
 
 	// star and hash are where * and # restart the game (StarHash):
 	// PLAY_AGAIN and SELECTION_MENU, or in a level play its start.

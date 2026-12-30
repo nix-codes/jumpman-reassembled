@@ -346,6 +346,9 @@ func (m *machine) Update() error {
 		}
 		return nil
 	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyPause) {
+		m.game.Game.PauseKey()
+	}
 	m.play(keyboard)
 	return nil
 }

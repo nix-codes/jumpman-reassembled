@@ -52,6 +52,8 @@ In the game:
 - **#** opens the selection menu.
 - **0** pauses. Any of 1-9 resumes. The screen says to press 8, but any
   of them works.
+- **Pause** pauses too, and resumes. Pressed while Jumpman walks in, it pauses
+  as soon as he can move.
 - **F8** goes to the next of Jumpman Junior's modern sounds (`-sound` picks the
   one to start with), its name in the window's title: *ensemble*, with harmony
   and a hall; and three after the Commodore 64's SID, which play only the
