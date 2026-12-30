@@ -66,6 +66,7 @@ Settings and *Jumpman*'s high scores are kept in `jumpman/` in your configuratio
 
 ## Developing
 
+- `./release.sh v1.0.0`: builds the archives of a release; `--publish` puts it on GitHub
 - `PLAN.md`: how the port is built and tested against the original
 - `HAZARDS.md`: how to add a hazard of your own
 - `ROADMAP.md`: plans for cartridges and a level editor

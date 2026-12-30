@@ -6,6 +6,7 @@
 #   make test     run the tests (the comparison tests need coleco-bios.rom)
 #   make remade   write Jumpman Junior Remade's cartridge file (package remade)
 #   make windows  build jumpman.exe for Windows
+#   ./release.sh  build a release's archives, and publish them if asked
 
 SJASMPLUS ?= sjasmplus
 BIOS      ?= $(CURDIR)/coleco-bios.rom
