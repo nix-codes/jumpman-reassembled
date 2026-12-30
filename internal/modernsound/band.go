@@ -17,6 +17,8 @@ type band struct {
 	fall   whistle
 	bombs  bombWhistle
 	draw   scramble
+	hum    hum
+	melt   melting
 	wind   wind
 	drone  drone
 	analog analog
@@ -84,7 +86,7 @@ func (b *band) cue(c cue) {
 			b.drum(c.Chord.Drum, midi(c.Chord.Root))
 		}
 		b.duck(0.45)
-	} else if c.Parts == ([analogVoices]part{}) {
+	} else if c.Synth == nil && c.Parts == ([analogVoices]part{}) {
 		for _, p := range b.chords { // no tune, or it was cut short
 			p.let = true
 		}
@@ -96,6 +98,8 @@ func (b *band) cue(c cue) {
 		b.bombs.spins = c.BombSpins
 	}
 	b.draw.at(c.Draw)
+	b.hum.on = c.Hum
+	b.melt.at(c.Melt.Freq, c.Melt.Level)
 	b.wind.gust(c.Wind)
 	b.drone.level.to = 0
 	if c.Drone {
@@ -184,6 +188,17 @@ func (b *band) next() (left, right float64) {
 	left += dl * 0.15
 	right += dr * 0.15
 	hall += (dl + dr) * 0.05
+
+	if v := b.hum.next(b.noise) * 0.30; v != 0 {
+		left += v
+		right += v
+		hall += v * 0.35
+	}
+
+	ml, mr := b.melt.next(b.noise)
+	left += ml * 1.35
+	right += mr * 1.35
+	hall += (ml + mr) * 0.16
 
 	wl, wr := b.wind.next(b.noise)
 	left += wl

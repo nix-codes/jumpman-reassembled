@@ -50,6 +50,8 @@ const (
 	jmLeave   // level 22: one flies off
 	jmFreeze  // level 22: one freezes him
 	jmGunman  // level 26: a gunman is hit
+	jmWarble  // the title's demo: he's set down
+	jmHum     // and carried
 	jmBleep   // level 27: a robot touches something: the first of its 8 bleeps
 	jmDeath   = jmBleep + len(jmBleeps)
 )
@@ -63,11 +65,12 @@ var jmHits = []struct {
 	{"l06-saucer-hit", jmSaucer}, {"l07-rung", jmRung}, {"l09-girder", jmGirder}, {"l10-flame", jmFlame}, {"l11-scare", jmScare},
 	{"l12-branch", jmFork}, {"l13-bounce", jmHail}, {"l14-sword", jmSword}, // a dragon hit has the fall's
 	{"l18-turn", jmRoll}, {"l22-homing", jmHome}, {"l22-fly-off", jmLeave}, {"l22-freeze", jmFreeze}, {"l26-hit", jmGunman},
+	{"title-anim-2", jmWarble}, {"title-anim-1", jmHum},
 	{"l27-bleep-1", jmBleep}, {"l27-bleep-2", jmBleep + 1}, {"l27-bleep-3", jmBleep + 2}, {"l27-bleep-4", jmBleep + 3},
 	{"l27-bleep-5", jmBleep + 4}, {"l27-bleep-6", jmBleep + 5}, {"l27-bleep-7", jmBleep + 6}, {"l27-bleep-8", jmBleep + 7}}
 
 // jmTune is one of its tunes: on the ensemble with chords, or on the analog
-// synth, only its parts.
+// synth, only its parts or with chords too.
 type jmTune struct {
 	Chords []chord
 	High   int     // which of its two parts is the melody
@@ -99,7 +102,7 @@ var heavy = []patch{
 }
 
 // wave are the title's: a bright, hard lead, a bass that hops in octaves, and
-// the voice between them.
+// the voice between them, which the tunes after a game don't have.
 var wave = []patch{
 	{Saws: []float64{1, 1.006, 2.004}, Levels: []float64{0.6, 0.5, 0.3}, Cut: 1900, Key: 3.2, Env: 1.8, Decay: 0.14, Res: 1.1, Drive: 1.6,
 		Sustain: 0.6, Fall: 0.16, Level: 0.27},
@@ -109,14 +112,22 @@ var wave = []patch{
 		Sustain: 0.35, Fall: 0.10, Level: 0.17},
 }
 
-// pluck is the menu's few short notes.
+// pluck is the few short notes of the menu, a life's points and an initial.
 var pluck = []patch{{Saws: []float64{1, 1.005, 2}, Levels: []float64{0.6, 0.45, 0.2}, Cut: 1300, Key: 2.5, Env: 2.2, Decay: 0.05, Res: 1.2, Drive: 1.4,
 	Sustain: 0.5, Fall: 0.05, Level: 0.4}}
 
 var jmTunes = map[string]jmTune{
-	"title":       {Synth: wave, Beat: 32},
-	"menu":        {Synth: pluck, Beat: 32},
-	"variant":     {Synth: pluck, Beat: 32},
+	"title":      {Synth: wave, Beat: 32},
+	"menu":       {Synth: pluck, Beat: 32},
+	"variant":    {Synth: pluck, Beat: 32},
+	"bonus-line": {Synth: pluck, Beat: 32},
+	"initial":    {Synth: pluck, Beat: 32},
+	"game-over":  {Synth: wave[:2], Beat: 32},
+	"game-end": {Synth: wave[:2], Beat: 32, Chords: []chord{
+		{64, 36, cMajor, 1}, {160, 41, fMaj, 0.7}, {176, 36, cMajor, 0.5}, {288, 36, cMajor, 0.9}, {416, 41, fMaj, 0.7},
+		{432, 36, cMajor, 0.5}, {448, 36, cMajor, 0.9}, {544, 36, cMajor, 1}, {576, 0, nil, 0}}},
+	"high-score": {Synth: wave[:2], Beat: 32, Chords: []chord{
+		{32, 36, cMajor, 1}, {80, 36, cMajor, 0.6}, {128, 36, cMajor, 0.7}, {192, 43, gMajor, 0.7}, {224, 36, cMajor, 1}, {288, 0, nil, 0}}},
 	"level-start": {Synth: heavy, Beat: 24},
 	"death":       {Synth: heavy, Beat: 32},
 	"level-end-1": {Chords: []chord{
@@ -161,7 +172,6 @@ type jmWatcher struct {
 	late    []hit   // those to be heard on the next frame, when the sprites show where
 	dot     *dot    // the last one fired, on a level with the Atari's bullets
 	dots    []dot   // where they all were the frame before
-	over    bool    // the game is, or it's won: from the first sound of that until a level starts
 }
 
 func newJMWatcher(g *game.Game) *jmWatcher {
@@ -197,21 +207,16 @@ func (w *jmWatcher) watch(g *game.Game) cue {
 	if len(was) != len(now) {
 		was = make([]playing, len(now))
 	}
-	if isTitle(g) {
-		return w.watchTitle(g, now, was)
+	if isScreen(g) {
+		return w.watchScreen(g, now, was)
 	}
 	s := &g.Screen
 	c.Covered = g.Level >= 1 && int(g.Level) <= len(g.Cartridge.Levels) && s.On && s.Mode == screen.Play && !s.UseTextNames
 	for i, p := range now {
-		song, ok := w.songs[p.song]
-		if p.song != 0 && i != jmTone && i != jmWhistle && !ok && !(i == jmDraws && isDrawn(g)) {
-			w.over = true
-		}
-		if song.Name == "level-start" {
-			w.over = false
+		if _, ok := w.songs[p.song]; p.song != 0 && i != jmTone && i != jmWhistle && !ok && !(i == jmDraws && isDrawn(g)) {
+			c.Covered = false
 		}
 	}
-	c.Covered = c.Covered && !w.over
 	if !c.Covered {
 		w.tune, w.chord, w.jumping, w.bombs, w.left = "", nil, false, 0, 0
 		w.late, w.dot, w.dots = nil, nil, nil
@@ -334,43 +339,6 @@ func (c *cue) play(song jmSong, p, was playing) {
 	}
 }
 
-// isTitle reports whether the title shows, its demo level included, or the
-// menu: not what follows a game, whose sounds are the original's.
-func isTitle(g *game.Game) bool {
-	p := g.Page()
-	return g.Scene() != nil || p != nil && (p.Kind == game.GameMenuPage || p.Kind == game.PlayersPage)
-}
-
-// watchTitle is watch on those screens: tunes, and the demo's jumps, fall and
-// shots, which sound as on the levels. A sound that's none of those, the demo's
-// hum and warble, is the original's, as all is for as long as it lasts.
-func (w *jmWatcher) watchTitle(g *game.Game, now, was []playing) cue {
-	c := cue{PlayerPan: pan(float64(g.Jumpman.X) + 5)}
-	c.BulletPan = c.PlayerPan
-	w.over = true // no level has started
-	w.bombs, w.left, w.jumping, w.late, w.dot, w.dots = 0, 0, false, nil, nil, nil
-	tune, at := "", 0
-	for i, p := range now {
-		if p.song == 0 {
-			continue
-		}
-		song, ok := w.songs[p.song]
-		switch {
-		case !ok:
-			w.tune, w.chord = "", nil
-			return cue{}
-		case song.Hit == 0:
-			tune, at = song.Name, max(at, p.frames(g.Sounds[p.song-1].Notes))
-			c.play(song, p, was[i])
-		case song.Part == 0 && (p.song != was[i].song || p.next < was[i].next):
-			c.Hits = append(c.Hits, hit{Kind: song.Hit, Pan: c.PlayerPan})
-		}
-	}
-	c.Covered = true
-	w.setTune(&c, tune, at)
-	return c
-}
-
 // bulletPan is where the last one fired is heard: a bullet, or a block on a
 // level that has those instead.
 func (w *jmWatcher) bulletPan(g *game.Game) float64 {
@@ -394,6 +362,8 @@ func (w *jmWatcher) setTune(c *cue, tune string, at int) {
 	t := jmTunes[tune]
 	if t.Synth != nil {
 		c.Synth, c.At, c.Drone = t.Synth, at*32/t.Beat, false // the synth's beat is 32 frames
+	}
+	if len(t.Chords) == 0 {
 		return
 	}
 	var now *chord
@@ -469,6 +439,8 @@ func (b *band) jumpman(h hit) bool {
 		b.jmFreeze(h.Pan)
 	case jmGunman:
 		b.jmGunman(h.Pan)
+	case jmWarble:
+		b.jmWarble(h.Pan)
 	case jmDeath:
 		b.hit(hit{Kind: songDeath, Pan: h.Pan})
 	default:

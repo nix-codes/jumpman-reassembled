@@ -2,7 +2,6 @@ package modernsound
 
 import (
 	"math"
-	"reflect"
 	"slices"
 
 	"jumpman/internal/cartridge"
@@ -10,7 +9,6 @@ import (
 	"jumpman/internal/hazard"
 	"jumpman/internal/screen"
 	"jumpman/internal/sound"
-	"jumpman/internal/soundset"
 )
 
 // The sounds of the hazards on Jumpman's levels 2-30: where they are, and
@@ -353,14 +351,9 @@ func (w *jmWatcher) meeting(g *game.Game) float64 {
 
 // findHiss finds level 17's birds' noises, which the original's code makes
 // (soundset's roost events), so that they have no names: each is one note,
-// as long as a step takes, and its rate. The title's hum is the same but for
-// its length.
+// as long as a step takes, and its rate.
 func (w *jmWatcher) findHiss(g *game.Game) {
-	hum := soundset.JMSound("title-anim-1")
 	for i, s := range g.Sounds {
-		if slices.ContainsFunc(hum, func(h sound.Song) bool { return reflect.DeepEqual(h.Notes, s.Notes) }) {
-			continue
-		}
 		if _, taken := w.songs[i+1]; taken || len(s.Notes) != 2 || s.Notes[1].Kind != sound.End {
 			continue
 		}

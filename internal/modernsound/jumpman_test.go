@@ -3,6 +3,7 @@ package modernsound
 import (
 	"maps"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -103,8 +104,7 @@ func TestJumpmanFaint(t *testing.T) {
 	}
 }
 
-// The title has modern sound, tune and demo level, but for the demo's hum and
-// warble; so has the menu a button goes to, and nothing of the title goes on
+// The title has modern sound, tune and demo level; so has the menu a button goes to, and nothing of the title goes on
 // there. There's no drone, and each sound is heard as often as it's played.
 func TestJumpmanTitle(t *testing.T) {
 	t.Parallel()
@@ -113,7 +113,7 @@ func TestJumpmanTitle(t *testing.T) {
 	defer r.Stop()
 	var w watcher
 	hits, notes, tunes := map[int]int{}, [analogVoices]int{}, map[string]int{}
-	bare := 0
+	hums := 0
 	const press = 3500 // while the tune plays again
 	for f := range press + 100 {
 		in[0] = input.Controller{FireLeft: f >= press && f < press+8, Down: f >= press+40 && f < press+46}
@@ -122,8 +122,10 @@ func TestJumpmanTitle(t *testing.T) {
 		}
 		c := w.watch(r.Game)
 		if !c.Covered {
-			bare++
-			continue
+			t.Fatalf("frame %d has the original's sound: %v", f, areas(r.Game))
+		}
+		if c.Hum {
+			hums++
 		}
 		if c.Drone || c.Chord != nil {
 			t.Fatalf("frame %d has a drone or a chord", f)
@@ -141,10 +143,10 @@ func TestJumpmanTitle(t *testing.T) {
 			}
 		}
 	}
-	if bare < 200 || bare > 230 { // the hum's 190 and the warble's 32
-		t.Errorf("%d frames have the original's sound", bare)
+	if hums < 185 || hums > 192 {
+		t.Errorf("the hum lasts %d frames, not 190", hums)
 	}
-	if want := (map[int]int{jmJump: 7, jmFall: 1, jmBullet: 2}); !maps.Equal(hits, want) {
+	if want := (map[int]int{jmJump: 7, jmFall: 1, jmBullet: 2, jmWarble: 1}); !maps.Equal(hits, want) {
 		t.Errorf("the demo's sounds are %v, want %v", hits, want)
 	}
 	for i, s := range soundset.JMSound("title") {
@@ -163,8 +165,8 @@ func TestJumpmanTitle(t *testing.T) {
 	}
 }
 
-// A game over has the original's sound from the screen's melting to the next
-// game, its silences too.
+// What follows a game has modern sound, from the screen's melting to the next
+// game, without a drone: the melting, and each tune in its turn.
 func TestJumpmanOver(t *testing.T) {
 	t.Parallel()
 	var in [2]input.Controller
@@ -174,24 +176,110 @@ func TestJumpmanOver(t *testing.T) {
 	}
 	defer r.Stop()
 	var w watcher
-	over, again := 0, 0
-	for f := 0; f < 6000 && again == 0; f++ {
+	melts, tunes, over := 0, []string{}, false
+	loud := map[float64]bool{}
+	for f := 0; f < 6000 && !slices.Contains(tunes, "level-start"); f++ {
+		if r.Game.Over() == nil && !over {
+			r.Game.Players.Cur().Score = 99999 // a new high score
+		}
+		in[0] = input.Controller{FireLeft: over && f%60 < 4} // for the initials
 		if err := r.Frame(); err != nil {
 			t.Fatal(err)
 		}
 		c := w.watch(r.Game)
-		switch {
-		case !c.Covered:
-			over++
-		case over > 0:
-			again = f
-			if w.jumpman.tune != "level-start" {
-				t.Errorf("frame %d has modern sound, %d after the game's over: %v", f, over, areas(r.Game))
+		if r.Game.Over() == nil {
+			if !over {
+				continue
+			}
+			if r.Game.Page() != nil {
+				break
 			}
 		}
+		over = true
+		if !c.Covered || c.Drone {
+			t.Fatalf("frame %d: covered %v, drone %v: %v", f, c.Covered, c.Drone, areas(r.Game))
+		}
+		if c.Melt.Level > 0 {
+			melts++
+			loud[c.Melt.Level] = true
+			if c.Melt.Freq == 0 || c.Melt.Level > 1 {
+				t.Fatalf("frame %d: the melting is %+v", f, c.Melt)
+			}
+		}
+		if n := w.jumpman.tune; n != "" && (len(tunes) == 0 || tunes[len(tunes)-1] != n) {
+			tunes = append(tunes, n)
+		}
 	}
-	if over < 300 || again == 0 {
-		t.Errorf("the game was over for %d frames, the next started on %d", over, again)
+	if melts < 200 || len(loud) < 4 {
+		t.Errorf("it melts for %d frames, in %d strengths", melts, len(loud))
+	}
+	if want := []string{"game-over", "initial", "high-score", "level-start"}; !slices.Equal(tunes, want) {
+		t.Errorf("the tunes are %v, want %v", tunes, want)
+	}
+}
+
+// A game that's won has modern sound for each of its players: their lives'
+// points, and the winning tune with its chords, without a drone under it.
+func TestJumpmanWon(t *testing.T) {
+	t.Parallel()
+	c := *jumpman(t)
+	menu := *c.Menu
+	menu.Games = slices.Clone(menu.Games)
+	menu.Games[0].First, menu.Games[0].Last = 1, 1
+	c.Menu = &menu
+	var in [2]input.Controller
+	r := game.Start(&c, psg.NewPSG(), &in)
+	defer r.Stop()
+	g := r.Game
+	var w watcher
+	played, wins, chords, points := 0, 0, 0, 0
+	winning, tune := false, ""
+	for f := 0; f < 20000 && !(wins == 2 && !winning); f++ {
+		in[0] = input.Controller{}
+		if p := g.Page(); f%40 >= 20 {
+			switch {
+			case p != nil && p.Kind == game.PlayersPage:
+				in[0].Keys[2] = true
+			case p != nil && p.Kind == game.GameMenuPage:
+				in[0].Keys[1] = true
+			case g.Scene() != nil:
+				in[0].FireLeft = true
+			}
+		}
+		if g.BombsLeft != 0 {
+			if played++; played%500 == 0 {
+				g.BombsLeft = 0
+			}
+		}
+		if err := r.Frame(); err != nil {
+			t.Fatal(err)
+		}
+		q := w.watch(g)
+		if w.jumpman.tune == "bonus-line" && tune != "bonus-line" {
+			points++
+		}
+		tune = w.jumpman.tune
+		for i, p := range areas(g) {
+			if song := w.jumpman.songs[p.song]; !q.Covered && (song.Name == "bonus-line" || song.Name == "game-end") {
+				t.Fatalf("frame %d: area %d has the original's %s", f, i, song.Name)
+			}
+		}
+		now := g.Winning() != nil
+		if now && !winning {
+			wins++
+		}
+		if winning = now; !now {
+			continue
+		}
+		if !q.Covered || q.Drone {
+			t.Fatalf("frame %d of the win: covered %v, drone %v", f, q.Covered, q.Drone)
+		}
+		if q.Chord != nil {
+			chords++
+		}
+	}
+	if want := len(jmTunes["game-end"].Chords); wins != 2 || chords < 2*(want-1) || chords > 2*want || points < 2 {
+		t.Errorf("%d players won, with %d chords and %d lives' points", wins, chords, points)
 	}
 }
 
@@ -208,9 +296,9 @@ func TestJumpmanTunes(t *testing.T) {
 		if len(songs) != parts {
 			t.Fatalf("%s has %d parts", name, len(songs))
 		}
-		most := 0.16
-		if name == "menu" || name == "variant" { // high up, where the Atari's are further off
-			most = 0.32
+		most := 0.18
+		if parts == 1 { // high up, where the Atari's are further off
+			most = 0.51
 		}
 		var first, end int
 		mean := make([]float64, parts)
@@ -238,10 +326,12 @@ func TestJumpmanTunes(t *testing.T) {
 			}
 		}
 		if tune.Synth != nil {
-			if tune.Beat == 0 || len(tune.Chords) > 0 {
+			if tune.Beat == 0 {
 				t.Errorf("%s: %+v", name, tune)
 			}
-			continue
+			if len(tune.Chords) == 0 {
+				continue
+			}
 		}
 		last := -1
 		for i, c := range tune.Chords {
@@ -263,7 +353,20 @@ func TestJumpmanTunes(t *testing.T) {
 func TestJumpmanLoudness(t *testing.T) {
 	t.Parallel()
 	loud := map[int]float64{}
+	hum, peak := loudness(60, func(int) cue { return cue{Hum: true} })
+	melts, top := loudness(60, func(f int) cue { return cue{Melt: melt{Freq: 300 * float64(1+f%7), Level: 0.1 + 0.05*float64(f%9)}} })
+	for name, l := range map[string]float64{"hum": hum, "melting": melts} {
+		if l < 0.02 || l > 0.2 || max(peak, top) > 0.95 {
+			t.Errorf("the %s is %.3f loud, the loudest sample %.2f", name, l, max(peak, top))
+		}
+	}
+	if l, _ := loudness(120, func(f int) cue { return cue{Hum: f == 0, Melt: melt{300, 1 - float64(min(f, 1))}} }); l == 0 {
+		t.Error("neither is heard for a frame")
+	}
 	for kind := jmWalk; kind <= jmDeath; kind++ {
+		if kind == jmHum { // it's no hit
+			continue
+		}
 		l, peak := loudness(60, func(f int) cue {
 			if f > 0 {
 				return cue{}
