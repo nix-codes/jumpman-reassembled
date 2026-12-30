@@ -104,9 +104,11 @@ func loadScores(path string) (*cartridge.HighScores, error) {
 	return h, nil
 }
 
-// saveScores writes the file whole or, if it can't, leaves the one there.
-func saveScores(path string, h *cartridge.HighScores) error {
-	b, err := json.MarshalIndent(h, "", "  ")
+func saveScores(path string, h *cartridge.HighScores) error { return saveJSON(path, h) }
+
+// saveJSON writes v to the file whole or, if it can't, leaves the one there.
+func saveJSON(path string, v any) error {
+	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}

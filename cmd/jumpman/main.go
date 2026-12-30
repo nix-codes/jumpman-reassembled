@@ -9,7 +9,7 @@
 // numpad * = *, equals or numpad / = #. Jumping is a direction plus Z.
 // On the title screen * starts a game and # opens the selection menu.
 //
-//	jumpman [-scale N] [-fullscreen] [-cartridge file.json] [-level N [-speed N]] [-play session.txt] [-debug] [-modern [-sound sid]]
+//	jumpman [-scale N] [-fullscreen] [-cartridge file.json] [-level N [-speed N]] [-play session.txt] [-debug] [-modern=false] [-sound sid]
 //	jumpman -headless -frames 600 [-cartridge file.json] [-screenshot out.png] [-wav out.wav]
 //
 // -level plays one level of the cartridge (Jumpman Junior's, without
@@ -24,7 +24,10 @@
 // or off, Enter (or Z, X) chooses, F10 or Escape closes it. N and P go to
 // the next level and the one before, with the lives and score as they are.
 //
-// -modern shows Jumpman Junior with modern graphics
+// The game starts with modern graphics and sound the first time, then with
+// what F9 left on the last time; -modern or -modern=false picks for this run.
+// With -headless they're the original's, unless -modern is there.
+// The modern look is Jumpman Junior with modern graphics
 // (package modern), and its
 // 12 levels with modern sound (package modernsound), and Jumpman
 // with modern graphics, the menus included, and modern sound on its levels;
@@ -74,13 +77,18 @@ func main() {
 	speed := flag.Int("speed", 3, "with -level, the player's speed, 1-8 (frames between game-speed ticks)")
 	lives := flag.Int("lives", 0, "with -level, the lives the player starts with, 1-9 (default the cartridge's: 4, or 7 for Jumpman), which choose among a level's variants")
 	report := flag.Bool("report", false, "with -cartridge, print how its levels drawn in pixels fit the ColecoVision, and exit")
-	modernLook := flag.Bool("modern", false, "show Jumpman and Jumpman Junior with modern graphics, and Junior's 12 levels and Jumpman's 30 with modern sound (F9 toggles)")
+	modernLook := flag.Bool("modern", false, "start with modern graphics and sound, or with -modern=false the original's (F9 toggles; default what was on last time, modern the first; with -headless the original's)")
 	soundKind := flag.String("sound", "ensemble", "Junior's modern sound: ensemble, or sid, saws or sync, after the Commodore 64's (F8 goes to the next)")
 	flag.Parse()
 
 	m := newMachine()
 	m.debug = *debug
 	m.modern = *modernLook
+	modernGiven := false
+	flag.Visit(func(f *flag.Flag) { modernGiven = modernGiven || f.Name == "modern" })
+	if !modernGiven && !*headless {
+		m.modern = lastModern()
+	}
 	m.fade.set(m.modern)
 	kind, ok := modernsound.KindNamed(*soundKind)
 	if !ok {
@@ -300,6 +308,9 @@ func (m *machine) Update() error {
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyF9) {
 		m.modern = !m.modern
+		if err := saveModern(m.modern); err != nil {
+			log.Printf("the graphics chosen won't be remembered: %v", err)
+		}
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyF8) {
 		m.choose(m.soundKind.Next())

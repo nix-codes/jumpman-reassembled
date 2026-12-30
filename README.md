@@ -71,8 +71,11 @@ In the game:
   original's notes, dry: *sid*, *saws* (wider) and *sync* (rougher).
   `go run ./cmd/sound-kinds` records them all, with a page to compare them.
 - **F9** fades Jumpman Junior between the original's
-  graphics and modern ones, a prototype (`-modern` starts with them on),
-  and its levels' sound with them. *Jumpman*'s 30 levels have modern
+  graphics and modern ones,
+  and its levels' sound with them. The game starts with the modern ones the
+  first time, then with those that were on last time (`-modern` or
+  `-modern=false` picks for one run); that's kept in `jumpman/settings.json`,
+  next to the high scores. *Jumpman*'s 30 levels have modern
   graphics too, in their own colours, with modern sound on all of them: where Junior's
   Substation looks at Jupiter from its far side, Jumpman's Headquarters stands
   in the planet's clouds, as the games' manuals have it.

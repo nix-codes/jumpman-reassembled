@@ -195,7 +195,7 @@ make rom      # after cloning, or changing jumpman-junior.asm
 make run      # play
 go run ./cmd/jumpman -play session.txt  # replay a recorded session
 go run ./cmd/jumpman -debug  # a debug menu on F10
-go run ./cmd/jumpman -modern -level 1  # level 1 with modern graphics (internal/modern) and sound (internal/modernsound), F9 toggles
+go run ./cmd/jumpman -modern -level 1  # level 1 with modern graphics (internal/modern) and sound (internal/modernsound), F9 toggles; without -modern, as last time
 go run ./cmd/jumpman -headless -frames 780 -wav title.wav  # record the sound (with -modern, the modern one)
 go run ./cmd/jumpman -headless -frames 400 -screenshot title.png  # save a frame
 make test     # the tests: need the ROM (make rom) and coleco-bios.rom
