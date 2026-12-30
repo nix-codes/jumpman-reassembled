@@ -29,6 +29,24 @@ func (g *Game) starHash(key byte) byte {
 	return key
 }
 
+// InGame reports whether a game is on, which leaving it would lose: from its
+// first level until it's over for every player, their high scores included. In a
+// play of a single level (LevelPlay without Game) it's false.
+func (g *Game) InGame() bool { return g.inGame }
+
+// PlayAgain does what * does, wherever the game is, also where it doesn't read
+// the keypad. Call it between frames.
+func (r *Runner) PlayAgain() {
+	r.Game.still = stillStart
+	r.jumpTo = r.Game.star
+}
+
+// SelectionMenu does what # does, as PlayAgain does *.
+func (r *Runner) SelectionMenu() {
+	r.Game.still = stillMenu
+	r.jumpTo = r.Game.hash
+}
+
 // READ_KEYPAD: the key pressed on controller 1's keypad, or controller
 // 2's if 1 has none.
 func (g *Game) readKeypad() byte {

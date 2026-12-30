@@ -123,9 +123,12 @@ func (o *overlay) modern() *modern.Box {
 	return &modern.Box{Title: overlayTitle, Items: items[:], Picked: o.item, Help: overlayHelp[:]}
 }
 
-// draw paints the overlay onto the screen's pixels (RGBA, screen.Width
-// wide): the screen dimmed, and the menu in a box over it.
-func (o *overlay) draw(pix []byte) {
+// draw paints the overlay onto the screen's pixels.
+func (o *overlay) draw(pix []byte) { drawBox(pix, o.modern()) }
+
+// drawBox paints b onto the screen's pixels (RGBA, screen.Width wide): the
+// screen dimmed, and the menu in a box over it.
+func drawBox(pix []byte, b *modern.Box) {
 	for i := 0; i < len(pix); i += 4 {
 		pix[i], pix[i+1], pix[i+2] = pix[i]/3, pix[i+1]/3, pix[i+2]/3
 	}
@@ -140,16 +143,17 @@ func (o *overlay) draw(pix []byte) {
 			setPixel(pix, x, y, c)
 		}
 	}
-	text(pix, boxCol+9, boxRow+1, overlayTitle, textColour)
-	for i, s := range o.items() {
+	text(pix, boxCol+(boxCols-len(b.Title))/2, boxRow+1, b.Title, textColour)
+	for i, s := range b.Items {
 		c, mark := textColour, "  "
-		if i == o.item {
+		if i == b.Picked {
 			c, mark = selectedColour, "> "
 		}
 		text(pix, boxCol+1, boxRow+3+i, mark+s, c)
 	}
-	text(pix, boxCol+1, boxRow+7, overlayHelp[0], textColour)
-	text(pix, boxCol+1, boxRow+8, overlayHelp[1], textColour)
+	for i, s := range b.Help {
+		text(pix, boxCol+1, boxRow+7+i, s, textColour)
+	}
 }
 
 func levelText(n byte) string { return fmt.Sprintf("%2d", n) }

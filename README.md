@@ -12,7 +12,8 @@ how it's built.
 
 The game starts with a menu of cartridges: *Jumpman Junior*, the
 original, and *Jumpman Junior Remade*, levels rebuilt from cartridge
-files (see `ROADMAP.md`). Escape during play goes back to the menu.
+files (see `ROADMAP.md`). Escape during play goes back to the menu;
+in a game it asks first.
 `HAZARDS.md` explains how to add a hazard of your own.
 
 The window starts as large as fits the monitor and can be resized;
@@ -53,6 +54,9 @@ In the game:
 - **Backspace** opens the selection menu at any time, as **#** does.
 - **\*** starts a game from the title screen, or plays again.
 - **#** opens the selection menu.
+- While a game is on, Escape, Backspace, **\*** and **#** would lose it, so the
+  game stops and asks first, with KEEP PLAYING picked: Down and Enter leave,
+  Enter alone or Escape goes on.
 - **0** pauses. Any of 1-9 resumes. The screen says to press 8, but any
   of them works.
 - **Pause** pauses too, and resumes. Pressed while Jumpman walks in, it pauses

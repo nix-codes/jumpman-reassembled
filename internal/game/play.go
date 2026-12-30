@@ -69,6 +69,8 @@ func (g *Game) newGame() {
 // the current player and plays it, then passes the turn on. (When nobody
 // has lives left, OutOfLives waits for * or # and never returns.)
 func (g *Game) playLevel() {
+	g.inGame = true
+	defer func() { g.inGame = false }() // * and # leave from there too
 	for {
 		completed := g.turn()
 		g.endLives = g.Players.Cur().Lives
@@ -234,6 +236,7 @@ func (g *Game) outOfLives() {
 	}
 	g.printTexts(data.KeysHelp)
 	g.page.Over = true
+	g.inGame = false
 	for {
 		g.waitKey()
 	}

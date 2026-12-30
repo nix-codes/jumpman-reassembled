@@ -2,7 +2,8 @@
 //
 // It starts with a menu of the cartridges: Jumpman Junior, the original,
 // and those that come with the game. -cartridge plays a cartridge file
-// instead, without the menu. Escape during play goes back to the menu.
+// instead, without the menu. Escape during play goes back to the menu; in a
+// game it asks first, as * and # do.
 //
 // Keys: arrows = joystick, Z/X = left/right fire, 0-9 = keypad, minus or
 // numpad * = *, equals or numpad / = #. Jumping is a direction plus Z.
@@ -204,6 +205,7 @@ type machine struct {
 
 	debug bool        // -debug: F10 opens the debug menu
 	menu  overlay     // the debug menu
+	leave leaveBox    // the question before a key ends the game
 	muted atomic.Bool // the sound is off (while a menu is open)
 
 	enterKey, enterLeft int // the keypad key Enter holds now, and for how many frames more (enterStarts)
@@ -265,6 +267,7 @@ func (m *machine) start(cart *cartridge.Cartridge) error {
 func (m *machine) stop() {
 	m.game.Stop()
 	m.game = nil
+	m.leave.open = false
 	m.script = nil    // a session replays once, from power on
 	m.levelPlay = nil // the menu's cartridges are played as games
 	m.picking = true
@@ -319,9 +322,20 @@ func (m *machine) Update() error {
 		m.look.UpdateCarts(m.pick.modern())
 		return nil
 	}
-	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) && !m.menu.open {
-		m.stop()
+	if m.leave.open {
+		for key, k := range leaveKeys {
+			if inpututil.IsKeyJustPressed(key) {
+				m.answerLeave(k)
+			}
+		}
 		return nil
+	}
+	if !m.menu.open {
+		for key, by := range endKeys {
+			if inpututil.IsKeyJustPressed(key) && m.pressEnd(by) {
+				return nil
+			}
+		}
 	}
 	if m.debug && inpututil.IsKeyJustPressed(ebiten.KeyF10) && !m.menu.open {
 		m.menu.show(m.game.Game.Level, m.game.Game.Cartridge)
@@ -353,7 +367,7 @@ func (m *machine) Update() error {
 		m.game.Game.PauseKey()
 	}
 	enter := inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyNumpadEnter)
-	m.play(func() input.Controller { return m.enterStarts(keyboard(), enter) })
+	m.play(func() input.Controller { return m.enterStarts(m.withoutEnd(keyboard()), enter) })
 	return nil
 }
 
@@ -442,6 +456,8 @@ func (m *machine) drawModern(dst *ebiten.Image) error {
 		return m.look.DrawCarts(dst)
 	case m.menu.open:
 		return m.look.DrawBox(dst, m.game.Game, m.menu.modern())
+	case m.leave.open:
+		return m.look.DrawBox(dst, m.game.Game, m.leave.box())
 	}
 	return m.look.Draw(dst, m.game.Game)
 }
@@ -455,6 +471,9 @@ func (m *machine) renderClassic() {
 	m.game.Game.Screen.Render(m.pixels)
 	if m.menu.open {
 		m.menu.draw(m.pixels)
+	}
+	if m.leave.open {
+		drawBox(m.pixels, m.leave.box())
 	}
 }
 
