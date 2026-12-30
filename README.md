@@ -79,7 +79,7 @@ In the game:
   the demo level with what flies and climbs in it. The menus are modern as well, the
   cartridge menu and the debug menu included, and so are Junior's title, its GET READY
   and high scores, and its ending. A cartridge asks for either look with
-  `"modern"`, `"junior"` or `"jumpman"`. *JM LEVELS TILES* has none.
+  `"modern"`, `"junior"` or `"jumpman"`.
 
 *JM LEVELS FAITHFUL* starts with the Atari 800 Jumpman's title: its tune, and
 Jumpman jumping in, being lifted by the sign as it comes down, and dancing on it
