@@ -35,8 +35,7 @@ func TestCovers(t *testing.T) {
 	}
 }
 
-// The title, the menu and the high scores have the original's sound, after
-// a game too.
+// The title and the menu have none of the levels' sound, and the game has it.
 func TestOtherScreens(t *testing.T) {
 	t.Parallel()
 	s, err := session.Parse("907-917:key1, 998-1004:key3, 1700-1710:keyhash")
@@ -58,8 +57,8 @@ func TestOtherScreens(t *testing.T) {
 		if c.Covered {
 			covered++
 		}
-		if c.Covered && (f < 1000 || f > 1715) {
-			t.Fatalf("frame %d has modern sound", f)
+		if c.Drone && (f < 1000 || f > 1715) {
+			t.Fatalf("frame %d has a level's sound", f)
 		}
 	}
 	if covered < 600 {

@@ -366,13 +366,7 @@ func (w *jmWatcher) setTune(c *cue, tune string, at int) {
 	if len(t.Chords) == 0 {
 		return
 	}
-	var now *chord
-	for i := range t.Chords {
-		if t.Chords[i].At <= at {
-			now = &t.Chords[i]
-		}
-	}
-	if now != w.chord {
+	if now := chordAt(t.Chords, at); now != w.chord {
 		w.chord, c.Chord = now, now
 	}
 }

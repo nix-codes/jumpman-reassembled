@@ -173,6 +173,12 @@ func (w *watcher) watch(g *game.Game) cue {
 		was = make([]playing, len(now))
 	}
 
+	if isPage(g) {
+		reset := c.Reset
+		c = w.watchPage(g, now, was)
+		c.Reset = reset
+		return c
+	}
 	level := covers(g)
 	c.Covered = level != nil
 	for _, p := range now {
@@ -254,13 +260,7 @@ func (w *watcher) watch(g *game.Game) cue {
 	if tune != 0 {
 		c.Mood, c.Synth, c.At = tunes[tune].Mood, tunes[tune].Synth, frames
 		c.Drone = c.Synth == nil
-		var now *chord
-		for i := range tunes[tune].Chords {
-			if ch := &tunes[tune].Chords[i]; ch.At <= frames {
-				now = ch
-			}
-		}
-		if now != w.chord {
+		if now := chordAt(tunes[tune].Chords, frames); now != w.chord {
 			w.chord, c.Chord = now, now
 		}
 	}
