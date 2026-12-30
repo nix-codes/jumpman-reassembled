@@ -22,11 +22,30 @@ between them at any time.
 
 Both are for 1 to 4 players.
 
+## Installing
+
+Download the archive for your system from the
+[releases page](https://github.com/nix-codes/jumpman-reassembled/releases).
+The game is a single file: nothing else to install, and to remove it, delete it.
+
+- **Windows** (64-bit): extract the `.zip` and double-click `jumpman.exe`. The
+  program isn't signed, so Windows may warn about it: choose *More info*, then
+  *Run anyway*.
+- **Linux** (64-bit Intel or AMD, glibc 2.34 or later, such as Ubuntu 22.04):
+
+      tar -xzf jumpman-reassembled-*-linux-amd64.tar.gz
+      cd jumpman-reassembled-*-linux-amd64
+      ./jumpman
+
 ## Running
+
+From the source, with Go installed:
 
     make run                 # or: go run ./cmd/jumpman
     make linux               # build/jumpman
     make windows             # build/jumpman.exe
+
+The game's options:
 
 | Option | |
 |---|---|
