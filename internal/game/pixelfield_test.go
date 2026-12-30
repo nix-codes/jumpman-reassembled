@@ -302,7 +302,7 @@ func TestPixelHazards(t *testing.T) {
 }
 
 // TestFaithfulLevels: JM's levels converted from their draw scripts (the
-// JM LEVELS FAITHFUL cartridge) can be finished: each route takes every
+// Jumpman cartridge) can be finished: each route takes every
 // bomb in one life (level 7's, the 12 JM's level ends on), level 2's
 // around its robots. A fall with
 // nothing below ends, and the bottom floor stops a climb down.

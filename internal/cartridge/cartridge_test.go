@@ -65,11 +65,11 @@ func TestRoundTrip(t *testing.T) {
 	}
 }
 
-// TestIncluded: the included cartridges read, Jumpman Junior Remade first, and the
+// TestIncluded: the included cartridges read, Jumpman first, and the
 // original isn't among them.
 func TestIncluded(t *testing.T) {
 	cs := Included()
-	if cs[0].Title != "JUMPMAN JUNIOR" || len(cs) != 2 || Default().Title != cs[0].Title {
+	if len(cs) != 2 || cs[0].Title != "JUMPMAN" || cs[1].Title != "JUMPMAN JUNIOR" || Default().Title != cs[1].Title {
 		t.Fatalf("got %d cartridges, the first %q", len(cs), cs[0].Title)
 	}
 	for _, c := range cs {
@@ -82,7 +82,7 @@ func TestIncluded(t *testing.T) {
 // TestYears: the included cartridges have their games' years, which survive writing
 // and reading; a year that can't be is an error, and so is a title too long for it.
 func TestYears(t *testing.T) {
-	years := map[string]int{"JUMPMAN JUNIOR": 1984, "JM LEVELS FAITHFUL": 1983}
+	years := map[string]int{"JUMPMAN JUNIOR": 1984, "JUMPMAN": 1983}
 	for _, c := range append(Included(), JumpmanJunior) {
 		if c.Year == 0 || c.Year != years[c.Title] {
 			t.Errorf("%s is of %d", c.Title, c.Year)
@@ -111,7 +111,7 @@ func TestYears(t *testing.T) {
 func TestWideWalkOnlyFaithful(t *testing.T) {
 	found := false
 	for _, c := range append(Included(), JumpmanJunior) {
-		faithful := c.Title == "JM LEVELS FAITHFUL"
+		faithful := c.Title == "JUMPMAN"
 		found = found || faithful
 		if c.Rules.WideWalk != faithful {
 			t.Errorf("%s: WideWalk is %v", c.Title, c.Rules.WideWalk)
@@ -131,7 +131,7 @@ func TestWideWalkOnlyFaithful(t *testing.T) {
 func TestSoundSets(t *testing.T) {
 	for _, c := range append(Included(), JumpmanJunior) {
 		want := soundset.JMJ
-		if c.Title == "JM LEVELS FAITHFUL" {
+		if c.Title == "JUMPMAN" {
 			want = soundset.JM
 		}
 		if c.SoundSet != want {
@@ -163,7 +163,7 @@ func TestSoundSets(t *testing.T) {
 func TestModern(t *testing.T) {
 	for _, c := range append(Included(), JumpmanJunior) {
 		want := NoModern
-		if c.Title == "JM LEVELS FAITHFUL" {
+		if c.Title == "JUMPMAN" {
 			want = ModernJumpman
 		}
 		if c.Title == "JUMPMAN JUNIOR" && !c.Original {
@@ -193,7 +193,7 @@ func TestModern(t *testing.T) {
 func TestOpenings(t *testing.T) {
 	for _, c := range append(Included(), JumpmanJunior) {
 		want := WalkIn
-		if c.Title == "JM LEVELS FAITHFUL" {
+		if c.Title == "JUMPMAN" {
 			want = Wipe
 		}
 		if c.Opening != want {

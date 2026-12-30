@@ -193,7 +193,7 @@ func TestTopsHeldFire(t *testing.T) {
 // TestOnlyFaithfulTops: no other included cartridge has Jumpman's high scores.
 func TestOnlyFaithfulTops(t *testing.T) {
 	for _, c := range append(cartridge.Included(), cartridge.JumpmanJunior) {
-		if has := c.HighScores != nil; has != (c.Title == "JM LEVELS FAITHFUL") {
+		if has := c.HighScores != nil; has != (c.Title == "JUMPMAN") {
 			t.Errorf("%s: high scores %v", c.Title, has)
 		}
 	}

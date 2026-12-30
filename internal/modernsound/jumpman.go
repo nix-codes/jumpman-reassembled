@@ -12,7 +12,7 @@ import (
 )
 
 // Jumpman's sounds (soundset.JM), on the ensemble, for the cartridges with
-// cartridge.ModernJumpman: JM LEVELS FAITHFUL. They keep the original's shapes, as Junior's do.
+// cartridge.ModernJumpman: Jumpman. They keep the original's shapes, as Junior's do.
 // Its songs are found by their notes in the game's table: which numbers they
 // have there depends on the cartridge.
 

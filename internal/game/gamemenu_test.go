@@ -276,7 +276,7 @@ func TestSpeedKeys(t *testing.T) {
 // them have each of its levels, and is the only one with a menu.
 func TestFaithfulMenu(t *testing.T) {
 	for _, c := range append(cartridge.Included(), cartridge.JumpmanJunior) {
-		if c.Title != "JM LEVELS FAITHFUL" {
+		if c.Title != "JUMPMAN" {
 			if c.Menu != nil {
 				t.Errorf("%s has a menu of its own", c.Title)
 			}

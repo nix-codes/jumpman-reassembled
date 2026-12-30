@@ -208,14 +208,16 @@ func TestCarts(t *testing.T) {
 	t.Parallel()
 	var k Look
 	show := Carts{Heading: "CHOOSE"}
-	for _, c := range cartridge.Included() {
+	there := 0
+	for i, c := range cartridge.Included() {
 		show.Items = append(show.Items, CartItem{Cart: c, Name: c.Title})
-		if c.Modern == cartridge.ModernJumpman {
-			show.Picked = len(show.Items) - 1
+		switch c.Modern {
+		case cartridge.ModernJumpman:
+			there = i
+		case cartridge.ModernJunior:
+			show.Picked = i
 		}
 	}
-	there := show.Picked
-	show.Picked = 0
 	k.UpdateCarts(show)
 	if k.theme.Headquarters || k.carts.Turn != 0 {
 		t.Error("it doesn't start with Junior's backdrop")

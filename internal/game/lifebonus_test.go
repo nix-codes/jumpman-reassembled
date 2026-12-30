@@ -15,7 +15,7 @@ import (
 func TestNoLifeBonus(t *testing.T) {
 	found := false
 	for _, c := range append(cartridge.Included(), cartridge.JumpmanJunior) {
-		faithful := c.Title == "JM LEVELS FAITHFUL"
+		faithful := c.Title == "JUMPMAN"
 		found = found || faithful
 		if c.Rules.NoLifeBonus != faithful {
 			t.Errorf("%s: NoLifeBonus is %v", c.Title, c.Rules.NoLifeBonus)

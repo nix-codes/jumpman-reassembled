@@ -25,7 +25,7 @@
 //
 // -modern shows Jumpman Junior with modern graphics
 // (package modern), and its
-// 12 levels with modern sound (package modernsound), and JM LEVELS FAITHFUL
+// 12 levels with modern sound (package modernsound), and Jumpman
 // with modern graphics, the menus included, and modern sound on its levels;
 // F9 fades between them and the original's at any time. -sound picks one of
 // the modern sounds, and F8 goes to the next, its name in the window's title.
@@ -71,9 +71,9 @@ func main() {
 	cartPath := flag.String("cartridge", "", "play the cartridge in this JSON file, without the cartridge menu")
 	level := flag.Int("level", 0, "play only this level of the cartridge, for one player")
 	speed := flag.Int("speed", 3, "with -level, the player's speed, 1-8 (frames between game-speed ticks)")
-	lives := flag.Int("lives", 0, "with -level, the lives the player starts with, 1-9 (default the cartridge's: 4, or 7 for JM LEVELS FAITHFUL), which choose among a level's variants")
+	lives := flag.Int("lives", 0, "with -level, the lives the player starts with, 1-9 (default the cartridge's: 4, or 7 for Jumpman), which choose among a level's variants")
 	report := flag.Bool("report", false, "with -cartridge, print how its levels drawn in pixels fit the ColecoVision, and exit")
-	modernLook := flag.Bool("modern", false, "show Jumpman Junior and JM LEVELS FAITHFUL with modern graphics, and Junior's 12 levels and Jumpman's 30 with modern sound (F9 toggles)")
+	modernLook := flag.Bool("modern", false, "show Jumpman and Jumpman Junior with modern graphics, and Junior's 12 levels and Jumpman's 30 with modern sound (F9 toggles)")
 	soundKind := flag.String("sound", "ensemble", "Junior's modern sound: ensemble, or sid, saws or sync, after the Commodore 64's (F8 goes to the next)")
 	flag.Parse()
 
@@ -87,7 +87,7 @@ func main() {
 	}
 	m.choose(kind)
 	m.keepScores = !*headless && *play == ""
-	m.pick.carts = cartridge.Included() // Default first
+	m.pick.carts = cartridge.Included()
 	var cart *cartridge.Cartridge
 	if *cartPath != "" {
 		c, err := cartridge.Load(*cartPath)
@@ -117,7 +117,7 @@ func main() {
 	}
 	choose := cart == nil && !*headless && m.script == nil && *level == 0
 	if cart == nil {
-		cart = m.pick.carts[0]
+		cart = cartridge.Default()
 	}
 	if *level != 0 {
 		if *lives == 0 {

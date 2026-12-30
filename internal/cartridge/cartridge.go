@@ -488,11 +488,11 @@ var included embed.FS
 // defaultFile is Default's file: Jumpman Junior Remade.
 const defaultFile = "cartridges/jumpman-junior-remade.json"
 
-// Default is the cartridge played when none is chosen, the first of Included.
-func Default() *Cartridge { return Included()[0] }
+// Default is the cartridge played without the menu when none is named.
+func Default() *Cartridge { return includedFile(defaultFile) }
 
 // Included are the cartridges that come with the game, those in cartridges/:
-// Default first, then by file name.
+// by file name, which puts Jumpman before Jumpman Junior.
 func Included() []*Cartridge {
 	var cs []*Cartridge
 	names, err := fs.Glob(included, "cartridges/*.json")
@@ -500,21 +500,22 @@ func Included() []*Cartridge {
 		panic(err)
 	}
 	for _, name := range names {
-		b, err := included.ReadFile(name)
-		if err != nil {
-			panic(err)
-		}
-		c, err := Parse(b)
-		if err != nil {
-			panic(fmt.Sprintf("cartridge: the included %s: %v", path.Base(name), err))
-		}
-		if name == defaultFile {
-			cs = slices.Insert(cs, 0, c)
-		} else {
-			cs = append(cs, c)
-		}
+		cs = append(cs, includedFile(name))
 	}
 	return cs
+}
+
+// includedFile is the cartridge in the included file name.
+func includedFile(name string) *Cartridge {
+	b, err := included.ReadFile(name)
+	if err != nil {
+		panic(err)
+	}
+	c, err := Parse(b)
+	if err != nil {
+		panic(fmt.Sprintf("cartridge: the included %s: %v", path.Base(name), err))
+	}
+	return c
 }
 
 // Load reads the cartridge in the JSON file at path.

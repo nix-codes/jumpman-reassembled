@@ -67,7 +67,7 @@ func (m menuGame) inMenu() bool {
 // TestOnlyFaithfulMelts: no other included cartridge has Jumpman's game over.
 func TestOnlyFaithfulMelts(t *testing.T) {
 	for _, c := range append(cartridge.Included(), cartridge.JumpmanJunior) {
-		if melts := c.GameOver == cartridge.Melt; melts != (c.Title == "JM LEVELS FAITHFUL") {
+		if melts := c.GameOver == cartridge.Melt; melts != (c.Title == "JUMPMAN") {
 			t.Errorf("%s: game over %v", c.Title, c.GameOver)
 		}
 	}

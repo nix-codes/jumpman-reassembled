@@ -17,7 +17,7 @@ import (
 
 // The file a cartridge's high scores are kept in between runs, for one that has
 // them (cartridge.HighScores). It's in the user's configuration directory, by
-// the cartridge's title: jumpman/jm-levels-faithful-scores.json.
+// the cartridge's title: jumpman/jumpman-scores.json.
 
 // scoresPath is the file of the cartridge with this title.
 func scoresPath(title string) (string, error) {
@@ -31,6 +31,30 @@ func scoresPath(title string) (string, error) {
 	return filepath.Join(dir, "jumpman", strings.Join(append(words, "scores"), "-")+".json"), nil
 }
 
+// oldTitles are titles cartridges had before, by the one they have now: their
+// high scores were kept under those.
+var oldTitles = map[string]string{"JUMPMAN": "JM LEVELS FAITHFUL"}
+
+// moveScores renames the file title's scores were kept in under its old title, if
+// there's one, to path, unless there's one there.
+func moveScores(title, path string) error {
+	old, ok := oldTitles[title]
+	if !ok {
+		return nil
+	}
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	from, err := scoresPath(old)
+	if err != nil {
+		return err
+	}
+	if err := os.Rename(from, path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
 // keepScores gives the game the high scores kept, if there are any, and keeps
 // those it saves. A file that can't be read is put aside, not written over.
 func keepScores(g *game.Game) {
@@ -41,6 +65,9 @@ func keepScores(g *game.Game) {
 	if err != nil {
 		log.Printf("the high scores won't be kept: %v", err)
 		return
+	}
+	if err := moveScores(g.Cartridge.Title, path); err != nil {
+		log.Printf("the high scores kept before are left where they were: %v", err)
 	}
 	switch h, err := loadScores(path); {
 	case err == nil:

@@ -35,7 +35,7 @@ func wipeRun(t *testing.T, opening cartridge.Opening) (before playHashes, level2
 	t.Helper()
 	var faithful *cartridge.Cartridge
 	for _, c := range cartridge.Included() {
-		if c.Title == "JM LEVELS FAITHFUL" {
+		if c.Title == "JUMPMAN" {
 			faithful = c
 		}
 	}
@@ -117,7 +117,7 @@ func TestLevelWipe(t *testing.T) {
 func TestFirstLevelWipeBlack(t *testing.T) {
 	var faithful *cartridge.Cartridge
 	for _, c := range cartridge.Included() {
-		if c.Title == "JM LEVELS FAITHFUL" {
+		if c.Title == "JUMPMAN" {
 			faithful = c
 		}
 	}

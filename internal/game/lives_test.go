@@ -16,7 +16,7 @@ func TestCartridgeLives(t *testing.T) {
 	found := false
 	for _, c := range append(cartridge.Included(), cartridge.JumpmanJunior) {
 		start, every := byte(4), 7500
-		if c.Title == "JM LEVELS FAITHFUL" {
+		if c.Title == "JUMPMAN" {
 			start, every, found = 7, 10000, true
 		} else if c.Lives != nil {
 			t.Errorf("%s has lives of its own: %+v", c.Title, *c.Lives)
@@ -50,7 +50,7 @@ func TestCartridgeLives(t *testing.T) {
 func TestLifeIcons(t *testing.T) {
 	for _, c := range append(cartridge.Included(), cartridge.JumpmanJunior) {
 		most, more := 12, ""
-		if c.Title == "JM LEVELS FAITHFUL" {
+		if c.Title == "JUMPMAN" {
 			most, more = 6, "+"
 		}
 		r, err := StartLevel(c, psg.NewPSG(), new([2]input.Controller), LevelPlay{Level: 1, Speed: 4, Lives: 1})

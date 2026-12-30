@@ -10,12 +10,12 @@ how it's built.
     make linux               # build/jumpman
     make windows             # build/jumpman.exe
 
-The game starts with a menu of cartridges: *Jumpman Junior* (1984, on the
-ColecoVision), its 12 levels remade as a cartridge file (see `ROADMAP.md`), and
-*JM LEVELS FAITHFUL*, those of the Atari 800's Jumpman (1983). The remade levels play as the original's, except that level 12's
-birds fly their own way. The original itself, with its own routines, isn't in
-the menu: the tests compare the remade cartridge with it. Escape during play goes back to the menu;
-in a game it asks first.
+The game starts with a menu of cartridges: *Jumpman* (1983), the 30 levels of
+the Atari 800's, and *Jumpman Junior* (1984), the ColecoVision's 12, remade as a
+cartridge file (see `ROADMAP.md`). Junior's play as the original's, except that
+level 12's birds fly their own way. The original itself, with its own routines,
+isn't in the menu: the tests compare the remade cartridge with it. Escape
+during play goes back to the menu; in a game it asks first.
 `HAZARDS.md` explains how to add a hazard of your own.
 
 The window starts as large as fits the monitor and can be resized;
@@ -26,7 +26,7 @@ fits), `-fullscreen` starts full screen,
 `-cartridge file.json` plays a cartridge file without the menu,
 `-level N` plays only level N of the cartridge, for one player at
 `-speed N` (default 3) with `-lives N` (default the cartridge's own, 4
-or *JM LEVELS FAITHFUL*'s 7; they choose among a level's variants),
+or *Jumpman*'s 7; they choose among a level's variants),
 without the title or the menus: when the last bomb is taken or the last
 life lost, `*` plays it again,
 `-report` (with `-cartridge`) prints how its levels drawn in pixels
@@ -70,7 +70,7 @@ In the game:
   `go run ./cmd/sound-kinds` records them all, with a page to compare them.
 - **F9** fades Jumpman Junior between the original's
   graphics and modern ones, a prototype (`-modern` starts with them on),
-  and its levels' sound with them. *JM LEVELS FAITHFUL*'s 30 levels have modern
+  and its levels' sound with them. *Jumpman*'s 30 levels have modern
   graphics too, in their own colours, with modern sound on all of them: where Junior's
   Substation looks at Jupiter from its far side, Jumpman's Headquarters stands
   in the planet's clouds, as the games' manuals have it.
@@ -83,7 +83,7 @@ In the game:
   and high scores, and its ending. A cartridge asks for either look with
   `"modern"`, `"junior"` or `"jumpman"`.
 
-*JM LEVELS FAITHFUL* starts with the Atari 800 Jumpman's title: its tune, and
+*Jumpman* starts with the Atari 800 Jumpman's title: its tune, and
 Jumpman jumping in, being lifted by the sign as it comes down, and dancing on it
 over the scrolling line, then his demo level and the high scores, round and round
 until a fire button or a digit is pressed. It comes back by itself when the
@@ -107,7 +107,7 @@ winning screen. Before the menu come Jumpman's high scores (`"high_scores"`), th
 best scores and the best total bonuses, starting with those it was delivered
 with; a new one asks for initials: up and down pick a letter, Z or X goes on. The
 letter after a score is the game's, if it was won (a random game always has its R).
-They're kept in `jumpman/jm-levels-faithful-scores.json` in the user's
+They're kept in `jumpman/jumpman-scores.json` in the user's
 configuration directory (`~/.config` on Linux, `%AppData%` on Windows); delete it to
 start again. A cartridge file gets a menu like it with `"menu"`
 (`internal/cartridge/format.go`).

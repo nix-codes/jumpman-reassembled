@@ -74,7 +74,7 @@ func TestScenePixels(t *testing.T) {
 func TestFaithfulTitle(t *testing.T) {
 	found := false
 	for _, c := range append(cartridge.Included(), cartridge.JumpmanJunior) {
-		if c.Title != "JM LEVELS FAITHFUL" {
+		if c.Title != "JUMPMAN" {
 			for _, sc := range append(c.TitleScreen, c.Ending...) {
 				if sc.Screen != nil && sc.Screen.Mode == "pixels" {
 					t.Errorf("%s has a scene in pixels", c.Title)
@@ -126,7 +126,7 @@ func TestFaithfulTitle(t *testing.T) {
 func faithful(t *testing.T) *cartridge.Cartridge {
 	t.Helper()
 	for _, c := range cartridge.Included() {
-		if c.Title == "JM LEVELS FAITHFUL" {
+		if c.Title == "JUMPMAN" {
 			return c
 		}
 	}

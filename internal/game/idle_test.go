@@ -240,7 +240,7 @@ func TestTitleHash(t *testing.T) {
 func TestOnlyFaithfulIdles(t *testing.T) {
 	for _, c := range append(cartridge.Included(), cartridge.JumpmanJunior) {
 		again := len(c.TitleScreen) > 0 && c.TitleScreen[len(c.TitleScreen)-1].Again
-		if is := c.Title == "JM LEVELS FAITHFUL"; c.IdleTitle != is || again != is || c.TitleScreen.HasTops() != is {
+		if is := c.Title == "JUMPMAN"; c.IdleTitle != is || again != is || c.TitleScreen.HasTops() != is {
 			t.Errorf("%s: idle %v, again %v", c.Title, c.IdleTitle, again)
 		}
 	}
